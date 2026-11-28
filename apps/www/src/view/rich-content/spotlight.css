@@ -112,12 +112,55 @@
 }
 
 .spotlight-step > * > * + *,
-.spotlight-intro > * + * {
+.spotlight-intro-prose > * + * {
   margin-top: 1.5rem;
 }
 
-.spotlight-begin {
-  margin-top: 1.75rem;
+.spotlight .spotlight-intro > .spotlight-intro-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 2rem;
+}
+
+.spotlight-intro-actions .btn {
+  transition:
+    background-color 150ms ease-out,
+    border-color 150ms ease-out,
+    color 150ms ease-out,
+    transform 120ms ease-out;
+}
+
+.spotlight-intro-actions .btn:hover:not(:disabled) {
+  transform: translateY(-2px);
+}
+
+.spotlight-intro-actions .btn:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+@media (min-width: 1024px) {
+  .spotlight .spotlight-intro {
+    display: grid;
+    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+    align-items: start;
+    gap: 2rem;
+    max-width: none;
+  }
+
+  .spotlight-intro-prose {
+    max-width: 75ch;
+  }
+
+  .spotlight .spotlight-intro > .spotlight-intro-actions {
+    position: sticky;
+    top: 1.5rem;
+    flex-direction: column;
+    align-items: stretch;
+    max-width: 20rem;
+    margin-top: 0;
+  }
 }
 
 .spotlight-chapter-head {
@@ -332,31 +375,34 @@
   font-size: 0.8rem;
 }
 
-.spotlight-onboarding {
-  display: grid;
-  gap: 0.75rem;
-  margin-top: 2rem;
-  padding: 1.25rem;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-surface);
-  background: var(--card);
+.spotlight-intro-actions .spotlight-onboarding {
+  display: contents;
 }
 
 .spotlight-onboarding p {
+  flex-basis: 100%;
   margin: 0;
   color: var(--muted-foreground);
-  font-size: 0.875rem;
-  line-height: 1.7;
+  font-size: 0.8125rem;
+  line-height: 1.6;
 }
 
-.spotlight-onboarding .spotlight-action {
-  justify-self: start;
+.spotlight-onboarding svg {
+  flex-shrink: 0;
 }
 
-.spotlight-onboarding .spotlight-onboarding-title {
-  color: var(--foreground);
-  font-size: 0.875rem;
-  font-weight: 600;
+.spotlight-onboarding .spotlight-onboarding-connected {
+  display: flex;
+  align-items: center;
+  gap: var(--control-gap);
+  min-height: var(--control-height);
+}
+
+.spotlight-onboarding-retry {
+  display: grid;
+  flex-basis: 100%;
+  justify-items: start;
+  gap: 0.5rem;
 }
 
 @media (min-width: 768px) {
@@ -507,5 +553,9 @@
 @media (prefers-reduced-motion: reduce) {
   .spotlight-stage[data-direction] > * {
     animation: none;
+  }
+
+  .spotlight-intro-actions .btn:hover:not(:disabled) {
+    transform: none;
   }
 }

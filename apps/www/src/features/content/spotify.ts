@@ -3,7 +3,7 @@ import { Html } from '@effect/ui/html'
 import { spotifyEntityFromUrl } from '@gbfm/spotify/entity'
 import { Predicate, Schema } from 'effect'
 
-import { iconPaths, pixelIcon, pixelPlayPath } from '../../ui/icons'
+import { iconPaths, pixelIcon, pixelPlayPath, spotifyIcon } from '../../ui/icons'
 import { ReadSpotifyStatus } from '../spotify/commands'
 import { type SpotifyAction, SpotifyProviderMessage } from '../spotify/domain'
 import { SpotifyLoadRecovery } from '../spotify/load-recovery'
@@ -87,18 +87,22 @@ const SpotlightSpotifyControls = Html.component({
     const result = h.queries.status
     const status = Predicate.isTagged(result, 'Success') ? result.value : null
 
-    const button = (
-      label: string,
-      message: typeof SpotlightSpotifyMessage.Type,
-      icon: string | null,
-    ) =>
+    const button = (label: string, message: typeof SpotlightSpotifyMessage.Type, icon: string) =>
       h.button
         .attr('type', 'button')
         .class('btn spotlight-action')
         .disabled(!interactive || provider.busy || status === null)
         .attr('aria-busy', String(provider.busy && provider.target === h.props.url))
         .on('click', message)
-        .children(icon && pixelIcon(h, icon, 'h-5 w-5', label === 'Play'), label)
+        .children(pixelIcon(h, icon, 'h-5 w-5', label === 'Play'), label)
+
+    const connect = h.button
+      .attr('type', 'button')
+      .class('btn spotlight-connect')
+      .disabled(!interactive || provider.busy || status === null)
+      .attr('aria-busy', String(provider.busy && provider.target === h.props.url))
+      .on('click', SpotlightSpotifyMessage.ClickedConnect())
+      .children(spotifyIcon(h, 'h-5 w-5'), 'Connect Spotify')
 
     const notice =
       provider.target === h.props.url &&
@@ -107,10 +111,11 @@ const SpotlightSpotifyControls = Html.component({
 
     const retry =
       Predicate.isTagged(result, 'Failure') &&
-      h.div.children(
+      h.div.class('spotlight-onboarding-retry').children(
         h.p.attr('role', 'status').children('Spotify is unavailable. You can keep reading.'),
         h.button
           .attr('type', 'button')
+          .class('btn')
           .disabled(!interactive || provider.busy)
           .on('click', SpotlightSpotifyMessage.ClickedRetryStatus())
           .children('Retry Spotify'),
@@ -123,27 +128,33 @@ const SpotlightSpotifyControls = Html.component({
         props: { interactive, busy: provider.busy },
       })
 
-    if (h.props.onboarding)
-      return h.aside
+    if (h.props.onboarding && status?.connected)
+      return h.div
         .class('spotlight-onboarding not-prose')
         .children(
-          status?.connected
-            ? h.div.children(
-                h.p.class('spotlight-onboarding-title').children('Spotify connected'),
-                h.p.children(
-                  `Listening as ${status.name}. Play, queue and save from any card as you read.`,
-                ),
-              )
-            : h.div.children(
-                h.p.class('spotlight-onboarding-title').children('Listen as you read'),
-                h.p.children(
-                  'Connect Spotify to play, queue and save the music in this post as you go. Playing needs Spotify Premium and an open Spotify app.',
-                ),
-                button('Connect Spotify', SpotlightSpotifyMessage.ClickedConnect(), null),
-                retry,
-                notice,
-                reload,
+          h.p
+            .class('spotlight-onboarding-connected')
+            .children(
+              spotifyIcon(h, 'h-5 w-5'),
+              h.span.children(
+                `Spotify connected as ${status.name}. Play, queue and save from the music cards.`,
               ),
+            ),
+        )
+
+    if (h.props.onboarding)
+      return h.div
+        .class('spotlight-onboarding not-prose')
+        .children(
+          connect,
+          h.p
+            .class('spotlight-onboarding-hint')
+            .children(
+              'To play the music here, you’ll need Spotify Premium and Spotify open on a device.',
+            ),
+          retry,
+          notice,
+          reload,
         )
 
     if (!status?.connected || !spotifyEntityFromUrl(h.props.url)) return h.text('')

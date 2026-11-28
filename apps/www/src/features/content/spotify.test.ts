@@ -105,13 +105,17 @@ it('offers optional Spotify onboarding and refreshes the shared connection after
     Effect.gen(function* () {
       const root = yield* TestHost.mount(App, { url: album, onboarding: true })
       yield* TestHost.settle
-      assert.include(root.text(), 'Listen as you read')
+      assert.include(
+        root.text(),
+        'To play the music here, you’ll need Spotify Premium and Spotify open on a device.',
+      )
+      assert.isUndefined(root.query(Locator.tag('details')))
       Locator.fire(root.get(HtmlLocator.role('button', { name: 'Connect Spotify' })), 'click')
       yield* TestHost.settle
       assert.strictEqual(connections, 1)
       assert.strictEqual(reads, 2)
-      assert.include(root.text(), 'Spotify connected')
-      assert.include(root.text(), 'Listening as Listener.')
+      assert.include(root.text(), 'Spotify connected as Listener.')
+      assert.notInclude(root.text(), 'you’ll need Spotify Premium')
       assert.isUndefined(root.query(HtmlLocator.role('button', { name: 'Connect Spotify' })))
       assert.isDefined(root.entry(ReadSpotifyStatus, { identity, revision: 1 }))
     }),
@@ -271,7 +275,11 @@ it('keeps no-JavaScript onboarding readable without acquiring browser Spotify se
   )
 
   assert.include(rendered.html, 'Current editorial')
-  assert.include(rendered.html, 'Listen as you read')
+  assert.notInclude(rendered.html, '<details')
+  assert.include(
+    rendered.html,
+    'To play the music here, you’ll need Spotify Premium and Spotify open on a device.',
+  )
   assert.include(rendered.html, 'Connect Spotify')
   assert.strictEqual(acquired, 0)
 })

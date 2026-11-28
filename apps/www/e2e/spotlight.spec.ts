@@ -111,6 +111,55 @@ const open = async (
   await expect(page.locator('.spotlight-stage')).toBeVisible()
 }
 
+for (const [label, viewport] of [
+  ['desktop', { width: 1280, height: 900 }],
+  ['mobile', { width: 390, height: 844 }],
+] as const) {
+  test(`${label} intro pairs Start with a direct Spotify call to action`, async ({ page }) => {
+    await page.setViewportSize(viewport)
+    await open(page, null)
+    await expect(page.getByRole('navigation', { name: 'Move through the article' })).toHaveCount(0)
+    const intro = page.locator('.spotlight-intro')
+    const actions = intro.locator('.spotlight-intro-actions')
+    const start = actions.getByRole('button', { name: 'Start', exact: true })
+    const spotify = actions.getByRole('button', { name: 'Connect Spotify', exact: true })
+    await expect(start).toBeVisible()
+    await expect(spotify).toBeVisible()
+    await expect(intro.locator('details')).toHaveCount(0)
+    await expect(start).toHaveClass(/btn-primary/)
+    await expect(spotify).not.toHaveClass(/btn-primary/)
+    await expect(spotify.locator('svg path')).toHaveCount(1)
+    await expect(actions).toContainText(
+      'To play the music here, you’ll need Spotify Premium and Spotify open on a device.',
+    )
+
+    const prose = await intro.locator('.spotlight-intro-prose').boundingBox()
+    const first = await start.boundingBox()
+    const second = await spotify.boundingBox()
+
+    if (!prose || !first || !second) throw new Error('Expected intro layout boxes')
+    expect(first.height).toBeGreaterThanOrEqual(44)
+    expect(second.height).toBe(first.height)
+
+    if (label === 'desktop') {
+      expect(first.x).toBeGreaterThanOrEqual(prose.x + prose.width)
+      expect(first.y).toBeLessThan(prose.y + prose.height)
+      expect(second.y).toBeGreaterThanOrEqual(first.y + first.height)
+      expect(second.width).toBe(first.width)
+    } else {
+      expect(first.y).toBeGreaterThan(prose.y + prose.height)
+      expect(Math.abs(second.y - first.y)).toBeLessThan(1)
+    }
+
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    ).toBe(true)
+    await start.click()
+    await expect(page.locator('.spotlight-chapter')).toContainText('First chapter')
+    await expect(page.getByRole('navigation', { name: 'Move through the article' })).toBeVisible()
+  })
+}
+
 for (const height of [633, 900]) {
   test(`desktop draft entries scroll inside the reader at ${height}px height`, async ({ page }) => {
     await page.setViewportSize({ width: 1280, height })

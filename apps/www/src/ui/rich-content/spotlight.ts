@@ -156,13 +156,15 @@ const stepView = <Message, R>(
 ) => {
   if (step.kind === 'intro')
     return h.div.class('spotlight-intro').children([
-      ...step.blocks.map(render),
-      onboarding,
-      h.button
-        .attr('type', 'button')
-        .class('btn btn-primary spotlight-begin not-prose')
-        .on('click', start)
-        .children(['Start', pixelIcon(h, iconPaths.chevronRight, 'h-5 w-5')]),
+      h.div.class('spotlight-intro-prose').children(step.blocks.map(render)),
+      h.div.class('spotlight-intro-actions not-prose').children([
+        h.button
+          .attr('type', 'button')
+          .class('btn btn-primary spotlight-begin')
+          .on('click', start)
+          .children(['Start', pixelIcon(h, iconPaths.chevronRight, 'h-5 w-5')]),
+        onboarding,
+      ]),
     ])
 
   if (step.kind === 'end') return spotlightEnding(h, { ...ending, restart: start })
@@ -265,12 +267,14 @@ export const spotlightView = <Message, R = never>(
     .class('rich-content spotlight')
     .id('spotlight')
     .children([
-      h.header
-        .class('spotlight-header')
-        .children([
-          controlsView(h, steps, current, structure.chapters, go),
-          progressView(h, steps, current, structure.chapters),
-        ]),
+      step?.kind === 'intro'
+        ? h.text('')
+        : h.header
+            .class('spotlight-header')
+            .children([
+              controlsView(h, steps, current, structure.chapters, go),
+              progressView(h, steps, current, structure.chapters),
+            ]),
       step
         ? h.div
             .class('spotlight-stage')

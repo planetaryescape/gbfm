@@ -1,3 +1,23 @@
+# [2.143.0](https://github.com/planetaryescape/gbfm/compare/v2.142.1...v2.143.0) (2026-11-28)
+
+
+### Bug Fixes
+
+* **reader:** keep keyboard focus visible without framing the whole entry ([020a328](https://github.com/planetaryescape/gbfm/commit/020a328e162844e3ccf887ff4e125e3cb3dafd74))
+
+
+### Features
+
+* **reader:** pair Start and Spotify actions beside the introduction ([4a6035b](https://github.com/planetaryescape/gbfm/commit/4a6035bdcaf9b0009238f47dfe14a8c17de98e48))
+* **reader:** return to the introduction without losing reading history ([0f5dff1](https://github.com/planetaryescape/gbfm/commit/0f5dff1d4352b6310be6456af01b1ff1f010639a))
+
+
+### Performance Improvements
+
+* **api:** enable production-only Smart Placement [skip ci] ([095b624](https://github.com/planetaryescape/gbfm/commit/095b6246497f5eec899fcdd3fb69bbcd9fa387d9))
+* **editorial:** load article identity and metadata concurrently ([0bb71c3](https://github.com/planetaryescape/gbfm/commit/0bb71c3ed9bf21a51923fd8d9721d33dbcdded4f))
+* **editorial:** overlap bounded music resolution batches ([b2993d0](https://github.com/planetaryescape/gbfm/commit/b2993d04a1da4e04994094306b7dd987623f3b61))
+
 ## [2.142.1](https://github.com/planetaryescape/gbfm/compare/v2.142.0...v2.142.1) (2026-11-28)
 
 

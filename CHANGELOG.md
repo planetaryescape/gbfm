@@ -1,3 +1,10 @@
+## [2.142.1](https://github.com/planetaryescape/gbfm/compare/v2.142.0...v2.142.1) (2026-11-28)
+
+
+### Bug Fixes
+
+* **reader:** retain loaded spotlight pages and authenticated navigation ([f07641d](https://github.com/planetaryescape/gbfm/commit/f07641d026a4e317930d0968d6f785f1fc35c832))
+
 # [2.142.0](https://github.com/planetaryescape/gbfm/compare/v2.141.2...v2.142.0) (2026-11-28)
 
 

@@ -391,6 +391,41 @@ describe('draft-only MCP writes', () => {
     expect(otherPost.creatorIds).toEqual([otherId])
   })
 
+  test('creates title-based slugs and preserves them on retry and title edits', async () => {
+    const { input, result } = await createDraft('An ode to jazz')
+    expect(result.post.slug).toMatch(/^an-ode-to-jazz-[a-f0-9]{8}$/)
+    const [stored] = await db.select().from(postsTable).where(eq(postsTable.id, result.post.postId))
+    expect(stored?.slug).toBe(result.post.slug)
+    const retry = await call('create_draft', input, ownerId, 'drafts:write')
+    expect(Schema.decodeUnknownSync(GetPostResult)(retry.structuredContent)).toEqual(result)
+    const renamed = await call(
+      'update_draft',
+      {
+        requestId: crypto.randomUUID(),
+        postId: result.post.postId,
+        expectedVersion: result.post.version,
+        title: 'A different title',
+      },
+      ownerId,
+      'drafts:write',
+    )
+    expect(Schema.decodeUnknownSync(GetPostResult)(renamed.structuredContent).post.slug).toBe(
+      result.post.slug,
+    )
+    const forbidden = await call(
+      'update_draft',
+      {
+        requestId: crypto.randomUUID(),
+        postId: result.post.postId,
+        expectedVersion: result.post.version,
+        slug: 'not-a-draft-permission',
+      },
+      ownerId,
+      'drafts:write',
+    )
+    expect(forbidden.isError).toBe(true)
+  })
+
   test('updates only requested fields and rejects stale revisions', async () => {
     const { input, result } = await createDraft()
 
@@ -523,6 +558,7 @@ describe('draft-only MCP writes', () => {
         db,
         ownerId,
         postId,
+        'must-roll-back',
         input,
         new Date(),
         {

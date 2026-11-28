@@ -3,7 +3,12 @@ import { Clock, Context, Effect, Layer, Option, Schema } from 'effect'
 
 import { Database } from '@/db/layer'
 import { validateCanonicalContent } from '@/lib/mdx'
-import { PostService, PostSourceAccess, validatePostData } from '@/services/post.service'
+import {
+  generatePostSlug,
+  PostService,
+  PostSourceAccess,
+  validatePostData,
+} from '@/services/post.service'
 
 import { McpAuthorization, McpAuthorizationLive } from './authorization'
 import { CreateDraftInput, EditorialToolError, GetPostResult, UpdateDraftInput } from './contracts'
@@ -164,10 +169,11 @@ export const EditorialDraftServiceLayer = Layer.effect(
       )
 
       const now = new Date(yield* Clock.currentTimeMillis)
+      const slug = generatePostSlug(input.title)
 
       const post = yield* Schema.decodeUnknownEffect(PersistedPost)({
         id: postId,
-        slug: postId,
+        slug,
         type: 'post',
         title: input.title,
         content: input.content,
@@ -212,7 +218,16 @@ export const EditorialDraftServiceLayer = Layer.effect(
       const current = yield* authorize
       yield* Effect.tryPromise({
         try: () =>
-          insertEditorialDraft(db, actor.userId, postId, input, now, receipt, current.liveGuard),
+          insertEditorialDraft(
+            db,
+            actor.userId,
+            postId,
+            slug,
+            input,
+            now,
+            receipt,
+            current.liveGuard,
+          ),
         catch: unavailable,
       })
       const committed = yield* replay(id, inputHash, actor)

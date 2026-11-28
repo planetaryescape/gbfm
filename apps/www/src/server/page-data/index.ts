@@ -2,6 +2,7 @@ import { GetPostTagsResponse, GetPostsByTagResponse } from '@gbfm/api/post'
 import { PublicProfileResponse } from '@gbfm/api/profile'
 import { ResolveResult } from '@gbfm/api/resolve'
 import { ListDjsResponse } from '@gbfm/api/user'
+import type { SiteMetadata } from '@gbfm/site-metadata'
 import { Schema } from 'effect'
 import changelog from 'virtual:repo-changelog'
 
@@ -18,6 +19,7 @@ import { loadShowsData } from '../../page/shows/page-data'
 import { loadTweetData } from '../../page/tweet/page-data'
 import { Route } from '../../route'
 import { apiRequest, endpointFor } from '../api'
+import { loadEditorialData } from './editorial'
 import { loadIdentity, loadPublicActionState } from './identity'
 import { contentItems, json } from './shared'
 
@@ -37,6 +39,7 @@ export interface LoadedPage {
   readonly route: Route
   readonly url: URL
   readonly requestId: string
+  readonly editorialMetadata?: SiteMetadata | null
 }
 
 export const loadPageData = async (
@@ -65,7 +68,12 @@ export const loadPageData = async (
   const tweetPromise = loadTweetData(ownedRequest, endpoint, tweetSlug)
   const showsPromise = loadShowsData(ownedRequest, endpoint, route, url)
 
-  const identity = await loadIdentity(ownedRequest)
+  const editorialData =
+    Route.guards.Detail(route) && route.kind === 'editorial'
+      ? await loadEditorialData(ownedRequest, route.slug)
+      : null
+
+  const identity = editorialData?.identity ?? (await loadIdentity(ownedRequest))
   const listening = await loadListeningPage(ownedRequest, route, url, identity.principal !== null)
   const dashboard = await loadDashboardData(ownedRequest, route, url, identity.principal)
   const tweetData = tweetPromise ? await tweetPromise : null
@@ -79,13 +87,19 @@ export const loadPageData = async (
   if (selectedListingShow)
     return { redirect: `/shows/${encodeURIComponent(selectedListingShow.slug)}` } as const
 
-  const response = endpoint
-    ? tweetData
-      ? tweetData.screen
-      : showsData
-        ? showsData.response
-        : await apiRequest(ownedRequest, endpoint, { method: 'GET' }).catch(() => null)
-    : null
+  const loadResponse = async () => {
+    if (editorialData) return editorialData.response
+
+    if (!endpoint) return null
+
+    if (tweetData) return tweetData.screen
+
+    if (showsData) return showsData.response
+
+    return apiRequest(ownedRequest, endpoint, { method: 'GET' }).catch(() => null)
+  }
+
+  const response = await loadResponse()
 
   const payload = tweetData
     ? tweetData.payload
@@ -251,5 +265,6 @@ export const loadPageData = async (
     route,
     url,
     requestId,
+    editorialMetadata: editorialData?.metadata,
   } as const
 }

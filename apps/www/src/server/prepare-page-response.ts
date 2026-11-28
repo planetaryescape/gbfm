@@ -49,6 +49,9 @@ const publicMetadata = async (
 
   if (flags.metadata) return flags.metadata
 
+  if (page.editorialMetadata !== undefined)
+    return flags.status === 200 ? page.editorialMetadata : null
+
   if (showDetailSlug && response?.ok) return showMetadata
 
   if (tweetData && flags.status === 200) return decodeMetadata(tweetData.metadata).catch(() => null)

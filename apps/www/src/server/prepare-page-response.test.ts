@@ -76,6 +76,11 @@ test('drafts never reuse public metadata and retain robots headers and markup', 
 
   const prepared = await preparePageResponse(new Request(page.url), performance.now(), {
     ...page,
+    editorialMetadata: makeStaticSiteMetadata(
+      'Public title',
+      'Public description',
+      '/editorial/draft',
+    ),
     flags: { ...page.flags, title: 'Draft page', items: [item] },
   })
 
@@ -83,6 +88,31 @@ test('drafts never reuse public metadata and retain robots headers and markup', 
   expect(prepared.headers.get('x-robots-tag')).toBe('noindex, nofollow')
   expect(prepared.extraHead).toContain('name="robots" content="noindex, nofollow"')
   expect(prepared.unmanagedHead).toBe('')
+})
+
+test('reuses concurrent editorial metadata and retains its fallback without refetching', async () => {
+  const fixture = pageFixture('/editorial/fixture')
+  const page = { ...fixture, flags: { ...fixture.flags, metadata: null } }
+
+  const metadata = makeStaticSiteMetadata(
+    'Concurrent metadata',
+    'Description',
+    '/editorial/fixture',
+  )
+
+  const prepared = await preparePageResponse(new Request(page.url), performance.now(), {
+    ...page,
+    editorialMetadata: metadata,
+  })
+
+  expect(prepared.document.metadata.title).toBe('Concurrent metadata')
+
+  const fallback = await preparePageResponse(new Request(page.url), performance.now(), {
+    ...page,
+    editorialMetadata: null,
+  })
+
+  expect(fallback.document.metadata.title).toBe(page.flags.title)
 })
 
 test.each(['/dashboard/users', '/new/tweet', '/auth/sign-in', '/listening', '/spotify/callback'])(

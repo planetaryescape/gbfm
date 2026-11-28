@@ -228,7 +228,7 @@ for (const principal of [null, member, admin]) {
         expect(controls(root)).toBe(before)
         expect(root.query(Locator.attr('aria-label', 'Loading page'))).toBeUndefined()
         expect(root.query(Locator.attr('aria-label', 'Checking account'))).toBeUndefined()
-        expect(root.get(Locator.text('Back to start'))).toBeDefined()
+        expect(root.get(Locator.attr('aria-label', 'Next entry'))).toBeDefined()
 
         yield* navigate(article)
 

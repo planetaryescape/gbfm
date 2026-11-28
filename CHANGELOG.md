@@ -1,3 +1,10 @@
+## [2.143.1](https://github.com/planetaryescape/gbfm/compare/v2.143.0...v2.143.1) (2026-11-28)
+
+
+### Bug Fixes
+
+* **spotify:** keep trace propagation out of browser OAuth requests ([19c77ee](https://github.com/planetaryescape/gbfm/commit/19c77eee927ffb8d4ed7df17d0168f0c65c77355))
+
 # [2.143.0](https://github.com/planetaryescape/gbfm/compare/v2.142.1...v2.143.0) (2026-11-28)
 
 

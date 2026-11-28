@@ -160,6 +160,42 @@ for (const [label, viewport] of [
   })
 }
 
+test('focused reading region shows a restrained indicator while controls keep their focus ring', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await open(page, '1')
+  const stage = page.getByRole('region', { name: 'Current editorial entry' })
+  await page.getByRole('button', { name: 'First record', exact: true }).focus()
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(/at=1\.1$/)
+  await expect(stage).toBeFocused()
+  expect(await stage.evaluate((element) => element.matches(':focus-visible'))).toBe(true)
+  await expect(stage).toHaveCSS('outline-style', 'none')
+  await expect(stage.getByRole('heading', { name: 'First record' })).toHaveCSS(
+    'text-decoration-line',
+    'underline',
+  )
+
+  const back = page.getByRole('button', { name: 'Back to start', exact: true })
+  await page.keyboard.press('Shift+Tab')
+  await expect(back).toBeFocused()
+  expect(await back.evaluate((element) => element.matches(':focus-visible'))).toBe(true)
+  await expect(back).toHaveCSS('outline-style', 'solid')
+  await expect(back).toHaveCSS('outline-width', '2px')
+
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(new RegExp(`${path}$`))
+  await expect(stage).toBeFocused()
+  expect(await stage.evaluate((element) => element.matches(':focus-visible'))).toBe(true)
+  await expect(stage).toHaveCSS('outline-style', 'none')
+  const prose = stage.locator('.spotlight-intro-prose > *')
+  await expect(prose.first()).toContainText('A synthetic introduction.')
+
+  for (const block of await prose.all())
+    await expect(block).toHaveCSS('text-decoration-line', 'none')
+})
+
 for (const height of [633, 900]) {
   test(`desktop draft entries scroll inside the reader at ${height}px height`, async ({ page }) => {
     await page.setViewportSize({ width: 1280, height })

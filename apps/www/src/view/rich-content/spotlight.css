@@ -320,8 +320,13 @@
 }
 
 .spotlight-stage:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: -2px;
+  outline: none;
+}
+
+.spotlight-stage:focus-visible
+  :is(.spotlight-chapter-head h2, .spotlight-moment > h3, .spotlight-end h2) {
+  text-decoration: underline 2px var(--ring);
+  text-underline-offset: 0.3em;
 }
 
 .spotlight-stage {

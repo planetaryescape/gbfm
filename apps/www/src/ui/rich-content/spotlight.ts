@@ -231,6 +231,13 @@ const controlsView = <Message>(
         .attr('title', next ? `Next (→ / l): ${stepLabel(next, chapters)}` : 'End of article')
         .on('click', onStep(Math.min(current + 1, steps.length - 1)))
         .children([pixelIcon(h, iconPaths.chevronRight, 'h-5 w-5')]),
+      h.button
+        .attr('type', 'button')
+        .class('btn btn-quiet spotlight-start')
+        .attr('disabled', current === 0 ? '' : undefined)
+        .attr('title', 'Back to the introduction')
+        .on('click', onStep(0))
+        .children(['Back to start']),
     ])
 }
 

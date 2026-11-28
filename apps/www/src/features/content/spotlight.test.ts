@@ -182,3 +182,34 @@ it.effect(
       s.resolve(SaveSpotlightProgress, Component.noop)
     }),
 )
+
+it.effect(
+  'returns to the introduction from a midway entry without discarding reading history',
+  () =>
+    Effect.gen(function* () {
+      const s = yield* HtmlScene.make(
+        ContentDetailPageNoDeps,
+        { item, kind: 'editorial', url: `${url}?at=1.1` },
+        { slots: (h) => ({ actions: h.text('') }) },
+      )
+
+      s.subscription(
+        'RestoreSpotlight:"/editorial/night-mix"',
+        ContentDetailPageMessage.RestoredSpotlight({
+          progress: { path: '/editorial/night-mix', at: '1.1', seen: ['intro', '1', '1.1'] },
+        }),
+      )
+        .expectExact(SyncSpotlightProgress)
+        .resolve(SyncSpotlightProgress, Component.noop)
+
+      s.expect(HtmlLocator.role('button', { name: 'Previous entry' })).toExist()
+      s.click(HtmlLocator.role('button', { name: 'Back to start' })).expectExact(
+        SaveSpotlightProgress,
+      )
+      assert.deepStrictEqual(s.pending[0]?.command.args, {
+        progress: { path: '/editorial/night-mix', at: null, seen: ['intro', '1', '1.1'] },
+      })
+      s.resolve(SaveSpotlightProgress, Component.noop)
+      s.expect(Locator.text('Start')).toExist()
+    }),
+)

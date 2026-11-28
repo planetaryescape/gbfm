@@ -328,3 +328,76 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
     })
   }
 }
+
+for (const [label, viewport] of [
+  ['desktop', { width: 1280, height: 900 }],
+  ['mobile', { width: 390, height: 844 }],
+] as const) {
+  test(`${label} entry steps keep the reader shell in place and Back to start returns to the introduction`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport)
+    await open(page, '1.2')
+    const pageRequests: Array<string> = []
+    page.on('request', (request) => {
+      if (new URL(request.url()).searchParams.has('__data')) pageRequests.push(request.url())
+    })
+    await page.route('**/*__data=1*', async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 1500))
+      await route.fallback()
+    })
+
+    const controls = page.getByRole('navigation', { name: 'Move through the article' })
+    const stage = page.getByRole('region', { name: 'Current editorial entry' })
+    const previous = page.getByRole('button', { name: 'Previous entry', exact: true })
+    const start = page.getByRole('button', { name: 'Back to start', exact: true })
+    await controls.evaluate((element) => element.setAttribute('data-shell-identity', 'original'))
+    await stage.evaluate((element) => element.setAttribute('data-shell-identity', 'original'))
+    const controlsFrame = await controls.boundingBox()
+    const stageTop = (await stage.boundingBox())?.y
+
+    await previous.click()
+    await expect(page).toHaveURL(/at=1\.1$/)
+    await expect(stage.getByRole('heading', { name: 'First record' })).toBeVisible()
+    await page.keyboard.press('ArrowRight')
+    await expect(page).toHaveURL(/at=1\.2$/)
+    await expect(stage.getByRole('heading', { name: 'Second record' })).toBeVisible()
+
+    await expect(page.locator('[aria-label="Loading page"]')).toHaveCount(0)
+    await expect(controls).toHaveAttribute('data-shell-identity', 'original')
+    await expect(stage).toHaveAttribute('data-shell-identity', 'original')
+    expect(await controls.boundingBox()).toEqual(controlsFrame)
+    expect((await stage.boundingBox())?.y).toBe(stageTop)
+
+    const target = await start.boundingBox()
+    expect(target?.height).toBeGreaterThanOrEqual(44)
+
+    if (label === 'mobile' && test.info().project.use.hasTouch) {
+      await start.tap()
+    } else {
+      await start.focus()
+      await expect(start).toBeFocused()
+      await page.keyboard.press('Enter')
+    }
+
+    await expect(page).toHaveURL(new RegExp(`${path}$`))
+    await expect(page.locator('.spotlight-intro')).toContainText('A synthetic introduction.')
+    await expect(page.getByRole('button', { name: 'Start', exact: true })).toBeVisible()
+    await expect(start).toBeHidden()
+    await expect(page.locator('[aria-label="Loading page"]')).toHaveCount(0)
+    await expect
+      .poll(() => page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? '{}'), storageKey))
+      .toMatchObject({ at: null })
+
+    const stored: { seen: ReadonlyArray<string> } = await page.evaluate(
+      (key) => JSON.parse(localStorage.getItem(key) ?? '{}'),
+      storageKey,
+    )
+
+    expect([...stored.seen].sort()).toEqual(['1.1', '1.2', 'intro'])
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    ).toBe(true)
+    expect(pageRequests).toEqual([])
+  })
+}

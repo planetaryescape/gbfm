@@ -260,6 +260,18 @@
   color: var(--muted-foreground);
 }
 
+.spotlight-controls .spotlight-start {
+  width: auto;
+  padding: 0 0.625rem;
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+.spotlight-controls .spotlight-start:disabled {
+  visibility: hidden;
+}
+
 .spotlight-controls svg {
   flex-shrink: 0;
 }

@@ -81,6 +81,7 @@ export const PostEditPublicationLayer = Layer.effect(
 
         return {
           ...next,
+          ...(patch.slug === undefined ? undefined : { slug: patch.slug }),
           ...(data.thumbnailUrl === undefined ? undefined : { thumbnailUrl: data.thumbnailUrl }),
           ...(data.bannerImageUrl === undefined
             ? undefined

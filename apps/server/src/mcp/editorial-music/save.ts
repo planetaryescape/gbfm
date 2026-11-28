@@ -12,7 +12,7 @@ import { postsTable, type InsertPost } from '@/db/post.schema'
 import { uploadAssetsTable } from '@/db/upload-asset.schema'
 
 import { CommandAuthority } from '../command-authority'
-import { EditorialToolError } from '../contracts'
+import { EditorialToolError, type PostSlug } from '../contracts'
 import { notFound, unavailable } from '../model'
 import { boundEditorialWireResult } from './content'
 import { editorialSnapshotGuard, loadEditorialSnapshot, type EditorialSnapshot } from './snapshot'
@@ -47,6 +47,7 @@ export const editorialConflict = () =>
 
 /** Authored fields only. Omitted musicReferences preserves the entire collection and managed marker. */
 export interface EditorialPatch {
+  readonly slug?: typeof PostSlug.Type
   readonly thumbnailUrl?: string | null
   readonly bannerImageUrl?: string | null
   readonly title?: string | undefined

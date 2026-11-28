@@ -19,7 +19,7 @@ import { withTestLayer } from '@/test/effect'
 
 import { McpActor } from '../authorization'
 import { CommandAuthority } from '../command-authority'
-import type { UpdateDraftInput } from '../contracts'
+import type { UpdatePostInput } from '../contracts'
 import { EditorialMcpConfig } from '../editorial'
 import { loadEditorialSnapshot } from '../editorial-music/snapshot'
 import { EditorialMcpSettings, projectPost } from '../model'
@@ -579,7 +579,7 @@ const attachPost = (
   )
 
 const updatePost = (
-  request: typeof UpdateDraftInput.Type,
+  request: typeof UpdatePostInput.Encoded,
   options: Parameters<typeof run>[1] = {},
 ) =>
   run(
@@ -588,6 +588,108 @@ const updatePost = (
   )
 
 describe('authored editorial edits including published posts', () => {
+  test.each([true, false])(
+    'renames an authored editorial with draft=%s without changing other fields',
+    async (draft) => {
+      await db.update(postsTable).set({ draft }).where(eq(postsTable.id, postId))
+      const before = await db.select().from(postsTable).where(eq(postsTable.id, postId))
+      const request = {
+        requestId: crypto.randomUUID(),
+        postId,
+        expectedVersion: await version(),
+        slug: 'an-ode-to-jazz',
+      }
+      await expect(
+        updatePost(request, { scopes: ['posts:read', 'drafts:write'] }),
+      ).rejects.toMatchObject({ code: 'access_denied' })
+      await expect(updatePost(request, { actorId: otherId })).rejects.toMatchObject({
+        code: 'not_found',
+      })
+      const [saved, concurrent] = await Promise.all([updatePost(request), updatePost(request)])
+      expect(concurrent).toEqual(saved)
+      expect(saved.post.slug).toBe('an-ode-to-jazz')
+      expect(saved.post.draft).toBe(draft)
+      expect(saved.post.version).not.toBe(request.expectedVersion)
+      const [row] = await db.select().from(postsTable).where(eq(postsTable.id, postId))
+      expect(row).toMatchObject({
+        ...before[0],
+        slug: request.slug,
+        updatedAt: expect.any(Date),
+        lastOperationId: expect.any(String),
+      })
+      const later = await updatePost({
+        requestId: crypto.randomUUID(),
+        postId,
+        expectedVersion: saved.post.version,
+        title: 'Updated title, unchanged URL',
+      })
+      expect(later.post.slug).toBe(request.slug)
+      expect(await updatePost(request)).toEqual(saved)
+      await expect(updatePost({ ...request, slug: 'changed-retry' })).rejects.toMatchObject({
+        code: 'conflict',
+      })
+      await expect(
+        updatePost({ ...request, requestId: crypto.randomUUID() }),
+      ).rejects.toMatchObject({ code: 'conflict' })
+      await expect(updatePost(request, { scopes: ['posts:read'] })).rejects.toMatchObject({
+        code: 'access_denied',
+      })
+    },
+  )
+
+  test('rejects occupied or invalid slugs without changing content or saving receipts', async () => {
+    const request = {
+      requestId: crypto.randomUUID(),
+      postId,
+      expectedVersion: await version(),
+      title: 'Must not save',
+    }
+    const before = await Promise.all([
+      db.select().from(postsTable),
+      db.select().from(editorialOperations),
+    ])
+    await expect(updatePost({ ...request, slug: otherPostId })).rejects.toMatchObject({
+      code: 'conflict',
+    })
+    for (const slug of [
+      '',
+      ' ',
+      'Upper-Case',
+      '../escape',
+      'with?query',
+      'trailing-',
+      'a'.repeat(201),
+    ]) {
+      await expect(updatePost({ ...request, slug })).rejects.toMatchObject({
+        code: 'invalid_input',
+      })
+    }
+    expect(
+      await Promise.all([db.select().from(postsTable), db.select().from(editorialOperations)]),
+    ).toEqual(before)
+  })
+
+  test('serializes competing renames to the same slug', async () => {
+    const results = await Promise.allSettled(
+      [postId, otherPostId].map(async (id) =>
+        updatePost({
+          requestId: crypto.randomUUID(),
+          postId: id,
+          expectedVersion: await version(id),
+          slug: 'one-shared-slug',
+        }),
+      ),
+    )
+    expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1)
+    expect(results.filter((result) => result.status === 'rejected')).toEqual([
+      expect.objectContaining({ reason: expect.objectContaining({ code: 'conflict' }) }),
+    ])
+    expect(
+      (await db.select().from(postsTable)).filter((post) => post.slug === 'one-shared-slug'),
+    ).toHaveLength(1)
+    expect(await db.select().from(editorialOperations)).toHaveLength(1)
+  })
+
   test.each(['title', 'cover', 'banner'])(
     'preserves canonical 101k source when editing published %s',
     async (field) => {

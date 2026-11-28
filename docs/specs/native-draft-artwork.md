@@ -6,11 +6,11 @@ Agents can edit authored editorials, including already published posts, and uplo
 
 General tools require current `posts:read` and the existing `creator:write` permission:
 
-- `update_post(requestId, postId, expectedVersion, title?, content?, description?)` replaces supplied prose fields. Omitted fields are preserved; `description: null` clears it.
+- `update_post(requestId, postId, expectedVersion, title?, content?, description?, slug?)` replaces supplied prose fields and/or the URL slug. Omitted fields are preserved; `description: null` clears it. A slug contains lowercase letters/digits separated by single hyphens, up to 200 characters. Slug collisions fail the entire edit with `conflict`. Renaming creates no redirects, so old links stop resolving. Title-only edits retain the slug.
 - `prepare_post_image_upload` uses the same upload fields and checked PUT flow described below, for either a published or unpublished editorial.
 - `attach_post_artwork` uses the same cover/banner fields described below, preserving the post's publication state.
 
-Explicit post ID, latest `get_post` version, ownership and a new operation UUID are sufficient. There is no extra live-edit flag. General tools support ordinary editorial posts, including legacy editorial rows with a null type, not micro posts. Micro/thread lifecycle capabilities remain separate.
+Explicit post ID, latest `get_post` version, ownership and a new operation UUID are sufficient. There is no extra live-edit flag. General tools support ordinary editorial posts, including legacy editorial rows with a null type, not micro posts. Micro/thread lifecycle capabilities remain separate. MCP draft creation uses the same title-based slug generator as browser creation, including its short uniqueness suffix; retries retain the original slug.
 
 The existing `update_draft`, `prepare_draft_image_upload` and `attach_draft_artwork` remain strictly draft-only under `posts:read` plus `drafts:write`, including on replay. Old draft grants never gain live-edit authority. `creator:write` requires explicit resource-policy enablement and fresh consent where not already granted; this implementation does not modify production policy or grants.
 

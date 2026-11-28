@@ -131,6 +131,7 @@ const makeEditorialMusic = Effect.gen(function* () {
       const next = {
         ...previous,
         ...patch,
+        slug: patch.slug ?? previous.slug,
         title: patch.title ?? previous.title,
         content: patch.content ?? previous.content,
         description: patch.description === undefined ? previous.description : patch.description,

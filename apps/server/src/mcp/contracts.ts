@@ -136,3 +136,15 @@ export const UpdateDraftInput = Schema.Struct({
       input.title !== undefined || input.content !== undefined || input.description !== undefined,
   ),
 )
+
+export const UpdatePostInput = Schema.Struct({
+  requestId: CreateDraftInput.fields.requestId,
+  postId: PostId,
+  expectedVersion: PostVersion,
+  title: Schema.optionalKey(DraftTitle),
+  content: Schema.optionalKey(DraftContent),
+  description: Schema.optionalKey(DraftDescription),
+  slug: Schema.optionalKey(
+    PostSlug.check(Schema.isMaxLength(200), Schema.isPattern(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)),
+  ),
+}).check(Schema.makeFilter((input) => Object.keys(input).length > 3))

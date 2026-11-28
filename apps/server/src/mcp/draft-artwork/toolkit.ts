@@ -2,15 +2,15 @@ import { Effect, Layer } from 'effect'
 import { Tool, Toolkit } from 'effect/ai'
 
 import { McpPermission } from '../authorization'
-import { EditorialToolError, GetPostResult, UpdateDraftInput } from '../contracts'
+import { EditorialToolError, GetPostResult, UpdatePostInput } from '../contracts'
 import { AttachDraftArtworkInput, PrepareDraftImageInput, PreparedDraftImage } from './contracts'
 import { DraftArtworkService, DraftArtworkServiceLayer } from './service'
 
 export const DraftArtworkToolkit = Toolkit.make(
   Tool.make('update_post', {
     description:
-      'Edit supplied title, content or description on your authored editorial, whether unpublished or already published. WARNING: edits to published posts immediately change live pages. Requires posts:read and creator:write, latest get_post expectedVersion and a new UUIDv4 requestId. Omitted fields are preserved; description:null clears it. Never changes publication state, creators, slug, type or music associations. Micro posts are not supported. Exact retries replay the original committed result for 24 hours and repair currently attached public media after a copy failure; changed retries and stale versions conflict. Never publishes or unpublishes a post.',
-    parameters: UpdateDraftInput,
+      'Edit supplied title, content, description or slug on your authored editorial, whether unpublished or already published. WARNING: edits to published posts immediately change live pages; changing slug breaks the old URL without a redirect. Requires posts:read and creator:write, latest get_post expectedVersion and a new UUIDv4 requestId. Omitted fields are preserved; description:null clears it. Slug must be unique, lowercase letters/digits separated by single hyphens, at most 200 characters. An occupied slug conflicts. Never changes publication state, creators, type or music associations. Micro posts are not supported. Exact retries replay the original committed result for 24 hours and repair currently attached public media after a copy failure; changed retries and stale versions conflict. Never publishes or unpublishes a post.',
+    parameters: UpdatePostInput,
     success: GetPostResult,
     failure: EditorialToolError,
     failureMode: 'return',

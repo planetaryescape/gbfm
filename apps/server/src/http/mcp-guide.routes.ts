@@ -137,14 +137,17 @@ not fresh consent when those scopes are already granted and allowed by policy.
 ## Authored editorial editing, including live posts
 
 The general tools require posts:read plus creator:write, not merely drafts:write:
-- update_post: edit supplied title, content or description on an authored editorial.
+- update_post: edit supplied title, content, description or slug on an authored editorial.
 - prepare_post_image_upload: prepare a checked, private, create-only original image upload.
 - attach_post_artwork: attach the owned image receipts as cover and/or leading Markdown banner.
 
 WARNING: edits to an already published editorial immediately affect live pages.
 Each operation requires the exact postId, latest get_post expectedVersion and a new requestId.
-Omitted prose fields stay unchanged; description:null clears it. No update parameter can
-publish, unpublish, change creators, change type or mutate music/thread associations.
+Omitted fields stay unchanged; description:null clears it. Slugs must be unique,
+at most 200 characters, and lowercase letters/digits separated by single hyphens.
+Changing a slug breaks the old URL without creating a redirect. An occupied slug
+returns conflict without saving other fields. Title edits do not change the slug.
+No update parameter can publish, unpublish, change creators, change type or mutate music/thread associations.
 Micro posts are excluded. Existing draft tools remain draft-only, including on replay.
 The general write envelope is bounded to 256 KiB.
 

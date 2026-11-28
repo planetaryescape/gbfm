@@ -8,7 +8,7 @@ import { ObjectStoreClient } from '@/services/storage/object-store-client'
 import { buildImageObjectKey, PRESIGNED_IMAGE_URL_EXPIRY_SECONDS } from '@/services/upload-policy'
 
 import { McpAuthorization, McpAuthorizationLive } from '../authorization'
-import { EditorialToolError, GetPostResult, UpdateDraftInput } from '../contracts'
+import { EditorialToolError, GetPostResult, UpdatePostInput } from '../contracts'
 import { readEditorialReceipt } from '../draft-store'
 import { EditorialMcpConfig } from '../editorial'
 import { boundEditorialWireResult } from '../editorial-music/content'
@@ -57,7 +57,7 @@ export class DraftArtworkService extends Context.Service<
       input: typeof AttachDraftArtworkInput.Type,
     ) => Effect.Effect<typeof GetPostResult.Type, EditorialToolError>
     readonly updatePost: (
-      input: typeof UpdateDraftInput.Type,
+      input: typeof UpdatePostInput.Encoded,
     ) => Effect.Effect<typeof GetPostResult.Type, EditorialToolError>
   }
 >()('gbfm/mcp/DraftArtworkService') {}
@@ -341,6 +341,7 @@ export const DraftArtworkServiceLayer = Layer.effect(
         const savedPost = {
           ...next,
           ...savedPatch,
+          slug: savedPatch.slug ?? next.slug,
           title: savedPatch.title ?? next.title,
           content: savedPatch.content ?? next.content,
           description:
@@ -396,12 +397,12 @@ export const DraftArtworkServiceLayer = Layer.effect(
       })
 
     const updatePost = Effect.fn('EditorialPostEdit.updatePost')(function* (
-      raw: typeof UpdateDraftInput.Type,
+      raw: typeof UpdatePostInput.Encoded,
     ) {
       const authorize = authorizeFor('authored')
       const actor = yield* authorize
 
-      const input = yield* Schema.decodeUnknownEffect(UpdateDraftInput, {
+      const input = yield* Schema.decodeUnknownEffect(UpdatePostInput, {
         onExcessProperty: 'error',
       })(raw).pipe(Effect.mapError(invalid))
 
@@ -414,7 +415,12 @@ export const DraftArtworkServiceLayer = Layer.effect(
           'update-post-v1',
           input.postId,
           input.expectedVersion,
-          { title: input.title, content: input.content, description: input.description },
+          {
+            title: input.title,
+            content: input.content,
+            description: input.description,
+            slug: input.slug,
+          },
         ]),
       )
 
@@ -450,6 +456,7 @@ export const DraftArtworkServiceLayer = Layer.effect(
           title: input.title,
           content: input.content,
           description: input.description,
+          ...(input.slug === undefined ? undefined : { slug: input.slug }),
         },
         actor.userId,
       )
@@ -457,6 +464,7 @@ export const DraftArtworkServiceLayer = Layer.effect(
       const next = {
         ...previous,
         ...patch,
+        slug: patch.slug ?? previous.slug,
         title: patch.title ?? previous.title,
         content: patch.content ?? previous.content,
         description: patch.description === undefined ? previous.description : patch.description,

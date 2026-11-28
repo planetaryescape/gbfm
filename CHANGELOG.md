@@ -1,3 +1,15 @@
+# [2.142.0](https://github.com/planetaryescape/gbfm/compare/v2.141.2...v2.142.0) (2026-11-28)
+
+
+### Bug Fixes
+
+* **mcp:** create editorials with readable title-based slugs ([ab7ab9a](https://github.com/planetaryescape/gbfm/commit/ab7ab9a8a06a2404abda0908e21122a1324a1e29))
+
+
+### Features
+
+* **mcp:** allow version-checked authored editorial slug edits ([059eca5](https://github.com/planetaryescape/gbfm/commit/059eca5f632744995b82cbc72988bd389c71aba2))
+
 ## [2.141.2](https://github.com/planetaryescape/gbfm/compare/v2.141.1...v2.141.2) (2026-11-28)
 
 

@@ -398,6 +398,7 @@ describe('draft-only MCP writes', () => {
     expect(stored?.slug).toBe(result.post.slug)
     const retry = await call('create_draft', input, ownerId, 'drafts:write')
     expect(Schema.decodeUnknownSync(GetPostResult)(retry.structuredContent)).toEqual(result)
+
     const renamed = await call(
       'update_draft',
       {
@@ -409,9 +410,11 @@ describe('draft-only MCP writes', () => {
       ownerId,
       'drafts:write',
     )
+
     expect(Schema.decodeUnknownSync(GetPostResult)(renamed.structuredContent).post.slug).toBe(
       result.post.slug,
     )
+
     const forbidden = await call(
       'update_draft',
       {
@@ -423,6 +426,7 @@ describe('draft-only MCP writes', () => {
       ownerId,
       'drafts:write',
     )
+
     expect(forbidden.isError).toBe(true)
   })
 

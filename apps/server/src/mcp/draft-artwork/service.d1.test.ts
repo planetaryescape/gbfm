@@ -593,12 +593,14 @@ describe('authored editorial edits including published posts', () => {
     async (draft) => {
       await db.update(postsTable).set({ draft }).where(eq(postsTable.id, postId))
       const before = await db.select().from(postsTable).where(eq(postsTable.id, postId))
+
       const request = {
         requestId: crypto.randomUUID(),
         postId,
         expectedVersion: await version(),
         slug: 'an-ode-to-jazz',
       }
+
       await expect(
         updatePost(request, { scopes: ['posts:read', 'drafts:write'] }),
       ).rejects.toMatchObject({ code: 'access_denied' })
@@ -617,12 +619,14 @@ describe('authored editorial edits including published posts', () => {
         updatedAt: expect.any(Date),
         lastOperationId: expect.any(String),
       })
+
       const later = await updatePost({
         requestId: crypto.randomUUID(),
         postId,
         expectedVersion: saved.post.version,
         title: 'Updated title, unchanged URL',
       })
+
       expect(later.post.slug).toBe(request.slug)
       expect(await updatePost(request)).toEqual(saved)
       await expect(updatePost({ ...request, slug: 'changed-retry' })).rejects.toMatchObject({
@@ -644,13 +648,16 @@ describe('authored editorial edits including published posts', () => {
       expectedVersion: await version(),
       title: 'Must not save',
     }
+
     const before = await Promise.all([
       db.select().from(postsTable),
       db.select().from(editorialOperations),
     ])
+
     await expect(updatePost({ ...request, slug: otherPostId })).rejects.toMatchObject({
       code: 'conflict',
     })
+
     for (const slug of [
       '',
       ' ',
@@ -664,6 +671,7 @@ describe('authored editorial edits including published posts', () => {
         code: 'invalid_input',
       })
     }
+
     expect(
       await Promise.all([db.select().from(postsTable), db.select().from(editorialOperations)]),
     ).toEqual(before)
@@ -680,6 +688,7 @@ describe('authored editorial edits including published posts', () => {
         }),
       ),
     )
+
     expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1)
     expect(results.filter((result) => result.status === 'rejected')).toEqual([
       expect.objectContaining({ reason: expect.objectContaining({ code: 'conflict' }) }),

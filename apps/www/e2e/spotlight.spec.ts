@@ -160,6 +160,21 @@ for (const [label, viewport] of [
   })
 }
 
+test('email updates invite appears only after the final entry', async ({ page }) => {
+  const invite = page.getByRole('link', { name: 'Get email updates', exact: true })
+
+  for (const at of [null, '1', '1.2']) {
+    await open(page, at)
+    await expect(invite).toHaveCount(0)
+  }
+
+  await open(page, 'end')
+  await expect(invite).toHaveCount(1)
+  await expect(invite).toHaveAttribute('href', '/subscribe')
+  await invite.scrollIntoViewIfNeeded()
+  await expect(invite).toBeInViewport()
+})
+
 test('focused reading region shows a restrained indicator while controls keep their focus ring', async ({
   page,
 }) => {

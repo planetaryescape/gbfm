@@ -341,7 +341,7 @@ export const ContentDetailPageNoDeps = Html.component({
               : body,
             spotlight && h.el('noscript').children(richContentView(h, spotlight)),
           ),
-        (showMasthead || model.at === 'end') &&
+        (!spotlight || model.at === 'end') &&
           (kind === 'mixes' || kind === 'editorial') &&
           EmailUpdatesInvite(h),
         Dialog(h, {

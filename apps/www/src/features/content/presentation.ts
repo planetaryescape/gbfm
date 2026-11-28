@@ -123,21 +123,16 @@ export const EmailUpdatesInvite = <M>(h: Html.H<M>) =>
   h.aside
     .attr('aria-label', 'Email updates')
     .class(
-      'mt-16 flex max-w-prose flex-col gap-4 border-t border-border pt-6 sm:flex-row sm:items-center sm:justify-between',
+      'mt-12 flex max-w-prose flex-wrap items-center gap-x-3 border-t border-border/60 pt-3 text-xs text-muted-foreground',
     )
     .children(
-      h.div
-        .class('min-w-0')
-        .children(
-          h.p.class('m-0 text-sm font-semibold text-foreground').children('Email updates'),
-          h.p
-            .class('m-0 mt-1 text-sm text-muted-foreground')
-            .children('New mixes, notable drops, and occasional news. Free, no account needed.'),
-        ),
+      h.p
+        .class('m-0 min-w-0 text-xs leading-5')
+        .children('New mixes, notable drops, and occasional news. Free, no account needed.'),
       h.a
         .attr('href', '/subscribe')
         .class(
-          'inline-flex shrink-0 items-center gap-2 self-start border border-border px-3 py-2 text-sm font-semibold text-foreground no-underline hover:border-highlight hover:text-highlight sm:self-auto',
+          'inline-flex min-h-11 shrink-0 items-center gap-1.5 font-semibold text-foreground underline-offset-4 hover:text-highlight hover:underline',
         )
         .children(lucide(h, iconPaths.mail, 'h-4 w-4'), 'Get email updates'),
     )

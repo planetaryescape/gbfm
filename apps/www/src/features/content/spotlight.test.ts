@@ -5,7 +5,7 @@ import { Locator } from '@effect/ui/testing'
 import { assert, it } from '@effect/vitest'
 import { RichContentDocument } from '@gbfm/rich-content/schema'
 import { parseRichContent } from '@gbfm/rich-content/source'
-import { Effect, Schema } from 'effect'
+import { Effect, Predicate, Schema } from 'effect'
 
 import {
   ContentDetailPageMessage,
@@ -213,3 +213,38 @@ it.effect(
       s.expect(Locator.text('Start')).toExist()
     }),
 )
+
+for (const [label, props, expected] of [
+  ['spotlight intro', { item, kind: 'editorial', url }, 0],
+  ['spotlight chapter', { item, kind: 'editorial', url: `${url}?at=1` }, 0],
+  ['spotlight moment', { item, kind: 'editorial', url: `${url}?at=1.1` }, 0],
+  ['spotlight end', { item, kind: 'editorial', url: `${url}?at=end` }, 1],
+  [
+    'full article without spotlight',
+    { item: publicMix, kind: 'mixes', url: 'https://goosebumps.fm/mixes/night-mix' },
+    1,
+  ],
+] as const) {
+  it.effect(`places the email updates invite only at the end of the ${label}`, () =>
+    Effect.gen(function* () {
+      const s = yield* HtmlScene.make(ContentDetailPageNoDeps, props, {
+        slots: (h) => ({ actions: h.text('') }),
+      })
+
+      const invite = HtmlLocator.role('link', { name: 'Get email updates' })
+
+      s.expect(invite).toHaveCount(expected)
+
+      if (expected === 0) return
+
+      const link = s.query(invite)
+
+      if (!Predicate.isTagged(link, 'Element')) throw new Error('Expected the invite link')
+      assert.strictEqual(link.attrs?.href, '/subscribe')
+      assert.include(String(link.attrs?.class), 'min-h-11')
+      s.expect(
+        Locator.text('New mixes, notable drops, and occasional news. Free, no account needed.'),
+      ).toExist()
+    }),
+  )
+}

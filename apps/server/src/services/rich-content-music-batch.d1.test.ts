@@ -217,7 +217,7 @@ test('batch snapshots exactly match individual reads, including isolated unavail
   expect(actual.slice(5)).toEqual(Array(7).fill(null))
 })
 
-test.each([0, 1, 6, 20, 21, 41])(
+test.each([0, 1, 6, 20, 21, 41, 81])(
   'URL cards obey two round trips per 20-reference chunk for %i cards',
   async (count) => {
     const observed = observedD1(d1)
@@ -230,7 +230,7 @@ test.each([0, 1, 6, 20, 21, 41])(
     expect(results).toHaveLength(count)
     expect(results.every((snapshot) => snapshot?.title === 'Album')).toBe(true)
     expect(observed.queries).toEqual(Array(Math.ceil(count / 20) * 2).fill('batch'))
-    expect(observed.maxActive).toBeLessThanOrEqual(1)
+    expect(observed.maxActive).toBe(Math.min(Math.ceil(count / 20), 4))
   },
 )
 

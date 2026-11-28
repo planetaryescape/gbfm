@@ -263,7 +263,7 @@ export const resolveMusicBatch = (
                 }),
               ),
             ),
-          { concurrency: 1 },
+          { concurrency: 4 },
         ),
         Effect.forEach(
           references.filter((reference) => reference.entityType === 'playlist'),

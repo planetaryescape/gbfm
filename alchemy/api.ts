@@ -70,6 +70,7 @@ export const apiWorker = ({
         : undefined),
       ...(config.isLocalDev ? { dev: { port: localDevPorts.api, strictPort: true } } : undefined),
       compatibility: { date: '2026-07-04', flags: ['nodejs_compat'] },
+      ...(config.isProduction && !config.isLocalDev ? { placement: { mode: 'smart' } } : undefined),
       build: privateSourceMaps,
       crons: [reminderSweepCron, sitemapRegenerationCron, maintenanceSweepCron],
       observability: workerObservability(config.isProduction),

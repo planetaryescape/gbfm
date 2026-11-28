@@ -49,6 +49,9 @@ test('Spotify PKCE connects with the current profile response and disconnects us
     })
   })
   await page.route('https://accounts.spotify.com/api/token', async (route) => {
+    const headers = await route.request().allHeaders()
+    expect(headers).not.toHaveProperty('b3')
+    expect(headers).not.toHaveProperty('traceparent')
     const body = new URLSearchParams(route.request().postData() ?? '')
     expect(body.get('code')).toBe('local-fixture-code')
     expect(body.get('code_verifier')?.length).toBeGreaterThan(40)
@@ -62,8 +65,11 @@ test('Spotify PKCE connects with the current profile response and disconnects us
       },
     })
   })
-  await page.route('https://api.spotify.com/v1/me', (route) =>
-    route.fulfill({
+  await page.route('https://api.spotify.com/v1/me', async (route) => {
+    const headers = await route.request().allHeaders()
+    expect(headers).not.toHaveProperty('b3')
+    expect(headers).not.toHaveProperty('traceparent')
+    await route.fulfill({
       json: {
         id: 'fixture-listener',
         display_name: 'Local Spotify Listener',
@@ -73,8 +79,8 @@ test('Spotify PKCE connects with the current profile response and disconnects us
         external_urls: { spotify: 'https://open.spotify.com/user/fixture-listener' },
         images: [],
       },
-    }),
-  )
+    })
+  })
   await page.goto('/auth/sign-in')
   await page.getByRole('textbox', { name: 'Email', exact: true }).fill('creator@gbfm.local')
   await page.getByRole('textbox', { name: 'Password', exact: true }).fill('LocalTest123!')

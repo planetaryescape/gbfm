@@ -17,6 +17,7 @@ import {
 import { Effect, Layer } from 'effect'
 
 import { disconnected, SpotifyConnection, SpotifyConnectionError } from './connection'
+import { spotifyHttpClientLayer } from './http-client'
 
 const stateKey = 'gbfm:spotify-oauth-state'
 
@@ -212,6 +213,7 @@ export const browserConnectionLayer = connectionLayer.pipe(
         clientId: import.meta.env.VITE_SPOTIFY_CLIENT_ID ?? '',
         redirectUri: `${location.origin}${callbackPath}`,
         session: { sessionStorage, localStorage, history },
+        httpClientLayer: spotifyHttpClientLayer,
       }),
     ),
   ),

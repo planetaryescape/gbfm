@@ -1,5 +1,4 @@
 import { Command, Component, Router, Subscription, UiSchema } from '@effect/ui'
-import { Dialog } from '@effect/ui-kit/Dialog'
 import { Html } from '@effect/ui/html'
 import type { RichContentDocument } from '@gbfm/rich-content/schema'
 import {
@@ -24,6 +23,7 @@ import { contentTrack } from './cards'
 import { PlaybackControls } from './playback-controls'
 import { ContentMasthead, ContentMeta, DraftNotice, EmailUpdatesInvite } from './presentation'
 import { SpotlightSpotify } from './spotify'
+import { VideoDialog } from './video-dialog'
 
 export const ContentDetailPageProps = Schema.Struct({
   item: ContentItem,
@@ -344,50 +344,7 @@ export const ContentDetailPageNoDeps = Html.component({
         (!spotlight || model.at === 'end') &&
           (kind === 'mixes' || kind === 'editorial') &&
           EmailUpdatesInvite(h),
-        Dialog(h, {
-          props: { open: model.video !== null },
-          onEmit: {
-            RequestedClose: () => ContentDetailPageMessage.RequestedCloseVideoDialog(),
-            RequestedOpen: () => undefined,
-            Settled: () => undefined,
-          },
-          view: (dialog) =>
-            dialog.portal(h.dialog)?.children(
-              dialog.backdrop(h.div)?.class('fixed inset-0 bg-background/80 backdrop-blur-sm'),
-              dialog
-                .viewport(h.div)
-                .class('fixed inset-0 grid place-items-center p-4')
-                .children(
-                  dialog
-                    .popup(h.div)
-                    .class('w-full max-w-5xl rounded-sm border border-border bg-background p-4')
-                    .children(
-                      dialog
-                        .title(h.h2)
-                        .class('sr-only')
-                        .children(model.video?.title ?? 'Video'),
-                      dialog
-                        .close(h.button)
-                        .attr('type', 'button')
-                        .attr('aria-label', 'Close video')
-                        .children('Close'),
-                      model.video &&
-                        h.iframe
-                          .attr('src', model.video.embedUrl)
-                          .attr('title', model.video.title)
-                          .attr('allow', 'autoplay; encrypted-media; picture-in-picture')
-                          .attr('allowfullscreen', '')
-                          .class('aspect-video w-full border-0'),
-                      model.video &&
-                        h.a
-                          .attr('href', model.video.canonicalUrl)
-                          .attr('target', '_blank')
-                          .attr('rel', 'noopener noreferrer')
-                          .children('Open original video'),
-                    ),
-                ),
-            ) ?? h.text(''),
-        }),
+        VideoDialog(h, model.video, () => ContentDetailPageMessage.RequestedCloseVideoDialog()),
       )
   },
 })

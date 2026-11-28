@@ -6,6 +6,7 @@ import { Effect, Layer, Option, Redacted, Schema, Stream } from 'effect'
 import * as AsyncResult from 'effect/reactivity/AsyncResult'
 
 import { PageDocument } from '../domain/page'
+import { Principal } from '../domain/principal'
 import { MediaPreviewBoundary } from '../features/media-preview/mount'
 import { StationNavigation } from '../features/navigation/station-navigation'
 import { PlayerProvider } from '../features/player/provider'
@@ -76,10 +77,13 @@ export const RoutedApplicationModel = Schema.Struct({
   readerPath: Schema.NullOr(Schema.String),
   readerEpoch: Schema.Number,
   spotlightPath: Schema.NullOr(Schema.String),
+  spotlightDocumentPath: Schema.NullOr(Schema.String),
   readerPrincipalId: Schema.NullOr(Schema.String),
   spotifyIdentity: Schema.String,
   membershipPrincipalId: Schema.NullOr(Schema.String),
   membershipPrincipalKnown: Schema.Boolean,
+  shellPrincipal: Schema.NullOr(Principal),
+  shellPrincipalKnown: Schema.Boolean,
   retainedPublicPath: Schema.NullOr(Schema.String),
   retainedPublicEpoch: Schema.Number,
   retainedPublicRealm: Schema.NullOr(Schema.String),
@@ -449,6 +453,44 @@ const sameSpotlightPositionPath = (previous: URL, next: URL) => {
   )
 }
 
+const loadedSpotlightPath = (page: PageDocument | undefined, requested: URL): string | null => {
+  if (!page || page.status !== 200 || page.failure !== null || page.principalKnown === false)
+    return null
+  const loaded = URL.parse(page.url, requested)
+  const route = parseRoute(requested.pathname)
+
+  if (
+    !loaded ||
+    loaded.origin !== requested.origin ||
+    pathOf(loaded) !== pathOf(requested) ||
+    !PageRoute.guards.Detail(route) ||
+    route.kind !== 'editorial' ||
+    !page.items.some((item) => item.richContent?.layout === 'spotlight')
+  )
+    return null
+
+  return pathOf(loaded)
+}
+
+const pageDocumentUrl = (
+  model: Pick<RoutedApplicationModel, 'route' | 'spotlightDocumentPath'>,
+  origin: URL,
+): URL => {
+  const url = routeUrl(model.route, origin)
+
+  if (model.spotlightDocumentPath === null) return url
+  const document = new URL(model.spotlightDocumentPath, origin)
+
+  return sameSpotlightPositionPath(document, url) ? document : url
+}
+
+const verifiedShell = (
+  page: PageDocument | undefined,
+): { readonly principal: Principal | null } | undefined =>
+  page && page.status !== 401 && page.principalKnown !== false
+    ? { principal: page.principal }
+    : undefined
+
 const nextIdentity = (identity: PageIdentity): PageIdentity => ({
   principalId: null,
   known: false,
@@ -501,6 +543,8 @@ const RoutedChrome = Html.component({
     creatorLease: Schema.NullOr(CreatorLease),
     creatorVerificationPending: Schema.Boolean,
     searchOpen: Schema.Boolean,
+    shellPrincipal: Schema.NullOr(Principal),
+    shellPrincipalKnown: Schema.Boolean,
   }),
   model: Schema.Struct({
     observedReaderNavigation: Schema.NullOr(ReaderNavigationReceipt),
@@ -700,7 +744,13 @@ const RoutedChrome = Html.component({
         },
       }),
       StationNavigation(h, {
-        props: { url: url.href, principal, principalKnown },
+        props: page
+          ? { url: url.href, principal, principalKnown }
+          : {
+              url: url.href,
+              principal: h.props.shellPrincipal,
+              principalKnown: h.props.shellPrincipalKnown,
+            },
         onEmit: {
           RequestedSearch: () => RoutedChromeMessage.RequestedSearchStationNavigation(),
         },
@@ -788,7 +838,7 @@ export const RoutedApplicationDefinition = Html.component({
     page: {
       query: GetPage,
       args: ({ props, model }) =>
-        pageQueryArgs(routeUrl(model.route, props.url), model.identity, props.realm),
+        pageQueryArgs(pageDocumentUrl(model, props.url), model.identity, props.realm),
       onChange: () => RoutedApplicationMessage.ChangedPage(),
     },
     retainedReader: {
@@ -843,8 +893,11 @@ const changedAuthentication = RoutedApplicationDefinition.update(($) => {
     navigationId: $.model.navigationId + 1,
     membershipPrincipalId: null,
     membershipPrincipalKnown: false,
+    shellPrincipal: null,
+    shellPrincipalKnown: false,
     readerPath: null,
     spotlightPath: null,
+    spotlightDocumentPath: null,
     readerPrincipalId: null,
     spotifyIdentity: 'anonymous',
     retainedPublicPath: null,
@@ -909,12 +962,15 @@ export const RoutedApplicationNoDeps = RoutedApplicationDefinition.make({
     readerPath: null,
     readerEpoch: props.identity.epoch,
     spotlightPath: null,
+    spotlightDocumentPath: null,
     readerPrincipalId: props.identity.known ? props.identity.principalId : null,
     spotifyIdentity: props.identity.known
       ? (props.identity.principalId ?? 'anonymous')
       : 'anonymous',
     membershipPrincipalId: props.identity.known ? props.identity.principalId : null,
     membershipPrincipalKnown: props.identity.known,
+    shellPrincipal: null,
+    shellPrincipalKnown: false,
     retainedPublicPath: null,
     retainedPublicEpoch: props.identity.epoch,
     retainedPublicRealm: null,
@@ -931,6 +987,18 @@ export const RoutedApplicationNoDeps = RoutedApplicationDefinition.make({
 
       const nextUrl = routeUrl(route, $.props.url)
       const previousUrl = routeUrl($.model.route, $.props.url)
+      const loaded = $.model.pending ? undefined : currentPageDocument($.queries.page)
+      const documentUrl = pageDocumentUrl($.model, $.props.url)
+      const spotlightDocumentPath = loadedSpotlightPath(loaded, documentUrl)
+
+      if (
+        spotlightDocumentPath !== null &&
+        sameSpotlightPositionPath(documentUrl, previousUrl) &&
+        sameSpotlightPositionPath(documentUrl, nextUrl)
+      )
+        return $.evolve({ route, spotlightDocumentPath })
+
+      const shell = verifiedShell(loaded)
       const parsed = parseRoute(nextUrl.pathname)
       const identity = pageIdentityForNavigation($.model.identity, nextUrl)
 
@@ -953,6 +1021,9 @@ export const RoutedApplicationNoDeps = RoutedApplicationDefinition.make({
         navigationId: $.model.navigationId + 1,
         navigationAction: null,
         creatorLease: null,
+        spotlightDocumentPath: null,
+        shellPrincipal: shell ? shell.principal : $.model.shellPrincipal,
+        shellPrincipalKnown: shell ? true : $.model.shellPrincipalKnown,
         readerNavigationPending:
           PageRoute.guards.Detail(parsed) &&
           parsed.kind === 'tweets' &&
@@ -988,6 +1059,8 @@ export const RoutedApplicationNoDeps = RoutedApplicationDefinition.make({
           creatorLease: null,
           membershipPrincipalId: null,
           membershipPrincipalKnown: false,
+          shellPrincipal: null,
+          shellPrincipalKnown: false,
         }).run(completedNavigation('failed'))
       }
 
@@ -997,7 +1070,8 @@ export const RoutedApplicationNoDeps = RoutedApplicationDefinition.make({
         if (
           canonical &&
           canonical.origin === $.props.url.origin &&
-          pathOf(canonical) !== AppRoute.print($.model.route)
+          pathOf(canonical) !== AppRoute.print($.model.route) &&
+          pathOf(canonical) !== $.model.spotlightDocumentPath
         )
           return $.run(
             FollowPageLocation.make({
@@ -1161,8 +1235,11 @@ export const RoutedApplicationNoDeps = RoutedApplicationDefinition.make({
           searchOpen: false,
           membershipPrincipalId: null,
           membershipPrincipalKnown: false,
+          shellPrincipal: null,
+          shellPrincipalKnown: false,
           readerPath: null,
           spotlightPath: null,
+          spotlightDocumentPath: null,
           readerPrincipalId: null,
           spotifyIdentity: 'anonymous',
           retainedPublicPath: null,
@@ -1175,8 +1252,11 @@ export const RoutedApplicationNoDeps = RoutedApplicationDefinition.make({
         return $.model.pending ? next : next.run(startedNavigation())
       }
 
+      const keepShell = error?.reason === 'transport' || !$.model.shellPrincipalKnown
+      const shell = keepShell ? {} : { shellPrincipal: null, shellPrincipalKnown: false }
+
       if (redirecting && redirect)
-        return $.run(
+        return $.evolve(shell).run(
           FollowPageLocation.make({
             held: $.model.route,
             url: Redacted.make(redirect),
@@ -1184,11 +1264,15 @@ export const RoutedApplicationNoDeps = RoutedApplicationDefinition.make({
           }).pipe(Command.asNoop),
         )
 
-      return $.model.pending && $.model.navigationAction !== null
-        ? $.evolve({ pending: false, readerNavigationPending: false, creatorLease: null }).run(
-            completedNavigation(error?.reason === 'transport' ? 'failed' : 'succeeded'),
-          )
-        : $.model
+      if ($.model.pending && $.model.navigationAction !== null)
+        return $.evolve({
+          pending: false,
+          readerNavigationPending: false,
+          creatorLease: null,
+          ...shell,
+        }).run(completedNavigation(error?.reason === 'transport' ? 'failed' : 'succeeded'))
+
+      return keepShell ? $.model : $.evolve(shell)
     },
     RequestedSearchNavigation: ($) => $.evolve({ searchOpen: true }),
     RequestedCloseSearch: ($) => $.evolve({ searchOpen: false }),
@@ -1351,6 +1435,8 @@ export const RoutedApplicationNoDeps = RoutedApplicationDefinition.make({
         !h.queries.page.waiting &&
         Option.getOrUndefined(AsyncResult.error(h.queries.page))?.status === 401)
 
+    const shellVisible = model.shellPrincipalKnown && !currentUnauthorized
+
     const spotlight = model.pending
       ? retainedSpotlightDocument(
           Option.getOrUndefined(AsyncResult.value(h.queries.retainedSpotlight)) ??
@@ -1499,6 +1585,8 @@ export const RoutedApplicationNoDeps = RoutedApplicationDefinition.make({
                     creatorVerificationPending:
                       model.pending && h.queries.page.waiting && !currentUnauthorized,
                     searchOpen: model.searchOpen,
+                    shellPrincipal: shellVisible ? model.shellPrincipal : null,
+                    shellPrincipalKnown: shellVisible,
                   },
                   onEmit: {
                     RequestedSearch: () => RoutedApplicationMessage.RequestedSearchNavigation(),

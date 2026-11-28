@@ -133,9 +133,7 @@ for (const at of ['', 'garbage', '2.3']) {
                   seen: ['intro'],
                 },
               )
-              expect(requests.map((request) => request.path)).toContain(
-                '/editorial/night-mix?keep=one&keep=two',
-              )
+              expect(requests.map((request) => request.path)).toEqual([path])
               expect(
                 requests.every((request) => request.epoch === 7 && request.realm === props.realm),
               ).toBe(true)

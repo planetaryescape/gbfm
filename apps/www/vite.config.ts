@@ -1,8 +1,9 @@
 import { resolve } from 'node:path'
 import { fileURLToPath, URL as NodeURL } from 'node:url'
 
+import { DevToolsVite } from '@effect/ui-devtools/node'
 import tailwindcss from '@tailwindcss/vite'
-import { defineConfig } from 'vite'
+import { defineConfig, type ViteDevServer } from 'vite'
 
 import { effectUi } from './plugins/effect-ui.ts'
 import { repoChangelogPlugin } from './plugins/repo-changelog.ts'
@@ -28,11 +29,24 @@ const vpsProxy = {
   changeOrigin: true,
 }
 
+const devTools = DevToolsVite.plugin({
+  port: 4774,
+  dispatch: false,
+  hot: false,
+  overlay: false,
+})
+
 export default defineConfig(({ command }) => ({
   define: {
     'import.meta.env.GBFM_BUILD_ID': JSON.stringify(buildId),
   },
   plugins: [
+    {
+      ...devTools,
+      configureServer(server: ViteDevServer) {
+        server.httpServer?.once('listening', () => devTools.configureServer(server))
+      },
+    },
     effectUi({
       serverEntry: '/src/entry.effect.server.ts',
       clientEntry: '/src/entry.effect.client.ts',

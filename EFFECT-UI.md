@@ -70,6 +70,18 @@ See [Design System](docs/design-system.md). React remains in Expo mobile, email 
 
 ## Maintainer checks
 
+### Local DevTools MCP
+
+`vite dev` starts the loopback-only Effect UI DevTools server at
+`http://127.0.0.1:4774/mcp`. The repository's `opencode.json` connects it as
+`effect-ui`. Keep `@effect/ui-devtools` on the same snapshot as `@effect/ui`.
+The routed browser application provides the inspector Layer in development;
+credential and Spotify callback roots are excluded. Production builds and
+previews do not enable it. Dispatch, WebMCP and hot-state preservation are off.
+
+When the browser is on another machine, forward port 4774 to the machine running
+Vite over SSH. Do not bind this unauthenticated inspector to a network interface.
+
 Use Bun for repository commands. [apps/www/package.json](apps/www/package.json) lists the current typecheck and browser commands. Typecheck the normal app, native fixtures and Bun browser scripts separately. [test/tsconfig.effect-ui-browser-scripts.json](apps/www/test/tsconfig.effect-ui-browser-scripts.json) adds Bun/Node CLI types without adding them to the DOM-facing project.
 
 Run DOM/browser regressions through their dedicated Playwright configs and disposable fixtures, not as Node-only unit tests. Preserve user-facing assertions when retiring framework markers. A fixture pass does not imply WebKit availability, physical-device coverage, live Spotify behavior, symbol upload or retained telemetry delivery.

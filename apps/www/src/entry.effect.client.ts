@@ -95,6 +95,15 @@ const applicationLayer = () => {
 
 const application = applicationLayer().pipe(
   Layer.provide(
+    import.meta.env.DEV && bootstrap.kind === 'routed'
+      ? Layer.unwrap(
+          Effect.promise(() => import('@effect/ui-devtools')).pipe(
+            Effect.map(({ DevTools }) => DevTools.layer({ webMcp: false })),
+          ),
+        )
+      : Layer.empty,
+  ),
+  Layer.provide(
     makeBrowserSupportLayer({
       release: import.meta.env.PROD ? import.meta.env.GBFM_BUILD_ID : 'local',
     }),

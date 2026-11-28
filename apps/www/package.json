@@ -51,6 +51,7 @@
     "web-vitals": "6.2.3"
   },
   "devDependencies": {
+    "@effect/ui-devtools": "https://pkg.pr.new/Effect-TS/ui/@effect/ui-devtools@87a704b",
     "@effect/vitest": "4.1.6",
     "@overengineering/fps-meter": "0.2.4",
     "@playwright/test": "1.64.1",

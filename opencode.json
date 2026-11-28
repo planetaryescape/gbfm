@@ -1,0 +1,14 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "permissions": [{ "action": "effect-ui_dispatch", "resource": "*", "effect": "deny" }],
+  "mcp": {
+    "servers": {
+      "effect-ui": {
+        "type": "remote",
+        "url": "http://127.0.0.1:4774/mcp",
+        "protocol": "legacy",
+        "oauth": false
+      }
+    }
+  }
+}

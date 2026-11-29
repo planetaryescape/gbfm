@@ -1,3 +1,10 @@
+## [2.143.3](https://github.com/planetaryescape/gbfm/compare/v2.143.2...v2.143.3) (2026-11-29)
+
+
+### Bug Fixes
+
+* **video:** handle Escape before page-level keyboard shortcuts ([5c6d419](https://github.com/planetaryescape/gbfm/commit/5c6d419fe23b137bdfe97926f031907eaf806cc7))
+
 ## [2.143.2](https://github.com/planetaryescape/gbfm/compare/v2.143.1...v2.143.2) (2026-11-28)
 
 

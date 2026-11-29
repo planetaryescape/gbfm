@@ -118,6 +118,36 @@ test('Escape closes from the toolbar and returns focus to the video poster', asy
   await expect(page).toHaveURL(/at=1\.1$/)
 })
 
+test('Escape closes the video before a page-level keyboard handler cancels it', async ({
+  page,
+}) => {
+  await openFixture(page)
+  await page.evaluate(() => {
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') event.preventDefault()
+    })
+  })
+  const poster = page.getByRole('button', { name: `Play video: ${videoTitle}` })
+  await poster.click()
+  const close = page.getByRole('button', { name: 'Close video', exact: true })
+  await expect(close).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(close).not.toBeVisible()
+  await expect(page.locator('iframe[allowfullscreen]')).toHaveCount(0)
+  await expect(poster).toBeFocused()
+})
+
+test('Escape used during text composition does not dismiss the video', async ({ page }) => {
+  await openFixture(page)
+  await page.getByRole('button', { name: `Play video: ${videoTitle}` }).click()
+  const close = page.getByRole('button', { name: 'Close video', exact: true })
+  await expect(close).toBeFocused()
+  await close.dispatchEvent('keydown', { key: 'Escape', isComposing: true })
+  await expect(close).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(close).not.toBeVisible()
+})
+
 test('keyboard users can return from the cross-origin player to Close and dismiss with Escape', async ({
   page,
 }) => {

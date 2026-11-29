@@ -18,6 +18,11 @@ export const VideoDialog = <M>(h: Html.H<M>, video: Video | null, onClose: () =>
         dialog
           .popup(h.div)
           .class('video-dialog-panel')
+          .on(
+            'keydown',
+            ({ key, composing }) => (key === 'Escape' && !composing ? onClose() : undefined),
+            { preventDefault: true },
+          )
           .children(
             h.header.class('video-dialog-foot').children(
               dialog

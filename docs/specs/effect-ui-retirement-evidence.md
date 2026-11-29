@@ -104,8 +104,10 @@ bun run unit src/features/dashboard/*.test.ts src/features/spotify/*.test.ts
 bun run playwright test --config test/dashboard-retirement.playwright.config.ts
 bun run unit src/server src/observability/navigation.test.ts plugins/default-config.test.ts
 bun run playwright test --config playwright.observability.config.ts --project Chromium
-bun run unit src/page/connect/{callback,client-logo,continuation,server}.test.ts src/page/creator/upload/{errors,protocol,runtime,storage}.test.ts src/page/shows/host-links.test.ts src/page/tweet/{navigation,position,timeline}.test.ts src/view/rich-content/{music-mentions,spotlight-presentation}.test.ts
+bun run unit src/page/connect/{callback,client-logo,continuation,server}.test.ts src/page/creator/upload/{errors,protocol,runtime,storage}.test.ts src/domain/shows/host-links.test.ts src/page/tweet/{navigation,position,timeline}.test.ts src/domain/editorial/{music-mentions,spotlight-presentation}.test.ts
 ```
+
+The legacy-path copies of the host-link, music-mention and spotlight-presentation suites were later removed because their bodies match the colocated native owner suites named above. See [the pruning note](../testing/pure-suite-duplicate-pruning.md).
 
 The broad Root command includes the unchanged current401 proof and its exact-null supplement. Run narrower files to reproduce an individual table row. For a body-preservation review, inspect `git diff afa0d476 -- <original-suite-path>` alongside that path's historical source; pure-suite changes are limited to imports and the explicitly recorded additive HTTP regression/fixture field.
 

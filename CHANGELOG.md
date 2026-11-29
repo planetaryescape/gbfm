@@ -1,3 +1,10 @@
+## [2.143.2](https://github.com/planetaryescape/gbfm/compare/v2.143.1...v2.143.2) (2026-11-28)
+
+
+### Bug Fixes
+
+* **editorial:** restore compact video dialog controls and focus ([61d967f](https://github.com/planetaryescape/gbfm/commit/61d967f3aeef767dfbf137da6121c38a1eb8dab1))
+
 ## [2.143.1](https://github.com/planetaryescape/gbfm/compare/v2.143.0...v2.143.1) (2026-11-28)
 
 

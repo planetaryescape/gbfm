@@ -28,7 +28,7 @@
 @media (min-width: 1024px) {
   .spotlight-masthead {
     grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
-    align-items: center;
+    align-items: start;
     gap: 2rem;
   }
 }
@@ -111,14 +111,6 @@
   margin-top: 1.5rem;
 }
 
-.spotlight .spotlight-intro > .spotlight-intro-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.75rem;
-  margin-top: 2rem;
-}
-
 .spotlight-intro-actions .btn {
   transition:
     background-color 150ms ease-out,
@@ -146,15 +138,6 @@
 
   .spotlight-intro-prose {
     max-width: 75ch;
-  }
-
-  .spotlight .spotlight-intro > .spotlight-intro-actions {
-    position: sticky;
-    top: 1.5rem;
-    flex-direction: column;
-    align-items: stretch;
-    max-width: 20rem;
-    margin-top: 0;
   }
 }
 
@@ -252,7 +235,7 @@
   width: 100%;
   padding: 0.75rem 0.75rem 0.75rem 0.75rem;
   border: 1px solid color-mix(in srgb, var(--highlight) 30%, var(--border));
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-surface);
   background: color-mix(in srgb, var(--highlight) 5%, transparent);
   color: inherit;
   font: inherit;
@@ -290,6 +273,7 @@
 
 .spotlight-up-next-covers img {
   position: absolute;
+  border-radius: var(--radius-artwork);
   top: 0;
   width: 3.5rem;
   height: 3.5rem;
@@ -361,7 +345,7 @@
   place-items: center;
   width: 2.75rem;
   height: 2.75rem;
-  border-radius: 999px;
+  border-radius: var(--radius-control);
   background: var(--primary);
   color: var(--primary-foreground);
   transition: transform 150ms ease-out;
@@ -453,7 +437,7 @@
   min-height: var(--control-height);
   padding: 0 0.75rem 0 0.5rem;
   border: 1px solid color-mix(in srgb, var(--highlight) 25%, var(--border));
-  border-radius: 999px;
+  border-radius: var(--radius-control);
   background: color-mix(in srgb, var(--highlight) 6%, transparent);
   color: var(--foreground);
   cursor: pointer;
@@ -483,7 +467,7 @@
   place-items: center;
   width: 1.5rem;
   height: 1.5rem;
-  border-radius: 999px;
+  border-radius: var(--radius-control);
   background: var(--primary);
   color: var(--primary-foreground);
 }
@@ -547,7 +531,7 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   border: 1px solid color-mix(in srgb, var(--highlight) 25%, var(--border));
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-overlay);
   background: var(--card, var(--background));
   box-shadow:
     0 24px 48px rgb(0 0 0 / 0.45),
@@ -635,6 +619,7 @@
 }
 
 .spotlight-contents-cover {
+  border-radius: var(--radius-artwork);
   width: 2.25rem;
   height: 2.25rem;
   object-fit: cover;
@@ -914,7 +899,6 @@
     top: 1.5rem;
     display: grid;
     gap: 1.25rem;
-    max-width: 20rem;
   }
 
   .spotlight-rail > .spotlight-contents,
@@ -938,5 +922,144 @@
   .spotlight-rail .spotlight-up-next-title,
   .spotlight-intro-actions .spotlight-up-next-title {
     -webkit-line-clamp: 3;
+  }
+}
+
+.spotlight-masthead .spotlight-intro-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.75rem;
+  margin-top: 1.75rem;
+}
+
+.spotlight-masthead .spotlight-intro-actions .btn {
+  transition:
+    background-color 150ms ease-out,
+    border-color 150ms ease-out,
+    color 150ms ease-out;
+}
+
+.spotlight-rail-header {
+  display: grid;
+  gap: 0.625rem;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.spotlight-rail-cover {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 3 / 1;
+  object-fit: cover;
+  border-radius: var(--radius-artwork);
+  transition: filter 150ms ease-out;
+}
+
+.spotlight-rail-title {
+  color: var(--foreground);
+  font-size: 1.125rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+
+.spotlight-rail-header:hover .spotlight-rail-title {
+  color: var(--highlight);
+}
+
+.spotlight-rail-header:hover .spotlight-rail-cover {
+  filter: brightness(1.08);
+}
+
+.spotlight-rail-header:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 4px;
+}
+
+.spotlight-masthead .spotlight-banner,
+.spotlight-rail-cover {
+  view-transition-name: spotlight-cover;
+}
+
+.spotlight-masthead h1,
+.spotlight-rail-title {
+  view-transition-name: spotlight-title;
+  width: fit-content;
+}
+
+.spotlight-begin,
+.spotlight-next {
+  view-transition-name: spotlight-advance;
+}
+
+::view-transition-group(spotlight-cover),
+::view-transition-group(spotlight-title),
+::view-transition-group(spotlight-advance) {
+  animation-duration: 420ms;
+  animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+::view-transition-old(spotlight-title),
+::view-transition-new(spotlight-title) {
+  height: 100%;
+  object-fit: none;
+  object-position: left top;
+}
+
+@media (max-width: 1023px) {
+  .spotlight-rail-header {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(spotlight-cover),
+  ::view-transition-group(spotlight-title),
+  ::view-transition-group(spotlight-advance) {
+    animation: none;
+  }
+}
+
+@media (min-width: 1024px) {
+  .spotlight-detail:has(> .spotlight-masthead) {
+    display: grid;
+    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+    column-gap: 2rem;
+    align-items: start;
+  }
+
+  .spotlight-detail:has(> .spotlight-masthead) > * {
+    grid-column: 1;
+  }
+
+  .spotlight-detail:has(> .spotlight-masthead) > aside[aria-label='Private draft'] {
+    grid-column: 1 / -1;
+  }
+
+  .spotlight-detail > .spotlight-masthead {
+    display: contents;
+  }
+
+  .spotlight-detail > .spotlight-masthead > .spotlight-banner {
+    grid-column: 1;
+  }
+
+  .spotlight-detail > .spotlight-masthead > div {
+    position: sticky;
+    top: 1.5rem;
+    grid-column: 2;
+    grid-row: span 4;
+  }
+
+  .spotlight-detail:has(> .spotlight-masthead) .spotlight .spotlight-intro {
+    display: block;
   }
 }

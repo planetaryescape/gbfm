@@ -37,6 +37,7 @@ describe('legacy collection projection parity through native components', () => 
       createdAt: '2026-11-30T10:00:00Z',
       updatedAt: '2026-11-30T10:00:00Z',
     }
+
     const document = await Effect.runPromise(
       parseDashboardDocument('/api/content/audio/mix/manage', {
         data: [
@@ -46,6 +47,7 @@ describe('legacy collection projection parity through native components', () => 
         pagination: { total: 2, limit: 25, offset: 0, hasMore: false },
       }),
     )
+
     expect(document.rows).toMatchObject([
       { title: 'Private mix', status: 'Draft', href: null },
       { title: 'Public mix', status: 'Published', href: '/mixes/public-mix' },
@@ -61,6 +63,7 @@ describe('legacy collection projection parity through native components', () => 
               principal,
               initialDocument: document,
             })
+
             expect(scene.all(Locator.attr('href', '/mix-upload'))).toHaveLength(0)
             expect(scene.all(Locator.text('Create content'))).toHaveLength(0)
             expect(scene.all(Locator.attr('href', '/mixes/public-mix'))).toHaveLength(1)

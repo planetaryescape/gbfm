@@ -13,9 +13,11 @@ describe('retired mix upload routes', () => {
     async (path) => {
       const fixture = documents(path)
       const requests: Array<string> = []
+
       const fetch: typeof globalThis.fetch = async (input) => {
         const url = new URL(input instanceof Request ? input.url : input, fixture.props.url)
         requests.push(url.pathname)
+
         return new Response(null, { status: 404 })
       }
 

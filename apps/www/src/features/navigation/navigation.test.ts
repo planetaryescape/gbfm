@@ -20,6 +20,7 @@ describe('StationNavigation', () => {
         ...props,
         principal: { id: 'admin', name: 'Admin', username: 'admin', image: null, role: 'admin' },
       })
+
       scene.expectMount(NavigationReady())
       scene.expectMount(TrackMenuDrag({ active: false }))
 

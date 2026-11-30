@@ -15,9 +15,11 @@ import { Predicate } from 'effect'
 
 import { spotlightPresentation } from '../../domain/editorial/spotlight-presentation'
 import type { Video } from '../../video'
-import { iconPaths, pixelIcon, pixelPlayPath } from '../icons'
+import { pixelIcon, pixelPlayPath } from '../icons'
 import { blockView, inlineChildren, type BlockViewExtras } from './render'
+import { spotlightContents } from './spotlight-contents'
 import { spotlightEnding } from './spotlight-ending'
+import { spotlightPager, stepCovers, upNextCard } from './spotlight-pager'
 import { spotlightRecords } from './spotlight-records'
 import { spotlightReferences } from './spotlight-references'
 
@@ -109,89 +111,6 @@ const stepLabel = (step: SpotlightStep, chapters: ReadonlyArray<SpotlightChapter
     : headingText(step.value.heading)
 }
 
-const locationLabel = (
-  step: SpotlightStep | undefined,
-  chapters: ReadonlyArray<SpotlightChapter>,
-) => {
-  if (step?.kind === 'moment')
-    return `${chapterName(chapters, step.chapter)} · ${step.position + 1} / ${chapters[step.chapter]?.moments.length ?? 0}`
-
-  if (step?.kind === 'chapter') return chapterName(chapters, step.chapter)
-
-  return ''
-}
-
-const contentsEntry = <Message>(
-  h: Html.H<Message>,
-  label: string,
-  active: boolean,
-  onClick: Message,
-): View.Content<Message> =>
-  h.li.children([
-    h.button
-      .attr('type', 'button')
-      .class('spotlight-contents-link')
-      .attr('aria-current', active ? 'step' : undefined)
-      .on('click', onClick)
-      .children([label]),
-  ])
-
-const contentsView = <Message>(
-  h: Html.H<Message>,
-  steps: ReadonlyArray<SpotlightStep>,
-  current: number,
-  chapters: ReadonlyArray<SpotlightChapter>,
-  onStep: (step: number) => Message,
-): View.Content<Message> => {
-  const step = steps[current]
-
-  const chapterEntries = (chapter: number) =>
-    steps.flatMap((entry, index) =>
-      'chapter' in entry && entry.chapter === chapter
-        ? [contentsEntry(h, stepLabel(entry, chapters), index === current, onStep(index))]
-        : [],
-    )
-
-  return h.details
-    .key(`spotlight-contents-${current}`)
-    .class('spotlight-contents not-prose')
-    .children([
-      h.summary
-        .class('spotlight-contents-toggle')
-        .attr('aria-label', `Contents. You are at ${locationLabel(step, chapters)}`)
-        .children([
-          h.span.class('spotlight-progress-label').children([locationLabel(step, chapters)]),
-          pixelIcon(h, iconPaths.chevronDown, 'h-4 w-4'),
-        ]),
-      h.nav
-        .class('spotlight-contents-panel')
-        .attr('aria-label', 'Contents')
-        .children([
-          h.ol
-            .class('spotlight-contents-list')
-            .children([contentsEntry(h, 'Intro', current === 0, onStep(0))]),
-          ...chapters.map((chapter, index) =>
-            h.section
-              .class('spotlight-contents-chapter')
-              .children([
-                h.p
-                  .class('spotlight-contents-chapter-name')
-                  .children([headingText(chapter.heading)]),
-                h.ol.class('spotlight-contents-list').children(chapterEntries(index)),
-              ]),
-          ),
-        ]),
-      h.div
-        .class('sr-only')
-        .attr('role', 'progressbar')
-        .attr('aria-label', 'Reading progress')
-        .attr('aria-valuemin', String(1))
-        .attr('aria-valuemax', String(steps.length))
-        .attr('aria-valuenow', String(current + 1))
-        .children([]),
-    ])
-}
-
 const momentView = <Message, R>(
   h: Html.H<Message>,
   step: Extract<SpotlightStep, { readonly kind: 'moment' }>,
@@ -225,6 +144,7 @@ const stepView = <Message, R>(
   chapters: ReadonlyArray<SpotlightChapter>,
   render: (block: RichContentBlock) => View.Content<Message, R>,
   start: Message,
+  startCard: View.Content<Message, R>,
   onboarding: View.Content<Message, R>,
   ending: {
     readonly artwork?: View.Content<Message, R>
@@ -232,17 +152,12 @@ const stepView = <Message, R>(
   },
 ) => {
   if (step.kind === 'intro')
-    return h.div.class('spotlight-intro').children([
-      h.div.class('spotlight-intro-prose').children(step.blocks.map(render)),
-      h.div.class('spotlight-intro-actions not-prose').children([
-        h.button
-          .attr('type', 'button')
-          .class('btn btn-primary spotlight-begin')
-          .on('click', start)
-          .children(['Start', pixelIcon(h, iconPaths.chevronRight, 'h-5 w-5')]),
-        onboarding,
-      ]),
-    ])
+    return h.div
+      .class('spotlight-intro')
+      .children([
+        h.div.class('spotlight-intro-prose').children(step.blocks.map(render)),
+        h.div.class('spotlight-intro-actions not-prose').children([startCard, onboarding]),
+      ])
 
   if (step.kind === 'end') return spotlightEnding(h, { ...ending, restart: start })
 
@@ -257,51 +172,6 @@ const stepView = <Message, R>(
       ])
 
   return momentView(h, step, chapters, render)
-}
-
-const controlsView = <Message>(
-  h: Html.H<Message>,
-  steps: ReadonlyArray<SpotlightStep>,
-  current: number,
-  chapters: ReadonlyArray<SpotlightChapter>,
-  onStep: (step: number) => Message,
-): View.Content<Message> => {
-  const previous = steps[current - 1]
-  const next = steps[current + 1]
-
-  return h.nav
-    .class('spotlight-controls not-prose')
-    .attr('aria-label', 'Move through the article')
-    .children([
-      previous
-        ? h.button
-            .attr('type', 'button')
-            .class('spotlight-pager spotlight-back')
-            .attr('aria-label', 'Previous entry')
-            .attr('title', 'Previous (← / h)')
-            .on('click', onStep(current - 1))
-            .children([
-              h.span
-                .class('spotlight-pager-direction')
-                .children([pixelIcon(h, iconPaths.chevronLeft, 'h-4 w-4'), 'Previous']),
-              h.span.class('spotlight-pager-title').children([stepLabel(previous, chapters)]),
-            ])
-        : h.span.children([]),
-      next
-        ? h.button
-            .attr('type', 'button')
-            .class('spotlight-pager spotlight-next')
-            .attr('aria-label', 'Next entry')
-            .attr('title', 'Next (→ / l)')
-            .on('click', onStep(current + 1))
-            .children([
-              h.span
-                .class('spotlight-pager-direction')
-                .children(['Next', pixelIcon(h, iconPaths.chevronRight, 'h-4 w-4')]),
-              h.span.class('spotlight-pager-title').children([stepLabel(next, chapters)]),
-            ])
-        : h.span.children([]),
-    ])
 }
 
 /** Editorial reading layout that walks readers through one moment at a time. */
@@ -323,16 +193,26 @@ export const spotlightView = <Message, R = never>(
 
   const step = steps[current]
   const render = spotlightBlock(h, options)
+  const label = (target: SpotlightStep) => stepLabel(target, structure.chapters)
+  const first = steps[1]
+  const reading = step?.kind === 'moment' || step?.kind === 'chapter'
+
+  const startCard =
+    first && first.kind !== 'end'
+      ? upNextCard(h, {
+          eyebrow: 'Start',
+          title: label(first),
+          covers: stepCovers(first),
+          label: 'Start',
+          className: 'spotlight-begin',
+          onClick: go(1),
+        })
+      : h.text('')
 
   return h.div
     .class('rich-content spotlight')
     .id('spotlight')
     .children([
-      step?.kind === 'intro'
-        ? h.text('')
-        : h.header
-            .class('spotlight-header')
-            .children([contentsView(h, steps, current, structure.chapters, go)]),
       step
         ? h.div
             .class('spotlight-stage')
@@ -352,6 +232,7 @@ export const spotlightView = <Message, R = never>(
                     structure.chapters,
                     render,
                     go(current === steps.length - 1 ? 0 : 1),
+                    startCard,
                     options.onboarding ?? h.text(''),
                     {
                       artwork: options.endArtwork,
@@ -359,9 +240,22 @@ export const spotlightView = <Message, R = never>(
                     },
                   ),
                 ]),
-              step.kind === 'moment' || step.kind === 'chapter'
-                ? controlsView(h, steps, current, structure.chapters, go)
-                : h.text(''),
+            ])
+        : h.text(''),
+      reading
+        ? h.aside
+            .class('spotlight-rail not-prose')
+            .attr('aria-label', 'Reading controls')
+            .children([
+              spotlightContents(h, {
+                steps,
+                current,
+                chapters: structure.chapters,
+                seen: options.seen,
+                label,
+                onStep: go,
+              }),
+              spotlightPager(h, { steps, current, label, onStep: go }),
             ])
         : h.text(''),
     ])

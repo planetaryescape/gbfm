@@ -482,7 +482,7 @@ for (const [label, viewport] of [
     const stage = page.getByRole('region', { name: 'Current editorial entry' })
     const previous = page.getByRole('button', { name: 'Previous entry', exact: true })
     const toggle = page.locator('.spotlight-contents-toggle')
-    const start = page.getByRole('button', { name: 'Intro', exact: true })
+    const start = page.getByRole('button', { name: /^Intro/ })
     await controls.evaluate((element) => element.setAttribute('data-shell-identity', 'original'))
     await stage.evaluate((element) => element.setAttribute('data-shell-identity', 'original'))
     const controlsFrame = await controls.boundingBox()

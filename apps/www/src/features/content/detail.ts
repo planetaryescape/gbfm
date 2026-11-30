@@ -342,7 +342,7 @@ export const ContentDetailPageNoDeps = Html.component({
                         })
                       : h.text('')
                   },
-                  identity: { title: item.title, banner: presentation?.banner ?? null },
+                  identity: { banner: presentation?.banner ?? null },
                   endArtwork: item.imageUrl
                     ? artwork(
                         h,

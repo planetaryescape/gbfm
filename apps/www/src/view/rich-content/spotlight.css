@@ -945,45 +945,9 @@
     color 150ms ease-out;
 }
 
-.spotlight-rail-header {
-  display: grid;
-  gap: 0.625rem;
-  width: 100%;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.spotlight-rail-title {
-  color: var(--foreground);
-  font-size: 1.125rem;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  line-height: 1.15;
-}
-
-.spotlight-rail-header:hover .spotlight-rail-title {
-  color: var(--highlight);
-}
-
-.spotlight-rail-header:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 4px;
-}
-
 .spotlight-masthead .spotlight-banner,
 .spotlight-band {
   view-transition-name: spotlight-cover;
-}
-
-.spotlight-masthead h1,
-.spotlight-rail-title {
-  view-transition-name: spotlight-title;
-  width: fit-content;
 }
 
 .spotlight-begin,
@@ -992,28 +956,13 @@
 }
 
 ::view-transition-group(spotlight-cover),
-::view-transition-group(spotlight-title),
 ::view-transition-group(spotlight-advance) {
   animation-duration: 420ms;
   animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
-::view-transition-old(spotlight-title),
-::view-transition-new(spotlight-title) {
-  height: 100%;
-  object-fit: none;
-  object-position: left top;
-}
-
-@media (max-width: 1023px) {
-  .spotlight-rail-header {
-    display: none;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(spotlight-cover),
-  ::view-transition-group(spotlight-title),
   ::view-transition-group(spotlight-advance) {
     animation: none;
   }
@@ -1192,10 +1141,6 @@
   }
 }
 
-.spotlight-rail-header {
-  gap: 0.25rem;
-}
-
 .spotlight > .spotlight-band {
   margin: 0;
 }
@@ -1276,4 +1221,12 @@ html:has(.spotlight-detail) {
 
 html:has(.spotlight-detail)::-webkit-scrollbar {
   display: none;
+}
+
+@media (min-width: 1024px) {
+  .spotlight-rail > :first-child {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
+  }
 }

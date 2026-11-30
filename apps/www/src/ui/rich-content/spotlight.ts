@@ -33,7 +33,6 @@ export interface SpotlightViewOptions<Message, R = never> {
   readonly musicActions?: BlockViewExtras<Message, R>['musicActions']
   readonly endArtwork?: View.Content<Message, R>
   readonly identity?: {
-    readonly title: string
     readonly banner: { readonly src: string; readonly alt: string } | null
   }
 }
@@ -173,18 +172,6 @@ const stepView = <Message, R>(
   return momentView(h, step, chapters, render)
 }
 
-const railHeader = <Message>(
-  h: Html.H<Message>,
-  identity: NonNullable<SpotlightViewOptions<Message>['identity']>,
-  onClick: Message,
-): View.Content<Message> =>
-  h.button
-    .attr('type', 'button')
-    .class('spotlight-rail-header')
-    .attr('aria-label', `Back to the start of ${identity.title}`)
-    .on('click', onClick)
-    .children([h.span.class('spotlight-rail-title').children([identity.title])])
-
 /** Editorial reading layout that walks readers through one moment at a time. */
 export const spotlightView = <Message, R = never>(
   h: Html.H<Message>,
@@ -259,7 +246,6 @@ export const spotlightView = <Message, R = never>(
             .class('spotlight-rail not-prose')
             .attr('aria-label', 'Reading controls')
             .children([
-              options.identity ? railHeader(h, options.identity, go(0)) : h.text(''),
               spotlightContents(h, {
                 steps,
                 current,

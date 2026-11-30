@@ -100,14 +100,25 @@ const openPlayer = async (page: Page) => {
   await expect
     .poll(() => image.evaluate((node: HTMLImageElement) => node.complete && node.naturalWidth))
     .toBeGreaterThan(0)
-  // Let the open transition settle before measuring.
+  // Dialog mount schedules starting styles on animation frames. A single zero-animation
+  // read can precede that scheduling; require three settled frames before layout checks.
   await expect
     .poll(() =>
-      page
-        .locator('.native-player-panel')
-        .evaluate((node) => node.getAnimations({ subtree: false }).length),
+      page.locator('.native-player-panel').evaluate(async (node) => {
+        for (let frame = 0; frame < 3; frame += 1) {
+          await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
+          if (
+            node.hasAttribute('data-starting-style') ||
+            node.hasAttribute('data-ending-style') ||
+            node.getAnimations({ subtree: false }).length > 0 ||
+            Math.abs(node.getBoundingClientRect().top) > 0.5
+          )
+            return false
+        }
+        return true
+      }),
     )
-    .toBe(0)
+    .toBe(true)
 
   return image
 }

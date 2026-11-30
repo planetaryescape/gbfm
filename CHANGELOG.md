@@ -1,3 +1,10 @@
+# [2.145.0](https://github.com/planetaryescape/gbfm/compare/v2.144.2...v2.145.0) (2026-11-30)
+
+
+### Features
+
+* **spotlight:** drop chapter opener pages and rework reader controls ([30ecd4b](https://github.com/planetaryescape/gbfm/commit/30ecd4b6f71543ddcf0a51419c15f25dbad43429))
+
 ## [2.144.2](https://github.com/planetaryescape/gbfm/compare/v2.144.1...v2.144.2) (2026-11-30)
 
 

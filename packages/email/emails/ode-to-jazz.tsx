@@ -74,11 +74,11 @@ export function OdeToJazzEmail({
                 music I share with my sister and Takunda
               </Link>
               , and the places where jazz meets my love for{' '}
-              <Link href={sectionUrl('4')} style={styles.inlineLink}>
+              <Link href={sectionUrl('4.1')} style={styles.inlineLink}>
                 hip-hop
               </Link>{' '}
               and{' '}
-              <Link href={sectionUrl('5')} style={styles.inlineLink}>
+              <Link href={sectionUrl('5.1')} style={styles.inlineLink}>
                 ambient
               </Link>
               .

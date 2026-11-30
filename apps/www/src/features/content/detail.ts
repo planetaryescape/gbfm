@@ -317,7 +317,7 @@ export const ContentDetailPageNoDeps = Html.component({
           h.p
             .class('mt-6 max-w-prose text-base leading-relaxed text-foreground/80')
             .children(item.description),
-        showMasthead && ContentMeta(h, item),
+        showMasthead && !spotlight && ContentMeta(h, item),
         h.div
           .key('content-body')
           .class(spotlight ? 'spotlight-body mt-4' : 'mt-10 max-w-prose')
@@ -357,6 +357,9 @@ export const ContentDetailPageNoDeps = Html.component({
               : body,
             spotlight && h.el('noscript').children(richContentView(h, spotlight)),
           ),
+        spotlight &&
+          model.at === 'end' &&
+          h.div.class('spotlight-filed').children(ContentMeta(h, item)),
         (!spotlight || model.at === 'end') &&
           (kind === 'mixes' || kind === 'editorial') &&
           EmailUpdatesInvite(h),

@@ -133,13 +133,23 @@ export const spotlightContents = <Message>(
         )
         .children([
           h.span
-            .class('spotlight-contents-now')
-            .children([pixelIcon(h, pixelPlayPath, 'h-3 w-3', true)]),
-          h.span.class('spotlight-progress-label').children([location?.name ?? '']),
-          location?.count
-            ? h.span.class('spotlight-contents-count').children([location.count])
-            : h.text(''),
-          pixelIcon(h, iconPaths.chevronDown, 'h-4 w-4'),
+            .class('spotlight-contents-toggle-label')
+            .children([
+              h.span
+                .class('spotlight-contents-now')
+                .children([pixelIcon(h, pixelPlayPath, 'h-3 w-3', true)]),
+              h.span.class('spotlight-progress-label').children([location?.name ?? '']),
+            ]),
+          h.span
+            .class('spotlight-contents-toggle-meta')
+            .children([
+              location?.count
+                ? h.span.class('spotlight-contents-count').children([location.count])
+                : h.text(''),
+              h.span
+                .class('spotlight-contents-chevron')
+                .children([pixelIcon(h, iconPaths.chevronDown, 'h-4 w-4')]),
+            ]),
         ]),
       progressTrack(h, steps, current),
       h.nav

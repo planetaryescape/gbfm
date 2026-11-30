@@ -972,7 +972,7 @@
 }
 
 .spotlight-masthead .spotlight-banner,
-.spotlight-band-image {
+.spotlight-band {
   view-transition-name: spotlight-cover;
 }
 
@@ -1308,4 +1308,31 @@
 
 .spotlight-detail:has(.spotlight-band) {
   padding-top: calc(max(15vh, 7.5rem) + 0.5rem);
+}
+
+.spotlight-band {
+  animation: spotlight-band-chop 400ms steps(4, end) 160ms both;
+}
+
+@keyframes spotlight-band-chop {
+  from {
+    -webkit-mask-size:
+      100% 100%,
+      128px 64px;
+    mask-size:
+      100% 100%,
+      128px 64px;
+    -webkit-mask-position:
+      top,
+      left calc(100% + 64px);
+    mask-position:
+      top,
+      left calc(100% + 64px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spotlight-band {
+    animation: none;
+  }
 }

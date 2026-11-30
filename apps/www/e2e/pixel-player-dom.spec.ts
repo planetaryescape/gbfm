@@ -175,7 +175,11 @@ test('the pixel glyph gallery and the open player contain no smooth icon fallbac
   await snap(page, info, 'glyph-gallery')
   await openPlayer(page)
   await page.getByRole('button', { name: /^Queue \(/ }).click()
-  await expect(page.getByRole('dialog', { name: 'Queue', exact: true })).toBeVisible()
+  await expect(
+    page
+      .getByRole('dialog', { name: 'Queue', exact: true })
+      .locator('[aria-label="Playback queue"]'),
+  ).toBeVisible()
   expect(await auditIcons(page)).toEqual([])
   await snap(page, info, 'player-with-queue')
 })
@@ -330,7 +334,9 @@ test('fullscreen transport, seek, volume, favorite, queue and dismissal keep the
   await expect.poll(() => engineLog(page)).toContain('replace:/audio/2.mp3')
 
   await dialog.getByRole('button', { name: /^Queue \(3\)$/ }).click()
-  const queue = page.getByRole('dialog', { name: 'Queue', exact: true })
+  const queue = page
+    .getByRole('dialog', { name: 'Queue', exact: true })
+    .locator('[aria-label="Playback queue"]')
   await expect(queue).toBeVisible()
   await expect(
     queue.getByRole('button', { name: 'Move Eight Bit Dub up', exact: true }),

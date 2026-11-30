@@ -120,36 +120,31 @@ for (const [label, viewport] of [
     await open(page, null)
     await expect(page.getByRole('navigation', { name: 'Move through the article' })).toHaveCount(0)
     const intro = page.locator('.spotlight-intro')
-    const actions = intro.locator('.spotlight-intro-actions')
+    const actions = page.locator('.spotlight-intro-actions')
     const start = actions.getByRole('button', { name: 'Start', exact: true })
     const spotify = actions.getByRole('button', { name: 'Connect Spotify', exact: true })
     await expect(start).toBeVisible()
     await expect(spotify).toBeVisible()
     await expect(intro.locator('details')).toHaveCount(0)
-    await expect(start).toHaveClass(/btn-primary/)
+    await expect(start).toHaveClass(/spotlight-up-next/)
     await expect(spotify).not.toHaveClass(/btn-primary/)
     await expect(spotify.locator('svg path')).toHaveCount(1)
     await expect(actions).toContainText(
       'To play the music here, you’ll need Spotify Premium and Spotify open on a device.',
     )
 
-    const prose = await intro.locator('.spotlight-intro-prose').boundingBox()
     const first = await start.boundingBox()
     const second = await spotify.boundingBox()
-
-    if (!prose || !first || !second) throw new Error('Expected intro layout boxes')
+    if (!first || !second) throw new Error('Expected cover action layout boxes')
     expect(first.height).toBeGreaterThanOrEqual(44)
-    expect(second.height).toBe(first.height)
-
-    if (label === 'desktop') {
-      expect(first.x).toBeGreaterThanOrEqual(prose.x + prose.width)
-      expect(first.y).toBeLessThan(prose.y + prose.height)
-      expect(second.y).toBeGreaterThanOrEqual(first.y + first.height)
-      expect(second.width).toBe(first.width)
-    } else {
-      expect(first.y).toBeGreaterThan(prose.y + prose.height)
-      expect(Math.abs(second.y - first.y)).toBeLessThan(1)
-    }
+    expect(second.height).toBeGreaterThanOrEqual(44)
+    // Start is now a queue-style card in the cover, not an inline prose action.
+    expect(first.x).toBeGreaterThanOrEqual(0)
+    expect(first.x + first.width).toBeLessThanOrEqual(viewport.width)
+    expect(second.x + second.width).toBeLessThanOrEqual(viewport.width)
+    expect(first.y + first.height <= second.y + 1 || second.x >= first.x + first.width - 1).toBe(
+      true,
+    )
 
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
@@ -270,7 +265,8 @@ for (const [label, viewport] of [
         await page.getByRole('button', { name: 'Previous entry', exact: true }).click()
         await expect(page).toHaveURL(/at=1\.1$/)
         await expect(stage.getByRole('heading', { name: 'First record' })).toBeInViewport()
-        await page.getByRole('button', { name: 'Back to start', exact: true }).click()
+        await page.locator('.spotlight-contents-toggle').click()
+        await page.getByRole('button', { name: /^Intro/ }).click()
         await expect(page).toHaveURL(new RegExp(path + '$'))
         await expect(stage.locator('.spotlight-intro')).toBeVisible()
         await expect(stage).toHaveCSS('overflow-y', 'visible')
@@ -478,7 +474,7 @@ for (const [label, viewport] of [
       await route.fallback()
     })
 
-    const controls = page.locator('.spotlight-header')
+    const controls = page.locator('.spotlight-rail')
     const stage = page.getByRole('region', { name: 'Current editorial entry' })
     const previous = page.getByRole('button', { name: 'Previous entry', exact: true })
     const toggle = page.locator('.spotlight-contents-toggle')

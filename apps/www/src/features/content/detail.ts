@@ -109,7 +109,16 @@ export class SaveSpotlightProgress extends Command.Service<SaveSpotlightProgress
             else url.searchParams.set('at', progress.at)
             const stage = document.querySelector<HTMLElement>('.spotlight-stage')
 
-            if (document.activeElement === document.body) stage?.focus({ preventScroll: true })
+            const active = document.activeElement
+
+            // Cover actions and the reading rail unmount at the intro boundary. Restore
+            // owned focus before that happens, but keep stable reading controls focused.
+            if (
+              active === document.body ||
+              (progress.at === null && active?.closest('.spotlight-rail')) ||
+              (progress.at !== null && active?.closest('.spotlight-intro-actions'))
+            )
+              stage?.focus({ preventScroll: true })
 
             if (stage && getComputedStyle(stage).overflowY === 'auto') {
               stage.scrollTo({ top: 0, behavior: 'instant' })

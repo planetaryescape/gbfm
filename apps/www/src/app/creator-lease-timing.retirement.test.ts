@@ -17,7 +17,7 @@ import { RoutedApplicationMessage } from './routed-application'
 import { disabled, fieldValue } from './routed-feature-lifetime.test-support'
 import { pumpReaderUntil } from './routed-reader-lifetime.test-support'
 
-const cases = ['/new', '/new/editorial', '/new/mix', '/new/tweet'].flatMap((path) =>
+const cases = ['/new', '/new/editorial', '/new/tweet'].flatMap((path) =>
   ['success', 'failure'].flatMap((outcome) =>
     ['before verification', 'after verification'].map((timing) => ({ path, outcome, timing })),
   ),

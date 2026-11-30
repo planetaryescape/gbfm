@@ -198,8 +198,7 @@ export const DashboardCollectionNoDeps = CollectionDef.make({
 
     let createHref = '/new/editorial'
 
-    if (h.props.section.endsWith('/mixes')) createHref = '/mix-upload'
-    else if (h.props.section.endsWith('/tweets')) createHref = '/new/tweet'
+    if (h.props.section.endsWith('/tweets')) createHref = '/new/tweet'
 
     return h.section.class('dashboard-stack').children(
       h.button
@@ -210,7 +209,7 @@ export const DashboardCollectionNoDeps = CollectionDef.make({
       Predicate.isTagged(h.queries.document, 'Failure')
         ? h.p.attr('role', 'alert').children('Could not refresh this section.')
         : undefined,
-      h.props.section.includes('/')
+      h.props.section.includes('/') && !h.props.section.endsWith('/mixes')
         ? h.a.attr('href', createHref).children('Create content')
         : undefined,
       document.rows.length === 0

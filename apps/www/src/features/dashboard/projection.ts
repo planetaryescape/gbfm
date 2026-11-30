@@ -293,7 +293,7 @@ export const parseDashboardDocument = (
               title: item.title,
               detail: item.draft ? 'Draft' : 'Published',
               status: item.draft ? 'Draft' : 'Published',
-              href: `/new/mix?edit=${encodeURIComponent(item.slug)}`,
+              href: item.draft ? null : `/mixes/${encodeURIComponent(item.slug)}`,
               actionId: null,
             })),
           ),

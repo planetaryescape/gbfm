@@ -23,6 +23,57 @@ const reminder = {
 }
 
 describe('legacy collection projection parity through native components', () => {
+  it('lists existing mixes without exposing creation or draft editor links', async () => {
+    const audio = {
+      description: null,
+      thumbnailUrl: null,
+      content: '',
+      tags: null,
+      type: 'mix',
+      url: 'https://example.test/mix.mp3',
+      showId: null,
+      episodeNumber: null,
+      playCount: 0,
+      createdAt: '2026-11-30T10:00:00Z',
+      updatedAt: '2026-11-30T10:00:00Z',
+    }
+
+    const document = await Effect.runPromise(
+      parseDashboardDocument('/api/content/audio/mix/manage', {
+        data: [
+          { ...audio, id: 'draft', title: 'Private mix', slug: 'private-mix', draft: true },
+          { ...audio, id: 'published', title: 'Public mix', slug: 'public-mix', draft: false },
+        ],
+        pagination: { total: 2, limit: 25, offset: 0, hasMore: false },
+      }),
+    )
+
+    expect(document.rows).toMatchObject([
+      { title: 'Private mix', status: 'Draft', href: null },
+      { title: 'Public mix', status: 'Published', href: '/mixes/public-mix' },
+    ])
+
+    await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* () {
+          for (const section of ['content/mixes', 'all/mixes']) {
+            const scene = yield* Scene.make(DashboardCollectionNoDeps, {
+              section,
+              url: `https://goosebumps.fm/dashboard/${section}`,
+              principal,
+              initialDocument: document,
+            })
+
+            expect(scene.all(Locator.attr('href', '/mix-upload'))).toHaveLength(0)
+            expect(scene.all(Locator.text('Create content'))).toHaveLength(0)
+            expect(scene.all(Locator.attr('href', '/mixes/public-mix'))).toHaveLength(1)
+            expect(scene.all(Locator.text('Private mix'))).toHaveLength(1)
+          }
+        }),
+      ),
+    )
+  })
+
   it('retains audio/show artwork and readable unavailable favorites with their exact removal identities', async () => {
     const content = {
       id: 'audio',

@@ -30,6 +30,7 @@ export const glyphs = {
   reply: { stroke: 'M3 4H21V16H11L6 20V16H3Z' },
   compose: { stroke: 'M12 4V20 M4 12H20' },
   arrowUp: { stroke: 'M12 20V5 M6 11L12 5L18 11' },
+  arrowRight: { fill: 'M3 10H13V5H15V7H17V9H19V11H21V13H19V15H17V17H15V19H13V14H3Z' },
   arrowDown: { stroke: 'M12 4V19 M6 13L12 19L18 13' },
   warning: { stroke: 'M12 3L22 20H2Z M12 9V13', fill: 'M11 15H13V17H11Z' },
 

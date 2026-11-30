@@ -1,3 +1,18 @@
+# [2.146.0](https://github.com/planetaryescape/gbfm/compare/v2.145.0...v2.146.0) (2026-11-30)
+
+
+### Features
+
+* **spotlight:** album-style intro that morphs into the reader rail ([e83ae89](https://github.com/planetaryescape/gbfm/commit/e83ae89c9a27cf225597a08b5e20e4091f5f5889))
+* **spotlight:** queue-style reader controls in a shared rail ([0262d29](https://github.com/planetaryescape/gbfm/commit/0262d29cf3c5033594eb8ab0eef39efcba1b7240))
+
+# [2.145.0](https://github.com/planetaryescape/gbfm/compare/v2.144.2...v2.145.0) (2026-11-30)
+
+
+### Features
+
+* **spotlight:** drop chapter opener pages and rework reader controls ([30ecd4b](https://github.com/planetaryescape/gbfm/commit/30ecd4b6f71543ddcf0a51419c15f25dbad43429))
+
 ## [2.144.2](https://github.com/planetaryescape/gbfm/compare/v2.144.1...v2.144.2) (2026-11-30)
 
 

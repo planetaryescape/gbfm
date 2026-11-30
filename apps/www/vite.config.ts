@@ -30,7 +30,7 @@ const vpsProxy = {
 }
 
 const devTools = DevToolsVite.plugin({
-  port: 4774,
+  port: Number(process.env.EFFECT_UI_DEVTOOLS_PORT ?? 4774),
   dispatch: false,
   hot: false,
   overlay: false,

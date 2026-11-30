@@ -76,7 +76,7 @@ describe('youtubeVideoId', () => {
 })
 
 describe('spotlightSteps', () => {
-  it('walks intro, each chapter opener and its moments, then the end', () => {
+  it("walks intro, each chapter's moments, then the end, carrying the chapter lead on its first moment", () => {
     const { document } = parseRichContent(
       [
         'Intro.',
@@ -99,7 +99,7 @@ describe('spotlightSteps', () => {
       steps.map((step) =>
         step.kind === 'moment' ? `${step.chapter}.${step.position}` : step.kind,
       ),
-    ).toEqual(['intro', 'chapter', '0.0', '0.1', 'chapter', '1.0', 'end'])
+    ).toEqual(['intro', '0.0', '0.1', '1.0', 'end'])
   })
 })
 
@@ -113,8 +113,12 @@ describe('step positions', () => {
   )
 
   it('round-trips every step through its URL position', () => {
-    expect(steps.map(stepPosition)).toEqual([null, '1', '1.1', 'end'])
-    expect(steps.map((step) => stepAt(steps, stepPosition(step)))).toEqual([0, 1, 2, 3])
+    expect(steps.map(stepPosition)).toEqual([null, '1.1', 'end'])
+    expect(steps.map((step) => stepAt(steps, stepPosition(step)))).toEqual([0, 1, 2])
+  })
+
+  it("resolves bare chapter positions from older links to that chapter's first moment", () => {
+    expect(stepAt(steps, '1')).toBe(1)
   })
 
   it('falls back to the intro for positions the post no longer has', () => {
@@ -129,12 +133,26 @@ describe('stepTitle', () => {
     Schema.decodeUnknownSync(RichContentDocument)(document).blocks,
   )
 
-  it('names chapter openers, moments and the bookends', () => {
+  it('names moments and the bookends', () => {
     expect(spotlightSteps(structure).map((step) => stepTitle(step, structure.chapters))).toEqual([
       'Intro',
-      'Chapter 1 · Zimbabwe',
       'Tuku',
       'The end',
     ])
+  })
+})
+
+describe('chapters without moments', () => {
+  it('keep their own step so their lead is still reachable', () => {
+    const { document } = parseRichContent(
+      ['## Zimbabwe', 'Lead only.', '## London', 'Drums.', '### Hills', 'Notes.'].join('\n\n'),
+    )
+
+    const steps = spotlightSteps(
+      spotlightStructure(Schema.decodeUnknownSync(RichContentDocument)(document).blocks),
+    )
+
+    expect(steps.map(stepPosition)).toEqual([null, '1', '2.1', 'end'])
+    expect(steps[2]?.kind === 'moment' ? steps[2].lead.length : -1).toBe(1)
   })
 })

@@ -223,7 +223,7 @@ it.effect('marks excessive tweet text invalid and blocks continuing until it is 
   }),
 )
 
-it.effect('offers all native authoring entry points and opens the tweet editor', () =>
+it.effect('offers writing entry points without a mix uploader and opens the tweet editor', () =>
   Effect.gen(function* () {
     const s = yield* HtmlScene.make(CreatorPageNoDeps, { url: '/new', principal })
 
@@ -232,7 +232,7 @@ it.effect('offers all native authoring entry points and opens the tweet editor',
       .expect(HtmlLocator.role('link', { name: 'Editorial' }))
       .toExist()
       .expect(HtmlLocator.role('link', { name: 'Mix' }))
-      .toExist()
+      .toBeAbsent()
       .click(HtmlLocator.role('link', { name: 'Tweet' }))
       .expectMount(WarnBeforeLeave({ dirty: false }))
       .expectMount(AttachMarkdownEditor({ content: '', focus: false }))
@@ -271,20 +271,24 @@ it.effect('saves through the native form and reflects the saved identity', () =>
   }),
 )
 
-it.effect('exposes native multipart upload progress and pause/retry controls for mixes', () =>
+it.effect('does not expose a mix editor through direct or query-string selection', () =>
   Effect.gen(function* () {
-    const s = yield* HtmlScene.make(CreatorPageNoDeps, { url: '/new/mix', principal })
+    for (const url of ['/new/mix', '/mix-upload', '/new/post?kind=mix', '/new/post?type=mix']) {
+      const s = yield* HtmlScene.make(CreatorPageNoDeps, { url, principal })
 
-    s.expectMount(WarnBeforeLeave({ dirty: false }))
-      .expectMount(AttachMarkdownEditor({ content: '', focus: false }))
-      .expect(HtmlLocator.role('progressbar', { name: 'Audio upload progress' }))
-      .toExist()
-      .expect(HtmlLocator.role('button', { name: 'Pause upload' }))
-      .toBeDisabled()
-      .expect(HtmlLocator.role('button', { name: 'Resume upload' }))
-      .toBeDisabled()
-      .expect(HtmlLocator.role('textbox', { name: 'Existing audio URL' }))
-      .toExist()
+      s.expect(Locator.text('Upload and manage mixes through the API or MCP.'))
+        .toExist()
+        .expect(HtmlLocator.role('progressbar', { name: 'Audio upload progress' }))
+        .toBeAbsent()
+        .expect(HtmlLocator.role('button', { name: 'Pause upload' }))
+        .toBeAbsent()
+        .expect(HtmlLocator.role('button', { name: 'Resume upload' }))
+        .toBeAbsent()
+        .expect(HtmlLocator.role('textbox', { name: 'Existing audio URL' }))
+        .toBeAbsent()
+        .expect(HtmlLocator.role('button', { name: 'Save draft' }))
+        .toBeAbsent()
+    }
   }),
 )
 

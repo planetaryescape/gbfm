@@ -17,7 +17,7 @@ import { readProgress, SpotlightProgress, writeProgress, withSeen } from '../../
 import { artwork } from '../../ui/artwork'
 import { richContent } from '../../ui/rich-content/fallback'
 import { richContentView } from '../../ui/rich-content/render'
-import { spotlightView } from '../../ui/rich-content/spotlight'
+import { spotlightStart, spotlightView } from '../../ui/rich-content/spotlight'
 import { Video } from '../../video'
 import { contentTrack } from './cards'
 import { PlaybackControls } from './playback-controls'
@@ -215,11 +215,15 @@ export const ContentDetailPageNoDeps = Html.component({
         ? normalized.seen
         : [...normalized.seen, position]
 
-      return $.evolve({ at: normalized.at, seen, direction, interacted: true }).run(
+      const next = $.evolve({ at: normalized.at, seen, direction, interacted: true }).run(
         SaveSpotlightProgress.make({
           progress: { path: new URL($.props.url).pathname, at: normalized.at, seen },
         }),
       )
+
+      return ($.model.at === null) === (normalized.at === null)
+        ? next
+        : next.viewTransition([normalized.at === null ? 'spotlight-close' : 'spotlight-open'])
     }
 
     const relativeStep = (delta: number) => {
@@ -279,7 +283,26 @@ export const ContentDetailPageNoDeps = Html.component({
       )
       .children(
         kind === 'editorial' && item.draft && DraftNotice(h, item.slug),
-        showMasthead && ContentMasthead(h, item, kind, presentation?.banner ?? null),
+        showMasthead &&
+          ContentMasthead(
+            h,
+            item,
+            kind,
+            presentation?.banner ?? null,
+            spotlight
+              ? spotlightStart(h, spotlight, {
+                  onStep: (at) => ContentDetailPageMessage.SteppedSpotlight({ at }),
+                  onboarding: SpotlightSpotify(h, {
+                    key: `${h.props.principalId ?? 'anonymous'}:onboarding`,
+                    props: {
+                      url: 'spotify:onboarding',
+                      identity: h.props.principalId ?? 'anonymous',
+                      onboarding: true,
+                    },
+                  }),
+                })
+              : undefined,
+          ),
         showMasthead &&
           (track !== null || h.props.hasActions) &&
           h.div
@@ -319,14 +342,7 @@ export const ContentDetailPageNoDeps = Html.component({
                         })
                       : h.text('')
                   },
-                  onboarding: SpotlightSpotify(h, {
-                    key: `${h.props.principalId ?? 'anonymous'}:onboarding`,
-                    props: {
-                      url: 'spotify:onboarding',
-                      identity: h.props.principalId ?? 'anonymous',
-                      onboarding: true,
-                    },
-                  }),
+                  identity: { banner: presentation?.banner ?? null },
                   endArtwork: item.imageUrl
                     ? artwork(
                         h,

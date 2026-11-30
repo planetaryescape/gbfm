@@ -1,3 +1,4 @@
+import type { View } from '@effect/ui'
 import type { Html } from '@effect/ui/html'
 
 import type { ContentItem } from '../../domain/content-item'
@@ -30,11 +31,12 @@ export const DraftNotice = <M>(h: Html.H<M>, slug: string) =>
         .children('Edit draft'),
     )
 
-export const ContentMasthead = <M>(
+export const ContentMasthead = <M, R = never>(
   h: Html.H<M>,
   item: ContentItem,
   kind: string,
   banner: SpotlightBanner | null,
+  aside?: View.Content<M, R>,
 ) =>
   h.header
     .class(
@@ -81,6 +83,7 @@ export const ContentMasthead = <M>(
                 h.span.attr('aria-hidden', 'true').children('·'),
               item.meta && h.time.attr('datetime', item.meta).children(formatDate(item.meta)),
             ),
+          aside,
         ),
     )
 

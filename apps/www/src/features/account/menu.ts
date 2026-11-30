@@ -82,7 +82,6 @@ export const AccountMenu = Html.component({
                       canCreatePosts(principal.role)
                         ? h.div.children(
                             item('/new', 'New post'),
-                            item('/mix-upload', 'New mix'),
                             item('/dashboard/content', 'My content'),
                           )
                         : null,

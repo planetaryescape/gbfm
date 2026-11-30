@@ -166,9 +166,14 @@ describe('PageContent route composition', () => {
         assert.strictEqual(new URL(props.url).pathname, expected)
       }
 
-      for (const path of ['/new', '/new/post', '/new/micro', '/mix-upload']) {
+      for (const path of ['/new', '/new/post', '/new/micro']) {
         const scene = yield* Scene.make(PageContent, { page: { ...page(path), principal } })
         assert.strictEqual(Scene.children(scene.view, CreatorPage).length, 1)
+      }
+
+      for (const path of ['/mix-upload', '/new/mix']) {
+        const scene = yield* Scene.make(PageContent, { page: { ...page(path), principal } })
+        assert.strictEqual(Scene.children(scene.view, CreatorPage).length, 0)
       }
     }),
   )

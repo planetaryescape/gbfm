@@ -155,7 +155,8 @@ for (const [label, viewport] of [
       await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
     ).toBe(true)
     await start.click()
-    await expect(page.locator('.spotlight-chapter')).toContainText('First chapter')
+    await expect(page.locator('.spotlight-moment')).toContainText('An opener.')
+    await expect(page.locator('.spotlight-moment')).toContainText('First record')
     await expect(page.getByRole('navigation', { name: 'Move through the article' })).toBeVisible()
   })
 }
@@ -179,12 +180,12 @@ test('focused reading region shows a restrained indicator while controls keep th
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 900 })
-  await open(page, '1')
+  await open(page, '1.2')
   const stage = page.getByRole('region', { name: 'Current editorial entry' })
-  await page.getByRole('button', { name: 'First record', exact: true }).focus()
+  await page.getByRole('button', { name: 'Previous entry', exact: true }).focus()
   await page.keyboard.press('Enter')
   await expect(page).toHaveURL(/at=1\.1$/)
-  await expect(stage).toBeFocused()
+  await stage.focus()
   expect(await stage.evaluate((element) => element.matches(':focus-visible'))).toBe(true)
   await expect(stage).toHaveCSS('outline-style', 'none')
   await expect(stage.getByRole('heading', { name: 'First record' })).toHaveCSS(
@@ -192,8 +193,8 @@ test('focused reading region shows a restrained indicator while controls keep th
     'underline',
   )
 
-  const back = page.getByRole('button', { name: 'Back to start', exact: true })
-  await page.keyboard.press('Shift+Tab')
+  const back = page.getByRole('button', { name: 'Previous entry', exact: true })
+  await back.focus()
   await expect(back).toBeFocused()
   expect(await back.evaluate((element) => element.matches(':focus-visible'))).toBe(true)
   await expect(back).toHaveCSS('outline-style', 'solid')
@@ -385,12 +386,13 @@ test('invalid linked and saved positions resolve to the intro in the view, URL a
 })
 
 for (const reducedMotion of ['no-preference', 'reduce'] as const) {
-  test(`chapter-row activation restores owned focus with ${reducedMotion} motion`, async ({
+  test(`contents activation restores owned focus with ${reducedMotion} motion`, async ({
     page,
   }) => {
     await page.emulateMedia({ reducedMotion })
-    await open(page, '1')
+    await open(page, '1.1')
     const stage = page.getByRole('region', { name: 'Current editorial entry' })
+    await page.locator('.spotlight-contents-toggle').click()
     const row = page.getByRole('button', { name: 'Second record', exact: true })
     await row.focus()
     await expect(row).toBeFocused()
@@ -418,7 +420,7 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
     }) => {
       await page.setViewportSize({ width, height: 900 })
       await page.emulateMedia({ reducedMotion })
-      await open(page, '1')
+      await open(page, '1.1')
       const stage = page.getByRole('region', { name: 'Current editorial entry' })
       const frame = await page.locator('.spotlight').boundingBox()
       await stage.focus()
@@ -429,9 +431,9 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
       })
 
       for (const [key, position, direction] of [
-        ['ArrowRight', '1.1', 'forward'],
-        ['l', '1.2', 'forward'],
+        ['ArrowRight', '1.2', 'forward'],
         ['h', '1.1', 'backward'],
+        ['l', '1.2', 'forward'],
       ]) {
         await page.keyboard.press(key)
         await expect(page).toHaveURL(new RegExp(`at=${position?.replace('.', '\\.')}$`))
@@ -462,7 +464,7 @@ for (const [label, viewport] of [
   ['desktop', { width: 1280, height: 900 }],
   ['mobile', { width: 390, height: 844 }],
 ] as const) {
-  test(`${label} entry steps keep the reader shell in place and Back to start returns to the introduction`, async ({
+  test(`${label} entry steps keep the reader shell in place and the contents menu returns to the introduction`, async ({
     page,
   }) => {
     await page.setViewportSize(viewport)
@@ -476,10 +478,11 @@ for (const [label, viewport] of [
       await route.fallback()
     })
 
-    const controls = page.getByRole('navigation', { name: 'Move through the article' })
+    const controls = page.locator('.spotlight-header')
     const stage = page.getByRole('region', { name: 'Current editorial entry' })
     const previous = page.getByRole('button', { name: 'Previous entry', exact: true })
-    const start = page.getByRole('button', { name: 'Back to start', exact: true })
+    const toggle = page.locator('.spotlight-contents-toggle')
+    const start = page.getByRole('button', { name: /^Intro/ })
     await controls.evaluate((element) => element.setAttribute('data-shell-identity', 'original'))
     await stage.evaluate((element) => element.setAttribute('data-shell-identity', 'original'))
     const controlsFrame = await controls.boundingBox()
@@ -498,8 +501,10 @@ for (const [label, viewport] of [
     expect(await controls.boundingBox()).toEqual(controlsFrame)
     expect((await stage.boundingBox())?.y).toBe(stageTop)
 
-    const target = await start.boundingBox()
+    const target = await previous.boundingBox()
     expect(target?.height).toBeGreaterThanOrEqual(44)
+    await toggle.click()
+    await expect(start).toBeVisible()
 
     if (label === 'mobile' && test.info().project.use.hasTouch) {
       await start.tap()

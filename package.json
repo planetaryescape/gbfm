@@ -1,6 +1,6 @@
 {
   "name": "gbfm",
-  "version": "2.144.2",
+  "version": "2.146.0",
   "sideEffects": false,
   "private": true,
   "type": "module",

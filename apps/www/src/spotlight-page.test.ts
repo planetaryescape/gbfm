@@ -22,16 +22,22 @@ describe('spotlight progress normalization', () => {
       ).toEqual({
         path: '/editorial/fixture',
         at: null,
-        seen: ['intro', '1', '1.1'],
+        seen: ['intro', '1.1'],
       })
     },
   )
 
-  it.each(['1', '1.1', 'end'])('preserves valid position %s idempotently', (at) => {
+  it.each(['1.1', 'end'])('preserves valid position %s idempotently', (at) => {
     const progress = { path: '/editorial/fixture', at, seen: [at] }
     expect(normalizeSpotlightProgress(document, progress)).toEqual(progress)
     expect(
       normalizeSpotlightProgress(document, normalizeSpotlightProgress(document, progress)),
     ).toEqual(progress)
+  })
+
+  it("moves bare chapter positions from older links to the chapter's first moment", () => {
+    expect(
+      normalizeSpotlightProgress(document, { path: '/editorial/fixture', at: '1', seen: [] }).at,
+    ).toBe('1.1')
   })
 })

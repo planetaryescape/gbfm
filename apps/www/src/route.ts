@@ -66,9 +66,10 @@ export const parseRoute = (pathname: string): Route => {
   )
     return Route.cases.Auth.make({ action: second })
 
-  if (first === 'new') return Route.cases.Composer.make({ kind: second ?? 'chooser' })
+  if (first === 'mix-upload' || (first === 'new' && second === 'mix'))
+    return Route.cases.NotFound.make({})
 
-  if (first === 'mix-upload') return Route.cases.Composer.make({ kind: 'mix' })
+  if (first === 'new') return Route.cases.Composer.make({ kind: second ?? 'chooser' })
 
   if (
     ['about', 'privacy', 'terms', 'changelog', 'subscribe', 'unsubscribe', 'listening'].includes(

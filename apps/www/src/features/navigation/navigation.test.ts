@@ -14,6 +14,23 @@ const props = {
 }
 
 describe('StationNavigation', () => {
+  it.effect('keeps creator writing links without advertising mix uploads in either menu', () =>
+    Effect.gen(function* () {
+      const scene = yield* Scene.make(StationNavigation, {
+        ...props,
+        principal: { id: 'admin', name: 'Admin', username: 'admin', image: null, role: 'admin' },
+      })
+
+      scene.expectMount(NavigationReady())
+      scene.expectMount(TrackMenuDrag({ active: false }))
+
+      assert.isAbove(scene.all(Locator.attr('href', '/new')).length, 0)
+      assert.lengthOf(scene.all(Locator.attr('href', '/mix-upload')), 0)
+      assert.lengthOf(scene.all(Locator.attr('href', '/new/mix')), 0)
+      assert.lengthOf(scene.all(Locator.text('New mix')), 0)
+    }),
+  )
+
   it.effect('keeps appearance settings in the menu, never in the desktop navbar', () =>
     Effect.gen(function* () {
       const scene = yield* Scene.make(StationNavigation, props)

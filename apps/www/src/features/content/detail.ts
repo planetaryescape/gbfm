@@ -14,7 +14,6 @@ import { normalizeSpotlightProgress } from '../../domain/editorial/spotlight-loc
 import { spotlightPresentation } from '../../domain/editorial/spotlight-presentation'
 import { spotlightKeys } from '../../spotlight-keys'
 import { readProgress, SpotlightProgress, writeProgress, withSeen } from '../../spotlight-progress'
-import { artwork } from '../../ui/artwork'
 import { richContent } from '../../ui/rich-content/fallback'
 import { richContentView } from '../../ui/rich-content/render'
 import { spotlightStart, spotlightView } from '../../ui/rich-content/spotlight'
@@ -343,16 +342,6 @@ export const ContentDetailPageNoDeps = Html.component({
                         })
                       : h.text('')
                   },
-                  endArtwork: item.imageUrl
-                    ? artwork(
-                        h,
-                        item.imageUrl,
-                        `Record mosaic for ${item.title}`,
-                        '160px',
-                        false,
-                        'spotlight-end-artwork',
-                      )
-                    : undefined,
                 })
               : body,
             spotlight && h.el('noscript').children(richContentView(h, spotlight)),

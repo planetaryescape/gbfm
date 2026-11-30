@@ -175,19 +175,6 @@
   padding-block: 1rem;
 }
 
-.spotlight-end:has(> .spotlight-end-artwork) {
-  display: grid;
-  grid-template-columns: 10rem minmax(0, 1fr);
-  align-items: start;
-  gap: 2rem;
-}
-
-.spotlight-end-artwork {
-  width: 100%;
-  height: auto;
-  aspect-ratio: 1;
-}
-
 .spotlight-end-copy {
   display: grid;
   gap: 1.25rem;
@@ -200,20 +187,6 @@
 .spotlight-end-copy p {
   margin: 0;
   line-height: 1.8;
-}
-
-.spotlight-restart {
-  justify-self: start;
-  padding-inline: 0;
-  font-size: 0.75rem;
-  color: var(--muted-foreground);
-}
-
-@media (max-width: 639px) {
-  .spotlight-end:has(> .spotlight-end-artwork) {
-    grid-template-columns: 5rem minmax(0, 1fr);
-    gap: 1rem;
-  }
 }
 
 .spotlight-controls {
@@ -1343,4 +1316,138 @@ html:has(.spotlight-detail)::-webkit-scrollbar {
   .spotlight-band-tile {
     transition: none;
   }
+}
+
+.spotlight .spotlight-end {
+  display: grid;
+  gap: 2.5rem;
+  max-width: none;
+  padding-block: 0.5rem 0;
+}
+
+.spotlight .spotlight-end-copy h2 {
+  margin: 0;
+  font-size: clamp(2.5rem, 6.5vw, 6.5rem);
+  font-weight: 800;
+  line-height: 0.92;
+  letter-spacing: -0.045em;
+}
+
+.spotlight-end-copy > p {
+  max-width: 60ch;
+  font-size: clamp(1.0625rem, 1.3vw, 1.25rem);
+  line-height: 1.7;
+}
+
+.spotlight-wall {
+  display: grid;
+  gap: 0.875rem;
+  margin-top: 1.5rem;
+}
+
+.spotlight .spotlight-wall-title {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: 0.6875rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.spotlight .spotlight-wall-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(4.5rem, 1fr));
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.spotlight .spotlight-wall-grid li {
+  margin: 0;
+}
+
+.spotlight-wall-record {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  transition: transform 150ms ease-out;
+}
+
+.spotlight-wall-record img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: var(--radius-artwork);
+  transition: filter 150ms ease-out;
+}
+
+.spotlight-wall-record:hover {
+  transform: translateY(-3px);
+}
+
+.spotlight-wall-record:hover img {
+  filter: brightness(1.08);
+}
+
+.spotlight-wall-record:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.spotlight-end-aside .spotlight-up-next {
+  width: 100%;
+}
+
+.spotlight-filed {
+  margin-top: 3rem;
+}
+
+.spotlight-filed > div {
+  margin-top: 0;
+}
+
+@media (min-width: 640px) {
+  .spotlight .spotlight-wall-grid {
+    grid-template-columns: repeat(auto-fill, minmax(6rem, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .spotlight .spotlight-end {
+    grid-template-columns: minmax(0, 1fr) var(--spotlight-rail-width);
+    column-gap: var(--spotlight-gutter);
+    align-items: start;
+  }
+
+  .spotlight-end-aside {
+    position: sticky;
+    top: 1.5rem;
+  }
+
+  .spotlight-detail > .spotlight-filed,
+  .spotlight-detail > aside[aria-label='Email updates'] {
+    max-width: calc(100% - var(--spotlight-rail-width) - var(--spotlight-gutter));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spotlight-wall-record,
+  .spotlight-wall-record img {
+    transition: none;
+  }
+}
+
+.spotlight .spotlight-wall-grid > li {
+  padding: 0;
+  list-style: none;
+}
+
+.spotlight .spotlight-wall-grid > li::before,
+.spotlight .spotlight-wall-grid > li::marker {
+  content: none;
+  display: none;
 }

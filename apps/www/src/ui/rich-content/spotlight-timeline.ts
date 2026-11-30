@@ -8,7 +8,7 @@ import { stepAllCovers } from './spotlight-pager'
 const MIN_TILES = 24
 
 /** Catalogue artwork is stored under a content hash, so the same image on different records shares it. */
-const coverKey = (src: string) => src.match(/\/([0-9a-f]{64})\/[^/?]+(?:\?|$)/)?.[1] ?? src
+export const coverKey = (src: string) => src.match(/\/([0-9a-f]{64})\/[^/?]+(?:\?|$)/)?.[1] ?? src
 
 const uniqueCovers = (steps: ReadonlyArray<SpotlightStep>): ReadonlyArray<string> => [
   ...new Map(steps.flatMap(stepAllCovers).map((src) => [coverKey(src), src])).values(),

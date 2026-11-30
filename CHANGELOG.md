@@ -1,3 +1,10 @@
+# [2.144.0](https://github.com/planetaryescape/gbfm/compare/v2.143.3...v2.144.0) (2026-11-30)
+
+
+### Features
+
+* **mcp:** upload private audio and create draft mixes ([60fce0d](https://github.com/planetaryescape/gbfm/commit/60fce0d7908144f3bd6c6e43e7f2032c326b7b3b))
+
 ## [2.143.3](https://github.com/planetaryescape/gbfm/compare/v2.143.2...v2.143.3) (2026-11-29)
 
 

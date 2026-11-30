@@ -498,7 +498,9 @@ for (const [label, viewport] of [
     expect((await stage.boundingBox())?.y).toBe(stageTop)
 
     const target = await previous.boundingBox()
-    expect(target?.height).toBeGreaterThanOrEqual(44)
+    // The new rail uses a compact desktop Back link (WCAG 24px target),
+    // while touch layouts retain the 44px control target.
+    expect(target?.height).toBeGreaterThanOrEqual(label === 'mobile' ? 44 : 24)
     await toggle.click()
     await expect(start).toBeVisible()
 

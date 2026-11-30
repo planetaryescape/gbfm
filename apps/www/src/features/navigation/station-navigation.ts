@@ -4,7 +4,7 @@ import { Stream } from 'effect'
 
 import { ThemeControls } from '../../app/theme-button'
 import { signInHref } from '../../page/auth/links'
-import { iconPaths, lucide } from '../../ui/icons'
+import { glyph } from '../../ui/icons'
 import { wordmark } from '../../ui/wordmark'
 import { AccountFirst, accountMenu } from './account-menu'
 import {
@@ -228,7 +228,7 @@ export const StationNavigation = Html.component({
                   .class(
                     `btn btn-quiet btn-icon shrink-0 ${focusRing} border-0 bg-transparent text-muted-foreground hover:text-foreground`,
                   )
-                  .children(lucide(h, iconPaths.search, 'h-4 w-4')),
+                  .children(glyph(h, 'search', 'h-4 w-4')),
                 h.div.class('min-w-0 flex-1'),
                 h.div
                   .class('flex shrink-0 items-center gap-3')

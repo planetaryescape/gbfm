@@ -1,7 +1,7 @@
 import { Dialog } from '@effect/ui-kit/Dialog'
 import type { Html } from '@effect/ui/html'
 
-import { iconPaths, pixelIcon } from '../../ui/icons'
+import { glyph } from '../../ui/icons'
 import type { Video } from '../../video'
 
 export const VideoDialog = <M>(h: Html.H<M>, video: Video | null, onClose: () => M) =>
@@ -40,7 +40,7 @@ export const VideoDialog = <M>(h: Html.H<M>, video: Video | null, onClose: () =>
                 .initialFocus(dialog.close(h.button))
                 .class('video-dialog-close')
                 .attr('aria-label', 'Close video')
-                .children(pixelIcon(h, iconPaths.close, 'h-5 w-5')),
+                .children(glyph(h, 'close', 'h-5 w-5')),
             ),
             video &&
               h.div

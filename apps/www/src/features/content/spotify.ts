@@ -3,7 +3,7 @@ import { Html } from '@effect/ui/html'
 import { spotifyEntityFromUrl } from '@gbfm/spotify/entity'
 import { Predicate, Schema } from 'effect'
 
-import { iconPaths, pixelIcon, pixelPlayPath, spotifyIcon } from '../../ui/icons'
+import { type GlyphName, glyph, spotifyIcon } from '../../ui/icons'
 import { ReadSpotifyStatus } from '../spotify/commands'
 import { type SpotifyAction, SpotifyProviderMessage } from '../spotify/domain'
 import { SpotifyLoadRecovery } from '../spotify/load-recovery'
@@ -87,14 +87,14 @@ const SpotlightSpotifyControls = Html.component({
     const result = h.queries.status
     const status = Predicate.isTagged(result, 'Success') ? result.value : null
 
-    const button = (label: string, message: typeof SpotlightSpotifyMessage.Type, icon: string) =>
+    const button = (label: string, message: typeof SpotlightSpotifyMessage.Type, icon: GlyphName) =>
       h.button
         .attr('type', 'button')
         .class('btn spotlight-action')
         .disabled(!interactive || provider.busy || status === null)
         .attr('aria-busy', String(provider.busy && provider.target === h.props.url))
         .on('click', message)
-        .children(pixelIcon(h, icon, 'h-5 w-5', label === 'Play'), label)
+        .children(glyph(h, icon, 'h-5 w-5'), label)
 
     const connect = h.button
       .attr('type', 'button')
@@ -165,10 +165,10 @@ const SpotlightSpotifyControls = Html.component({
         h.div
           .class('spotlight-action-row')
           .children(
-            button('Play', SpotlightSpotifyMessage.ClickedPlay(), pixelPlayPath),
-            button('Queue', SpotlightSpotifyMessage.ClickedQueue(), iconPaths.listPlus),
+            button('Play', SpotlightSpotifyMessage.ClickedPlay(), 'play'),
+            button('Queue', SpotlightSpotifyMessage.ClickedQueue(), 'listPlus'),
             spotifyEntityFromUrl(h.props.url)?.kind !== 'playlist' &&
-              button('Save', SpotlightSpotifyMessage.ClickedSave(), iconPaths.heart),
+              button('Save', SpotlightSpotifyMessage.ClickedSave(), 'heart'),
           ),
         notice,
         reload,

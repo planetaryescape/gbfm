@@ -1,12 +1,12 @@
 import type { View } from '@effect/ui'
 import type { Html } from '@effect/ui/html'
 
-import { iconPaths, lucide } from './icons'
+import { glyph } from './icons'
 
 export type Crumb = Readonly<{ label: string; href: string }>
 
 const separator = <Message>(h: Html.H<Message>) =>
-  lucide(h, iconPaths.chevronRight, 'h-3.5 w-3.5 shrink-0 text-muted-foreground')
+  glyph(h, 'chevronRight', 'h-3.5 w-3.5 shrink-0 text-muted-foreground')
 
 export const crumbLink = <Message>(h: Html.H<Message>, crumb: Crumb) =>
   h.a

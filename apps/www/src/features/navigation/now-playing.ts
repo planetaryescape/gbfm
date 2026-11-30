@@ -1,7 +1,7 @@
 import { Html } from '@effect/ui/html'
 import { Schema } from 'effect'
 
-import { iconPaths, pixelIcon, pixelPlayPath } from '../../ui/icons'
+import { glyph } from '../../ui/icons'
 import { PlayerControlMessage, PlayerProviderMessage } from '../player/domain'
 import { PlayerProvider } from '../player/provider'
 
@@ -47,9 +47,9 @@ export const DesktopNowPlaying = Html.component({
             .attr('aria-label', playing ? 'Pause' : 'Play')
             .on('click', PlayerProviderMessage.RequestedTogglePlayPause())
             .class(
-              'flex size-11 shrink-0 items-center justify-center border-0 bg-transparent p-0 text-foreground hover:text-highlight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+              'flex size-11 shrink-0 items-center justify-center rounded-none border-0 bg-transparent p-0 text-foreground hover:text-highlight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
             )
-            .children(pixelIcon(h, playing ? iconPaths.pause : pixelPlayPath, 'size-6', true)),
+            .children(glyph(h, playing ? 'pause' : 'play', 'size-6')),
           h.button
             .attr('type', 'button')
             .attr('aria-label', `Now playing: ${current.title}`)

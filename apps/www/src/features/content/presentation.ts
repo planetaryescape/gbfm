@@ -5,7 +5,7 @@ import type { ContentItem } from '../../domain/content-item'
 import type { SpotlightBanner } from '../../domain/editorial/spotlight-presentation'
 import { formatDate } from '../../domain/format/date'
 import { artwork, spotlightBannerUrl } from '../../ui/artwork'
-import { iconPaths, lucide } from '../../ui/icons'
+import { glyph } from '../../ui/icons'
 import { CreatorLinks } from './cards'
 
 export const DraftNotice = <M>(h: Html.H<M>, slug: string) =>
@@ -104,7 +104,7 @@ export const ContentMeta = <M>(h: Html.H<M>, item: ContentItem) =>
               .attr('target', '_blank')
               .attr('rel', 'noopener noreferrer')
               .class(chip)
-              .children(stream.platform, lucide(h, iconPaths.externalLink, 'h-3 w-3')),
+              .children(stream.platform, glyph(h, 'externalLink', 'h-3 w-3')),
           ),
         ),
     (item.tags?.length ?? 0) > 0 &&
@@ -137,5 +137,5 @@ export const EmailUpdatesInvite = <M>(h: Html.H<M>) =>
         .class(
           'inline-flex min-h-11 shrink-0 items-center gap-1.5 font-semibold text-foreground underline-offset-4 hover:text-highlight hover:underline',
         )
-        .children(lucide(h, iconPaths.mail, 'h-4 w-4'), 'Get email updates'),
+        .children(glyph(h, 'mail', 'h-4 w-4'), 'Get email updates'),
     )

@@ -15,7 +15,7 @@ import { Predicate } from 'effect'
 
 import { spotlightPresentation } from '../../domain/editorial/spotlight-presentation'
 import type { Video } from '../../video'
-import { pixelIcon, pixelPlayPath } from '../icons'
+import { glyph } from '../icons'
 import { blockView, inlineChildren, type BlockViewExtras } from './render'
 import { spotlightContents } from './spotlight-contents'
 import { spotlightEnding } from './spotlight-ending'
@@ -72,7 +72,7 @@ const videoPoster = <Message>(
         h.span
           .class('spotlight-video-play')
           .attr('aria-hidden', String(true))
-          .children([pixelIcon(h, pixelPlayPath, 'h-6 w-6', true)]),
+          .children([glyph(h, 'play', 'h-6 w-6')]),
         h.span
           .class('spotlight-video-meta')
           .children([

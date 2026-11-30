@@ -30,7 +30,7 @@ export const Scrubber = (
       .el('path')
       .attr('d', d)
       .attr('fill', 'none')
-      .attr('stroke-linecap', 'round')
+      .attr('stroke-linecap', 'square')
       .attr('class', className)
 
   const hill = h.div
@@ -68,10 +68,11 @@ export const Scrubber = (
           path(curve.track, 'hill-scrubber-track'),
           path(curve.played, 'hill-scrubber-played'),
           h
-            .el('circle')
-            .attr('cx', String(curve.x))
-            .attr('cy', '44')
-            .attr('r', '6')
+            .el('rect')
+            .attr('x', String(curve.x - 6))
+            .attr('y', '38')
+            .attr('width', '12')
+            .attr('height', '12')
             .attr('class', 'hill-scrubber-thumb'),
         ),
       h.input

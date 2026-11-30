@@ -4,6 +4,7 @@ import type { Html } from '@effect/ui/html'
 import { canCreatePosts } from '@gbfm/core/roles'
 import { Predicate } from 'effect'
 
+import { glyph } from '../../ui/icons'
 import { richContentView } from '../../ui/rich-content/render'
 import {
   Artwork,
@@ -465,7 +466,10 @@ export const CreatorView = D.view((h, state) => {
                   )
                   .children(
                     dialog.title(h.h2).children('Publish post'),
-                    dialog.close(h.button).attr('aria-label', 'Close publish review').children('×'),
+                    dialog
+                      .close(h.button)
+                      .attr('aria-label', 'Close publish review')
+                      .children(glyph(h, 'close', 'size-5')),
                     dialog
                       .description(h.p)
                       .children(

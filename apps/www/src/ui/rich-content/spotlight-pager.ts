@@ -4,7 +4,7 @@ import type { RichContentBlock } from '@gbfm/rich-content/schema'
 import type { SpotlightStep } from '@gbfm/rich-content/spotlight'
 import { Predicate } from 'effect'
 
-import { iconPaths, pixelArrowRightPath, pixelIcon } from '../icons'
+import { glyph } from '../icons'
 
 const COVER_LIMIT = 3
 
@@ -77,9 +77,7 @@ export const upNextCard = <Message>(
           h.span.class('spotlight-up-next-eyebrow').children([eyebrow]),
           h.span.class('spotlight-up-next-title').children([title]),
         ]),
-      h.span
-        .class('spotlight-up-next-go')
-        .children([pixelIcon(h, pixelArrowRightPath, 'h-5 w-5', true)]),
+      h.span.class('spotlight-up-next-go').children([glyph(h, 'arrowRight', 'h-5 w-5')]),
     ])
 
 export interface SpotlightPagerOptions<Message> {
@@ -120,7 +118,7 @@ export const spotlightPager = <Message>(
             .attr('title', 'Previous (← / h)')
             .on('click', onStep(current - 1))
             .children([
-              pixelIcon(h, iconPaths.chevronLeft, 'h-4 w-4'),
+              glyph(h, 'chevronLeft', 'h-4 w-4'),
               h.span.class('spotlight-back-prefix').children(['Back to']),
               h.span.class('spotlight-back-title').children([label(previous)]),
             ])

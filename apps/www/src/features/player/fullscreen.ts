@@ -3,7 +3,7 @@ import { Html } from '@effect/ui/html'
 import type { QueueTrackType } from '@gbfm/player'
 import { Schema } from 'effect'
 
-import { iconPaths, lucide } from '../../ui/icons'
+import { glyph } from '../../ui/icons'
 import { PlaybackControls } from './controls'
 import { PlayerControlMessage, PlayerProviderMessage } from './domain'
 import { PlayerFavorite } from './favorite-control'
@@ -100,7 +100,7 @@ export const FullscreenPlayer = Html.component({
                               .attr('aria-label', 'Collapse player')
                               .onMount(TrackPlayerDrag({ allowControls: true }))
                               .on('click', PlayerProviderMessage.RequestedCloseFullscreen())
-                              .class(`${ghostButton} player-drag-handle`)
+                              .class(`${ghostButton} player-drag-handle rounded-none`)
                               .children(
                                 h.span.class('player-drag-grip').attr('aria-hidden', 'true'),
                               ),
@@ -114,7 +114,7 @@ export const FullscreenPlayer = Html.component({
                               h.div
                                 .onMount(TrackPlayerDrag({ allowControls: false }))
                                 .class(
-                                  'player-drag-surface mb-6 flex min-h-0 flex-1 items-center justify-center sm:mb-8',
+                                  'player-drag-surface player-art-stage mb-6 flex min-h-0 flex-1 items-center justify-center sm:mb-8',
                                 )
                                 .children(
                                   Artwork(
@@ -122,7 +122,7 @@ export const FullscreenPlayer = Html.component({
                                     current.thumbnailUrl,
                                     current.title,
                                     1280,
-                                    'player-artwork max-h-full max-w-full rounded-none object-contain shadow-2xl',
+                                    'player-artwork',
                                   ).attr('data-paused', transport.isPlaying ? undefined : ''),
                                 ),
                               h.div.class('relative mb-5 min-w-0 shrink-0 sm:mb-8').children(
@@ -166,15 +166,11 @@ export const FullscreenPlayer = Html.component({
                                       .attr('type', 'button')
                                       .attr('aria-label', volume.isMuted ? 'Unmute' : 'Mute')
                                       .class(
-                                        `${ghostButton} h-9 px-3 text-muted-foreground hover:bg-muted hover:text-foreground`,
+                                        `${ghostButton} h-9 rounded-none px-3 text-muted-foreground hover:bg-muted hover:text-foreground`,
                                       )
                                       .on('click', PlayerProviderMessage.RequestedToggleMute())
                                       .children(
-                                        lucide(
-                                          h,
-                                          muted ? iconPaths.volumeOff : iconPaths.volume,
-                                          'h-5 w-5',
-                                        ),
+                                        glyph(h, muted ? 'volumeOff' : 'volume', 'h-5 w-5'),
                                       ),
                                     h.input
                                       .attr('type', 'range')
@@ -189,22 +185,22 @@ export const FullscreenPlayer = Html.component({
                                           volume: Number(value),
                                         }),
                                       ),
-                                    lucide(h, iconPaths.volume, 'h-5 w-5 text-muted-foreground'),
+                                    glyph(h, 'volume', 'h-5 w-5 text-muted-foreground'),
                                   ),
                                 h.button
                                   .attr('type', 'button')
                                   .attr('title', 'Toggle queue')
                                   .attr('aria-label', `Queue (${queue.tracks.length})`)
                                   .class(
-                                    `${ghostButton} relative ml-auto size-11 shrink-0 rounded-[0.75rem] text-muted-foreground hover:bg-foreground/10 hover:text-foreground`,
+                                    `${ghostButton} relative ml-auto size-11 shrink-0 rounded-none text-muted-foreground hover:bg-foreground/10 hover:text-foreground`,
                                   )
                                   .on('click', PlayerProviderMessage.RequestedToggleQueue())
                                   .children(
-                                    lucide(h, iconPaths.list, 'h-6 w-6'),
+                                    glyph(h, 'list', 'h-6 w-6'),
                                     queue.tracks.length > 0 &&
                                       h.span
                                         .class(
-                                          'absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-sm bg-primary px-0.5 text-[10px] font-bold text-primary-foreground',
+                                          'absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-none bg-primary px-0.5 text-[10px] font-bold text-primary-foreground',
                                         )
                                         .children(String(queue.tracks.length)),
                                   ),

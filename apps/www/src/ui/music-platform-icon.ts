@@ -1,7 +1,7 @@
 import type { View } from '@effect/ui'
 import type { Html } from '@effect/ui/html'
 
-import { iconPaths, lucide, spotifyIcon } from './icons'
+import { glyph, spotifyIcon } from './icons'
 
 const colors = new Map([
   ['apple_music', '#FA243C'],
@@ -52,7 +52,7 @@ export const musicPlatformIcon = <Message>(
   if (platform === 'spotify') return spotifyIcon(h, className)
   const path = paths.get(platform)
 
-  if (!path) return lucide(h, iconPaths.link, className)
+  if (!path) return glyph(h, 'link', className)
 
   return h
     .el('svg')

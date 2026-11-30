@@ -7,7 +7,7 @@ import {
   type SpotlightStep,
 } from '@gbfm/rich-content/spotlight'
 
-import { iconPaths, pixelArrowRightPath, pixelIcon } from '../icons'
+import { glyph } from '../icons'
 import { stepCovers } from './spotlight-pager'
 
 export interface SpotlightContentsOptions<Message> {
@@ -27,7 +27,7 @@ const isSeen = (step: SpotlightStep, seen: ReadonlyArray<string>) =>
 const entryMarker = <Message>(h: Html.H<Message>, active: boolean, number: string) =>
   h.span
     .class('spotlight-contents-marker')
-    .children([active ? pixelIcon(h, pixelArrowRightPath, 'h-3.5 w-3.5', true) : number])
+    .children([active ? glyph(h, 'arrowRight', 'h-3.5 w-3.5') : number])
 
 const entryCover = <Message>(h: Html.H<Message>, step: SpotlightStep) => {
   const cover = stepCovers(step)[0]
@@ -135,9 +135,7 @@ export const spotlightContents = <Message>(
           h.span
             .class('spotlight-contents-toggle-label')
             .children([
-              h.span
-                .class('spotlight-contents-now')
-                .children([pixelIcon(h, pixelArrowRightPath, 'h-3 w-3', true)]),
+              h.span.class('spotlight-contents-now').children([glyph(h, 'arrowRight', 'h-3 w-3')]),
               h.span.class('spotlight-progress-label').children([location?.name ?? '']),
             ]),
           h.span
@@ -148,7 +146,7 @@ export const spotlightContents = <Message>(
                 : h.text(''),
               h.span
                 .class('spotlight-contents-chevron')
-                .children([pixelIcon(h, iconPaths.chevronDown, 'h-4 w-4')]),
+                .children([glyph(h, 'chevronDown', 'h-4 w-4')]),
             ]),
         ]),
       progressTrack(h, steps, current),

@@ -9,6 +9,7 @@ import { parseRichContent } from '@gbfm/rich-content/source'
 import { Data, Predicate, Schema } from 'effect'
 import { describe, expect, it } from 'vitest'
 
+import { youtubeBrandPath } from '../icons'
 import { renderRichContent } from '../ssr-fixture.test-support'
 import { attribute, element, findAll, first, hasClass, textContent } from '../ssr-html.test-support'
 
@@ -630,6 +631,26 @@ describe('richContentView', () => {
     expect(textContent(card)).toContain('artist.bandcamp.com')
     expect(textContent(listen)).toBe('Listen on Bandcamp')
     expect(attribute(listen, 'href')).toBe('https://artist.bandcamp.com/track/night-vigil')
+  })
+
+  it('keeps the intentional YouTube brand mark on an unavailable provider link', async () => {
+    const rendered = await renderRichContent({
+      version: 1,
+      blocks: [
+        Block.UnavailableEmbed({
+          kind: 'media',
+          label: 'Media unavailable',
+          href: safeUrl('https://youtube.com/watch?v=unavailable'),
+        }),
+      ],
+    })
+
+    const card = first(findAll(element(rendered), '.rich-content-link-card'))
+    const listen = first(findAll(card, 'a'))
+
+    expect(findAll(listen, 'svg')).toHaveLength(1)
+    expect(attribute(first(findAll(listen, 'path')), 'd')).toBe(youtubeBrandPath)
+    expect(attribute(first(findAll(listen, 'svg')), 'fill')).toBe('currentColor')
   })
 
   it('keeps every playlist track and verified provider link when a long list is collapsed', async () => {

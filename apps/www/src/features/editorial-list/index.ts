@@ -5,7 +5,7 @@ import { Schema } from 'effect'
 import { ContentItem } from '../../domain/content-item'
 import { formatDate } from '../../domain/format/date'
 import { artwork } from '../../ui/artwork'
-import { iconPaths, lucide } from '../../ui/icons'
+import { glyph } from '../../ui/icons'
 import { CreatorLinks } from '../content/cards'
 
 export const EditorialListPageProps = Schema.Struct({
@@ -60,7 +60,7 @@ export const EditorialListPage = Html.component({
                     .class(
                       `mb-1 flex items-center gap-1 text-[10px] font-bold tracking-widest ${label === 'new' ? 'text-highlight' : 'text-muted-foreground'}`,
                     )
-                    .children(lucide(h, iconPaths.sparkles, 'w-3 h-3'), label),
+                    .children(glyph(h, 'sparkles', 'w-3 h-3'), label),
                 h.a
                   .attr('href', item.href)
                   .class(

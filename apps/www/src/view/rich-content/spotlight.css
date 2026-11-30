@@ -1230,3 +1230,18 @@ html:has(.spotlight-detail)::-webkit-scrollbar {
     border-top: 0;
   }
 }
+
+@media (min-width: 1024px) {
+  .spotlight-detail {
+    --spotlight-rail-width: clamp(20rem, 24vw, 28rem);
+    --spotlight-gutter: clamp(3rem, 6vw, 8rem);
+    max-width: 112rem;
+    padding-inline: clamp(1.5rem, 4vw, 5rem);
+  }
+
+  .spotlight-detail:has(> .spotlight-masthead),
+  .spotlight:has(> .spotlight-rail) {
+    grid-template-columns: minmax(0, 1fr) var(--spotlight-rail-width);
+    column-gap: var(--spotlight-gutter);
+  }
+}

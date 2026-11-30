@@ -312,6 +312,7 @@ export const ContentDetailPageNoDeps = Html.component({
               h.slots.actions,
             ),
         showMasthead &&
+          !spotlight &&
           item.description &&
           h.p
             .class('mt-6 max-w-prose text-base leading-relaxed text-foreground/80')

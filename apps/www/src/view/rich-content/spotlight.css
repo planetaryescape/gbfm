@@ -1266,10 +1266,9 @@ html:has(.spotlight-detail)::-webkit-scrollbar {
   text-wrap: balance;
 }
 
-.spotlight-detail:has(> .spotlight-masthead) > p {
-  max-width: 40ch;
-  font-size: clamp(1.125rem, 1.6vw, 1.5rem);
-  line-height: 1.45;
+.spotlight-detail:has(> .spotlight-masthead) .spotlight-intro-prose > p:first-child {
+  font-size: clamp(1.0625rem, 1.3vw, 1.25rem);
+  line-height: 1.7;
 }
 
 @media (min-width: 1024px) {

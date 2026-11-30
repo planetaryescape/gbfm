@@ -21,13 +21,20 @@ export const loadConnection = async (
   readonly state: typeof ConsentState.Type
   readonly cookies: ReadonlyArray<string>
 }> => {
-  const [response, sessionResponse] = await Promise.all([
+  const needsMetadata = continuation.scopes.some(
+    (scope) => !['posts:read', 'offline_access'].includes(scope),
+  )
+
+  const [response, sessionResponse, metadataResponse] = await Promise.all([
     apiRequest(request, '/auth/oauth2/public-client-prelogin', {
       method: 'POST',
       headers: { 'content-type': 'application/json', origin: new URL(request.url).origin },
       body: JSON.stringify({ client_id: continuation.clientId, oauth_query: continuation.query }),
     }),
     apiRequest(request, '/auth/get-session', { method: 'GET' }),
+    needsMetadata
+      ? apiRequest(request, '/.well-known/oauth-protected-resource/mcp', { method: 'GET' })
+      : undefined,
   ])
 
   const cookies = [...response.headers.getSetCookie(), ...sessionResponse.headers.getSetCookie()]
@@ -47,15 +54,7 @@ export const loadConnection = async (
   const clientLogo = Option.getOrUndefined(parseClientLogo(client.logo_uri))
   const identity = clientLogo ? { clientName, clientLogo } : { clientName }
 
-  if (continuation.scopes.some((scope) => !['posts:read', 'offline_access'].includes(scope))) {
-    const metadataResponse = await apiRequest(
-      request,
-      '/.well-known/oauth-protected-resource/mcp',
-      {
-        method: 'GET',
-      },
-    )
-
+  if (metadataResponse) {
     const metadata = metadataResponse.ok
       ? Option.getOrNull(
           Schema.decodeUnknownOption(

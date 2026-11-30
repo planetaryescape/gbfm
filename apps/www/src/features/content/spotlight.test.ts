@@ -57,8 +57,8 @@ for (const at of ['', '2.3', 'garbage', '0', '1.999', null]) {
       assert.deepStrictEqual(s.pending[0]?.command.args, {
         progress: {
           path: '/editorial/night-mix',
-          at: '1',
-          seen: at === null ? ['1'] : ['1.1', 'intro', '1'],
+          at: '1.1',
+          seen: at === null ? ['1.1'] : ['1.1', 'intro'],
         },
       })
       s.resolve(SaveSpotlightProgress, Component.noop)
@@ -67,7 +67,7 @@ for (const at of ['', '2.3', 'garbage', '0', '1.999', null]) {
 }
 
 for (const [at, next, seen] of [
-  ['1', '1.1', ['intro', '1', '1.1']],
+  ['1', 'end', ['intro', '1.1', 'end']],
   ['1.1', 'end', ['intro', '1.1', 'end']],
   ['end', 'end', ['intro', 'end']],
 ] satisfies ReadonlyArray<readonly [string, string, ReadonlyArray<string>]>) {
@@ -127,7 +127,7 @@ it.effect(
       s.expect(Locator.text('Night Mix')).toExist()
       s.click('Start').expectExact(SaveSpotlightProgress)
       assert.deepStrictEqual(s.pending[0]?.command.args, {
-        progress: { path: '/editorial/night-mix', at: '1', seen: ['intro', '1', '1.1'] },
+        progress: { path: '/editorial/night-mix', at: '1.1', seen: ['intro', '1.1'] },
       })
       s.resolve(SaveSpotlightProgress, Component.noop)
     }),
@@ -158,13 +158,9 @@ it.effect(
         },
       )
 
-      s.click('Start')
-        .expectExact(SaveSpotlightProgress)
-        .resolve(SaveSpotlightProgress, Component.noop)
-        .click(HtmlLocator.role('button', { name: 'Record' }))
-        .expectExact(SaveSpotlightProgress)
+      s.click('Start').expectExact(SaveSpotlightProgress)
       assert.deepStrictEqual(s.pending[0]?.command.args, {
-        progress: { path: '/editorial/night-mix', at: '1.1', seen: ['1', '1.1'] },
+        progress: { path: '/editorial/night-mix', at: '1.1', seen: ['1.1'] },
       })
       s.resolve(SaveSpotlightProgress, Component.noop).subscription(
         'RestoreSpotlight:"/editorial/night-mix"',
@@ -177,7 +173,7 @@ it.effect(
         ContentDetailPageMessage.RequestedNextEntry(),
       ).expectExact(SaveSpotlightProgress)
       assert.deepStrictEqual(s.pending[0]?.command.args, {
-        progress: { path: '/editorial/night-mix', at: 'end', seen: ['1', '1.1', 'end'] },
+        progress: { path: '/editorial/night-mix', at: 'end', seen: ['1.1', 'end'] },
       })
       s.resolve(SaveSpotlightProgress, Component.noop)
     }),
@@ -202,12 +198,11 @@ it.effect(
         .expectExact(SyncSpotlightProgress)
         .resolve(SyncSpotlightProgress, Component.noop)
 
-      s.expect(HtmlLocator.role('button', { name: 'Previous entry' })).toExist()
-      s.click(HtmlLocator.role('button', { name: 'Back to start' })).expectExact(
+      s.click(HtmlLocator.role('button', { name: 'Previous entry' })).expectExact(
         SaveSpotlightProgress,
       )
       assert.deepStrictEqual(s.pending[0]?.command.args, {
-        progress: { path: '/editorial/night-mix', at: null, seen: ['intro', '1', '1.1'] },
+        progress: { path: '/editorial/night-mix', at: null, seen: ['intro', '1.1'] },
       })
       s.resolve(SaveSpotlightProgress, Component.noop)
       s.expect(Locator.text('Start')).toExist()

@@ -136,6 +136,7 @@ export function SpotlightStep({ step, onStart, onPosition, onboarding }: Props) 
 
   return (
     <View style={{ gap: 18 }}>
+      {step.lead.length > 0 ? <SpotlightBlocks blocks={step.lead} /> : null}
       <Text
         style={{
           color: colors.strong,

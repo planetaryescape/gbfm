@@ -96,24 +96,30 @@ export type SpotlightStep =
       readonly chapter: number
       readonly position: number
       readonly value: SpotlightMoment
+      readonly lead: ReadonlyArray<RichContentBlock>
     }
   | { readonly kind: 'end' }
 
-/** The reader walks the intro, then each chapter's opener and moments in the curator's order. */
+/**
+ * The reader walks the intro, each chapter's moments in the curator's order, then the end.
+ * A chapter's lead travels with its first moment; only a chapter without moments gets its own step.
+ */
 export const spotlightSteps = ({
   intro,
   chapters,
 }: SpotlightStructure): ReadonlyArray<SpotlightStep> => [
   { kind: 'intro', blocks: intro },
-  ...chapters.flatMap((value, chapter): ReadonlyArray<SpotlightStep> => [
-    { kind: 'chapter', chapter, value },
-    ...value.moments.map((moment, position): SpotlightStep => ({
-      kind: 'moment',
-      chapter,
-      position,
-      value: moment,
-    })),
-  ]),
+  ...chapters.flatMap((value, chapter): ReadonlyArray<SpotlightStep> =>
+    value.moments.length === 0
+      ? [{ kind: 'chapter', chapter, value }]
+      : value.moments.map((moment, position): SpotlightStep => ({
+          kind: 'moment',
+          chapter,
+          position,
+          value: moment,
+          lead: position === 0 ? value.lead : [],
+        })),
+  ),
   { kind: 'end' },
 ]
 
@@ -140,10 +146,21 @@ export const stepPosition = (step: SpotlightStep): string | null => {
     : `${step.chapter + 1}.${step.position + 1}`
 }
 
+const firstStepOfChapter = (steps: ReadonlyArray<SpotlightStep>, position: string | null) => {
+  if (position === null || !/^\d+$/.test(position)) return -1
+
+  const chapter = Number(position) - 1
+
+  return steps.findIndex((step) => 'chapter' in step && step.chapter === chapter)
+}
+
+/** Bare chapter positions like `2` predate merged chapter openers, so they resolve to that chapter's first step. */
 export const stepAt = (steps: ReadonlyArray<SpotlightStep>, position: string | null): number => {
   const index = steps.findIndex((step) => stepPosition(step) === position)
 
-  return index === -1 ? 0 : index
+  if (index !== -1) return index
+
+  return Math.max(firstStepOfChapter(steps, position), 0)
 }
 
 /** A short name for a step, used to tell readers what comes next. */

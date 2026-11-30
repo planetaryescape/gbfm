@@ -1,3 +1,35 @@
+# [2.147.0](https://github.com/planetaryescape/gbfm/compare/v2.146.0...v2.147.0) (2026-11-30)
+
+
+### Bug Fixes
+
+* **email:** link the jazz email straight to the hip-hop and ambient entries ([d273edf](https://github.com/planetaryescape/gbfm/commit/d273edf4a493d2bd3b8a67690c8ac00dcd8ebb63))
+* **spotlight:** calm the adaptive page tint ([15190f6](https://github.com/planetaryescape/gbfm/commit/15190f6fd9631239ddf456c78414124c900f8504))
+* **spotlight:** drop the "Now reading" label from the reader rail ([d10e7f1](https://github.com/planetaryescape/gbfm/commit/d10e7f1a95e864dc976d271bb295923c937074fc))
+* **spotlight:** drop the article title from the reader rail ([e279556](https://github.com/planetaryescape/gbfm/commit/e27955674f47278734deacfb10242785ecee36e1))
+* **spotlight:** drop the Editorial eyebrow from the cover spread ([83686e2](https://github.com/planetaryescape/gbfm/commit/83686e2cf0034a1cb53cb39fd22cfe7aa430e435))
+* **spotlight:** drop the standfirst that repeated the intro ([cfadc10](https://github.com/planetaryescape/gbfm/commit/cfadc101848e65ac9fe66ead9e36babb678031a9))
+* **spotlight:** finer pixels in the band's dissolve ([94d8eab](https://github.com/planetaryescape/gbfm/commit/94d8eab54dfe68ee19ec01c17133c2c2f59e0db1))
+* **spotlight:** full-width cover timeline without repeated artwork ([1e51a36](https://github.com/planetaryescape/gbfm/commit/1e51a3646b2474f6cbf78177dbacb5ed21758284))
+* **spotlight:** keep the band's pixel edge during the transition ([43b7134](https://github.com/planetaryescape/gbfm/commit/43b713466753537d4894a096df46fefc6b635a56))
+* **spotlight:** let the mosaic band reach the window edge ([ddc2a6b](https://github.com/planetaryescape/gbfm/commit/ddc2a6b7e9787c2366058367f9969b88a5111121))
+* **spotlight:** move the tags from the cover spread to the ending ([4bbebb4](https://github.com/planetaryescape/gbfm/commit/4bbebb4261f6884113637e513b6ce06b0765f406))
+* **spotlight:** remove the adaptive page tint ([f4ba63b](https://github.com/planetaryescape/gbfm/commit/f4ba63b5855c24b088a1b7eea363af1411104d7e))
+* **spotlight:** sharper mosaic band that is ready before the reader opens ([50174c2](https://github.com/planetaryescape/gbfm/commit/50174c25d7962d8996baafff0f5b2ef4d1a908b2))
+* **spotlight:** use an arrow, not a play triangle, for navigation ([98f62f3](https://github.com/planetaryescape/gbfm/commit/98f62f32f3a60b6abbe3d3ed1ed2b6edc1c71335))
+
+
+### Features
+
+* **email:** An ode to jazz announcement email ([0790d05](https://github.com/planetaryescape/gbfm/commit/0790d055d4129e0b13d7e2ae85868bf912bee1fd))
+* **spotlight:** ambient artwork backdrop that follows the reader ([3c69542](https://github.com/planetaryescape/gbfm/commit/3c69542e82424ac5b7b061857026fe26165aae91))
+* **spotlight:** cover timeline band that follows the reader ([bf1dd68](https://github.com/planetaryescape/gbfm/commit/bf1dd68dcc1758b7d2cb28f68122f462040b725c))
+* **spotlight:** ending as a back cover with a wall of every record ([5057059](https://github.com/planetaryescape/gbfm/commit/5057059d84c214897853276ff43cf58e545d82d7))
+* **spotlight:** intro as a magazine cover spread ([9383c27](https://github.com/planetaryescape/gbfm/commit/9383c2786dbf8c7a0513f9f5a9d163bd476e540f))
+* **spotlight:** mosaic band that dissolves in 8-bit pixels ([fbafed8](https://github.com/planetaryescape/gbfm/commit/fbafed825fbff99090279415ee236fffdb0072f5))
+* **spotlight:** present the reader rail as one now-playing panel ([40284c4](https://github.com/planetaryescape/gbfm/commit/40284c411b2b0d215197fb60f2b29c5bf1cad690))
+* **spotlight:** wider magazine layout with a fixed rail column ([5049824](https://github.com/planetaryescape/gbfm/commit/5049824c85d58bac031c1a051c3da53c6a128994))
+
 # [2.146.0](https://github.com/planetaryescape/gbfm/compare/v2.145.0...v2.146.0) (2026-11-30)
 
 

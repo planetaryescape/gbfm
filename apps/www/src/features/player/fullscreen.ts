@@ -100,7 +100,7 @@ export const FullscreenPlayer = Html.component({
                               .attr('aria-label', 'Collapse player')
                               .onMount(TrackPlayerDrag({ allowControls: true }))
                               .on('click', PlayerProviderMessage.RequestedCloseFullscreen())
-                              .class(`${ghostButton} player-drag-handle rounded-none`)
+                              .class(`${ghostButton} player-drag-handle rounded-sm`)
                               .children(
                                 h.span.class('player-drag-grip').attr('aria-hidden', 'true'),
                               ),
@@ -166,7 +166,7 @@ export const FullscreenPlayer = Html.component({
                                       .attr('type', 'button')
                                       .attr('aria-label', volume.isMuted ? 'Unmute' : 'Mute')
                                       .class(
-                                        `${ghostButton} h-9 rounded-none px-3 text-muted-foreground hover:bg-muted hover:text-foreground`,
+                                        `${ghostButton} h-9 rounded-sm px-3 text-muted-foreground hover:bg-muted hover:text-foreground`,
                                       )
                                       .on('click', PlayerProviderMessage.RequestedToggleMute())
                                       .children(
@@ -192,7 +192,7 @@ export const FullscreenPlayer = Html.component({
                                   .attr('title', 'Toggle queue')
                                   .attr('aria-label', `Queue (${queue.tracks.length})`)
                                   .class(
-                                    `${ghostButton} relative ml-auto size-11 shrink-0 rounded-none text-muted-foreground hover:bg-foreground/10 hover:text-foreground`,
+                                    `${ghostButton} relative ml-auto size-11 shrink-0 rounded-sm text-muted-foreground hover:bg-foreground/10 hover:text-foreground`,
                                   )
                                   .on('click', PlayerProviderMessage.RequestedToggleQueue())
                                   .children(
@@ -200,7 +200,7 @@ export const FullscreenPlayer = Html.component({
                                     queue.tracks.length > 0 &&
                                       h.span
                                         .class(
-                                          'absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-none bg-primary px-0.5 text-[10px] font-bold text-primary-foreground',
+                                          'absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-sm bg-primary px-0.5 text-[10px] font-bold text-primary-foreground',
                                         )
                                         .children(String(queue.tracks.length)),
                                   ),

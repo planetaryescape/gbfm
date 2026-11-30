@@ -67,7 +67,7 @@ export const PlaybackControls = Html.component({
       !h.props.compact &&
         h.button
           .attr('type', 'button')
-          .class('btn btn-quiet btn-icon rounded-none text-foreground')
+          .class('btn btn-quiet btn-icon rounded-sm text-foreground')
           .attr('aria-label', 'Previous track')
           .disabled(!current)
           .on('click', PlayerProviderMessage.RequestedPrevious())
@@ -80,7 +80,7 @@ export const PlaybackControls = Html.component({
       !h.props.compact &&
         h.button
           .attr('type', 'button')
-          .class('btn btn-quiet btn-icon rounded-none text-foreground')
+          .class('btn btn-quiet btn-icon rounded-sm text-foreground')
           .attr('aria-label', 'Next track')
           .disabled(!current)
           .on('click', PlayerProviderMessage.RequestedNext())

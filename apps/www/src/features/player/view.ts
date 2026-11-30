@@ -30,12 +30,12 @@ const PendingQueue = Html.component({
         h.span(`${snapshot.queue.tracks.length} queued`),
         h.button
           .attr('type', 'button')
-          .class('btn btn-quiet rounded-none')
+          .class('btn btn-quiet rounded-sm')
           .on('click', PlayerProviderMessage.RequestedPlayIndex({ index: 0 }))
           .children(glyph(h, 'play', 'h-3 w-3'), 'Play queue'),
         h.button
           .attr('type', 'button')
-          .class('btn btn-quiet rounded-none')
+          .class('btn btn-quiet rounded-sm')
           .attr('aria-label', 'Open queue')
           .on('click', PlayerProviderMessage.RequestedToggleQueue())
           .children(glyph(h, 'list', 'h-3.5 w-3.5')),

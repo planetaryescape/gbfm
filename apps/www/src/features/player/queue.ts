@@ -79,7 +79,7 @@ export const QueuePlayer = Html.component({
                         .attr('type', 'button')
                         .attr('aria-label', 'Close queue')
                         .class(
-                          `${ghostButton} h-8 w-8 rounded-none text-muted-foreground hover:bg-muted hover:text-foreground`,
+                          `${ghostButton} h-8 w-8 rounded-sm text-muted-foreground hover:bg-muted hover:text-foreground`,
                         ),
                     )
                     .children(glyph(h, 'close', 'h-4 w-4')),
@@ -161,7 +161,7 @@ export const QueuePlayer = Html.component({
                               .attr('type', 'button')
                               .attr('aria-label', `Move ${track.title} up`)
                               .disabled(index === 0)
-                              .class(`${ghostButton} h-7 w-7 rounded-none`)
+                              .class(`${ghostButton} h-7 w-7 rounded-sm`)
                               .on(
                                 'click',
                                 PlayerProviderMessage.RequestedReorder({
@@ -174,7 +174,7 @@ export const QueuePlayer = Html.component({
                               .attr('type', 'button')
                               .attr('aria-label', `Move ${track.title} down`)
                               .disabled(index === tracks.length - 1)
-                              .class(`${ghostButton} h-7 w-7 rounded-none`)
+                              .class(`${ghostButton} h-7 w-7 rounded-sm`)
                               .on(
                                 'click',
                                 PlayerProviderMessage.RequestedReorder({
@@ -186,7 +186,7 @@ export const QueuePlayer = Html.component({
                             h.button
                               .attr('type', 'button')
                               .attr('aria-label', `Remove ${track.title}`)
-                              .class(`${ghostButton} h-7 w-7 rounded-none`)
+                              .class(`${ghostButton} h-7 w-7 rounded-sm`)
                               .on('click', PlayerProviderMessage.RequestedRemove({ index }))
                               .children(glyph(h, 'close', 'h-3.5 w-3.5')),
                           ),
@@ -197,7 +197,7 @@ export const QueuePlayer = Html.component({
               h.button
                 .attr('type', 'button')
                 .disabled(tracks.length === 0)
-                .class('btn w-full rounded-none')
+                .class('btn w-full rounded-sm')
                 .on('click', PlayerProviderMessage.RequestedClear())
                 .children('Clear queue'),
             ),

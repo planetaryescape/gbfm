@@ -20,7 +20,7 @@ it('keeps transport icons at semantic foreground without changing primary or dis
           const button = scene.get(HtmlLocator.role('button', { name }))
           expect(button.attrs?.class?.split(' ')).toContain('text-foreground')
           expect(button.attrs?.class?.split(' ')).toContain('btn-quiet')
-          expect(button.attrs?.class?.split(' ')).toContain('rounded-none')
+          expect(button.attrs?.class?.split(' ')).toContain('rounded-sm')
           expect(button.attrs?.disabled).toBeDefined()
         }
 

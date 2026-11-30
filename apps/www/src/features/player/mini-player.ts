@@ -70,7 +70,7 @@ export const MiniPlayer = Html.component({
           .attr('aria-label', playing ? 'Pause' : 'Play')
           .disabled(!current)
           .on('click', PlayerProviderMessage.RequestedTogglePlayPause())
-          .class('btn btn-quiet btn-icon shrink-0 rounded-none text-foreground')
+          .class('btn btn-quiet btn-icon shrink-0 rounded-sm text-foreground')
           .children(glyph(h, playing ? 'pause' : 'play', 'size-6')),
         current &&
           h.div

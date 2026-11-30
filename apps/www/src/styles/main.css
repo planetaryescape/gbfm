@@ -1289,7 +1289,7 @@
   display: block;
   width: 2.5rem;
   height: 0.25rem;
-  border-radius: 0;
+  border-radius: var(--radius-control);
   background: var(--muted-foreground);
   opacity: 0.5;
 }
@@ -1322,11 +1322,8 @@
   max-height: 100cqh;
   aspect-ratio: auto;
   object-fit: contain;
-  border-radius: 0;
-  image-rendering: auto;
-  box-shadow:
-    0 0 0 2px color-mix(in srgb, var(--foreground) 12%, transparent),
-    8px 8px 0 0 rgb(0 0 0 / 0.35);
+  border-radius: var(--radius-artwork);
+  box-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.5);
   transition: transform 560ms cubic-bezier(0.34, 1.4, 0.64, 1);
 }
 .player-artwork[data-paused] {
@@ -1709,7 +1706,7 @@
     width: 4.5rem;
     height: 4.5rem;
     padding: 0;
-    border-radius: 0;
+    border-radius: var(--radius-control);
   }
   .btn-sm {
     min-height: var(--control-height);
@@ -3498,7 +3495,7 @@
 .hill-scrubber:has(input:focus-visible) {
   outline: 2px solid var(--primary);
   outline-offset: 3px;
-  border-radius: 2px;
+  border-radius: var(--radius-control);
 }
 
 .hill-scrubber[data-disabled='true'] {
@@ -3518,7 +3515,7 @@
   width: min(11rem, 100%);
   padding: 10px 8px;
   border: 1px solid var(--border);
-  border-radius: 2px;
+  border-radius: var(--radius-surface);
   color: var(--foreground);
   background: var(--background);
   box-shadow: 0 4px 16px rgb(0 0 0 / 0.2);

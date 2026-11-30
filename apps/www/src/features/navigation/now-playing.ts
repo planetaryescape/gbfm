@@ -47,7 +47,7 @@ export const DesktopNowPlaying = Html.component({
             .attr('aria-label', playing ? 'Pause' : 'Play')
             .on('click', PlayerProviderMessage.RequestedTogglePlayPause())
             .class(
-              'flex size-11 shrink-0 items-center justify-center rounded-none border-0 bg-transparent p-0 text-foreground hover:text-highlight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+              'flex size-11 shrink-0 items-center justify-center rounded-sm border-0 bg-transparent p-0 text-foreground hover:text-highlight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
             )
             .children(glyph(h, playing ? 'pause' : 'play', 'size-6')),
           h.button

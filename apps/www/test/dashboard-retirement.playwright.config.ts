@@ -6,7 +6,6 @@ export default defineConfig({
   testDir: '../e2e',
   testMatch: ['dashboard-retirement-dom.spec.ts', 'spotlight.spec.ts'],
   webServer: spotlight.webServer,
-  reporter: [['list'], ['./spotlight-evidence-reporter.ts']],
   timeout: 15_000,
   expect: { timeout: 5_000 },
   workers: 1,

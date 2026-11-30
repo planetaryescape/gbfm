@@ -4,7 +4,7 @@ import type { Html } from '@effect/ui/html'
 import type { ContentItem } from '../../domain/content-item'
 import type { SpotlightBanner } from '../../domain/editorial/spotlight-presentation'
 import { formatDate } from '../../domain/format/date'
-import { artwork } from '../../ui/artwork'
+import { artwork, spotlightBannerUrl } from '../../ui/artwork'
 import { iconPaths, lucide } from '../../ui/icons'
 import { CreatorLinks } from './cards'
 
@@ -46,15 +46,14 @@ export const ContentMasthead = <M, R = never>(
     )
     .children(
       banner
-        ? artwork(
-            h,
-            banner.src,
-            banner.alt,
-            '(min-width: 1280px) 750px, (min-width: 1024px) calc((100vw - 64px) * 0.6153846), calc(100vw - 32px)',
-            true,
-            'spotlight-banner',
-            { width: 2400, height: 800 },
-          )
+        ? h.img
+            .class('spotlight-banner')
+            .attr('src', spotlightBannerUrl(banner.src))
+            .attr('alt', banner.alt)
+            .attr('width', '2400')
+            .attr('height', '800')
+            .attr('fetchpriority', 'high')
+            .attr('decoding', 'async')
         : artwork(
             h,
             item.imageUrl,
@@ -83,8 +82,8 @@ export const ContentMasthead = <M, R = never>(
                 h.span.attr('aria-hidden', 'true').children('·'),
               item.meta && h.time.attr('datetime', item.meta).children(formatDate(item.meta)),
             ),
-          aside,
         ),
+      aside,
     )
 
 const chip =

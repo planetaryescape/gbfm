@@ -15,7 +15,7 @@ import { Predicate } from 'effect'
 
 import { spotlightPresentation } from '../../domain/editorial/spotlight-presentation'
 import type { Video } from '../../video'
-import { artworkUrl } from '../artwork'
+import { spotlightBannerUrl } from '../artwork'
 import { pixelIcon, pixelPlayPath } from '../icons'
 import { blockView, inlineChildren, type BlockViewExtras } from './render'
 import { spotlightContents } from './spotlight-contents'
@@ -204,7 +204,7 @@ export const spotlightView = <Message, R = never>(
             .attr('aria-hidden', String(true))
             .children([
               h.div.class('spotlight-band-image').style({
-                backgroundImage: `url("${artworkUrl(options.identity.banner.src, 1280)}")`,
+                backgroundImage: `url("${spotlightBannerUrl(options.identity.banner.src)}")`,
               }),
             ])
         : step?.kind === 'intro' && options.identity?.banner
@@ -212,7 +212,7 @@ export const spotlightView = <Message, R = never>(
               .el('link')
               .attr('rel', 'preload')
               .attr('as', 'image')
-              .attr('href', artworkUrl(options.identity.banner.src, 1280))
+              .attr('href', spotlightBannerUrl(options.identity.banner.src))
           : h.text(''),
       step
         ? h.div

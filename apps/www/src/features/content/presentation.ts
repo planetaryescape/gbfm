@@ -67,6 +67,7 @@ export const ContentMasthead = <M, R = never>(
         .children(
           kind === 'mixes' && h.p.class('m-0 mb-2 text-sm text-muted-foreground').children('Mix'),
           kind === 'editorial' &&
+            !banner &&
             h.p.class('m-0 mb-2 text-sm text-muted-foreground').children('Editorial'),
           h.h1
             .class(

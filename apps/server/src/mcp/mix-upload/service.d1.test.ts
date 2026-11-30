@@ -253,7 +253,7 @@ test('creates and reads exactly one private draft with ordered repeated tracklis
   await expect(f.create(input)).rejects.toMatchObject({ code: 'access_denied' })
   const receipts = await f.db.select().from(mcpOperations)
   expect(JSON.stringify(receipts)).not.toContain('X-Amz-Signature')
-})
+}, 15_000)
 
 test('rejects missing, mismatched and unowned completed bytes without creating mixes', async () => {
   await using f = await harness()

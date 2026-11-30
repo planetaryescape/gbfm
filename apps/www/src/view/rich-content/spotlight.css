@@ -1340,3 +1340,11 @@
     animation: none;
   }
 }
+
+html:has(.spotlight-detail) {
+  scrollbar-width: none;
+}
+
+html:has(.spotlight-detail)::-webkit-scrollbar {
+  display: none;
+}

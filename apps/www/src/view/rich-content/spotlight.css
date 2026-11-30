@@ -1206,14 +1206,14 @@
   width: 120%;
   height: 120%;
   object-fit: cover;
-  opacity: 0.85;
-  filter: blur(72px) saturate(1.8) brightness(0.85);
+  opacity: 0.32;
+  filter: blur(80px) saturate(1.3) brightness(0.6);
   transform: translateZ(0);
   animation: spotlight-backdrop-in 700ms ease-out;
 }
 
 .spotlight-backdrop[data-mode='mosaic'] .spotlight-backdrop-image {
-  opacity: 0.4;
+  opacity: 0.25;
   filter: blur(56px) saturate(1.5) brightness(0.75);
   animation:
     spotlight-backdrop-in 700ms ease-out,

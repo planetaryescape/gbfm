@@ -213,9 +213,7 @@ const railHeader = <Message>(
     .class('spotlight-rail-header')
     .attr('aria-label', `Back to the start of ${identity.title}`)
     .on('click', onClick)
-    .children([
-      h.span.class('spotlight-rail-title').children([identity.title]),
-    ])
+    .children([h.span.class('spotlight-rail-title').children([identity.title])])
 
 /** Editorial reading layout that walks readers through one moment at a time. */
 export const spotlightView = <Message, R = never>(
@@ -249,13 +247,17 @@ export const spotlightView = <Message, R = never>(
             .class('spotlight-band')
             .attr('aria-hidden', String(true))
             .children([
-              h.img
-                .class('spotlight-band-image')
-                .attr('src', artworkUrl(options.identity.banner.src, 1280))
-                .attr('alt', '')
-                .attr('decoding', 'async'),
+              h.div.class('spotlight-band-image').style({
+                backgroundImage: `url("${artworkUrl(options.identity.banner.src, 1280)}")`,
+              }),
             ])
-        : h.text(''),
+        : step?.kind === 'intro' && options.identity?.banner
+          ? h
+              .el('link')
+              .attr('rel', 'preload')
+              .attr('as', 'image')
+              .attr('href', artworkUrl(options.identity.banner.src, 1280))
+          : h.text(''),
       step
         ? h.div
             .class('spotlight-stage')

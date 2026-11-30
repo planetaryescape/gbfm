@@ -214,13 +214,7 @@ const railHeader = <Message>(
     .attr('aria-label', `Back to the start of ${identity.title}`)
     .on('click', onClick)
     .children([
-      identity.banner
-        ? h.img
-            .class('spotlight-rail-cover')
-            .attr('src', artworkUrl(identity.banner.src, 640))
-            .attr('alt', '')
-            .attr('decoding', 'async')
-        : h.text(''),
+      h.span.class('spotlight-rail-eyebrow').children(['Now reading']),
       h.span.class('spotlight-rail-title').children([identity.title]),
     ])
 
@@ -251,6 +245,18 @@ export const spotlightView = <Message, R = never>(
     .id('spotlight')
     .children([
       backdropView(h, step, options.identity?.banner?.src ?? null),
+      reading && options.identity?.banner
+        ? h.div
+            .class('spotlight-band')
+            .attr('aria-hidden', String(true))
+            .children([
+              h.img
+                .class('spotlight-band-image')
+                .attr('src', artworkUrl(options.identity.banner.src, 1280))
+                .attr('alt', '')
+                .attr('decoding', 'async'),
+            ])
+        : h.text(''),
       step
         ? h.div
             .class('spotlight-stage')

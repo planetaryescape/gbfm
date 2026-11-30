@@ -954,16 +954,6 @@
   cursor: pointer;
 }
 
-.spotlight-rail-cover {
-  display: block;
-  width: 100%;
-  height: auto;
-  aspect-ratio: 3 / 1;
-  object-fit: cover;
-  border-radius: var(--radius-artwork);
-  transition: filter 150ms ease-out;
-}
-
 .spotlight-rail-title {
   color: var(--foreground);
   font-size: 1.125rem;
@@ -976,17 +966,13 @@
   color: var(--highlight);
 }
 
-.spotlight-rail-header:hover .spotlight-rail-cover {
-  filter: brightness(1.08);
-}
-
 .spotlight-rail-header:focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 4px;
 }
 
 .spotlight-masthead .spotlight-banner,
-.spotlight-rail-cover {
+.spotlight-band-image {
   view-transition-name: spotlight-cover;
 }
 
@@ -1271,4 +1257,63 @@
   .spotlight-backdrop[data-mode='mosaic'] .spotlight-backdrop-image {
     animation: none;
   }
+}
+
+.spotlight-rail-eyebrow {
+  color: var(--muted-foreground);
+  font-size: 0.6875rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.spotlight-rail-header {
+  gap: 0.25rem;
+}
+
+.spotlight > .spotlight-band {
+  margin: 0;
+}
+
+.spotlight-band {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: -1;
+  height: max(15vh, 7.5rem);
+  overflow: hidden;
+  pointer-events: none;
+  -webkit-mask:
+    linear-gradient(#000, #000) top / 100% calc(100% - 64px) no-repeat,
+    url('data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%27128%27%20height%3D%2764%27%20shape-rendering%3D%27crispEdges%27%3E%3Crect%20x%3D%27112%27%20y%3D%270%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%2716%27%20y%3D%270%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%278%27%20y%3D%270%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%27104%27%20y%3D%270%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%2732%27%20y%3D%270%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%270%27%20y%3D%270%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%2756%27%20y%3D%270%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%2724%27%20y%3D%270%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%2740%27%20y%3D%270%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%2772%27%20y%3D%270%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%2780%27%20y%3D%270%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%2764%27%20y%3D%270%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%2748%27%20y%3D%270%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%2788%27%20y%3D%270%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%2796%27%20y%3D%270%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%2764%27%20y%3D%278%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%27112%27%20y%3D%278%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%2740%27%20y%3D%278%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%2716%27%20y%3D%278%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%278%27%20y%3D%278%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%2732%27%20y%3D%278%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%27104%27%20y%3D%278%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%2756%27%20y%3D%278%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%2724%27%20y%3D%278%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%270%27%20y%3D%278%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%27120%27%20y%3D%278%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%2780%27%20y%3D%278%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%2772%27%20y%3D%278%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%2724%27%20y%3D%2716%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%2772%27%20y%3D%2716%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%2740%27%20y%3D%2716%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%2788%27%20y%3D%2716%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%2716%27%20y%3D%2716%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%27112%27%20y%3D%2716%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%2780%27%20y%3D%2716%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%2748%27%20y%3D%2716%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%2796%27%20y%3D%2716%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%2732%27%20y%3D%2716%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%2764%27%20y%3D%2716%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%2732%27%20y%3D%2724%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%27104%27%20y%3D%2724%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%278%27%20y%3D%2724%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%2780%27%20y%3D%2724%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%2716%27%20y%3D%2724%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%270%27%20y%3D%2724%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%2740%27%20y%3D%2724%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%2764%27%20y%3D%2724%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%27120%27%20y%3D%2732%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%2732%27%20y%3D%2732%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%278%27%20y%3D%2732%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%2764%27%20y%3D%2732%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%2780%27%20y%3D%2732%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%2772%27%20y%3D%2732%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%27112%27%20y%3D%2740%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%27104%27%20y%3D%2740%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%2756%27%20y%3D%2740%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%2788%27%20y%3D%2740%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%2748%27%20y%3D%2748%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%2788%27%20y%3D%2748%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%270%27%20y%3D%2756%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3C%2Fsvg%3E')
+      bottom left / 128px 64px repeat-x;
+  mask:
+    linear-gradient(#000, #000) top / 100% calc(100% - 64px) no-repeat,
+    url('data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%27128%27%20height%3D%2764%27%20shape-rendering%3D%27crispEdges%27%3E%3Crect%20x%3D%27112%27%20y%3D%270%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%2716%27%20y%3D%270%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%278%27%20y%3D%270%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%27104%27%20y%3D%270%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%2732%27%20y%3D%270%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%270%27%20y%3D%270%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%2756%27%20y%3D%270%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%2724%27%20y%3D%270%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%2740%27%20y%3D%270%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%2772%27%20y%3D%270%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%2780%27%20y%3D%270%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%2764%27%20y%3D%270%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%2748%27%20y%3D%270%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%2788%27%20y%3D%270%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%2796%27%20y%3D%270%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%2764%27%20y%3D%278%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%27112%27%20y%3D%278%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%2740%27%20y%3D%278%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%2716%27%20y%3D%278%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%278%27%20y%3D%278%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%2732%27%20y%3D%278%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%27104%27%20y%3D%278%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%2756%27%20y%3D%278%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%2724%27%20y%3D%278%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%270%27%20y%3D%278%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%27120%27%20y%3D%278%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%2780%27%20y%3D%278%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%2772%27%20y%3D%278%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%2724%27%20y%3D%2716%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%2772%27%20y%3D%2716%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%2740%27%20y%3D%2716%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%2788%27%20y%3D%2716%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%2716%27%20y%3D%2716%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%27112%27%20y%3D%2716%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%2780%27%20y%3D%2716%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%2748%27%20y%3D%2716%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%2796%27%20y%3D%2716%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%2732%27%20y%3D%2716%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%2764%27%20y%3D%2716%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%2732%27%20y%3D%2724%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%27104%27%20y%3D%2724%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%278%27%20y%3D%2724%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%2780%27%20y%3D%2724%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%2716%27%20y%3D%2724%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%270%27%20y%3D%2724%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%2740%27%20y%3D%2724%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%2764%27%20y%3D%2724%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%27120%27%20y%3D%2732%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%2732%27%20y%3D%2732%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%278%27%20y%3D%2732%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%2764%27%20y%3D%2732%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%2780%27%20y%3D%2732%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%2772%27%20y%3D%2732%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%27112%27%20y%3D%2740%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%27104%27%20y%3D%2740%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%2756%27%20y%3D%2740%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%2788%27%20y%3D%2740%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%2748%27%20y%3D%2748%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%2788%27%20y%3D%2748%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3Crect%20x%3D%270%27%20y%3D%2756%27%20width%3D%278%27%20height%3D%278%27%2F%3E%3C%2Fsvg%3E')
+      bottom left / 128px 64px repeat-x;
+}
+
+.spotlight-band-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 35%;
+  filter: saturate(1.1) brightness(0.8);
+  image-rendering: pixelated;
+}
+
+.spotlight-band::after {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to bottom,
+    transparent 40%,
+    color-mix(in srgb, var(--background) 55%, transparent)
+  );
+  content: '';
+}
+
+.spotlight-detail:has(.spotlight-band) {
+  padding-top: calc(max(15vh, 7.5rem) + 0.5rem);
 }

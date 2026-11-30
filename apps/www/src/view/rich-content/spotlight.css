@@ -1259,13 +1259,6 @@
   }
 }
 
-.spotlight-rail-eyebrow {
-  color: var(--muted-foreground);
-  font-size: 0.6875rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
 .spotlight-rail-header {
   gap: 0.25rem;
 }

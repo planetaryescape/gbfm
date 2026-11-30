@@ -214,7 +214,6 @@ const railHeader = <Message>(
     .attr('aria-label', `Back to the start of ${identity.title}`)
     .on('click', onClick)
     .children([
-      h.span.class('spotlight-rail-eyebrow').children(['Now reading']),
       h.span.class('spotlight-rail-title').children([identity.title]),
     ])
 

@@ -215,7 +215,7 @@ export const spotlightView = <Message, R = never>(
     .class('rich-content spotlight')
     .id('spotlight')
     .children([
-      spotlightTimeline(h, steps, current),
+      spotlightTimeline(h, steps, current, label, go),
       step
         ? h.div
             .class('spotlight-stage')

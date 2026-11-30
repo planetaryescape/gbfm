@@ -39,6 +39,8 @@ export const spotlightTimeline = <Message>(
   h: Html.H<Message>,
   steps: ReadonlyArray<SpotlightStep>,
   current: number,
+  label: (step: SpotlightStep) => string,
+  onStep: (step: number) => Message,
 ): View.Content<Message> => {
   const covers = uniqueCovers(steps)
 
@@ -49,10 +51,17 @@ export const spotlightTimeline = <Message>(
   const active = new Set(step ? stepAllCovers(step).map(coverKey) : [])
   const repeats = Math.ceil(MIN_TILES / covers.length)
   const tiles = Array.from({ length: repeats }, () => covers).flat()
+  const firstStep = new Map<string, number>()
 
-  return h.div
+  steps.forEach((entry, index) =>
+    stepAllCovers(entry).forEach((src) => {
+      if (!firstStep.has(coverKey(src))) firstStep.set(coverKey(src), index)
+    }),
+  )
+
+  return h.nav
     .class('spotlight-band')
-    .attr('aria-hidden', String(true))
+    .attr('aria-label', 'Records in this article')
     .attr('data-state', step === undefined || step.kind === 'intro' ? 'idle' : 'active')
     .children([
       h.div
@@ -62,15 +71,25 @@ export const spotlightTimeline = <Message>(
           '--spotlight-count': String(tiles.length),
         })
         .children(
-          tiles.map((src, index) =>
-            h.img
+          tiles.map((src, index) => {
+            const target = firstStep.get(coverKey(src)) ?? 0
+            const entry = steps[target]
+            const copy = index >= covers.length
+
+            return h.button
               .key(`spotlight-tile-${index}`)
+              .attr('type', 'button')
               .class('spotlight-band-tile')
-              .attr('src', artworkUrl(src, 320))
-              .attr('alt', '')
-              .attr('decoding', 'async')
-              .attr('data-active', ending || active.has(coverKey(src)) ? '' : undefined),
-          ),
+              .attr('aria-label', entry ? `Go to ${label(entry)}` : 'Go to entry')
+              .attr('title', entry ? label(entry) : undefined)
+              .attr('aria-hidden', copy ? String(true) : undefined)
+              .attr('tabindex', copy ? '-1' : undefined)
+              .attr('data-active', ending || active.has(coverKey(src)) ? '' : undefined)
+              .on('click', onStep(target))
+              .children([
+                h.img.attr('src', artworkUrl(src, 320)).attr('alt', '').attr('decoding', 'async'),
+              ])
+          }),
         ),
     ])
 }

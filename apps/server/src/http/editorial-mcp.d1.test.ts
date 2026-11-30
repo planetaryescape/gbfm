@@ -1106,10 +1106,12 @@ test('R3 public reads compose with persisted listener OAuth and legacy drafts wi
         null,
         [
           'admin:read',
+          'assets:upload',
           'catalogue:import',
           'catalogue:write',
           'content:publish',
           'content:read',
+          'creator:read',
           'creator:write',
           'drafts:write',
           'favorites:read',

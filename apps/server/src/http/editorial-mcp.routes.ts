@@ -32,6 +32,7 @@ import { FavoritesToolkit, FavoritesToolHandlersLayer } from '@/mcp/favorites/to
 import { LinkEditHandlersLayer, MusicLinkAttachmentToolkit } from '@/mcp/link-edit/toolkit'
 import { ListeningReadServiceLive } from '@/mcp/listening/reads'
 import { ListeningToolkit, ListeningToolHandlersLayer } from '@/mcp/listening/tools'
+import { MixUploadHandlersLive, MixUploadToolkit } from '@/mcp/mix-upload/toolkit'
 import { EditorialMcpSettings } from '@/mcp/model'
 import { MusicImportLiveGrant } from '@/mcp/music-import/execution-authority'
 import { MusicImportHandlersLive, MusicImportToolkit } from '@/mcp/music-import/toolkit'
@@ -513,6 +514,7 @@ export const EditorialMcpRoutesLive = makeMcpRoutes(
     EditorialToolkit,
     PublishingToolkit,
     DraftArtworkToolkit,
+    MixUploadToolkit,
     ContentReadToolkit,
     PublicResearchToolkit,
     ListeningToolkit,
@@ -525,6 +527,7 @@ export const EditorialMcpRoutesLive = makeMcpRoutes(
   ),
   Layer.mergeAll(
     DraftArtworkHandlersLive,
+    MixUploadHandlersLive,
     PublishingToolHandlersLayer.pipe(
       Layer.provide(CreatorPostCommandsLayer),
       Layer.provide(McpAuthorizationLive),

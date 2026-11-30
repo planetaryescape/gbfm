@@ -113,6 +113,40 @@ Draft tools never publish, delete, change creators or edit published posts.
 They do not control playback or access your private listening library.
 Review and publishing stay in GBFM.
 
+## Private mix uploads without the web uploader
+
+- prepare_mix_audio_upload requires creator:write and assets:upload. Supply a new
+  UUIDv4 requestId, filename, audio MIME type, exact original byte size and base64
+  MD5. Maximum 200 MiB. PUT the raw file directly to the returned uploadUrl using
+  ALL returned headers within 15 minutes. Never send base64 audio through MCP.
+  The signed PUT is create-only and binds the checksum, size and owned receipt.
+  Retrying identical preparation keeps the same object and original deadline;
+  the signed URL may differ. Changed input conflicts. Expired keys do not renew.
+- create_draft_mix requires creator:write and assets:upload. Supply a separate
+  UUIDv4 requestId, the exact original preparation input as upload, an explicit
+  title and canonical Markdown content. Optional description, owned showId and
+  positive episodeNumber are supported. Preserve tracklist order and repeats.
+  The server checks completed stored bytes before atomically attaching the upload
+  to one new, owned, unpublished mix. No arbitrary audio URLs, creator overrides
+  or publication fields are accepted. Upload receipts must be less than 24 hours old.
+  Identical creation retries replay the original acknowledgement for 24 hours;
+  changed inputs conflict. Keep both requestIds and retry identical requests after
+  timeouts. Creating a draft does not publish or send notifications.
+- get_draft_mix requires creator:read and the returned stable mixId. Read back
+  exact saved content, structured show/episode fields, private audio URL, draft
+  state and revision. Only the actor's unpublished mixes are visible.
+
+Audio travels from the machine holding the file to object storage, not through
+the API Worker or MCP transport. Interrupted PUTs can be retried against the same
+create-only URL before expiry. A 412 response may mean an earlier PUT succeeded;
+retry the same creation input so the server verifies the stored object. The
+existing multipart upload API and web creator are unchanged.
+
+These tools use existing scope names, but deployment does not enable a resource
+policy or expand an existing grant. Check allowed and granted scopes, approve
+only missing permissions through the existing connection, then refresh discovery.
+No browser uploader login is required. Private draft media is not published.
+
 ## Native quotes and verified catalogue links
 
 - quote_micro_post: publish a native top-level quote-tweet with exact content and

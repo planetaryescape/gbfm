@@ -15,7 +15,6 @@ import { Predicate } from 'effect'
 
 import { spotlightPresentation } from '../../domain/editorial/spotlight-presentation'
 import type { Video } from '../../video'
-import { spotlightBannerUrl } from '../artwork'
 import { pixelIcon, pixelPlayPath } from '../icons'
 import { blockView, inlineChildren, type BlockViewExtras } from './render'
 import { spotlightContents } from './spotlight-contents'
@@ -23,6 +22,7 @@ import { spotlightEnding } from './spotlight-ending'
 import { spotlightPager, stepCovers, upNextCard } from './spotlight-pager'
 import { spotlightRecords } from './spotlight-records'
 import { spotlightReferences } from './spotlight-references'
+import { spotlightTimeline } from './spotlight-timeline'
 
 export interface SpotlightViewOptions<Message, R = never> {
   readonly at: string | null
@@ -32,9 +32,6 @@ export interface SpotlightViewOptions<Message, R = never> {
   readonly onVideo: (video: Video) => Message
   readonly musicActions?: BlockViewExtras<Message, R>['musicActions']
   readonly endArtwork?: View.Content<Message, R>
-  readonly identity?: {
-    readonly banner: { readonly src: string; readonly alt: string } | null
-  }
 }
 
 type MediaBlock = Extract<RichContentBlock, { readonly _tag: 'ExternalMediaEmbed' }>
@@ -198,22 +195,7 @@ export const spotlightView = <Message, R = never>(
     .class('rich-content spotlight')
     .id('spotlight')
     .children([
-      reading && options.identity?.banner
-        ? h.div
-            .class('spotlight-band')
-            .attr('aria-hidden', String(true))
-            .children([
-              h.div.class('spotlight-band-image').style({
-                backgroundImage: `url("${spotlightBannerUrl(options.identity.banner.src)}")`,
-              }),
-            ])
-        : step?.kind === 'intro' && options.identity?.banner
-          ? h
-              .el('link')
-              .attr('rel', 'preload')
-              .attr('as', 'image')
-              .attr('href', spotlightBannerUrl(options.identity.banner.src))
-          : h.text(''),
+      spotlightTimeline(h, steps, current),
       step
         ? h.div
             .class('spotlight-stage')

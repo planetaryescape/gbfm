@@ -17,13 +17,16 @@ const blockCovers = (block: RichContentBlock): ReadonlyArray<string> => {
   return []
 }
 
-export const stepCovers = (step: SpotlightStep): ReadonlyArray<string> => {
-  if (step.kind === 'moment') return step.value.blocks.flatMap(blockCovers).slice(0, COVER_LIMIT)
+export const stepAllCovers = (step: SpotlightStep): ReadonlyArray<string> => {
+  if (step.kind === 'moment') return [...step.lead, ...step.value.blocks].flatMap(blockCovers)
 
-  if (step.kind === 'chapter') return step.value.lead.flatMap(blockCovers).slice(0, COVER_LIMIT)
+  if (step.kind === 'chapter') return step.value.lead.flatMap(blockCovers)
 
   return []
 }
+
+export const stepCovers = (step: SpotlightStep): ReadonlyArray<string> =>
+  stepAllCovers(step).slice(0, COVER_LIMIT)
 
 const coverStack = <Message>(h: Html.H<Message>, covers: ReadonlyArray<string>) =>
   covers.length === 0

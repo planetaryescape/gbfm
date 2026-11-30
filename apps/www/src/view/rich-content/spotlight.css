@@ -1162,15 +1162,6 @@
     var(--spotlight-dither) bottom left / 128px 48px repeat-x;
 }
 
-.spotlight-band-image {
-  width: 100%;
-  height: 100%;
-  background-repeat: repeat-x;
-  background-position: center top;
-  background-size: auto 100%;
-  filter: saturate(0.9) brightness(0.72) contrast(1.05);
-}
-
 .spotlight-band::after {
   position: absolute;
   inset: 0;
@@ -1304,5 +1295,47 @@ html:has(.spotlight-detail)::-webkit-scrollbar {
     grid-row: span 4;
     align-self: start;
     margin-top: 0;
+  }
+}
+
+.spotlight-band {
+  --spotlight-tile: max(15vh, 7.5rem);
+  height: var(--spotlight-tile);
+}
+
+.spotlight-band[data-state='idle'] {
+  visibility: hidden;
+  animation: none;
+  view-transition-name: none;
+}
+
+.spotlight-band-track {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  display: flex;
+  height: 100%;
+  transform: translateX(calc((var(--spotlight-focus) + 0.5) * var(--spotlight-tile) * -1));
+  transition: transform 700ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.spotlight-band-tile {
+  flex: none;
+  width: var(--spotlight-tile);
+  height: var(--spotlight-tile);
+  object-fit: cover;
+  border-radius: var(--radius-artwork);
+  filter: brightness(0.42) saturate(0.55);
+  transition: filter 500ms ease-out;
+}
+
+.spotlight-band-tile[data-active] {
+  filter: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spotlight-band-track,
+  .spotlight-band-tile {
+    transition: none;
   }
 }

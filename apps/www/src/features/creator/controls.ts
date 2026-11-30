@@ -9,7 +9,6 @@ type H = Html.H<typeof M.Type>
 const kinds = [
   { kind: 'micro', label: 'Tweet' },
   { kind: 'post', label: 'Editorial' },
-  { kind: 'mix', label: 'Mix' },
 ] satisfies ReadonlyArray<{ kind: CreatorPageModel['draft']['kind']; label: string }>
 
 export const CreatorKinds = (h: H, model: CreatorPageModel) =>

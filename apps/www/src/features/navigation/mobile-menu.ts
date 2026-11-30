@@ -94,7 +94,6 @@ export const mobileMenu = (
                   canCreatePosts(principal?.role ?? null) &&
                     section('Create', [
                       link('/new', 'New post', iconPaths.edit),
-                      link('/mix-upload', 'New mix', iconPaths.upload),
                       link('/dashboard/content', 'My content', iconPaths.list),
                     ]),
                   section('Follow', [

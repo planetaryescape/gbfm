@@ -95,11 +95,7 @@ export const accountMenu = (
                   canCreatePosts(principal.role) &&
                     h.div
                       .class('border-t border-border py-1')
-                      .children(
-                        item('/new', 'New post'),
-                        item('/mix-upload', 'New mix'),
-                        item('/dashboard/content', 'My content'),
-                      ),
+                      .children(item('/new', 'New post'), item('/dashboard/content', 'My content')),
                   h.form
                     .attr('method', 'post')
                     .attr('action', '/actions/sign-out')

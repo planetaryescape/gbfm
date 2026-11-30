@@ -18,7 +18,7 @@ import { RoutedApplicationMessage } from './routed-application'
 import { fieldValue, input, submitCreator } from './routed-feature-lifetime.test-support'
 import { pumpReaderUntil } from './routed-reader-lifetime.test-support'
 
-const cases = ['/new', '/new/editorial', '/new/mix', '/new/tweet'].flatMap((path) =>
+const cases = ['/new', '/new/editorial', '/new/tweet'].flatMap((path) =>
   ['account-b', 'unknown-principal', 'different-query', 'authentication'].flatMap((mode) =>
     ['success', 'failure'].map((outcome) => ({ path, mode, outcome })),
   ),
@@ -85,8 +85,6 @@ describe('Root Creator verification lease revocation', () => {
           expect(fieldValue(root, 'title')).toBe('')
           input(root, 'title', 'Replacement private writing')
 
-          if (path === '/new/mix')
-            input(root, 'audioUrl', 'https://cdn.fixture.test/replacement.mp3')
           yield* TestHost.settle
           submitCreator(root)
           yield* pumpReaderUntil(() => fixture.saves[1]?.started())

@@ -2,7 +2,7 @@ import { Mount } from '@effect/ui'
 import { Dialog } from '@effect/ui-kit'
 import type { Html } from '@effect/ui/html'
 import { canCreatePosts } from '@gbfm/core/roles'
-import { Match, Predicate } from 'effect'
+import { Predicate } from 'effect'
 
 import { richContentView } from '../../ui/rich-content/render'
 import {
@@ -109,72 +109,6 @@ const Editor = (h: H, model: CreatorPageModel) =>
       ),
     )
 
-const uploadStatus = (model: CreatorPageModel) =>
-  Match.value(model.uploadState).pipe(
-    Match.when('idle', () => 'Ready to upload'),
-    Match.when('running', () => 'Uploading'),
-    Match.when('pausing', () => 'Pausing after the current part'),
-    Match.when('paused', () => 'Upload paused'),
-    Match.when('failed', () => 'Upload failed'),
-    Match.when('cancelling', () => 'Cancelling upload'),
-    Match.exhaustive,
-  )
-
-const Audio = (h: H, model: CreatorPageModel) =>
-  h.section.attr('aria-label', 'Audio upload').children(
-    h.h2('Mix audio'),
-    Field(h, model, 'Existing audio URL', 'audioUrl'),
-    h.label.children(
-      'Mix audio',
-      h.input
-        .attrs({ type: 'file', accept: 'audio/*' })
-        .value('')
-        .disabled(
-          model.uploadState === 'running' ||
-            model.uploadState === 'pausing' ||
-            model.uploadState === 'cancelling',
-        )
-        .on('change', ({ files }) => M.ChoseAudio({ files })),
-    ),
-    h.p('Reselect the original file after a reload to resume an unfinished upload.'),
-    h.p
-      .attr('role', 'status')
-      .children(`${uploadStatus(model)} · ${Math.floor(model.uploadPercent)}%`),
-    h.progress.attrs({
-      value: String(Math.floor(model.uploadPercent)),
-      max: '100',
-      'aria-label': 'Audio upload progress',
-    }),
-    Button(h, 'Pause upload', M.ClickedPauseUpload(), model.uploadState !== 'running'),
-    Button(
-      h,
-      'Resume upload',
-      M.ClickedResumeUpload(),
-      model.uploadState !== 'paused' && model.uploadState !== 'failed',
-    ),
-    Button(
-      h,
-      'Cancel upload',
-      M.ClickedCancelUpload(),
-      model.uploadState !== 'paused' && model.uploadState !== 'failed',
-    ),
-    model.draft.audioUrl && h.audio.attrs({ controls: '', src: model.draft.audioUrl }),
-    h.label.children(
-      'Show ID',
-      h.input
-        .attr('name', 'showId')
-        .value(model.draft.showId ?? '')
-        .on('input', ({ value }) => M.UpdatedShow({ value })),
-    ),
-    h.label.children(
-      'Episode number',
-      h.input
-        .attrs({ name: 'episodeNumber', type: 'number', min: '1' })
-        .value(model.episodeInput)
-        .on('input', ({ value }) => M.UpdatedEpisode({ value })),
-    ),
-  )
-
 export const CreatorView = D.view((h, state) => {
   const editable = h.queries.editable
 
@@ -193,6 +127,11 @@ export const CreatorView = D.view((h, state) => {
       .class('creator-page')
       .children(h.h1('Creator'), h.p('Your account does not have permission to create content.'))
 
+  if (model.draft.kind === 'mix')
+    return h.main
+      .class('creator-page')
+      .children(h.h1('Mix management'), h.p('Upload and manage mixes through the API or MCP.'))
+
   if (model.choosing)
     return h.main.class('creator-page').children(
       h.h1('What would you like to create?'),
@@ -205,10 +144,6 @@ export const CreatorView = D.view((h, state) => {
           .attr('href', '/new/editorial')
           .on('click', M.PickedKind({ kind: 'post' }), { preventDefault: true })
           .children('Editorial'),
-        h.a
-          .attr('href', '/new/mix')
-          .on('click', M.PickedKind({ kind: 'mix' }), { preventDefault: true })
-          .children('Mix'),
       ),
     )
   const preview = h.queries.preview
@@ -445,7 +380,6 @@ export const CreatorView = D.view((h, state) => {
                     ),
                   Button(h, 'Retry music preview', M.ClickedRetryMusicPreview()),
                 ),
-              model.draft.kind === 'mix' && Audio(h, model),
               Tags(h, model),
               h.details
                 .key('authors-details')

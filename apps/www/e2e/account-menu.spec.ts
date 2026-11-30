@@ -58,10 +58,7 @@ test('desktop account actions support keyboard, dismissal, navigation and sign-o
     'href',
     '/new',
   )
-  await expect(menu.getByRole('link', { name: 'New mix', exact: true })).toHaveAttribute(
-    'href',
-    '/mix-upload',
-  )
+  await expect(menu.getByRole('link', { name: 'New mix', exact: true })).toHaveCount(0)
   await expect(menu.getByRole('link', { name: 'My content', exact: true })).toHaveAttribute(
     'href',
     '/dashboard/content',

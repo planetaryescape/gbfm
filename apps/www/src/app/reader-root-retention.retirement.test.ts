@@ -14,7 +14,7 @@ import {
 
 describe('retirement: exact Root revalidation retention', () => {
   it('same-document revalidation preserves unsaved Creator writing', async () => {
-    const fixture = documents('/new/mix')
+    const fixture = documents('/new/editorial')
     const fetch: typeof globalThis.fetch = async () => new Response(null, { status: 404 })
     await runReaderLifetime(
       { layer: routedLayer(fixture, fetch) },

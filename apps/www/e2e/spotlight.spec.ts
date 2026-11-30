@@ -219,7 +219,7 @@ for (const [label, viewport] of [
   for (const draft of [false, true]) {
     test(
       label + (draft ? ' draft' : ' published') + ' long entries use only document scrolling',
-      async ({ page }) => {
+      async ({ page }, testInfo) => {
         await page.setViewportSize(viewport)
         await page.emulateMedia({ reducedMotion: 'reduce' })
         await open(page, '1.2', null, {
@@ -249,6 +249,10 @@ for (const [label, viewport] of [
         expect(
           await stage.evaluate((element) => element.scrollHeight - element.clientHeight),
         ).toBeLessThanOrEqual(1)
+        await testInfo.attach('entry-before-scroll', {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        })
         const frame = await stage.boundingBox()
         if (!frame) throw new Error('Expected reader stage')
         await page.mouse.move(frame.x + 20, Math.max(100, frame.y + 20))
@@ -266,6 +270,23 @@ for (const [label, viewport] of [
         await page.keyboard.press('G')
         await expect(stage.getByText('Listening note 30.', { exact: true })).toBeInViewport()
 
+        await testInfo.attach('entry-after-G', {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        })
+        await testInfo.attach('scroll-geometry', {
+          body: JSON.stringify(
+            await stage.evaluate((element) => ({
+              documentHeight: document.documentElement.scrollHeight,
+              viewportHeight: window.innerHeight,
+              documentScrollTop: window.scrollY,
+              stageHeight: element.clientHeight,
+              stageScrollHeight: element.scrollHeight,
+              stageScrollTop: element.scrollTop,
+            })),
+          ),
+          contentType: 'application/json',
+        })
         await page.getByRole('button', { name: 'Previous entry', exact: true }).click()
         await expect(page).toHaveURL(/at=1\.1$/)
         await expect(stage.getByRole('heading', { name: 'First record' })).toBeInViewport()

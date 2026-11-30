@@ -4,7 +4,7 @@ import { spotifyEntityFromUrl } from '@gbfm/spotify/entity'
 import { Effect, Match, Predicate, Schema } from 'effect'
 
 import { disconnected } from '../../spotify/connection'
-import { iconPaths, lucide } from '../../ui/icons'
+import { type GlyphName, glyph } from '../../ui/icons'
 import { ReadSpotifyStatus } from './commands'
 import { SpotifyControlMessage, SpotifyProviderMessage } from './domain'
 import { SpotifyLoadRecovery } from './load-recovery'
@@ -69,14 +69,18 @@ const SpotifyStatusControls = Html.component({
       .on('click', SpotifyProviderMessage.RequestedRefreshStatus())
       .children('Refresh Spotify status')
 
-    const button = (action: 'connect' | 'play' | 'queue' | 'save', label: string, icon: string) =>
+    const button = (
+      action: 'connect' | 'play' | 'queue' | 'save',
+      label: string,
+      icon: GlyphName,
+    ) =>
       h.button
         .attr('type', 'button')
         .class(props.reading ? `btn spotlight-action spotlight-action-${action}` : 'btn')
         .disabled(!props.interactive || props.busy || status === null)
         .attr('aria-busy', String(props.busy && props.target === props.url))
         .on('click', SpotifyProviderMessage.RequestedPlayback({ action, url: props.url }))
-        .children(lucide(h, icon, 'size-5'), label)
+        .children(glyph(h, icon, 'size-5'), label)
 
     if (props.mode === 'connection')
       return h.section
@@ -95,7 +99,7 @@ const SpotifyStatusControls = Html.component({
                 .disabled(!props.interactive)
                 .on('click', SpotifyProviderMessage.RequestedDisconnect())
                 .children('Disconnect Spotify')
-            : button('connect', 'Connect Spotify', iconPaths.music),
+            : button('connect', 'Connect Spotify', 'music'),
           refresh,
           h.p.attr('role', 'status').children(props.notice),
           reload,
@@ -117,7 +121,7 @@ const SpotifyStatusControls = Html.component({
           h.p(
             'Connect Spotify to play, queue and save the music in this post as you go. Playing needs Spotify Premium and an open Spotify app.',
           ),
-          button('connect', 'Connect Spotify', iconPaths.music),
+          button('connect', 'Connect Spotify', 'music'),
           props.target === props.url && h.p.attr('role', 'status').children(props.notice),
           unavailable && refresh,
           reload,
@@ -142,17 +146,11 @@ const SpotifyStatusControls = Html.component({
               ? h.div
                   .class('flex flex-wrap gap-2')
                   .children(
-                    button('play', props.reading ? 'Play' : 'Play on Spotify', iconPaths.play),
-                    button(
-                      'queue',
-                      props.reading ? 'Queue' : 'Queue on Spotify',
-                      iconPaths.listPlus,
-                    ),
-                    props.reading &&
-                      entity.kind !== 'playlist' &&
-                      button('save', 'Save', iconPaths.heart),
+                    button('play', props.reading ? 'Play' : 'Play on Spotify', 'play'),
+                    button('queue', props.reading ? 'Queue' : 'Queue on Spotify', 'listPlus'),
+                    props.reading && entity.kind !== 'playlist' && button('save', 'Save', 'heart'),
                   )
-              : button('connect', 'Connect Spotify', iconPaths.music),
+              : button('connect', 'Connect Spotify', 'music'),
           ),
         !props.reading &&
           h.p

@@ -2,7 +2,7 @@ import { Html } from '@effect/ui/html'
 import { QueueTrack } from '@gbfm/player'
 import { Schema } from 'effect'
 
-import { iconPaths, lucide } from '../../ui/icons'
+import { glyph } from '../../ui/icons'
 import { PlayerControlMessage, PlayerProviderMessage } from './domain'
 import { PlayerProvider } from './provider'
 
@@ -39,13 +39,13 @@ export const PlaybackControls = Html.component({
       return h.div.class('flex items-center gap-2').children(
         button
           .on('click', PlayerProviderMessage.RequestedPlayTrack({ track }))
-          .children(lucide(h, iconPaths.play, 'size-5 fill-current'), 'Play'),
+          .children(glyph(h, 'play', 'size-5'), 'Play'),
         h.button
           .attr('type', 'button')
           .class('btn')
           .attr('aria-label', 'Add to queue')
           .on('click', PlayerProviderMessage.RequestedEnqueue({ track }))
-          .children(lucide(h, iconPaths.listPlus, 'size-5'), 'Add to queue'),
+          .children(glyph(h, 'listPlus', 'size-5'), 'Add to queue'),
       )
     }
 
@@ -54,46 +54,44 @@ export const PlaybackControls = Html.component({
         button
           .disabled(tracks.length === 0)
           .on('click', PlayerProviderMessage.RequestedPlayAll({ tracks }))
-          .children(lucide(h, iconPaths.play, 'size-5 fill-current'), 'Play all'),
+          .children(glyph(h, 'play', 'size-5'), 'Play all'),
         h.button
           .attr('type', 'button')
           .class('btn')
           .disabled(tracks.length === 0)
           .on('click', PlayerProviderMessage.RequestedEnqueueAll({ tracks }))
-          .children(lucide(h, iconPaths.listPlus, 'size-5'), 'Add all to queue'),
+          .children(glyph(h, 'listPlus', 'size-5'), 'Add all to queue'),
       )
 
     return h.div.class('flex items-center justify-center gap-8').children(
       !h.props.compact &&
         h.button
           .attr('type', 'button')
-          .class('btn btn-quiet btn-icon text-foreground')
+          .class('btn btn-quiet btn-icon rounded-none text-foreground')
           .attr('aria-label', 'Previous track')
           .disabled(!current)
           .on('click', PlayerProviderMessage.RequestedPrevious())
-          .children(lucide(h, iconPaths.skipBack, 'size-6 fill-current')),
+          .children(glyph(h, 'skipBack', 'size-6')),
       button
         .class('btn btn-primary player-primary-control')
         .disabled(!current)
         .on('click', play)
-        .children(
-          lucide(h, playing ? iconPaths.pause : iconPaths.play, 'size-[30px] fill-current'),
-        ),
+        .children(glyph(h, playing ? 'pause' : 'play', 'size-[30px]')),
       !h.props.compact &&
         h.button
           .attr('type', 'button')
-          .class('btn btn-quiet btn-icon text-foreground')
+          .class('btn btn-quiet btn-icon rounded-none text-foreground')
           .attr('aria-label', 'Next track')
           .disabled(!current)
           .on('click', PlayerProviderMessage.RequestedNext())
-          .children(lucide(h, iconPaths.skipForward, 'size-6 fill-current')),
+          .children(glyph(h, 'skipForward', 'size-6')),
       track &&
         h.button
           .attr('type', 'button')
           .class('btn')
           .attr('aria-label', 'Add to queue')
           .on('click', PlayerProviderMessage.RequestedEnqueue({ track }))
-          .children(lucide(h, iconPaths.listPlus, 'size-5')),
+          .children(glyph(h, 'listPlus', 'size-5')),
     )
   },
 })

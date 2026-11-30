@@ -4,7 +4,7 @@ import spotlight from './spotlight.playwright.config'
 
 export default defineConfig({
   testDir: '../e2e',
-  testMatch: ['dashboard-retirement-dom.spec.ts', 'spotlight.spec.ts'],
+  testMatch: ['dashboard-retirement-dom.spec.ts', 'spotlight.spec.ts', 'pixel-player-dom.spec.ts'],
   webServer: spotlight.webServer,
   timeout: 15_000,
   expect: { timeout: 5_000 },

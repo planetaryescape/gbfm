@@ -5,6 +5,7 @@ import { SearchResults, type SearchResultItem } from '@gbfm/api/search'
 import { Effect, Layer, Predicate, Schema, Stream } from 'effect'
 
 import { isPageUrl } from '../../app/route'
+import { glyph } from '../../ui/icons'
 import { SearchOrigin, SearchQueryScope, searchScopeKey } from './scope'
 
 export const resultHref = (item: SearchResultItem): string | null => {
@@ -262,7 +263,7 @@ export const SearchDialogNoDeps = Html.component({
                       ),
                     dialog
                       .close(h.button.attr('type', 'button').attr('aria-label', 'Close search'))
-                      .children('×'),
+                      .children(glyph(h, 'close', 'size-5')),
                   ),
                 h.props.queryScope.known &&
                   model.scopeKey === searchScopeKey(h.props.queryScope) &&

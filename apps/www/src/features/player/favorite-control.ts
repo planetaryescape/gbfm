@@ -3,7 +3,7 @@ import { Html } from '@effect/ui/html'
 import { Effect, Predicate, Schema } from 'effect'
 
 import type { MembershipEntry } from '../../domain/membership'
-import { iconPaths, lucide } from '../../ui/icons'
+import { glyph } from '../../ui/icons'
 import { MembershipMessage, MembershipProvider, membershipKey } from '../public-actions/provider'
 import { safeReturnTo } from './domain'
 import { PlayerProvider } from './provider'
@@ -38,7 +38,7 @@ export const WaitBeforeFavoriteNoticeDismissal = Command.make(
 )
 
 const heartButton =
-  'inline-flex size-11 shrink-0 items-center justify-center rounded-[0.75rem] border-0 bg-transparent p-0 text-muted-foreground no-underline transition-[transform,background-color,color] hover:bg-foreground/10 hover:text-foreground active:scale-90 aria-pressed:text-highlight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50'
+  'inline-flex size-11 shrink-0 items-center justify-center rounded-none border-0 bg-transparent p-0 text-muted-foreground no-underline transition-[transform,background-color,color] hover:bg-foreground/10 hover:text-foreground active:scale-90 aria-pressed:text-highlight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50'
 
 export const PlayerFavorite = Html.component({
   name: 'PlayerFavorite',
@@ -136,11 +136,7 @@ export const PlayerFavorite = Html.component({
 
     const active = entry?.status === 'active'
 
-    const heart = lucide(
-      h,
-      iconPaths.heart,
-      `size-6 [stroke-linecap:square] [stroke-linejoin:miter] ${active ? 'fill-current' : ''}`,
-    )
+    const heart = glyph(h, 'heart', `size-6 ${active ? '[&_path]:fill-current' : ''}`)
 
     const button = h.button.attr('type', 'button').class(heartButton)
     const label = active ? 'Remove from favorites' : 'Add to favorites'
@@ -200,9 +196,9 @@ export const PlayerFavorite = Html.component({
             h.button
               .attr('type', 'button')
               .attr('aria-label', 'Dismiss favorite notice')
-              .class('btn btn-quiet btn-icon')
+              .class('btn btn-quiet btn-icon rounded-none')
               .on('click', PlayerFavoriteMessage.DismissedNotice({ key: model.noticeKey ?? '' }))
-              .children(lucide(h, iconPaths.close, 'size-4')),
+              .children(glyph(h, 'close', 'size-4')),
           ),
     )
   },

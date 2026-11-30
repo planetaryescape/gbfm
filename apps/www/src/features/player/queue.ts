@@ -3,7 +3,7 @@ import { Dialog } from '@effect/ui-kit'
 import { Html } from '@effect/ui/html'
 import { Exit, Predicate, Schema } from 'effect'
 
-import { iconPaths, lucide } from '../../ui/icons'
+import { glyph } from '../../ui/icons'
 import { PlayerControlMessage, PlayerProviderMessage } from './domain'
 import { Artwork, ghostButton } from './presentation'
 import { PlayerProvider } from './provider'
@@ -79,10 +79,10 @@ export const QueuePlayer = Html.component({
                         .attr('type', 'button')
                         .attr('aria-label', 'Close queue')
                         .class(
-                          `${ghostButton} h-8 w-8 text-muted-foreground hover:bg-muted hover:text-foreground`,
+                          `${ghostButton} h-8 w-8 rounded-none text-muted-foreground hover:bg-muted hover:text-foreground`,
                         ),
                     )
-                    .children(lucide(h, iconPaths.close, 'h-4 w-4')),
+                    .children(glyph(h, 'close', 'h-4 w-4')),
                 ),
               h.div.class('min-h-0 flex-1 overflow-y-auto px-2').children(
                 current &&
@@ -161,7 +161,7 @@ export const QueuePlayer = Html.component({
                               .attr('type', 'button')
                               .attr('aria-label', `Move ${track.title} up`)
                               .disabled(index === 0)
-                              .class(`${ghostButton} h-7 w-7`)
+                              .class(`${ghostButton} h-7 w-7 rounded-none`)
                               .on(
                                 'click',
                                 PlayerProviderMessage.RequestedReorder({
@@ -169,12 +169,12 @@ export const QueuePlayer = Html.component({
                                   to: index - 1,
                                 }),
                               )
-                              .children(lucide(h, 'm18 15-6-6-6 6', 'h-3.5 w-3.5')),
+                              .children(glyph(h, 'chevronUp', 'h-3.5 w-3.5')),
                             h.button
                               .attr('type', 'button')
                               .attr('aria-label', `Move ${track.title} down`)
                               .disabled(index === tracks.length - 1)
-                              .class(`${ghostButton} h-7 w-7`)
+                              .class(`${ghostButton} h-7 w-7 rounded-none`)
                               .on(
                                 'click',
                                 PlayerProviderMessage.RequestedReorder({
@@ -182,13 +182,13 @@ export const QueuePlayer = Html.component({
                                   to: index + 1,
                                 }),
                               )
-                              .children(lucide(h, iconPaths.chevronDown, 'h-3.5 w-3.5')),
+                              .children(glyph(h, 'chevronDown', 'h-3.5 w-3.5')),
                             h.button
                               .attr('type', 'button')
                               .attr('aria-label', `Remove ${track.title}`)
-                              .class(`${ghostButton} h-7 w-7`)
+                              .class(`${ghostButton} h-7 w-7 rounded-none`)
                               .on('click', PlayerProviderMessage.RequestedRemove({ index }))
-                              .children(lucide(h, iconPaths.close, 'h-3.5 w-3.5')),
+                              .children(glyph(h, 'close', 'h-3.5 w-3.5')),
                           ),
                       ),
                     ),
@@ -197,7 +197,7 @@ export const QueuePlayer = Html.component({
               h.button
                 .attr('type', 'button')
                 .disabled(tracks.length === 0)
-                .class('btn w-full')
+                .class('btn w-full rounded-none')
                 .on('click', PlayerProviderMessage.RequestedClear())
                 .children('Clear queue'),
             ),

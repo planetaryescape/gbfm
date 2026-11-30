@@ -3,7 +3,7 @@ import { Html } from '@effect/ui/html'
 import { Schema, Stream } from 'effect'
 
 import { PublicActionDocument } from '../../domain/public-action'
-import { iconPaths, lucide } from '../../ui/icons'
+import { glyph } from '../../ui/icons'
 import { MembershipMessage, MembershipProvider, membershipKey } from './provider'
 
 export const MembershipButtonMessage = UiSchema.TaggedEnum({
@@ -62,10 +62,10 @@ export const MembershipButton = Html.component({
 
     const active = status === 'active'
 
-    const icon = lucide(
+    const icon = glyph(
       h,
-      document.target.kind === 'show' ? iconPaths.rss : iconPaths.heart,
-      `h-5 w-5 ${active ? 'fill-current' : ''}`,
+      document.target.kind === 'show' ? 'rss' : 'heart',
+      `h-5 w-5 ${active ? '[&_path]:fill-current' : ''}`,
     )
 
     const buttonClass = h.props.iconOnly

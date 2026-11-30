@@ -64,8 +64,8 @@ test('the full hill target seeks, acknowledges press, drags outside bounds and s
   await page.mouse.down()
   await expect.poll(() => slider.inputValue()).toBe('15')
   await expect
-    .poll(() => hill.locator('circle').evaluate((el) => getComputedStyle(el).r))
-    .toBe('7px')
+    .poll(() => hill.locator('.hill-scrubber-thumb').evaluate((el) => getComputedStyle(el).stroke))
+    .not.toBe('none')
   await expect
     .poll(() => hill.locator('svg').evaluate((el) => getComputedStyle(el).transform))
     .not.toBe('none')
@@ -84,8 +84,8 @@ test('the full hill target seeks, acknowledges press, drags outside bounds and s
   await page.mouse.move(bounds.x + bounds.width / 2, y, { steps: 8 })
   await page.mouse.up()
   await expect
-    .poll(() => hill.locator('circle').evaluate((el) => getComputedStyle(el).r))
-    .toBe('6px')
+    .poll(() => hill.locator('.hill-scrubber-thumb').evaluate((el) => getComputedStyle(el).stroke))
+    .toBe('none')
   await expect.poll(() => slider.inputValue()).toBe('15')
   await page.screenshot({ path: testInfo.outputPath('hill-resting.png') })
   await testInfo.attach('Hill resting', {
@@ -157,12 +157,12 @@ test('touch drags seek without dismissing the sheet and cancellation releases fe
 
   await expect.poll(async () => Number(await slider.inputValue())).toBeGreaterThan(22)
   await expect
-    .poll(() => page.locator('.hill-scrubber-thumb').evaluate((el) => getComputedStyle(el).r))
-    .toBe('7px')
+    .poll(() => page.locator('.hill-scrubber-thumb').evaluate((el) => getComputedStyle(el).stroke))
+    .not.toBe('none')
   await session.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] })
   await expect
-    .poll(() => page.locator('.hill-scrubber-thumb').evaluate((el) => getComputedStyle(el).r))
-    .toBe('6px')
+    .poll(() => page.locator('.hill-scrubber-thumb').evaluate((el) => getComputedStyle(el).stroke))
+    .toBe('none')
   await expect.poll(async () => Number(await slider.inputValue())).toBeLessThan(1)
   await expect(page.getByRole('dialog', { name: 'Now playing', exact: true })).toBeVisible()
   await expect(page.locator('.native-player-panel')).not.toHaveAttribute('data-dragging')
@@ -214,9 +214,9 @@ test('the full hill is visible before pressing and its shoulders drag without ju
   await slider.focus()
   await page.keyboard.press('Home')
   await expect(slider).toHaveValue('0')
-  const dot = hill.locator('circle')
-  await expect(dot).toHaveAttribute('cx', '56')
-  await expect(dot).toHaveAttribute('cy', '44')
+  const dot = hill.locator('.hill-scrubber-thumb')
+  await expect(dot).toHaveAttribute('x', '50')
+  await expect(dot).toHaveAttribute('y', '38')
   await expect(hill.locator('.hill-scrubber-played')).toHaveAttribute(
     'd',
     'M 12 44 L 12 44 C 36.2 44 36.2 18 56 18',
@@ -246,10 +246,10 @@ test('the full hill is visible before pressing and its shoulders drag without ju
   await slider.focus()
   await page.keyboard.press('End')
   await expect(slider).toHaveValue('30')
-  await expect(dot).toHaveAttribute('cx', '264')
+  await expect(dot).toHaveAttribute('x', '258')
   await expect(hill.locator('.hill-scrubber-track')).toHaveAttribute(
     'd',
     /C 283\.8 18 283\.8 44 308 44 L 308 44$/,
   )
-  await expect(dot).toHaveAttribute('cy', '44')
+  await expect(dot).toHaveAttribute('y', '38')
 })

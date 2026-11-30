@@ -1,7 +1,7 @@
 import type { Html } from '@effect/ui/html'
 import type { RichContentDocument } from '@gbfm/rich-content/schema'
 
-import { iconPaths, lucide } from '../../ui/icons'
+import { glyph } from '../../ui/icons'
 import { richContentView } from '../../ui/rich-content/render'
 
 export const ShowAbout = <M>(h: Html.H<M>, title: string, document: RichContentDocument) =>
@@ -17,7 +17,7 @@ export const ShowAbout = <M>(h: Html.H<M>, title: string, document: RichContentD
       .class(
         'mt-1 inline-flex items-center gap-0.5 rounded-sm border-0 bg-transparent p-0 text-sm text-muted-foreground underline decoration-border underline-offset-4 hover:text-foreground',
       )
-      .children('Read more', lucide(h, iconPaths.chevronRight, 'h-3.5 w-3.5')),
+      .children('Read more', glyph(h, 'chevronRight', 'h-3.5 w-3.5')),
     h.div
       .id('show-about-panel')
       .attr('popover', '')
@@ -37,7 +37,7 @@ export const ShowAbout = <M>(h: Html.H<M>, title: string, document: RichContentD
             .attr('popovertargetaction', 'hide')
             .attr('aria-label', 'Close')
             .class('h-9 w-9 rounded-sm border border-border bg-transparent')
-            .children(lucide(h, iconPaths.close, 'block h-4 w-4')),
+            .children(glyph(h, 'close', 'block h-4 w-4')),
         ),
         richContentView(h, document),
       ),

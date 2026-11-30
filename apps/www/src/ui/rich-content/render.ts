@@ -11,7 +11,7 @@ import type { RichContentBlock, RichContentDocument } from '@gbfm/rich-content/s
 
 import { musicEntityLabels, musicPlatformLabel } from '../../domain/content/music-platform'
 import { artwork, imageSource } from '../artwork'
-import { iconPaths, lucide } from '../icons'
+import { glyph, youtubeBrandIcon } from '../icons'
 import { musicPlatformIcon } from '../music-platform-icon'
 import { microView } from './micro'
 
@@ -82,9 +82,7 @@ const inlineView = <Message>(
         .attrs(inline.title ? { title: inline.title } : {})
         .children([
           ...inline.children.map((child) => inlineView(h, child)),
-          ...(isYoutubeLink(inline.href)
-            ? [lucide(h, iconPaths.youtube, 'rich-content-youtube-icon')]
-            : []),
+          ...(isYoutubeLink(inline.href) ? [youtubeBrandIcon(h, 'rich-content-youtube-icon')] : []),
         ])
     case 'Image':
       return imageSource(h, inline.src)
@@ -234,7 +232,7 @@ const musicTracksView = <Message>(
               h.span
                 .class('rich-content-disclosure-open')
                 .children([`Hide tracks ${visibleTrackCount + 1}–${tracks.length}`]),
-              lucide(h, iconPaths.chevronDown, 'rich-content-disclosure-icon'),
+              glyph(h, 'chevronDown', 'rich-content-disclosure-icon'),
             ]),
             h.ol
               .class('rich-content-track-list')
@@ -426,11 +424,9 @@ const mediaView = <Message>(
           .attr('aria-label', `Open on ${label}`)
           .children([
             h.span.class('rich-content-media-host').children([hostOf(block.canonicalUrl)]),
-            lucide(
-              h,
-              block.provider === 'youtube' ? iconPaths.youtube : iconPaths.externalLink,
-              'rich-content-media-icon',
-            ),
+            block.provider === 'youtube'
+              ? youtubeBrandIcon(h, 'rich-content-media-icon')
+              : glyph(h, 'externalLink', 'rich-content-media-icon'),
           ]),
       ]),
     ])
@@ -464,11 +460,9 @@ const unavailableMediaView = <Message>(
             .class('btn btn-sm')
             .children([
               label ? `Listen on ${label}` : 'Open link',
-              lucide(
-                h,
-                provider === 'youtube' ? iconPaths.youtube : iconPaths.externalLink,
-                'h-3 w-3',
-              ),
+              provider === 'youtube'
+                ? youtubeBrandIcon(h, 'h-3 w-3')
+                : glyph(h, 'externalLink', 'h-3 w-3'),
             ]),
     ])
 }

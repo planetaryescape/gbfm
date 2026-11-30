@@ -4,16 +4,16 @@ import type { Html } from '@effect/ui/html'
 import { canCreatePosts } from '@gbfm/core/roles'
 
 import { signInHref } from '../../page/auth/links'
-import { iconPaths, lucide } from '../../ui/icons'
+import { type GlyphName, glyph, youtubeBrandIcon } from '../../ui/icons'
 import { NavigationMessage, type NavigationModel, type StationNavigationProps } from './domain'
 import { TrackMenuDrag } from './gestures'
 import { isActiveNavLink, navigationPathname, visibleNavigationLinks } from './links'
 
-const browseIcons = new Map([
-  ['/shows', iconPaths.radio],
-  ['/editorial', iconPaths.editorial],
-  ['/tweets', iconPaths.message],
-  ['/labels', iconPaths.album],
+const browseIcons = new Map<string, GlyphName>([
+  ['/shows', 'radio'],
+  ['/editorial', 'editorial'],
+  ['/tweets', 'message'],
+  ['/labels', 'album'],
 ])
 
 export const mobileMenu = (
@@ -24,14 +24,16 @@ export const mobileMenu = (
 ) => {
   const pathname = navigationPathname(props.url)
   const principal = props.principal
-  const icon = (path: string) => lucide(h, path, 'menu-sheet-icon')
 
-  const link = (href: string, label: string, path: string) =>
+  const icon = (name: GlyphName | 'youtube') =>
+    name === 'youtube' ? youtubeBrandIcon(h, 'menu-sheet-icon') : glyph(h, name, 'menu-sheet-icon')
+
+  const link = (href: string, label: string, name: GlyphName | 'youtube') =>
     h.a
       .attr('href', href)
       .attr('aria-current', isActiveNavLink(pathname, href) ? 'page' : undefined)
       .on('click', NavigationMessage.ClosedMenu())
-      .children(icon(path), label)
+      .children(icon(name), label)
 
   const section = (heading: string, items: View.Children<NavigationMessage, never>) =>
     h.section.class('menu-sheet-section').children(h.h3.children(heading), items)
@@ -81,44 +83,36 @@ export const mobileMenu = (
                 .attr('aria-label', 'Menu links')
                 .children(
                   section('Browse', [
-                    link('/', 'Home', iconPaths.home),
+                    link('/', 'Home', 'home'),
                     ...visibleNavigationLinks(principal).flatMap(([href, label]) =>
-                      href === '/about'
-                        ? []
-                        : [link(href, label, browseIcons.get(href) ?? iconPaths.link)],
+                      href === '/about' ? [] : [link(href, label, browseIcons.get(href) ?? 'link')],
                     ),
-                    link('/mixes', 'Mixes', iconPaths.disc),
-                    link('/subscribe', 'Subscribe', iconPaths.mail),
-                    link('/about', 'About', iconPaths.info),
+                    link('/mixes', 'Mixes', 'disc'),
+                    link('/subscribe', 'Subscribe', 'mail'),
+                    link('/about', 'About', 'info'),
                   ]),
                   canCreatePosts(principal?.role ?? null) &&
                     section('Create', [
-                      link('/new', 'New post', iconPaths.edit),
-                      link('/mix-upload', 'New mix', iconPaths.upload),
-                      link('/dashboard/content', 'My content', iconPaths.list),
+                      link('/new', 'New post', 'edit'),
+                      link('/mix-upload', 'New mix', 'upload'),
+                      link('/dashboard/content', 'My content', 'list'),
                     ]),
                   section('Follow', [
-                    link('/rss.xml', 'Mixes via RSS', iconPaths.rss),
-                    link(
-                      'https://youtube.com/@goosebumpsfm',
-                      'Mixes via YouTube',
-                      iconPaths.youtube,
-                    ),
+                    link('/rss.xml', 'Mixes via RSS', 'rss'),
+                    link('https://youtube.com/@goosebumpsfm', 'Mixes via YouTube', 'youtube'),
                   ]),
                   section('Account', [
                     appearance,
                     props.principalKnown &&
                       (principal
-                        ? link('/dashboard', 'Dashboard', iconPaths.dashboard)
-                        : link(signInHref(pathname), 'Log in', iconPaths.logIn)),
+                        ? link('/dashboard', 'Dashboard', 'dashboard')
+                        : link(signInHref(pathname), 'Log in', 'logIn')),
                     principal &&
                       h.form
                         .attr('method', 'post')
                         .attr('action', '/actions/sign-out')
                         .children(
-                          h.button
-                            .attr('type', 'submit')
-                            .children(icon(iconPaths.logOut), 'Sign out'),
+                          h.button.attr('type', 'submit').children(icon('logOut'), 'Sign out'),
                         ),
                   ]),
                 ),

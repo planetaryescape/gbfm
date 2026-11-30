@@ -3,7 +3,7 @@ import { Schema } from 'effect'
 
 import { ContentItem } from '../../domain/content-item'
 import { artwork } from '../../ui/artwork'
-import { iconPaths, lucide } from '../../ui/icons'
+import { glyph } from '../../ui/icons'
 import { contentTrack } from '../content/cards'
 import { PlaybackControls, PlaylistControls } from '../content/playback-controls'
 
@@ -56,7 +56,7 @@ export const HomePage = Html.component({
         h.a
           .attr('href', '/shows')
           .class('browse-shows')
-          .children(lucide(h, iconPaths.radio, 'size-4'), h.span.children('Browse radio shows')),
+          .children(glyph(h, 'radio', 'size-4'), h.span.children('Browse radio shows')),
         tracks.length > 1 && PlaylistControls(h, { props: { tracks } }),
       ),
     )

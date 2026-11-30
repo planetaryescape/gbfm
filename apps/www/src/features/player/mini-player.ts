@@ -1,7 +1,7 @@
 import { Html } from '@effect/ui/html'
 import { Schema } from 'effect'
 
-import { iconPaths, lucide } from '../../ui/icons'
+import { glyph } from '../../ui/icons'
 import { PlayerControlMessage, PlayerProviderMessage } from './domain'
 import { Artwork } from './presentation'
 import { PlayerProvider } from './provider'
@@ -70,8 +70,8 @@ export const MiniPlayer = Html.component({
           .attr('aria-label', playing ? 'Pause' : 'Play')
           .disabled(!current)
           .on('click', PlayerProviderMessage.RequestedTogglePlayPause())
-          .class('btn btn-quiet btn-icon shrink-0 text-foreground')
-          .children(lucide(h, playing ? iconPaths.pause : iconPaths.play, 'size-6 fill-current')),
+          .class('btn btn-quiet btn-icon shrink-0 rounded-none text-foreground')
+          .children(glyph(h, playing ? 'pause' : 'play', 'size-6')),
         current &&
           h.div
             .attr('aria-hidden', 'true')

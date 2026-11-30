@@ -3,7 +3,7 @@ import { Html } from '@effect/ui/html'
 import { QueueTrack } from '@gbfm/player'
 import { Schema } from 'effect'
 
-import { iconPaths, lucide } from '../../ui/icons'
+import { glyph } from '../../ui/icons'
 import { PlayerProvider, PlayerMessage } from '../player/provider'
 
 export const PlaybackControlsProps = Schema.Struct({
@@ -80,8 +80,7 @@ export const PlaybackControls = Html.component({
         .class(className)
         .on('click', PlaybackControlsMessage.ClickedPlay())
         .children(
-          episodeNumber === undefined &&
-            lucide(h, playing ? iconPaths.pause : iconPaths.play, 'size-5 fill-current'),
+          episodeNumber === undefined && glyph(h, playing ? 'pause' : 'play', 'size-5'),
           episodeNumber === undefined && compact && h.span.children(label),
           episodeNumber !== undefined &&
             h.span
@@ -117,9 +116,7 @@ export const PlaybackControls = Html.component({
               .class(
                 'episode-play-icon col-start-1 row-start-1 flex h-10 w-10 scale-75 items-center justify-center rounded-sm bg-highlight text-highlight-foreground opacity-0 shadow-lg transition duration-150 group-hover/play:scale-100 group-focus-visible/play:scale-100 group-hover/play:opacity-100 group-focus-visible/play:opacity-100',
               )
-              .children(
-                lucide(h, playing ? iconPaths.pause : iconPaths.play, 'h-4 w-4 fill-current'),
-              ),
+              .children(glyph(h, playing ? 'pause' : 'play', 'h-4 w-4')),
         ),
       enqueue &&
         h.button
@@ -131,7 +128,7 @@ export const PlaybackControls = Html.component({
             'inline-flex h-11 w-11 items-center justify-center rounded-sm border-0 bg-transparent text-muted-foreground hover:bg-muted disabled:opacity-50',
           )
           .on('click', PlaybackControlsMessage.ClickedEnqueue())
-          .children(lucide(h, iconPaths.listPlus, 'size-5')),
+          .children(glyph(h, 'listPlus', 'size-5')),
     )
   },
 })

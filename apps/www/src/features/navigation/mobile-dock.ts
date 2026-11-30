@@ -3,16 +3,16 @@ import { DialogInteraction, DialogTrigger } from '@effect/ui-kit'
 import { Html } from '@effect/ui/html'
 import { Schema } from 'effect'
 
-import { iconPaths, lucide } from '../../ui/icons'
+import { type GlyphName, glyph } from '../../ui/icons'
 import { MiniPlayer } from '../player/mini-player'
 import { PlayerProvider } from '../player/provider'
 import { DockMessage, TrackNavigationScroll } from './gestures'
 import { isActiveNavLink } from './links'
 
-const mobileTabs = [
-  { href: '/', label: 'Home', icon: iconPaths.home },
-  { href: '/shows', label: 'Shows', icon: iconPaths.radio },
-  { href: '/editorial', label: 'Editorial', icon: iconPaths.editorial },
+const mobileTabs: ReadonlyArray<{ href: string; label: string; icon: GlyphName }> = [
+  { href: '/', label: 'Home', icon: 'home' },
+  { href: '/shows', label: 'Shows', icon: 'radio' },
+  { href: '/editorial', label: 'Editorial', icon: 'editorial' },
 ]
 
 const tabClass =
@@ -81,7 +81,7 @@ export const MobileDock = Html.component({
               .on('click', DockMessage.RequestedExpand())
               .attr('data-active', onTabRoute ? '' : undefined)
               .class(`dock-tabs-expand ${tabClass} data-[active]:text-highlight`)
-              .children(lucide(h, iconPaths.chevronUp, tabIconClass), tabLabel('Nav')),
+              .children(glyph(h, 'chevronUp', tabIconClass), tabLabel('Nav')),
             mobileTabs.map(({ href, label, icon }) =>
               h.a
                 .key(href)
@@ -89,7 +89,7 @@ export const MobileDock = Html.component({
                 .attr('aria-label', label)
                 .class(tabClass)
                 .attr('aria-current', isActiveNavLink(props.pathname, href) ? 'page' : undefined)
-                .children(lucide(h, icon, tabIconClass), tabLabel(label)),
+                .children(glyph(h, icon, tabIconClass), tabLabel(label)),
             ),
             h.button
               .attr('type', 'button')
@@ -97,7 +97,7 @@ export const MobileDock = Html.component({
               .disabled(!props.interactive)
               .on('click', DockMessage.RequestedSearch())
               .class(tabClass)
-              .children(lucide(h, iconPaths.search, tabIconClass), tabLabel('Search')),
+              .children(glyph(h, 'search', tabIconClass), tabLabel('Search')),
             DialogTrigger(h, {
               props: { open: props.menuOpen, popupId: 'mobile-menu' },
               onPress: ({ method }) => DockMessage.RequestedMenu({ method }),
@@ -107,7 +107,7 @@ export const MobileDock = Html.component({
                 .attr('aria-label', 'Menu')
                 .disabled(!props.interactive)
                 .class(`${tabClass} ${props.menuOpen ? 'text-foreground' : ''}`),
-            }).children(lucide(h, iconPaths.menu, tabIconClass), tabLabel('Menu')),
+            }).children(glyph(h, 'menu', tabIconClass), tabLabel('Menu')),
           ),
       )
   },

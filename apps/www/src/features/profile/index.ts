@@ -3,7 +3,7 @@ import { PublicProfileResponse } from '@gbfm/api/profile'
 import { Schema } from 'effect'
 
 import { artwork, imageSource } from '../../ui/artwork'
-import { iconPaths, lucide } from '../../ui/icons'
+import { glyph } from '../../ui/icons'
 import { SocialIcon } from './social-icon'
 
 const socialLabels = {
@@ -104,7 +104,7 @@ export const ProfilePage = Html.component({
                   .children(
                     SocialIcon(h, platform),
                     h.span.children(socialLabels[platform]),
-                    lucide(h, iconPaths.externalLink, 'profile-social-external'),
+                    glyph(h, 'externalLink', 'profile-social-external'),
                   ),
               ),
             ),

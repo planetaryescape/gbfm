@@ -1,7 +1,7 @@
 import type { View } from '@effect/ui'
 import type { Html } from '@effect/ui/html'
 
-import { iconPaths, pixelIcon } from '../icons'
+import { glyph } from '../icons'
 
 export const spotlightEnding = <Message, R = never>(
   h: Html.H<Message>,
@@ -20,6 +20,6 @@ export const spotlightEnding = <Message, R = never>(
         .attr('type', 'button')
         .class('btn btn-quiet spotlight-restart')
         .on('click', options.restart)
-        .children([pixelIcon(h, iconPaths.chevronLeft, 'h-4 w-4'), 'Back to the beginning']),
+        .children([glyph(h, 'chevronLeft', 'h-4 w-4'), 'Back to the beginning']),
     ]),
   ])

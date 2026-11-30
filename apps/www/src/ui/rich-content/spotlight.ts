@@ -15,7 +15,7 @@ import { Predicate } from 'effect'
 
 import { spotlightPresentation } from '../../domain/editorial/spotlight-presentation'
 import type { Video } from '../../video'
-import { iconPaths, pixelIcon, pixelPlayPath } from '../icons'
+import { glyph } from '../icons'
 import { blockView, inlineChildren, type BlockViewExtras } from './render'
 import { spotlightEnding } from './spotlight-ending'
 import { spotlightRecords } from './spotlight-records'
@@ -70,7 +70,7 @@ const videoPoster = <Message>(
         h.span
           .class('spotlight-video-play')
           .attr('aria-hidden', String(true))
-          .children([pixelIcon(h, pixelPlayPath, 'h-6 w-6', true)]),
+          .children([glyph(h, 'play', 'h-6 w-6')]),
         h.span
           .class('spotlight-video-meta')
           .children([
@@ -162,7 +162,7 @@ const stepView = <Message, R>(
           .attr('type', 'button')
           .class('btn btn-primary spotlight-begin')
           .on('click', start)
-          .children(['Start', pixelIcon(h, iconPaths.chevronRight, 'h-5 w-5')]),
+          .children(['Start', glyph(h, 'chevronRight', 'h-5 w-5')]),
         onboarding,
       ]),
     ])
@@ -224,7 +224,7 @@ const controlsView = <Message>(
         .attr('aria-label', 'Previous entry')
         .attr('title', 'Previous (← / h)')
         .on('click', onStep(Math.max(current - 1, 0)))
-        .children([pixelIcon(h, iconPaths.chevronLeft, 'h-5 w-5')]),
+        .children([glyph(h, 'chevronLeft', 'h-5 w-5')]),
       h.button
         .attr('type', 'button')
         .class('btn btn-quiet btn-icon spotlight-next')
@@ -232,7 +232,7 @@ const controlsView = <Message>(
         .attr('aria-label', 'Next entry')
         .attr('title', next ? `Next (→ / l): ${stepLabel(next, chapters)}` : 'End of article')
         .on('click', onStep(Math.min(current + 1, steps.length - 1)))
-        .children([pixelIcon(h, iconPaths.chevronRight, 'h-5 w-5')]),
+        .children([glyph(h, 'chevronRight', 'h-5 w-5')]),
       h.button
         .attr('type', 'button')
         .class('btn btn-quiet spotlight-start')

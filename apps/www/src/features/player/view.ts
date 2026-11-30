@@ -1,7 +1,7 @@
 import { Html } from '@effect/ui/html'
 import { Schema } from 'effect'
 
-import { iconPaths, lucide } from '../../ui/icons'
+import { glyph } from '../../ui/icons'
 import { PlayerControlMessage, PlayerProviderMessage } from './domain'
 import { FullscreenPlayer } from './fullscreen'
 import { MiniPlayer } from './mini-player'
@@ -30,15 +30,15 @@ const PendingQueue = Html.component({
         h.span(`${snapshot.queue.tracks.length} queued`),
         h.button
           .attr('type', 'button')
-          .class('btn btn-quiet')
+          .class('btn btn-quiet rounded-none')
           .on('click', PlayerProviderMessage.RequestedPlayIndex({ index: 0 }))
-          .children(lucide(h, iconPaths.play, 'h-3 w-3 fill-current'), 'Play queue'),
+          .children(glyph(h, 'play', 'h-3 w-3'), 'Play queue'),
         h.button
           .attr('type', 'button')
-          .class('btn btn-quiet')
+          .class('btn btn-quiet rounded-none')
           .attr('aria-label', 'Open queue')
           .on('click', PlayerProviderMessage.RequestedToggleQueue())
-          .children(lucide(h, iconPaths.list, 'h-3.5 w-3.5')),
+          .children(glyph(h, 'list', 'h-3.5 w-3.5')),
       )
   },
 })

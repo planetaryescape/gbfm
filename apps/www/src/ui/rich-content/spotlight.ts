@@ -15,14 +15,15 @@ import { Predicate } from 'effect'
 
 import { spotlightPresentation } from '../../domain/editorial/spotlight-presentation'
 import type { Video } from '../../video'
-import { artworkUrl } from '../artwork'
 import { glyph } from '../icons'
 import { blockView, inlineChildren, type BlockViewExtras } from './render'
 import { spotlightContents } from './spotlight-contents'
 import { spotlightEnding } from './spotlight-ending'
 import { spotlightPager, stepCovers, upNextCard } from './spotlight-pager'
+import { spotlightRecordWall } from './spotlight-record-wall'
 import { spotlightRecords } from './spotlight-records'
 import { spotlightReferences } from './spotlight-references'
+import { spotlightTimeline } from './spotlight-timeline'
 
 export interface SpotlightViewOptions<Message, R = never> {
   readonly at: string | null
@@ -31,10 +32,6 @@ export interface SpotlightViewOptions<Message, R = never> {
   readonly onStep: (at: string | null) => Message
   readonly onVideo: (video: Video) => Message
   readonly musicActions?: BlockViewExtras<Message, R>['musicActions']
-  readonly endArtwork?: View.Content<Message, R>
-  readonly identity?: {
-    readonly banner: { readonly src: string; readonly alt: string } | null
-  }
 }
 
 type MediaBlock = Extract<RichContentBlock, { readonly _tag: 'ExternalMediaEmbed' }>
@@ -146,10 +143,10 @@ const stepView = <Message, R>(
   step: SpotlightStep,
   chapters: ReadonlyArray<SpotlightChapter>,
   render: (block: RichContentBlock) => View.Content<Message, R>,
-  start: Message,
   ending: {
-    readonly artwork?: View.Content<Message, R>
     readonly closing: ReadonlyArray<View.Content<Message, R>>
+    readonly records: View.Content<Message, R>
+    readonly again: View.Content<Message, R>
   },
 ) => {
   if (step.kind === 'intro')
@@ -157,7 +154,7 @@ const stepView = <Message, R>(
       .class('spotlight-intro')
       .children([h.div.class('spotlight-intro-prose').children(step.blocks.map(render))])
 
-  if (step.kind === 'end') return spotlightEnding(h, { ...ending, restart: start })
+  if (step.kind === 'end') return spotlightEnding(h, ending)
 
   if (step.kind === 'chapter')
     return h.div
@@ -170,6 +167,26 @@ const stepView = <Message, R>(
       ])
 
   return momentView(h, step, chapters, render)
+}
+
+const againCard = <Message>(
+  h: Html.H<Message>,
+  steps: ReadonlyArray<SpotlightStep>,
+  label: (step: SpotlightStep) => string,
+  go: (index: number) => Message,
+): View.Content<Message> => {
+  const first = steps[1]
+
+  return first && first.kind !== 'end'
+    ? upNextCard(h, {
+        eyebrow: 'From the top',
+        title: label(first),
+        covers: stepCovers(first),
+        label: 'Back to the beginning',
+        className: 'spotlight-again',
+        onClick: go(1),
+      })
+    : h.text('')
 }
 
 /** Editorial reading layout that walks readers through one moment at a time. */
@@ -198,22 +215,7 @@ export const spotlightView = <Message, R = never>(
     .class('rich-content spotlight')
     .id('spotlight')
     .children([
-      reading && options.identity?.banner
-        ? h.div
-            .class('spotlight-band')
-            .attr('aria-hidden', String(true))
-            .children([
-              h.div.class('spotlight-band-image').style({
-                backgroundImage: `url("${artworkUrl(options.identity.banner.src, 1280)}")`,
-              }),
-            ])
-        : step?.kind === 'intro' && options.identity?.banner
-          ? h
-              .el('link')
-              .attr('rel', 'preload')
-              .attr('as', 'image')
-              .attr('href', artworkUrl(options.identity.banner.src, 1280))
-          : h.text(''),
+      spotlightTimeline(h, steps, current),
       step
         ? h.div
             .class('spotlight-stage')
@@ -227,17 +229,11 @@ export const spotlightView = <Message, R = never>(
                 .key(`spotlight-step-${current}`)
                 .class('spotlight-step')
                 .children([
-                  stepView(
-                    h,
-                    step,
-                    structure.chapters,
-                    render,
-                    go(current === steps.length - 1 ? 0 : 1),
-                    {
-                      artwork: options.endArtwork,
-                      closing: presentation.closing.map(render),
-                    },
-                  ),
+                  stepView(h, step, structure.chapters, render, {
+                    closing: presentation.closing.map(render),
+                    records: spotlightRecordWall(h, steps, label, go),
+                    again: againCard(h, steps, label, go),
+                  }),
                 ]),
             ])
         : h.text(''),

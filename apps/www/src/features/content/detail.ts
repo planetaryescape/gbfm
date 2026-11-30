@@ -14,7 +14,6 @@ import { normalizeSpotlightProgress } from '../../domain/editorial/spotlight-loc
 import { spotlightPresentation } from '../../domain/editorial/spotlight-presentation'
 import { spotlightKeys } from '../../spotlight-keys'
 import { readProgress, SpotlightProgress, writeProgress, withSeen } from '../../spotlight-progress'
-import { artwork } from '../../ui/artwork'
 import { richContent } from '../../ui/rich-content/fallback'
 import { richContentView } from '../../ui/rich-content/render'
 import { spotlightStart, spotlightView } from '../../ui/rich-content/spotlight'
@@ -312,11 +311,12 @@ export const ContentDetailPageNoDeps = Html.component({
               h.slots.actions,
             ),
         showMasthead &&
+          !spotlight &&
           item.description &&
           h.p
             .class('mt-6 max-w-prose text-base leading-relaxed text-foreground/80')
             .children(item.description),
-        showMasthead && ContentMeta(h, item),
+        showMasthead && !spotlight && ContentMeta(h, item),
         h.div
           .key('content-body')
           .class(spotlight ? 'spotlight-body mt-4' : 'mt-10 max-w-prose')
@@ -342,21 +342,13 @@ export const ContentDetailPageNoDeps = Html.component({
                         })
                       : h.text('')
                   },
-                  identity: { banner: presentation?.banner ?? null },
-                  endArtwork: item.imageUrl
-                    ? artwork(
-                        h,
-                        item.imageUrl,
-                        `Record mosaic for ${item.title}`,
-                        '160px',
-                        false,
-                        'spotlight-end-artwork',
-                      )
-                    : undefined,
                 })
               : body,
             spotlight && h.el('noscript').children(richContentView(h, spotlight)),
           ),
+        spotlight &&
+          model.at === 'end' &&
+          h.div.class('spotlight-filed').children(ContentMeta(h, item)),
         (!spotlight || model.at === 'end') &&
           (kind === 'mixes' || kind === 'editorial') &&
           EmailUpdatesInvite(h),

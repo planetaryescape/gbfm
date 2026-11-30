@@ -1,3 +1,10 @@
+## [2.144.2](https://github.com/planetaryescape/gbfm/compare/v2.144.1...v2.144.2) (2026-11-30)
+
+
+### Bug Fixes
+
+* **www:** use one document scrollbar for spotlight entries ([#647](https://github.com/planetaryescape/gbfm/issues/647)) ([0015225](https://github.com/planetaryescape/gbfm/commit/00152256ec0a383c606466dc03fc4499e4a3f7e7))
+
 ## [2.144.1](https://github.com/planetaryescape/gbfm/compare/v2.144.0...v2.144.1) (2026-11-30)
 
 

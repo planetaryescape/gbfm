@@ -173,36 +173,6 @@ const stepView = <Message, R>(
   return momentView(h, step, chapters, render)
 }
 
-const backdropSource = (step: SpotlightStep | undefined, banner: string | null) => {
-  if (step === undefined || step.kind === 'intro' || step.kind === 'end') return banner
-
-  return stepCovers(step)[0] ?? banner
-}
-
-const backdropView = <Message>(
-  h: Html.H<Message>,
-  step: SpotlightStep | undefined,
-  banner: string | null,
-): View.Content<Message> => {
-  const source = backdropSource(step, banner)
-
-  return h.div
-    .class('spotlight-backdrop')
-    .attr('aria-hidden', String(true))
-    .attr('data-mode', step?.kind === 'intro' || step?.kind === 'end' ? 'mosaic' : 'record')
-    .children([
-      source
-        ? h.img
-            .key(`spotlight-backdrop-${source}`)
-            .class('spotlight-backdrop-image')
-            .attr('src', artworkUrl(source, 640))
-            .attr('alt', '')
-            .attr('decoding', 'async')
-        : h.text(''),
-      h.span.class('spotlight-backdrop-scrim').children([]),
-    ])
-}
-
 const railHeader = <Message>(
   h: Html.H<Message>,
   identity: NonNullable<SpotlightViewOptions<Message>['identity']>,
@@ -241,7 +211,6 @@ export const spotlightView = <Message, R = never>(
     .class('rich-content spotlight')
     .id('spotlight')
     .children([
-      backdropView(h, step, options.identity?.banner?.src ?? null),
       reading && options.identity?.banner
         ? h.div
             .class('spotlight-band')

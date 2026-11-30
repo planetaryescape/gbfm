@@ -71,6 +71,8 @@ export const lucide = <Message>(
 
 export const pixelPlayPath = 'M6 4V20H10V17H14V14H18V10H14V7H10V4Z'
 
+export const pixelArrowRightPath = 'M3 10H13V5H15V7H17V9H19V11H21V13H19V15H17V17H15V19H13V14H3Z'
+
 export const pixelIcon = <Message>(
   h: Html.H<Message>,
   path: string,

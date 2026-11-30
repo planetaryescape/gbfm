@@ -4,7 +4,7 @@ import type { RichContentBlock } from '@gbfm/rich-content/schema'
 import type { SpotlightStep } from '@gbfm/rich-content/spotlight'
 import { Predicate } from 'effect'
 
-import { iconPaths, pixelIcon, pixelPlayPath } from '../icons'
+import { iconPaths, pixelArrowRightPath, pixelIcon } from '../icons'
 
 const COVER_LIMIT = 3
 
@@ -30,7 +30,7 @@ const coverStack = <Message>(h: Html.H<Message>, covers: ReadonlyArray<string>) 
     ? h.span
         .class('spotlight-up-next-covers spotlight-up-next-covers-empty')
         .attr('aria-hidden', String(true))
-        .children([pixelIcon(h, pixelPlayPath, 'h-5 w-5', true)])
+        .children([])
     : h.span
         .class('spotlight-up-next-covers')
         .attr('data-count', String(covers.length))
@@ -75,8 +75,8 @@ export const upNextCard = <Message>(
           h.span.class('spotlight-up-next-title').children([title]),
         ]),
       h.span
-        .class('spotlight-up-next-play')
-        .children([pixelIcon(h, pixelPlayPath, 'h-5 w-5', true)]),
+        .class('spotlight-up-next-go')
+        .children([pixelIcon(h, pixelArrowRightPath, 'h-5 w-5', true)]),
     ])
 
 export interface SpotlightPagerOptions<Message> {

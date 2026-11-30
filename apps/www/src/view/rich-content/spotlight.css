@@ -315,8 +315,12 @@
   display: grid;
   place-items: center;
   width: 3.5rem;
-  border: 1px dashed var(--border);
-  color: var(--muted-foreground);
+  border: 1px solid var(--border);
+  background: repeating-linear-gradient(
+    45deg,
+    transparent 0 4px,
+    color-mix(in srgb, var(--highlight) 12%, transparent) 4px 5px
+  );
 }
 
 .spotlight-up-next-copy {
@@ -341,7 +345,7 @@
   -webkit-line-clamp: 2;
 }
 
-.spotlight-up-next-play {
+.spotlight-up-next-go {
   display: grid;
   place-items: center;
   width: 2.75rem;
@@ -352,7 +356,7 @@
   transition: transform 150ms ease-out;
 }
 
-.spotlight-up-next:hover .spotlight-up-next-play {
+.spotlight-up-next:hover .spotlight-up-next-go {
   transform: scale(1.08);
 }
 
@@ -413,7 +417,7 @@
 @media (prefers-reduced-motion: reduce) {
   .spotlight-up-next,
   .spotlight-up-next-covers img,
-  .spotlight-up-next-play {
+  .spotlight-up-next-go {
     transition: none;
   }
 

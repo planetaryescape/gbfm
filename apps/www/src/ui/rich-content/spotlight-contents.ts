@@ -7,7 +7,7 @@ import {
   type SpotlightStep,
 } from '@gbfm/rich-content/spotlight'
 
-import { iconPaths, pixelIcon, pixelPlayPath } from '../icons'
+import { iconPaths, pixelArrowRightPath, pixelIcon } from '../icons'
 import { stepCovers } from './spotlight-pager'
 
 export interface SpotlightContentsOptions<Message> {
@@ -27,7 +27,7 @@ const isSeen = (step: SpotlightStep, seen: ReadonlyArray<string>) =>
 const entryMarker = <Message>(h: Html.H<Message>, active: boolean, number: string) =>
   h.span
     .class('spotlight-contents-marker')
-    .children([active ? pixelIcon(h, pixelPlayPath, 'h-3.5 w-3.5', true) : number])
+    .children([active ? pixelIcon(h, pixelArrowRightPath, 'h-3.5 w-3.5', true) : number])
 
 const entryCover = <Message>(h: Html.H<Message>, step: SpotlightStep) => {
   const cover = stepCovers(step)[0]
@@ -137,7 +137,7 @@ export const spotlightContents = <Message>(
             .children([
               h.span
                 .class('spotlight-contents-now')
-                .children([pixelIcon(h, pixelPlayPath, 'h-3 w-3', true)]),
+                .children([pixelIcon(h, pixelArrowRightPath, 'h-3 w-3', true)]),
               h.span.class('spotlight-progress-label').children([location?.name ?? '']),
             ]),
           h.span

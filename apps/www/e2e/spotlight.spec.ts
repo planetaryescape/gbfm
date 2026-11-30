@@ -211,38 +211,71 @@ test('focused reading region shows a restrained indicator while controls keep th
     await expect(block).toHaveCSS('text-decoration-line', 'none')
 })
 
-for (const height of [633, 900]) {
-  test(`desktop draft entries scroll inside the reader at ${height}px height`, async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height })
-    await open(page, '1.2', null, {
-      draft: true,
-      document: Schema.decodeUnknownSync(RichContentDocument)({
-        ...richContent,
-        blocks: [
-          ...richContent.blocks,
-          ...parseRichContent(
-            Array.from({ length: 30 }, (_, index) => `Listening note ${index + 1}.`).join('\n\n'),
-          ).document.blocks,
-        ],
-      }),
-    })
-    await expect(page.getByRole('complementary', { name: 'Private draft' })).toBeVisible()
-    const stage = page.getByRole('region', { name: 'Current editorial entry' })
-    await expect(stage).toHaveCSS('overflow-y', 'auto')
-    const frame = await stage.boundingBox()
-    expect(frame).not.toBeNull()
-    expect(frame?.y).toBeGreaterThan(0)
-    expect((frame?.y ?? 0) + (frame?.height ?? 0)).toBeLessThanOrEqual(height - 48)
-    await expect.poll(() => page.evaluate(() => document.documentElement.scrollHeight)).toBe(height)
-    await stage.hover()
-    await page.mouse.wheel(0, 900)
-    await expect.poll(() => stage.evaluate((element) => element.scrollTop)).toBeGreaterThan(0)
-    expect(await page.evaluate(() => window.scrollY)).toBe(0)
-    await page.getByRole('button', { name: 'Previous entry', exact: true }).click()
-    await expect(page).toHaveURL(/at=1\.1$/)
-    await expect.poll(() => stage.evaluate((element) => element.scrollTop)).toBe(0)
-    expect(await page.evaluate(() => window.scrollY)).toBe(0)
-  })
+for (const [label, viewport] of [
+  ['desktop', { width: 1440, height: 900 }],
+  ['short desktop', { width: 1440, height: 633 }],
+  ['mobile', { width: 390, height: 844 }],
+] as const) {
+  for (const draft of [false, true]) {
+    test(
+      label + (draft ? ' draft' : ' published') + ' long entries use only document scrolling',
+      async ({ page }) => {
+        await page.setViewportSize(viewport)
+        await page.emulateMedia({ reducedMotion: 'reduce' })
+        await open(page, '1.2', null, {
+          draft,
+          document: Schema.decodeUnknownSync(RichContentDocument)({
+            ...richContent,
+            blocks: [
+              ...richContent.blocks,
+              ...parseRichContent(
+                Array.from(
+                  { length: 30 },
+                  (_, index) => 'Listening note ' + (index + 1) + '.',
+                ).join('\n\n'),
+              ).document.blocks,
+            ],
+          }),
+        })
+        await expect(page.getByRole('complementary', { name: 'Private draft' })).toHaveCount(
+          draft ? 1 : 0,
+        )
+        const stage = page.getByRole('region', { name: 'Current editorial entry' })
+        await expect(stage).toHaveCSS('overflow-y', 'visible')
+        await expect
+          .poll(() => page.evaluate(() => document.documentElement.scrollHeight))
+          .toBeGreaterThan(viewport.height)
+        // Assert there is no independent reader scroller, not merely a hidden scrollbar.
+        expect(
+          await stage.evaluate((element) => element.scrollHeight - element.clientHeight),
+        ).toBeLessThanOrEqual(1)
+        const frame = await stage.boundingBox()
+        if (!frame) throw new Error('Expected reader stage')
+        await page.mouse.move(frame.x + 20, Math.max(100, frame.y + 20))
+        await page.mouse.wheel(0, 500)
+        await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0)
+        expect(await stage.evaluate((element) => element.scrollTop)).toBe(0)
+
+        await stage.focus()
+        await page.keyboard.press('g')
+        await page.keyboard.press('g')
+        await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0)
+        await page.keyboard.press('j')
+        await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0)
+        expect(await stage.evaluate((element) => element.scrollTop)).toBe(0)
+        await page.keyboard.press('G')
+        await expect(stage.getByText('Listening note 30.', { exact: true })).toBeInViewport()
+
+        await page.getByRole('button', { name: 'Previous entry', exact: true }).click()
+        await expect(page).toHaveURL(/at=1\.1$/)
+        await expect(stage.getByRole('heading', { name: 'First record' })).toBeInViewport()
+        await page.getByRole('button', { name: 'Back to start', exact: true }).click()
+        await expect(page).toHaveURL(new RegExp(path + '$'))
+        await expect(stage.locator('.spotlight-intro')).toBeVisible()
+        await expect(stage).toHaveCSS('overflow-y', 'visible')
+      },
+    )
+  }
 }
 
 for (const at of [null, 'end']) {
@@ -254,14 +287,6 @@ for (const at of [null, 'end']) {
     await expect(page.locator('.spotlight-detail')).toHaveCSS('display', 'block')
   })
 }
-
-test('published desktop entries keep their existing reader height', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 900 })
-  await open(page, '1.2')
-  await expect(page.getByRole('complementary', { name: 'Private draft' })).toHaveCount(0)
-  await expect(page.locator('.spotlight')).toHaveCSS('height', '804px')
-  await expect(page.locator('.spotlight-detail')).toHaveCSS('display', 'block')
-})
 
 test('mobile draft entries retain document scrolling', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
@@ -423,7 +448,11 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
           reducedMotion === 'reduce' ? '0s' : '0.18s',
         )
 
-        if (width === 1280) expect(await page.locator('.spotlight').boundingBox()).toEqual(frame)
+        if (width === 1280) {
+          const nextFrame = await page.locator('.spotlight').boundingBox()
+          expect(nextFrame?.x).toBe(frame?.x)
+          expect(nextFrame?.width).toBe(frame?.width)
+        }
       }
     })
   }

@@ -1,3 +1,10 @@
+## [2.144.1](https://github.com/planetaryescape/gbfm/compare/v2.144.0...v2.144.1) (2026-11-30)
+
+
+### Performance Improvements
+
+* **oauth:** overlap consent page validation requests ([1ecb91a](https://github.com/planetaryescape/gbfm/commit/1ecb91ab8dc0770e7c099177a6446219c8758325))
+
 # [2.144.0](https://github.com/planetaryescape/gbfm/compare/v2.143.3...v2.144.0) (2026-11-30)
 
 

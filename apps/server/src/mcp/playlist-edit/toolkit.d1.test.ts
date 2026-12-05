@@ -1,37 +1,29 @@
-import { eq } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import { Layer, Redacted, Schema } from 'effect'
-import { HttpRouter, HttpServer } from 'effect/http'
 import { expect, test } from 'vitest'
 
 import { user } from '@/db/auth.schema'
-import { DatabaseLayer } from '@/db/layer'
 import {
+  musicAlbumsTable,
   musicPlaylistsTable,
   musicPlaylistTracksTable,
   musicTracksTable,
 } from '@/db/music-entity.schema'
 import { oauthResource } from '@/db/oauth.schema'
-import { makeMcpRoutes } from '@/http/editorial-mcp.routes'
-import { AuthLive } from '@/lib/auth'
-import { MdxServiceLayer } from '@/lib/mdx'
 import { ConfigService } from '@/services/config.service'
-import { EditorialOAuthLive } from '@/services/editorial-oauth.service'
-import { EmailDeliveryLive } from '@/services/email-delivery.service'
-import { RecordingEmailTransportLayer } from '@/services/email-transport.service'
-import { PostServiceLayer } from '@/services/post.service'
 import { UnavailableObjectStoreClientLayer } from '@/services/storage/object-store-client'
-import { UploadAssetServiceLayer } from '@/services/upload-asset.service'
 import { createEditorialOAuthFixture, OAuthTokens } from '@/test/editorial-oauth'
+import { createTestWebHandler } from '@/test/http-handler'
 
-import { McpOperationStoreLayer } from '../operations/store'
-import { PlaylistCommandResult } from './contracts'
-import { PlaylistEditHandlersLayer, PlaylistEditToolkit } from './toolkit'
+import { MusicRelationshipsResult, SearchMusicResult } from '../music-read/contracts'
+import { PlaylistCommandResult, PlaylistEditSnapshot } from './contracts'
 
 const Envelope = Schema.Struct({
   result: Schema.optional(
     Schema.Struct({
       isError: Schema.optional(Schema.Boolean),
       structuredContent: Schema.optional(Schema.Unknown),
+      tools: Schema.optional(Schema.Array(Schema.Struct({ name: Schema.String }))),
       content: Schema.optional(
         Schema.Array(Schema.Struct({ type: Schema.String, text: Schema.optional(Schema.String) })),
       ),
@@ -45,9 +37,17 @@ test('real OAuth MCP commands enforce separate publication consent, replay and c
   const db = fixture.db
   await db.update(user).set({ role: 'admin' }).where(eq(user.id, 'owner'))
   await db.update(oauthResource).set({
-    allowedScopes: JSON.stringify(['playlists:write', 'playlists:publish', 'offline_access']),
+    allowedScopes: JSON.stringify([
+      'catalogue:read',
+      'playlists:write',
+      'playlists:publish',
+      'offline_access',
+    ]),
   })
-  const client = await fixture.register('playlists:write playlists:publish offline_access')
+
+  const client = await fixture.register(
+    'catalogue:read playlists:write playlists:publish offline_access',
+  )
 
   const grant = async (scope: string) =>
     Schema.decodeUnknownSync(OAuthTokens)(
@@ -59,10 +59,15 @@ test('real OAuth MCP commands enforce separate publication consent, replay and c
       ).json(),
     ).access_token
 
-  const writer = await grant('playlists:write')
+  const writer = await grant('catalogue:read playlists:write')
   const publisher = await grant('playlists:write playlists:publish')
+  const reader = await grant('catalogue:read')
 
-  const base = Layer.mergeAll(
+  const app = createTestWebHandler(
+    db.$client,
+    undefined,
+    UnavailableObjectStoreClientLayer,
+    undefined,
     Layer.succeed(ConfigService, {
       ...fixture.config,
       auth: {
@@ -70,32 +75,16 @@ test('real OAuth MCP commands enforce separate publication consent, replay and c
         betterAuthSecret: 'disposable-test-secret-with-at-least-32-chars',
       },
     }),
-    MdxServiceLayer,
-    UploadAssetServiceLayer,
-    UnavailableObjectStoreClientLayer,
-    McpOperationStoreLayer(db.$client),
-  ).pipe(Layer.provideMerge(DatabaseLayer(db.$client)))
-
-  const services = Layer.mergeAll(
-    base,
-    PostServiceLayer.pipe(Layer.provide(base)),
-    EditorialOAuthLive.pipe(Layer.provide(base)),
-    AuthLive.pipe(
-      Layer.provide(EmailDeliveryLive.pipe(Layer.provide(RecordingEmailTransportLayer))),
-      Layer.provide(base),
-    ),
-  )
-
-  const app = HttpRouter.toWebHandler(
-    makeMcpRoutes(PlaylistEditToolkit, PlaylistEditHandlersLayer).pipe(
-      Layer.provide(services),
-      Layer.provide(HttpServer.layerServices),
-    ),
-    { disableLogger: true },
   )
 
   try {
-    const rpc = async (name: string, args: Schema.Json, token = writer, expectedStatus = 200) => {
+    const rpc = async (
+      name: string,
+      args: Schema.Json,
+      token = writer,
+      expectedStatus = 200,
+      method = 'tools/call',
+    ) => {
       const response = await app.handler(
         new Request(fixture.config.mcp.resourceUrl, {
           method: 'POST',
@@ -103,14 +92,14 @@ test('real OAuth MCP commands enforce separate publication consent, replay and c
             accept: 'application/json, text/event-stream',
             'content-type': 'application/json',
             'mcp-protocol-version': '2026-07-28',
-            'mcp-method': 'tools/call',
+            'mcp-method': method,
             'mcp-name': name,
             authorization: `Bearer ${Redacted.value(token)}`,
           },
           body: JSON.stringify({
             jsonrpc: '2.0',
             id: 1,
-            method: 'tools/call',
+            method,
             params: {
               name,
               arguments: args,
@@ -153,6 +142,29 @@ test('real OAuth MCP commands enforce separate publication consent, replay and c
       )(body.result?.content?.[0]?.text ?? '').code
     }
 
+    const writerTools = (await rpc('', {}, writer, 200, 'tools/list')).result?.tools?.map(
+      ({ name }) => name,
+    )
+
+    const readerTools = (await rpc('', {}, reader, 200, 'tools/list')).result?.tools?.map(
+      ({ name }) => name,
+    )
+
+    expect(writerTools).toEqual(
+      expect.arrayContaining([
+        'search_music',
+        'get_album_tracks',
+        'get_playlist_for_edit',
+        'create_playlist',
+        'add_playlist_tracks',
+        'reorder_playlist_tracks',
+      ]),
+    )
+    expect(writerTools).not.toContain('publish_playlist')
+    expect(readerTools).toContain('search_music')
+    expect(readerTools).not.toContain('create_playlist')
+    expect(readerTools).not.toContain('get_playlist_for_edit')
+
     const create = {
       operation: 'create_playlist',
       requestId: crypto.randomUUID(),
@@ -167,6 +179,40 @@ test('real OAuth MCP commands enforce separate publication consent, replay and c
     const created = result(await rpc('create_playlist', create))
     expect(created).toMatchObject({ revision: 0, membershipCount: 0, replayed: false })
     expect(result(await rpc('create_playlist', create))).toEqual({ ...created, replayed: true })
+    expect(
+      failure(
+        await rpc(
+          'create_playlist',
+          {
+            ...create,
+            requestId: crypto.randomUUID(),
+          },
+          reader,
+        ),
+      ),
+    ).toBe('access_denied')
+    expect(
+      failure(
+        await rpc(
+          'get_playlist_for_edit',
+          {
+            playlistId: created.playlistId,
+          },
+          reader,
+        ),
+      ),
+    ).toBe('access_denied')
+    expect(
+      Schema.decodeUnknownSync(PlaylistEditSnapshot)(
+        (await rpc('get_playlist_for_edit', { playlistId: created.playlistId })).result
+          ?.structuredContent,
+      ),
+    ).toMatchObject({
+      playlistId: created.playlistId,
+      revision: 0,
+      publishedAt: null,
+      members: [],
+    })
 
     const hiddenPublication = await rpc('update_playlist', {
       operation: 'update_playlist',
@@ -180,9 +226,35 @@ test('real OAuth MCP commands enforce separate publication consent, replay and c
       hiddenPublication.error !== undefined || hiddenPublication.result?.isError === true,
     ).toBe(true)
     expect((await db.select().from(musicPlaylistsTable))[0]?.title).toBe('OAuth playlist')
+    await db.insert(musicAlbumsTable).values({
+      id: 'release',
+      title: 'Burial fixture release',
+      slug: 'burial-fixture-release',
+    })
     await db.insert(musicTracksTable).values([
-      { id: 'last', title: 'Last', slug: 'last' },
-      { id: 'first', title: 'First', slug: 'first' },
+      { id: 'last', title: 'Last', slug: 'last', albumId: 'release', trackNumber: 2 },
+      { id: 'first', title: 'First', slug: 'first', albumId: 'release', trackNumber: 1 },
+    ])
+    expect(
+      Schema.decodeUnknownSync(SearchMusicResult)(
+        (await rpc('search_music', { query: 'Burial', entityType: 'album' })).result
+          ?.structuredContent,
+      ),
+    ).toMatchObject({
+      result: {
+        status: 'complete',
+        entities: [{ entityId: 'release' }],
+        pagination: { hasMore: false },
+      },
+    })
+
+    const albumTracks = Schema.decodeUnknownSync(MusicRelationshipsResult)(
+      (await rpc('get_album_tracks', { albumId: 'release' })).result?.structuredContent,
+    )
+
+    expect(albumTracks.relationships.map(({ entity }) => entity.entityId)).toEqual([
+      'first',
+      'last',
     ])
 
     const add = {
@@ -225,6 +297,15 @@ test('real OAuth MCP commands enforce separate publication consent, replay and c
     expect(await db.select().from(musicPlaylistTracksTable)).toHaveLength(0)
     const added = result(await rpc('add_playlist_tracks', add))
     expect(added).toMatchObject({ revision: 1, membershipCount: 2 })
+
+    const snapshot = Schema.decodeUnknownSync(PlaylistEditSnapshot)(
+      (await rpc('get_playlist_for_edit', { playlistId: created.playlistId })).result
+        ?.structuredContent,
+    )
+
+    expect(snapshot.members.map(({ trackId }) => trackId)).toEqual(['last', 'first'])
+    expect(JSON.stringify(snapshot)).not.toContain('createdById')
+    expect(snapshot.publishedAt).toBeNull()
     const target = { playlistId: created.playlistId, expectedRevision: 1 }
 
     const edits = await Promise.all([
@@ -266,6 +347,70 @@ test('real OAuth MCP commands enforce separate publication consent, replay and c
     const published = result(await rpc('publish_playlist', publish, publisher))
     expect(published.revision).toBe(3)
     expect(result(await rpc('add_playlist_tracks', add))).toEqual({ ...added, replayed: true })
+
+    const bounded = result(
+      await rpc('create_playlist', {
+        ...create,
+        requestId: crypto.randomUUID(),
+        metadata: { ...create.metadata, slug: 'bounded-playlist' },
+      }),
+    )
+
+    const trackIds = Array.from(
+      { length: 500 },
+      (_, index) => `bounded-${String(index).padStart(72, '0')}`,
+    )
+
+    const now = Date.now()
+    await db.run(sql`INSERT INTO music_tracks (id,title,slug,createdAt,updatedAt)
+      SELECT value,value,value,${now},${now} FROM json_each(${JSON.stringify(trackIds)})`)
+
+    for (let offset = 0; offset < trackIds.length; offset += 100) {
+      expect(
+        result(
+          await rpc('add_playlist_tracks', {
+            operation: 'add_playlist_tracks',
+            requestId: crypto.randomUUID(),
+            playlistId: bounded.playlistId,
+            expectedRevision: offset / 100,
+            trackIds: trackIds.slice(offset, offset + 100),
+          }),
+        ),
+      ).toMatchObject({ revision: offset / 100 + 1, membershipCount: offset + 100 })
+    }
+
+    const reversed = trackIds.toReversed()
+    expect(
+      result(
+        await rpc('reorder_playlist_tracks', {
+          operation: 'reorder_playlist_tracks',
+          requestId: crypto.randomUUID(),
+          playlistId: bounded.playlistId,
+          expectedRevision: 5,
+          trackIds: reversed,
+        }),
+      ),
+    ).toMatchObject({ revision: 6, membershipCount: 500 })
+
+    const full = Schema.decodeUnknownSync(PlaylistEditSnapshot)(
+      (await rpc('get_playlist_for_edit', { playlistId: bounded.playlistId })).result
+        ?.structuredContent,
+    )
+
+    expect(full.members.map(({ trackId }) => trackId)).toEqual(reversed)
+    await db.insert(musicPlaylistTracksTable).values({
+      playlistId: bounded.playlistId,
+      trackId: 'first',
+      position: 500,
+    })
+    expect(
+      failure(
+        await rpc('get_playlist_for_edit', {
+          playlistId: bounded.playlistId,
+        }),
+      ),
+    ).toBe('invalid_input')
+
     await db.update(user).set({ banned: true }).where(eq(user.id, 'owner'))
     // A ban invalidates the persisted credential at transport admission, before receipt disclosure.
     expect(await rpc('publish_playlist', publish, publisher, 401)).toEqual({})

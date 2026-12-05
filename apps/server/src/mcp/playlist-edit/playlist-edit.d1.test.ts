@@ -11,7 +11,15 @@ import {
   musicTracksTable,
 } from '@/db/music-entity.schema'
 import { ConfigService } from '@/services/config.service'
-import { applyPlaylistCommandEffect } from '@/services/music-entity/playlist.service'
+import {
+  addTrackToPlaylistEffect,
+  removeTrackFromPlaylistEffect,
+  reorderPlaylistTracksEffect,
+} from '@/services/music-entity/playlist-tracks.service'
+import {
+  applyPlaylistCommandEffect,
+  updatePlaylistEffect,
+} from '@/services/music-entity/playlist.service'
 import { createEditorialOAuthFixture } from '@/test/editorial-oauth'
 
 import { CommandAuthority, makeSessionCommandAuthority } from '../command-authority'
@@ -131,4 +139,144 @@ test('persisted session commands share receipt/CAS fencing, original replay and 
   await fixture.db.update(user).set({ banned: true }).where(eq(user.id, 'owner'))
   await expect(run(publish)).rejects.toHaveProperty('code', 'access_denied')
   expect((await fixture.db.select().from(musicPlaylistsTable))[0]?.revision).toBe(3)
+}, 15_000)
+
+test('website writers invalidate MCP revisions and late unfenced changes cannot be overwritten', async () => {
+  await using fixture = await createEditorialOAuthFixture()
+  const db = fixture.db
+  await db.update(user).set({ role: 'admin' }).where(eq(user.id, 'owner'))
+  await db.insert(musicTracksTable).values([
+    { id: 'a', title: 'A', slug: 'a' },
+    { id: 'b', title: 'B', slug: 'b' },
+    { id: 'c', title: 'C', slug: 'c' },
+  ])
+
+  const authority = await Effect.runPromise(
+    makeSessionCommandAuthority.pipe(
+      Effect.provideService(AuthSession, {
+        user: { id: 'owner', email: 'owner@example.com', name: 'Owner' },
+        session: { id: 'owner-session', createdAt: new Date() },
+      }),
+      Effect.provideService(Database, db),
+      Effect.provideService(ConfigService, fixture.config),
+    ),
+  )
+
+  const store = createMcpOperationStore(db.$client)
+
+  const run = (command: LocalPlaylistCommand, operations: typeof store = store) =>
+    Effect.runPromise(
+      applyPlaylistCommandEffect(command).pipe(
+        Effect.provideService(Database, db),
+        Effect.provideService(CommandAuthority, authority),
+        Effect.provideService(McpOperationStore, operations),
+      ),
+    )
+
+  const created = await run({
+    operation: 'create_playlist',
+    requestId: crypto.randomUUID(),
+    metadata: { title: 'Original', slug: 'original', description: null, coverImageUrl: null },
+  })
+
+  const playlistId = created.playlistId
+
+  const add: LocalPlaylistCommand = {
+    operation: 'add_playlist_tracks',
+    requestId: crypto.randomUUID(),
+    playlistId,
+    expectedRevision: 0,
+    trackIds: ['a', 'b'],
+  }
+
+  const added = await run(add)
+
+  const writers = [
+    updatePlaylistEffect(playlistId, { title: 'Browser edit' }),
+    addTrackToPlaylistEffect(playlistId, 'c', 2),
+    removeTrackFromPlaylistEffect(playlistId, 'c'),
+    reorderPlaylistTracksEffect(playlistId, ['b', 'a']),
+  ]
+
+  let revision = added.revision
+
+  for (const writer of writers) {
+    await Effect.runPromise(writer.pipe(Effect.provideService(Database, db)))
+    await expect(
+      run({
+        operation: 'update_playlist',
+        playlistId,
+        expectedRevision: revision,
+        requestId: crypto.randomUUID(),
+        metadata: { title: 'Stale MCP title' },
+      }),
+    ).rejects.toHaveProperty('code', 'conflict')
+    revision += 1
+    expect((await db.select().from(musicPlaylistsTable))[0]?.revision).toBe(revision)
+    expect((await db.select().from(musicPlaylistsTable))[0]?.title).toBe('Browser edit')
+  }
+
+  expect(await run(add)).toEqual({ ...added, replayed: true })
+
+  const interleaved = (change: () => Promise<void>) =>
+    McpOperationStore.of({
+      ...store,
+      execute: (input) => {
+        if (input.prepare === undefined) return store.execute(input)
+        const prepare = input.prepare
+
+        return store.execute({
+          ...input,
+          prepare: async () => {
+            const plan = await prepare()
+
+            if (plan.status === 'ready') await change()
+
+            return plan
+          },
+        })
+      },
+    })
+
+  const lateWriters = [
+    async () => {
+      await db
+        .update(musicPlaylistsTable)
+        .set({ description: 'Late legacy edit' })
+        .where(eq(musicPlaylistsTable.id, playlistId))
+    },
+    async () => {
+      await db.delete(musicPlaylistTracksTable).where(eq(musicPlaylistTracksTable.trackId, 'b'))
+    },
+    async () => {
+      await db
+        .update(musicPlaylistTracksTable)
+        .set({ position: 5 })
+        .where(eq(musicPlaylistTracksTable.trackId, 'a'))
+    },
+  ]
+
+  for (const change of lateWriters) {
+    await expect(
+      run(
+        {
+          operation: 'update_playlist',
+          playlistId,
+          expectedRevision: revision,
+          requestId: crypto.randomUUID(),
+          metadata: { title: 'Must not overwrite late edit' },
+        },
+        interleaved(change),
+      ),
+    ).rejects.toHaveProperty('code', 'conflict')
+  }
+
+  expect((await db.select().from(musicPlaylistsTable))[0]).toMatchObject({
+    title: 'Browser edit',
+    description: 'Late legacy edit',
+    revision,
+  })
+  expect(await db.select().from(musicPlaylistTracksTable)).toMatchObject([
+    { trackId: 'a', position: 5 },
+  ])
 }, 15_000)

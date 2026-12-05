@@ -36,7 +36,10 @@ import { MixUploadHandlersLive, MixUploadToolkit } from '@/mcp/mix-upload/toolki
 import { EditorialMcpSettings } from '@/mcp/model'
 import { MusicImportLiveGrant } from '@/mcp/music-import/execution-authority'
 import { MusicImportHandlersLive, MusicImportToolkit } from '@/mcp/music-import/toolkit'
+import { MusicReadServiceLayer } from '@/mcp/music-read/service'
+import { MusicReadHandlersLayer, MusicReadToolkit } from '@/mcp/music-read/toolkit'
 import { McpArtworkStoreLayer } from '@/mcp/operations/staged-store'
+import { PlaylistEditHandlersLayer, PlaylistEditToolkit } from '@/mcp/playlist-edit/toolkit'
 import {
   ReminderCommandToolkit,
   ReminderCommandToolHandlersLayer,
@@ -206,15 +209,20 @@ export const makeMcpRoutes = <Tools extends Record<string, Tool.Any>, ROut, E, R
                         if (Predicate.isTagged(authority, 'Failure'))
                           return noStore(HttpServerResponse.empty({ status: 503 }))
 
+                        let maximumRequestBytes = 16 * 1024
+
+                        if (principal.scopes.includes('playlists:write'))
+                          maximumRequestBytes = 128 * 1024
+
+                        if (
+                          principal.scopes.includes('drafts:write') ||
+                          principal.scopes.includes('creator:write')
+                        )
+                          maximumRequestBytes = MAX_MCP_JSON_BYTES
+
                         const bounded =
                           request.method === 'POST'
-                            ? yield* boundMcpBody(
-                                request.stream,
-                                principal.scopes.includes('drafts:write') ||
-                                  principal.scopes.includes('creator:write')
-                                  ? MAX_MCP_JSON_BYTES
-                                  : 16 * 1024,
-                              )
+                            ? yield* boundMcpBody(request.stream, maximumRequestBytes)
                             : Option.some(new Uint8Array())
 
                         if (Option.isNone(bounded))
@@ -524,6 +532,8 @@ export const EditorialMcpRoutesLive = makeMcpRoutes(
     AdminReadToolkit,
     MusicImportToolkit,
     MusicLinkAttachmentToolkit,
+    MusicReadToolkit,
+    PlaylistEditToolkit,
   ),
   Layer.mergeAll(
     DraftArtworkHandlersLive,
@@ -542,6 +552,8 @@ export const EditorialMcpRoutesLive = makeMcpRoutes(
     ReminderToolHandlersLayer.pipe(Layer.provide(ReminderReadServiceLayer)),
     ReminderCommandToolHandlersLayer,
     LinkEditHandlersLayer,
+    MusicReadHandlersLayer.pipe(Layer.provide(MusicReadServiceLayer)),
+    PlaylistEditHandlersLayer,
     AdminReadToolHandlersLayer.pipe(Layer.provide(AdminReadServiceLayer)),
     MusicImportHandlersLive.pipe(
       Layer.provide(Layer.unwrap(Effect.map(Database, (db) => McpArtworkStoreLayer(db.$client)))),

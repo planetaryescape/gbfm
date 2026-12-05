@@ -22,6 +22,7 @@ import {
 import { planPlaylistChanges, type PlaylistState } from '@/mcp/playlist-edit/planner'
 import { toSlug } from '@/services/to-slug'
 
+import { loadPlaylistEditSnapshot } from './playlist-snapshot'
 import {
   deleteIdentitiesForEntity,
   deleteLinksForEntity,
@@ -278,49 +279,11 @@ const observePlaylistCommand = Effect.fn('playlist.observeCommand')(function* (
   now: number,
 ) {
   const db = yield* Database
-  let snapshot: PlaylistState | null = null
 
-  if (command.operation !== 'create_playlist') {
-    const [headers, memberships] = yield* Effect.tryPromise({
-      try: () =>
-        db.batch([
-          db
-            .select()
-            .from(musicPlaylistsTable)
-            .where(eq(musicPlaylistsTable.id, command.playlistId))
-            .limit(1),
-          db
-            .select({
-              trackId: musicPlaylistTracksTable.trackId,
-              position: musicPlaylistTracksTable.position,
-              addedAt: musicPlaylistTracksTable.addedAt,
-            })
-            .from(musicPlaylistTracksTable)
-            .where(eq(musicPlaylistTracksTable.playlistId, command.playlistId))
-            .orderBy(asc(musicPlaylistTracksTable.position), asc(musicPlaylistTracksTable.trackId))
-            .limit(501),
-        ]),
-      catch: () =>
-        new McpToolError({ code: 'unavailable', message: 'Playlist observation unavailable.' }),
-    })
-
-    const header = headers[0]
-
-    if (!header)
-      return yield* new McpToolError({ code: 'not_found', message: 'Playlist not found.' })
-    snapshot = {
-      playlistId: header.id,
-      revision: header.revision,
-      metadata: {
-        title: header.title,
-        slug: header.slug,
-        description: header.description,
-        coverImageUrl: header.coverImageUrl,
-      },
-      publishedAt: header.publishedAt?.getTime() ?? null,
-      members: memberships.map((member) => ({ ...member, addedAt: member.addedAt.getTime() })),
-    }
-  }
+  const snapshot: PlaylistState | null =
+    command.operation === 'create_playlist'
+      ? null
+      : yield* loadPlaylistEditSnapshot(command.playlistId)
 
   const catalogue =
     command.operation === 'add_playlist_tracks'
@@ -467,6 +430,25 @@ export const applyPlaylistCommandEffect = Effect.fn('playlist.applyCommand')(fun
 
               const guarded = sql`(${ctx.fence}) AND (${checkpoint.liveGuard}) AND (${winner})`
               const metadata = plan.after.metadata
+              const before = plan.before
+
+              const unchanged =
+                before === null
+                  ? sql`1`
+                  : sql`
+                title IS ${before.metadata.title} AND slug IS ${before.metadata.slug}
+                AND description IS ${before.metadata.description}
+                AND coverImageUrl IS ${before.metadata.coverImageUrl}
+                AND publishedAt IS ${before.publishedAt}
+                AND (SELECT count(*) FROM music_playlist_tracks WHERE playlistId=${playlistId})=${before.members.length}
+                AND NOT EXISTS (
+                  SELECT 1 FROM json_each(${JSON.stringify(before.members)}) expected
+                  WHERE NOT EXISTS (SELECT 1 FROM music_playlist_tracks actual
+                    WHERE actual.playlistId=${playlistId}
+                      AND actual.trackId=json_extract(expected.value,'$.trackId')
+                      AND actual.position=json_extract(expected.value,'$.position')
+                      AND actual.addedAt=json_extract(expected.value,'$.addedAt'))
+                )`
 
               const statements = [
                 ctx.prepare(
@@ -477,7 +459,7 @@ export const applyPlaylistCommandEffect = Effect.fn('playlist.applyCommand')(fun
                     : sql`UPDATE music_playlists SET title=${metadata.title},slug=${metadata.slug},description=${metadata.description},coverImageUrl=${metadata.coverImageUrl},
                 publishedAt=${plan.after.publishedAt},revision=${plan.revision},last_operation_id=${ctx.attemptId},
                 updatedAt=CASE WHEN ${plan.changed ? 1 : 0} THEN ${now} ELSE updatedAt END
-                WHERE id=${playlistId} AND revision=${plan.expectedRevision} AND (${ctx.fence}) AND (${checkpoint.liveGuard})`,
+                WHERE id=${playlistId} AND revision=${plan.expectedRevision} AND (${unchanged}) AND (${ctx.fence}) AND (${checkpoint.liveGuard})`,
                 ),
               ]
 
@@ -649,7 +631,12 @@ export const updatePlaylistEffect = (id: string, data: Partial<CreatePlaylistInp
       try: () =>
         db
           .update(musicPlaylistsTable)
-          .set({ ...updateData, updatedAt: new Date() })
+          .set({
+            ...updateData,
+            revision: sql`${musicPlaylistsTable.revision} + 1`,
+            lastOperationId: null,
+            updatedAt: new Date(),
+          })
           .where(eq(musicPlaylistsTable.id, id))
           .returning(),
       catch: (e) =>

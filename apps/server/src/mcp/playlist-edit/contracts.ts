@@ -163,6 +163,14 @@ const PlannedState = Schema.Struct({
   members: Schema.Array(Schema.Struct({ trackId: Id, position: Schema.Int, addedAt: Schema.Int })),
 })
 
+export const PlaylistEditInput = Schema.Struct({ playlistId: Id })
+
+export const PlaylistEditSnapshot = Schema.Struct({
+  playlistId: Id,
+  revision: PlaylistRevision,
+  ...PlannedState.fields,
+})
+
 export const PlaylistPreviewResult = Schema.Struct({
   operation: Schema.String,
   playlistId: Schema.NullOr(Id),

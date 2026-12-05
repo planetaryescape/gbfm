@@ -103,17 +103,43 @@ export const addTrackToPlaylistEffect = Effect.fn('musicEntity.addTrackToPlaylis
   position: number,
 ) {
   const db = yield* Database
+  const attemptId = crypto.randomUUID()
 
-  const rows = yield* Effect.tryPromise({
+  const [, rows] = yield* Effect.tryPromise({
     try: () =>
-      db
-        .insert(musicPlaylistTracksTable)
-        .values({ playlistId, trackId, position })
-        .onConflictDoUpdate({
-          target: [musicPlaylistTracksTable.playlistId, musicPlaylistTracksTable.trackId],
-          set: { position },
-        })
-        .returning(),
+      db.batch([
+        db
+          .update(musicPlaylistsTable)
+          .set({
+            revision: sql`${musicPlaylistsTable.revision} + 1`,
+            lastOperationId: attemptId,
+            updatedAt: new Date(),
+          })
+          .where(eq(musicPlaylistsTable.id, playlistId)),
+        db
+          .insert(musicPlaylistTracksTable)
+          .select(
+            db
+              .select({
+                playlistId: sql<string>`${playlistId}`.as('playlistId'),
+                trackId: sql<string>`${trackId}`.as('trackId'),
+                position: sql<number>`${position}`.as('position'),
+                addedAt: sql<Date>`${Date.now()}`.as('addedAt'),
+              })
+              .from(musicPlaylistsTable)
+              .where(
+                and(
+                  eq(musicPlaylistsTable.id, playlistId),
+                  eq(musicPlaylistsTable.lastOperationId, attemptId),
+                ),
+              ),
+          )
+          .onConflictDoUpdate({
+            target: [musicPlaylistTracksTable.playlistId, musicPlaylistTracksTable.trackId],
+            set: { position },
+          })
+          .returning(),
+      ]),
     catch: (e) =>
       new DatabaseError({
         message: `Failed to add track to playlist: ${getErrorMessage(e)}`,
@@ -128,16 +154,28 @@ export const addTrackToPlaylistEffect = Effect.fn('musicEntity.addTrackToPlaylis
 export const removeTrackFromPlaylistEffect = (playlistId: string, trackId: string) =>
   Effect.gen(function* () {
     const db = yield* Database
+    const attemptId = crypto.randomUUID()
     yield* Effect.tryPromise({
       try: () =>
-        db
-          .delete(musicPlaylistTracksTable)
-          .where(
-            and(
-              eq(musicPlaylistTracksTable.playlistId, playlistId),
-              eq(musicPlaylistTracksTable.trackId, trackId),
+        db.batch([
+          db
+            .update(musicPlaylistsTable)
+            .set({
+              revision: sql`${musicPlaylistsTable.revision} + 1`,
+              lastOperationId: attemptId,
+              updatedAt: new Date(),
+            })
+            .where(eq(musicPlaylistsTable.id, playlistId)),
+          db
+            .delete(musicPlaylistTracksTable)
+            .where(
+              and(
+                eq(musicPlaylistTracksTable.playlistId, playlistId),
+                eq(musicPlaylistTracksTable.trackId, trackId),
+                sql`EXISTS (SELECT 1 FROM music_playlists WHERE id=${playlistId} AND last_operation_id=${attemptId})`,
+              ),
             ),
-          ),
+        ]),
       catch: (e) =>
         new DatabaseError({
           message: `Failed to remove track from playlist: ${getErrorMessage(e)}`,
@@ -193,6 +231,7 @@ export const reorderPlaylistTracksEffect = (playlistId: string, trackIds: Array<
           }
 
           const revision = playlist.revision + 1
+          const attemptId = crypto.randomUUID()
 
           const incoming = db
             .select({
@@ -206,7 +245,7 @@ export const reorderPlaylistTracksEffect = (playlistId: string, trackIds: Array<
           const [advanced] = await db.batch([
             db
               .update(musicPlaylistsTable)
-              .set({ revision, updatedAt: new Date() })
+              .set({ revision, lastOperationId: attemptId, updatedAt: new Date() })
               .where(
                 and(
                   eq(musicPlaylistsTable.id, playlistId),
@@ -222,7 +261,8 @@ export const reorderPlaylistTracksEffect = (playlistId: string, trackIds: Array<
                 and(
                   eq(musicPlaylistTracksTable.playlistId, playlistId),
                   eq(musicPlaylistTracksTable.trackId, incoming.trackId),
-                  sql`changes() > 0`,
+                  sql`EXISTS (SELECT 1 FROM music_playlists WHERE id=${playlistId}
+                    AND revision=${revision} AND last_operation_id=${attemptId})`,
                 ),
               ),
           ])
@@ -420,10 +460,19 @@ export const addSpotifyTrackToPlaylistEffect = (
     })
 
     const track = { trackId: resolved.entity.id, created: resolved.created }
+    const attemptId = crypto.randomUUID()
 
     return yield* Effect.tryPromise({
       try: async () => {
         await db.batch([
+          db
+            .update(musicPlaylistsTable)
+            .set({
+              revision: sql`${musicPlaylistsTable.revision} + 1`,
+              lastOperationId: attemptId,
+              updatedAt: new Date(),
+            })
+            .where(eq(musicPlaylistsTable.id, playlistId)),
           db
             .insert(musicPlaylistTracksTable)
             .select(
@@ -442,7 +491,12 @@ export const addSpotifyTrackToPlaylistEffect = (
                   musicPlaylistTracksTable,
                   eq(musicPlaylistTracksTable.playlistId, musicPlaylistsTable.id),
                 )
-                .where(eq(musicPlaylistsTable.id, playlistId))
+                .where(
+                  and(
+                    eq(musicPlaylistsTable.id, playlistId),
+                    eq(musicPlaylistsTable.lastOperationId, attemptId),
+                  ),
+                )
                 .groupBy(musicPlaylistsTable.id),
             )
             .onConflictDoNothing({
@@ -580,8 +634,12 @@ export const importSpotifyPlaylistEffect = (
           if (!current) throw new Error('Spotify playlist no longer exists')
           const revision = current.revision + 1
           const trackIds = JSON.stringify(tracks.map((track) => track.trackId))
+          const attemptId = crypto.randomUUID()
 
-          // Each dependent statement checks changes() from the preceding write in this atomic batch.
+          const winner = sql`EXISTS (SELECT 1 FROM music_playlists WHERE id=${current.id}
+            AND revision=${revision} AND last_operation_id=${attemptId})`
+
+          // Each dependent statement checks the parent winner in this atomic batch.
           const [advanced] = await db.batch([
             db
               .update(musicPlaylistsTable)
@@ -591,6 +649,7 @@ export const importSpotifyPlaylistEffect = (
                 coverImageUrl: current.coverImageUrl,
                 curatorId: current.curatorId ?? curatorId ?? null,
                 revision,
+                lastOperationId: attemptId,
                 updatedAt: new Date(),
               })
               .where(
@@ -614,7 +673,7 @@ export const importSpotifyPlaylistEffect = (
                           addedAt: sql<Date>`${Date.now()}`.as('addedAt'),
                         })
                         .from(sql`json_each(${trackIds})`)
-                        .where(sql`changes() > 0`),
+                        .where(winner),
                     )
                     .onConflictDoUpdate({
                       target: [
@@ -629,7 +688,7 @@ export const importSpotifyPlaylistEffect = (
               .where(
                 and(
                   eq(musicPlaylistTracksTable.playlistId, current.id),
-                  sql`changes() > 0`,
+                  winner,
                   sql`${musicPlaylistTracksTable.trackId} not in (select value from json_each(${trackIds}))`,
                 ),
               ),

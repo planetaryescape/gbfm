@@ -2,6 +2,7 @@ import { Effect, Option, Schema } from 'effect'
 import { Tool, Toolkit } from 'effect/ai'
 
 import { Database } from '@/db/layer'
+import { loadPlaylistEditSnapshot } from '@/services/music-entity/playlist-snapshot'
 import {
   applyPlaylistCommandEffect,
   previewPlaylistCommandEffect,
@@ -15,6 +16,8 @@ import {
   AddPlaylistTracks,
   CreatePlaylist,
   LocalPlaylistCommand,
+  PlaylistEditInput,
+  PlaylistEditSnapshot,
   PlaylistCommandResult,
   PlaylistPreviewResult,
   PreviewPlaylistChanges,
@@ -60,6 +63,20 @@ const command = <Name extends string, P extends Schema.Constraint>(
 
 /** Provider tools remain unregistered until the named import/status prerequisite is integrated. */
 export const PlaylistEditToolkit = Toolkit.make(
+  Tool.make('get_playlist_for_edit', {
+    description:
+      'Admin-only read of a GBFM playlist, including unpublished playlists, its current revision and complete ordered track IDs. Requires playlists:write. Read before editing; never refresh a stale revision and replay old intent automatically. Max 500 memberships; no provider calls or writes.',
+    parameters: PlaylistEditInput,
+    success: PlaylistEditSnapshot,
+    failure: McpToolError,
+    failureMode: 'return',
+  })
+    .annotate(McpPermission, { scopes: ['playlists:write'] })
+    .annotate(Tool.Readonly, true)
+    .annotate(Tool.Destructive, false)
+    .annotate(Tool.Idempotent, true)
+    .annotate(Tool.OpenWorld, false)
+    .annotate(Tool.Strict, true),
   command(
     'create_playlist',
     CreatePlaylist,
@@ -126,6 +143,30 @@ export const PlaylistEditHandlersLayer = PlaylistEditToolkit.toLayer(
       )
 
     return {
+      get_playlist_for_edit: (input: typeof PlaylistEditInput.Type) =>
+        Effect.gen(function* () {
+          const authority = yield* requestAuthority
+          yield* authority.checkpoint(['playlists:write'])
+
+          const snapshot = yield* loadPlaylistEditSnapshot(input.playlistId).pipe(
+            Effect.provideService(Database, db),
+          )
+
+          yield* authority.checkpoint(['playlists:write'])
+
+          const envelope = JSON.stringify({
+            structuredContent: snapshot,
+            content: [{ type: 'text', text: JSON.stringify(snapshot) }],
+          })
+
+          if (new TextEncoder().encode(envelope).byteLength > 230_000)
+            return yield* new McpToolError({
+              code: 'invalid_input',
+              message: 'Playlist snapshot exceeds response budget.',
+            })
+
+          return snapshot
+        }),
       create_playlist: apply,
       update_playlist: apply,
       add_playlist_tracks: apply,

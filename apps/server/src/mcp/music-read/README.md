@@ -1,5 +1,12 @@
 # R1 catalogue reads (#518)
 
+The central MCP route now registers this toolkit and service. Playlist curation
+uses `search_music` and `get_album_tracks` to resolve releases before adding
+native track IDs. `playlist-edit/toolkit.d1.test.ts` exercises these reads through
+the full production HTTP composition. Live availability still depends on resource
+policy and the connection's `catalogue:read` grant. The base/hold notes below
+describe the original lane.
+
 Base: P1 #548, `2d1b5592826e66e3a198dc117c153e062264fc5c`, atop P0 #547.
 This module does not register production tools or change OAuth resource policy.
 Keep its PR unmerged for the owner's overview review. R3 is a sibling, not a parent.

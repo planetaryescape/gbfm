@@ -1,4 +1,47 @@
-# PL2 #534 — guarded local commands; cutover incomplete
+# Playlist curation through MCP
+
+## Registered capability
+
+The central MCP route registers the seven local playlist commands, preview and
+`get_playlist_for_edit`, alongside the nine catalogue-read tools. This supports
+searching for releases, reading their ordered tracks, creating an unpublished
+playlist and appending existing track IDs in the requested order. Missing records
+use the separately authorized `import_music_url`; playlist curation does not
+fetch or import providers implicitly.
+
+`get_playlist_for_edit` requires live admin authority and `playlists:write`. It
+returns the current revision, metadata, publication time and complete ordered
+memberships, including unpublished playlists. It excludes creator/curator IDs,
+rejects more than 500 memberships and bounds its duplicated response to 230000
+UTF-8 bytes. One D1 batch reads the header and at most 501 memberships using the
+playlist primary key and `(playlistId, position)` index. Query count does not
+grow per track.
+
+Existing website payloads remain unchanged. Metadata, add/remove, Spotify append,
+reorder and import writes advance the parent revision. Dependent membership
+writes check a unique physical parent marker, not the preceding statement's
+`changes()` value. MCP commands also compare observed metadata and the complete
+membership set inside their parent CAS, so late legacy changes cannot be
+overwritten even if they do not advance a revision.
+
+`playlists:write` grants a 128 KiB request limit, allowing a 500-ID reorder above
+the usual 16 KiB limit. Existing creator/draft grants retain their 256 KiB limit.
+Publishing still requires the separate `playlists:publish` grant. Creating or
+editing metadata never publishes a playlist.
+
+The toolkit integration test uses the full production HTTP composition with
+disposable D1 and real OAuth grants. It covers catalogue lookup, album-track
+ordering, discovery/scope isolation, private draft reads, retries, publication
+consent, competing commands, a 500-track reorder and overflow refusal. The
+service integration test interleaves website and MCP writes, including changes
+between observation and commit.
+
+URL-add and link-sync commands remain unregistered. Provider worker activation,
+playlist deletion/status retirement and strict website request/revision contract
+cutover are outside this feature. The notes below record the original PL2 lane,
+not the current registration or deployment state.
+
+## Historical PL2 #534 lane
 
 This is **not full PL2 delivery**. Seven local mutation handlers plus preview
 execute through the common receipt store and existing playlist service. The

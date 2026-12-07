@@ -54,6 +54,7 @@ import {
   PublishEditorialInput,
   UnpublishContentInput,
   UpdateCreatorMetadataInput,
+  UpdateMicroPostInput,
 } from './contracts'
 import { CreatorToolkit, CreatorToolHandlersLayer } from './toolkit'
 
@@ -894,6 +895,242 @@ test('browser show deletion versions detached episodes atomically and refuses ch
   expect(detached?.updatedAt.getTime()).toBeGreaterThan(episode.updatedAt.getTime())
   expect(detached?.lastOperationId).toHaveLength(36)
   expect(await h.fixture.db.select().from(showsTable)).toEqual([])
+}, 20_000)
+
+test('OAuth micro edits keep the same URL and thread, preserve omitted fields and replay safely', async () => {
+  await using h = await harness()
+
+  const decode = Schema.decodeUnknownSync(
+    Schema.Struct({ result: Schema.Struct({ structuredContent: CreatorCommandResult }) }),
+  )
+
+  const parent = decode(
+    (await h.call('create_micro_post', { requestId: crypto.randomUUID(), content: 'Parent' })).body,
+  ).result.structuredContent
+
+  const created = decode(
+    (
+      await h.call('reply_to_micro_post', {
+        requestId: crypto.randomUUID(),
+        parentPostId: parent.target.targetId,
+        title: 'Listening list',
+        content: 'Original list',
+        tags: ['ambient'],
+      })
+    ).body,
+  ).result.structuredContent
+
+  if (!('version' in created.target)) throw new Error('Expected micro version')
+  const id = created.target.targetId
+  const [before] = await h.fixture.db.select().from(postsTable).where(eq(postsTable.id, id))
+
+  if (!before) throw new Error('Expected saved micro')
+
+  const input = {
+    requestId: crypto.randomUUID(),
+    postId: id,
+    expectedVersion: created.target.version,
+    content: 'Updated list\n\n::album{id="disposable-album" tracks="false"}',
+  }
+
+  const [first, retry] = await Promise.all([
+    h.call('update_micro_post', input),
+    h.call('update_micro_post', input),
+  ])
+
+  const edited = decode(first.body).result.structuredContent
+  expect(decode(retry.body).result.structuredContent.target).toEqual(edited.target)
+  expect(edited.target).toMatchObject({ kind: 'micro', targetId: id, state: 'published' })
+  expect(edited.target).not.toMatchObject({ version: created.target.version })
+  const [after] = await h.fixture.db.select().from(postsTable).where(eq(postsTable.id, id))
+  expect(after).toEqual({
+    ...before,
+    content: input.content,
+    updatedAt: expect.any(Date),
+    lastOperationId: expect.any(String),
+  })
+  expect(after?.updatedAt.getTime()).toBeGreaterThan(before.updatedAt.getTime())
+  expect(
+    await h.fixture.db.select().from(entityLabelsTable).where(eq(entityLabelsTable.entityId, id)),
+  ).toHaveLength(1)
+
+  if (!('version' in edited.target)) throw new Error('Expected micro version')
+
+  const later = {
+    ...input,
+    requestId: crypto.randomUUID(),
+    expectedVersion: edited.target.version,
+    content: 'Later edit',
+    title: null,
+    tags: [],
+  }
+
+  const latest = decode((await h.call('update_micro_post', later)).body).result.structuredContent
+  expect(
+    decode((await h.call('update_micro_post', input)).body).result.structuredContent,
+  ).toMatchObject({ target: edited.target, replayed: true })
+  expect(
+    (await h.fixture.db.select().from(postsTable).where(eq(postsTable.id, id)))[0],
+  ).toMatchObject({
+    content: 'Later edit',
+    title: null,
+    slug: before.slug,
+    draft: false,
+  })
+  expect(
+    await h.fixture.db.select().from(entityLabelsTable).where(eq(entityLabelsTable.entityId, id)),
+  ).toHaveLength(0)
+
+  for (const changed of [
+    { ...input, content: 'Changed retry' },
+    { ...input, requestId: crypto.randomUUID() },
+  ]) {
+    expect((await h.call('update_micro_post', changed)).body).toMatchObject({
+      result: { isError: true, content: [{ text: expect.stringContaining('conflict') }] },
+    })
+  }
+
+  expect(latest.target).not.toEqual(edited.target)
+}, 30_000)
+
+test('micro edits reject foreign ownership, non-micros, malformed content and protected fields', async () => {
+  await using h = await harness()
+
+  const created = await h.run(
+    Effect.flatMap(CreatorCommandService, (service) =>
+      service.createMicroPost({ requestId: crypto.randomUUID(), content: 'Original' }),
+    ),
+  )
+
+  if (!('version' in created.target)) throw new Error('Expected micro version')
+
+  const input = Schema.decodeUnknownSync(UpdateMicroPostInput)({
+    requestId: crypto.randomUUID(),
+    postId: created.target.targetId,
+    expectedVersion: created.target.version,
+    content: 'Changed',
+  })
+
+  for (const extra of [
+    { draft: true },
+    { slug: 'replacement-url' },
+    { parentPostId: created.target.targetId },
+    { quotedPostId: created.target.targetId },
+    { musicEntityId: 'replacement' },
+    { creatorIds: ['other'] },
+  ]) {
+    expect((await h.call('update_micro_post', { ...input, ...extra })).body).toMatchObject({
+      result: { isError: true },
+    })
+  }
+
+  expect(
+    await h.run(
+      Effect.result(
+        Effect.flatMap(CreatorCommandService, (service) =>
+          service.updateMicroPost({ ...input, content: '<script>alert(1)</script>' }),
+        ),
+      ),
+    ),
+  ).toMatchObject({ failure: { code: 'invalid_input' } })
+  expect(
+    await h.run(
+      Effect.result(
+        Effect.flatMap(CreatorCommandService, (service) =>
+          service.updateMicroPost({
+            ...input,
+            content: '![private](https://cdn.goosebumps.fm/user-content/private/owner/image.png)',
+          }),
+        ),
+      ),
+    ),
+  ).toMatchObject({ failure: { code: 'invalid_input' } })
+  await h.fixture.db.update(postsTable).set({ type: 'post' }).where(eq(postsTable.id, input.postId))
+
+  const apply = () =>
+    h.run(
+      Effect.result(
+        Effect.flatMap(CreatorCommandService, (service) => service.updateMicroPost(input)),
+      ),
+    )
+
+  expect(await apply()).toMatchObject({ failure: { code: 'not_found' } })
+  await h.fixture.db
+    .update(postsTable)
+    .set({ type: 'micro' })
+    .where(eq(postsTable.id, input.postId))
+  await h.fixture.db
+    .update(postCreators)
+    .set({ creatorId: 'other' })
+    .where(eq(postCreators.postId, input.postId))
+  expect(await apply()).toMatchObject({ failure: { code: 'not_found' } })
+  expect((await h.fixture.db.select().from(postsTable))[0]?.content).toBe('Original')
+}, 30_000)
+
+test('micro edit replay rechecks live OAuth authority and ownership', async () => {
+  await using h = await harness()
+
+  const created = await h.run(
+    Effect.flatMap(CreatorCommandService, (service) =>
+      service.createMicroPost({ requestId: crypto.randomUUID(), content: 'Original' }),
+    ),
+  )
+
+  if (!('version' in created.target)) throw new Error('Expected micro version')
+
+  const input = Schema.decodeUnknownSync(UpdateMicroPostInput)({
+    requestId: crypto.randomUUID(),
+    postId: created.target.targetId,
+    expectedVersion: created.target.version,
+    content: 'Changed',
+  })
+
+  const apply = () =>
+    h.run(Effect.flatMap(CreatorCommandService, (service) => service.updateMicroPost(input)))
+
+  await apply()
+  await h.fixture.db.update(user).set({ banned: true }).where(eq(user.id, 'owner'))
+  await expect(apply()).rejects.toMatchObject({ code: 'access_denied' })
+  await h.fixture.db.update(user).set({ banned: false }).where(eq(user.id, 'owner'))
+  await h.fixture.db
+    .update(postCreators)
+    .set({ creatorId: 'other' })
+    .where(eq(postCreators.postId, input.postId))
+  await expect(apply()).rejects.toMatchObject({ code: 'access_denied' })
+  expect((await h.fixture.db.select().from(postsTable))[0]?.content).toBe('Changed')
+}, 20_000)
+
+test('micro edit commit rolls back if live authority is revoked during the write', async () => {
+  await using h = await harness()
+
+  const created = await h.run(
+    Effect.flatMap(CreatorCommandService, (service) =>
+      service.createMicroPost({ requestId: crypto.randomUUID(), content: 'Original' }),
+    ),
+  )
+
+  if (!('version' in created.target)) throw new Error('Expected micro version')
+
+  const input = Schema.decodeUnknownSync(UpdateMicroPostInput)({
+    requestId: crypto.randomUUID(),
+    postId: created.target.targetId,
+    expectedVersion: created.target.version,
+    content: 'Must roll back',
+    tags: ['ambient'],
+  })
+
+  const receipts = await h.fixture.db.select().from(mcpOperations)
+  await h.fixture.database
+    .prepare(
+      "CREATE TRIGGER micro_edit_revoke AFTER UPDATE ON posts BEGIN UPDATE user SET banned=1 WHERE id='owner'; END",
+    )
+    .run()
+  await expect(
+    h.run(Effect.flatMap(CreatorCommandService, (service) => service.updateMicroPost(input))),
+  ).rejects.toMatchObject({ code: 'conflict' })
+  expect((await h.fixture.db.select().from(postsTable))[0]?.content).toBe('Original')
+  expect(await h.fixture.db.select().from(entityLabelsTable)).toEqual([])
+  expect(await h.fixture.db.select().from(mcpOperations)).toEqual(receipts)
 }, 20_000)
 
 test('public micro create retries commit one post and return the shared version for separately consented unpublish', async () => {

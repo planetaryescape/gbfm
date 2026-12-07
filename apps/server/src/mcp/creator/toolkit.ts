@@ -17,9 +17,24 @@ import {
   ReplyToMicroPostInput,
   UnpublishContentInput,
   UpdateCreatorMetadataInput,
+  UpdateMicroPostInput,
 } from './contracts'
 
 export const CreatorToolkit = Toolkit.make(
+  Tool.make('update_micro_post', {
+    description:
+      'Edit supplied title, content or tags on your own GBFM tweet at its existing URL. WARNING: editing a published tweet immediately changes the live page. Requires posts:read and micros:publish, latest get_post expectedVersion and a new UUIDv4 requestId. Omitted fields are preserved; title:null clears it, tags:[] clears tags. Canonical Markdown supports native music cards. Never changes slug, ownership, thread, quote, music associations or publication state. No imports, provider calls, private-media copying or notifications. Identical retries replay the original acknowledgement for 24 hours after current authorization and ownership checks; changed input and stale versions conflict, expired keys never write again.',
+    parameters: UpdateMicroPostInput,
+    success: CreatorCommandResult,
+    failure: McpToolError,
+    failureMode: 'return',
+  })
+    .annotate(McpPermission, { scopes: ['posts:read', 'micros:publish'] })
+    .annotate(Tool.Readonly, false)
+    .annotate(Tool.Destructive, true)
+    .annotate(Tool.Idempotent, true)
+    .annotate(Tool.OpenWorld, false)
+    .annotate(Tool.Strict, true),
   Tool.make('list_creator_drafts', {
     description:
       'List only your unpublished mixes and shows, with persisted revisions and review links. No private bodies or media URLs. Requires creator:read; default20/max50 with explicit pagination.',
@@ -142,6 +157,7 @@ export const CreatorToolHandlersLayer = CreatorToolkit.toLayer(
       list_creator_drafts: service.listCreatorDrafts,
       update_creator_metadata: service.updateCreatorMetadata,
       create_micro_post: service.createMicroPost,
+      update_micro_post: service.updateMicroPost,
       reply_to_micro_post: service.replyToMicroPost,
       quote_micro_post: service.quoteMicroPost,
       publish_editorial: service.publishEditorial,
@@ -152,6 +168,7 @@ export const CreatorToolHandlersLayer = CreatorToolkit.toLayer(
 )
 
 export const PublishingToolkit = Toolkit.make(
+  CreatorToolkit.tools.update_micro_post,
   CreatorToolkit.tools.create_micro_post,
   CreatorToolkit.tools.reply_to_micro_post,
   CreatorToolkit.tools.quote_micro_post,
@@ -164,6 +181,7 @@ export const PublishingToolHandlersLayer = PublishingToolkit.toLayer(
 
     return {
       create_micro_post: service.createMicroPost,
+      update_micro_post: service.updateMicroPost,
       reply_to_micro_post: service.replyToMicroPost,
       quote_micro_post: service.quoteMicroPost,
       publish_editorial: service.publishEditorial,

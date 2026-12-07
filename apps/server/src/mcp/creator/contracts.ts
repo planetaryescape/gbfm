@@ -64,6 +64,19 @@ export const QuoteMicroPostInput = Schema.Struct({
   quotedPostId: PostId,
 })
 
+export const UpdateMicroPostInput = Schema.Struct({
+  requestId: RequestId,
+  postId: PostId,
+  expectedVersion: PostVersion,
+  title: Schema.optionalKey(Schema.NullOr(Title)),
+  content: Schema.optionalKey(CreateMicroPostInput.fields.content),
+  tags: CreateMicroPostInput.fields.tags,
+}).check(
+  Schema.makeFilter(
+    (input) => input.title !== undefined || input.content !== undefined || input.tags !== undefined,
+  ),
+)
+
 /** Publishing editorial content is an explicit version-bound transition. */
 export const PublishEditorialInput = Schema.Struct({
   requestId: RequestId,

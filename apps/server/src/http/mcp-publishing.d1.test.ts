@@ -29,6 +29,7 @@ test('production registry exposes only consented publishing tools, not candidate
   expect(publishedScopes).toEqual(
     expect.arrayContaining([
       'create_micro_post',
+      'update_micro_post',
       'reply_to_micro_post',
       'quote_micro_post',
       'publish_editorial',
@@ -43,6 +44,7 @@ test('production registry exposes only consented publishing tools, not candidate
   ).result.tools.map((tool) => tool.name)
 
   expect(oldScopes).not.toContain('create_micro_post')
+  expect(oldScopes).not.toContain('update_micro_post')
   expect(oldScopes).not.toContain('quote_micro_post')
   expect(oldScopes).not.toContain('publish_editorial')
   expect(
@@ -55,6 +57,48 @@ test('production registry exposes only consented publishing tools, not candidate
     ).body,
   ).toMatchObject(error('access_denied'))
   expect(await h.db.select().from(postsTable)).toEqual([])
+}, 30_000)
+
+test('production MCP updates a published tweet at the same identity and requires micro consent', async () => {
+  await using h = await publishingFixture()
+
+  const created = h.result(
+    (
+      await h.call('create_micro_post', {
+        requestId: crypto.randomUUID(),
+        content: 'Original listening list',
+      })
+    ).body,
+  )
+
+  if (!('version' in created.target)) throw new Error('Expected post version')
+
+  const input = {
+    requestId: crypto.randomUUID(),
+    postId: created.target.targetId,
+    expectedVersion: created.target.version,
+    content: 'Credited album list\n\n::album{id="disposable-album" tracks="false"}',
+  }
+
+  expect((await h.call('update_micro_post', input, h.reader.access_token)).body).toMatchObject(
+    error('access_denied'),
+  )
+  const edited = h.result((await h.call('update_micro_post', input)).body)
+  expect(edited.target).toMatchObject({
+    kind: 'micro',
+    targetId: created.target.targetId,
+    state: 'published',
+  })
+  expect(edited.target).not.toMatchObject({ version: created.target.version })
+  expect(await h.db.select().from(postsTable)).toMatchObject([
+    {
+      id: created.target.targetId,
+      slug: `micro-${created.target.targetId}`,
+      type: 'micro',
+      draft: false,
+      content: input.content,
+    },
+  ])
 }, 30_000)
 
 test('native quotes preserve exact content, original source and top-level semantics across concurrent replay and restart', async () => {

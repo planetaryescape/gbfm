@@ -18,6 +18,7 @@ import {
   QuoteMicroPostInput,
   ReplyToMicroPostInput,
   UnpublishContentInput,
+  UpdateMicroPostInput,
 } from '@/mcp/creator/contracts'
 import { checkCreatorResponse, creatorResultFits, requireCreatorWire } from '@/mcp/creator/wire'
 import { PostEditPublication, PostEditPublicationLayer } from '@/mcp/draft-artwork/publication'
@@ -35,6 +36,7 @@ import {
 } from '@/services/public-micro-ancestry'
 
 import { buildCreatorUpdate } from './guarded-update'
+import { prepareMicroUpdate } from './prepare-micro-update'
 import { prepareCreatorMicro, prepareCreatorPostTransition } from './prepare-post'
 
 const unavailable = () =>
@@ -68,12 +70,14 @@ const make = Effect.gen(function* () {
       | 'create_micro_post'
       | 'reply_to_micro_post'
       | 'quote_micro_post'
+      | 'update_micro_post'
       | 'publish_editorial'
       | 'unpublish_content'
     readonly input:
       | typeof CreateMicroPostInput.Type
       | typeof ReplyToMicroPostInput.Type
       | typeof QuoteMicroPostInput.Type
+      | typeof UpdateMicroPostInput.Type
       | typeof PublishEditorialInput.Type
       | typeof UnpublishContentInput.Type
     readonly scopes: ReadonlyArray<McpScope>
@@ -139,7 +143,13 @@ const make = Effect.gen(function* () {
             if (!Schema.is(Access)(outcome.access) || outcome.access.ownerId !== actor.userId)
               return false
 
-            if (options.operation === 'publish_editorial') {
+            if (options.operation === 'update_micro_post' && outcome.access.kind !== 'micro')
+              return false
+
+            if (
+              options.operation === 'publish_editorial' ||
+              options.operation === 'update_micro_post'
+            ) {
               if (!('postId' in options.input) || outcome.access.targetId !== options.input.postId)
                 return false
             }
@@ -187,7 +197,7 @@ const make = Effect.gen(function* () {
             }
 
             const [post] = await db
-              .select({ id: postsTable.id })
+              .select({ id: postsTable.id, type: postsTable.type })
               .from(postsTable)
               .where(eq(postsTable.id, outcome.access.targetId))
               .limit(1)
@@ -197,8 +207,11 @@ const make = Effect.gen(function* () {
               return (
                 options.operation !== 'create_micro_post' &&
                 options.operation !== 'reply_to_micro_post' &&
-                options.operation !== 'quote_micro_post'
+                options.operation !== 'quote_micro_post' &&
+                options.operation !== 'update_micro_post'
               )
+
+            if (options.operation === 'update_micro_post' && post.type !== 'micro') return false
 
             return (
               (
@@ -213,6 +226,69 @@ const make = Effect.gen(function* () {
             )
           },
           prepare: async (): Promise<OperationPreparation> => {
+            if (options.operation === 'update_micro_post') {
+              const input = Schema.decodeUnknownSync(UpdateMicroPostInput, {
+                onExcessProperty: 'error',
+              })(options.input)
+
+              const prepared = await run(
+                Effect.result(
+                  prepareMicroUpdate(input, actor.userId, now).pipe(
+                    Effect.provideService(Database, db),
+                    Effect.provideService(EditorialMcpConfig, config),
+                  ),
+                ),
+              )
+
+              if (Result.isFailure(prepared)) {
+                const code = prepared.failure.code
+
+                return {
+                  status:
+                    code === 'not_found' || code === 'conflict' || code === 'invalid_input'
+                      ? code
+                      : 'unavailable',
+                }
+              }
+
+              const { snapshot, patch, tags, version } = prepared.success
+
+              const target = {
+                kind: 'micro',
+                targetId: snapshot.id,
+                version,
+                state: snapshot.draft ? 'unpublished' : 'published',
+              } satisfies typeof CreatorCommandResult.Type.target
+
+              if (!creatorResultFits(wire, endpoint, target)) return { status: 'invalid_input' }
+
+              return {
+                status: 'ready',
+                build: (ctx) => {
+                  const save = buildGuardedPostUpdate(db, snapshot, actor.userId, patch, tags, [], {
+                    guard: and(ctx.fence, editorialSnapshotGuard(snapshot)),
+                    liveGuard: checkpoint.liveGuard,
+                    now: patch.updatedAt,
+                    allowAdmin: false,
+                    attemptId: ctx.attemptId,
+                  })
+
+                  return {
+                    statements: [
+                      ctx.prepare(save.update.getSQL()),
+                      ...save.writes.map((statement) => ctx.prepare(statement.getSQL())),
+                    ],
+                    assertApplied: sql`${ctx.fence} AND ${save.authorized}`,
+                    outcome: {
+                      result: target,
+                      revision: version,
+                      access: { kind: 'micro', targetId: snapshot.id, ownerId: actor.userId },
+                    },
+                  }
+                },
+              }
+            }
+
             if (
               options.operation === 'create_micro_post' ||
               options.operation === 'reply_to_micro_post' ||
@@ -572,6 +648,17 @@ const make = Effect.gen(function* () {
   })
 
   return {
+    updateMicroPost: (raw: typeof UpdateMicroPostInput.Type) =>
+      Schema.decodeUnknownEffect(UpdateMicroPostInput, { onExcessProperty: 'error' })(raw).pipe(
+        Effect.mapError(invalid),
+        Effect.flatMap((input) =>
+          execute({
+            operation: 'update_micro_post',
+            input,
+            scopes: ['posts:read', 'micros:publish'],
+          }),
+        ),
+      ),
     quoteMicroPost: (raw: typeof QuoteMicroPostInput.Type) =>
       Schema.decodeUnknownEffect(QuoteMicroPostInput, { onExcessProperty: 'error' })(raw).pipe(
         Effect.mapError(invalid),

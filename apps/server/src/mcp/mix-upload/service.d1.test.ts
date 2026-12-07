@@ -9,7 +9,7 @@ import { audioCreators, audioTable } from '@/db/audio.schema'
 import { user } from '@/db/auth.schema'
 import { Database } from '@/db/layer'
 import { mcpOperations } from '@/db/mcp-operation.schema'
-import { oauthResource } from '@/db/oauth.schema'
+import { oauthAccessToken, oauthResource } from '@/db/oauth.schema'
 import { showCreators, showsTable } from '@/db/show.schema'
 import { uploadAssetsTable } from '@/db/upload-asset.schema'
 import { ConfigService } from '@/services/config.service'
@@ -289,6 +289,10 @@ test('requires write and upload scopes and current account authority even on rep
 
 test('expires upload signing without extending its original deadline', async () => {
   await using f = await harness()
+  await f.db
+    .update(oauthAccessToken)
+    .set({ expiresAt: new Date(f.clock.now() + 60 * 60_000) })
+    .where(eq(oauthAccessToken.userId, 'owner'))
   const upload = uploadInput()
   const first = await f.prepare(upload)
   f.clock.advance(60_000)
@@ -299,6 +303,19 @@ test('expires upload signing without extending its original deadline', async () 
   expect(remaining).toBe(840)
   f.clock.advance(14 * 60_000)
   await expect(f.prepare(upload)).rejects.toMatchObject({ code: 'expired' })
+  expect(await f.db.select().from(uploadAssetsTable)).toHaveLength(1)
+})
+
+test('rejects upload signing replay after OAuth access expires', async () => {
+  await using f = await harness()
+  const upload = uploadInput()
+  await f.prepare(upload)
+  await f.db
+    .update(oauthAccessToken)
+    .set({ expiresAt: new Date(f.clock.now() + 30_000) })
+    .where(eq(oauthAccessToken.userId, 'owner'))
+  f.clock.advance(30_000)
+  await expect(f.prepare(upload)).rejects.toMatchObject({ code: 'access_denied' })
   expect(await f.db.select().from(uploadAssetsTable)).toHaveLength(1)
 })
 

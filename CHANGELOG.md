@@ -1,3 +1,18 @@
+# [2.148.0](https://github.com/planetaryescape/gbfm/compare/v2.147.0...v2.148.0) (2026-12-07)
+
+
+### Bug Fixes
+
+* **mcp:** unblock playlist release regression checks ([2363fc2](https://github.com/planetaryescape/gbfm/commit/2363fc2def7357828a6685685c0dd96814ec0773))
+* **www:** use the 4px radius tokens across the pixel player ([30d9b3c](https://github.com/planetaryescape/gbfm/commit/30d9b3cf5683b744af88ebc2e9a0440101ff3167))
+
+
+### Features
+
+* **mcp:** enable ordered native playlist curation ([6ebf25a](https://github.com/planetaryescape/gbfm/commit/6ebf25a7833a825f84d8e8f011fd3a0a714e0d3f))
+* **spotlight:** make the cover timeline clickable ([8ecdad2](https://github.com/planetaryescape/gbfm/commit/8ecdad26918b2de30f5aa73a9441b1e8eb48dd8d))
+* **www:** pixel icons across the web and a fitted fullscreen cover ([fc8577d](https://github.com/planetaryescape/gbfm/commit/fc8577dfcd9d484b06e811ffdb6b5322faf0df4e))
+
 # [2.147.0](https://github.com/planetaryescape/gbfm/compare/v2.146.0...v2.147.0) (2026-11-30)
 
 

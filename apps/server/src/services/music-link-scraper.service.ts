@@ -20,7 +20,7 @@
  *   2. Add it to the providers array in MusicScraperProvidersLayer
  */
 
-import { Context, Data, Effect, Layer, Match, Schedule, Schema } from 'effect'
+import { Context, Effect, Layer, Match, Schedule, Schema } from 'effect'
 
 import { getErrorMessage } from '@/errors'
 import { extractBandcampArtist, getBandcampMetadataWithSpan } from '@/services/bandcamp.service'
@@ -47,16 +47,14 @@ import {
 import { isBandcampUrl } from '@/services/url-utils'
 
 import type { InsertMusicEntityLink, MusicPlatform } from '../db/music-entity.schema'
+import { AppleMusicAlbumProvider } from './apple-music-album.provider'
+import { MusicScraperError } from './music-scraper-error'
 
 // ---------------------------------------------------------------------------
 // Error type
 // ---------------------------------------------------------------------------
 
-export class MusicScraperError extends Data.TaggedError('MusicScraperError')<{
-  readonly message: string
-  readonly provider: string
-  readonly statusCode?: number
-}> {}
+export { MusicScraperError } from './music-scraper-error'
 
 // ---------------------------------------------------------------------------
 // Shared data types
@@ -700,7 +698,10 @@ export const scrapeEffect = Effect.fn('musicScraper.scrape')(function* (input: M
 // ---------------------------------------------------------------------------
 
 export function makeMusicScraperProviders(): MusicScraperProviders {
-  const providers: Array<MusicDataProvider> = [new BandcampProvider()]
+  const providers: Array<MusicDataProvider> = [
+    new BandcampProvider(),
+    new AppleMusicAlbumProvider(),
+  ]
 
   const firecrawlKey = process.env.FIRECRAWL_API_KEY
 
@@ -784,10 +785,15 @@ function isPlaylistInput(input: MusicScrapeInput): boolean {
   }
 }
 
-type DirectSource = {
-  readonly platform: 'spotify' | 'deezer'
-  readonly entityType: 'track' | 'album' | 'playlist'
-}
+type DirectSource =
+  | {
+      readonly platform: 'spotify' | 'deezer'
+      readonly entityType: 'track' | 'album' | 'playlist'
+    }
+  | {
+      readonly platform: 'apple_music'
+      readonly entityType: 'album'
+    }
 
 function sourceDetails(input: MusicScrapeInput): DirectSource | undefined {
   if (!input.url) return undefined
@@ -812,6 +818,9 @@ function sourceDetails(input: MusicScrapeInput): DirectSource | undefined {
   }
 
   if (hostname === 'deezer.com') return { platform: 'deezer', entityType }
+
+  if (hostname === 'music.apple.com' && entityType === 'album')
+    return { platform: 'apple_music', entityType }
 
   return undefined
 }
@@ -865,10 +874,24 @@ function resolveExactSource(
   url: string,
 ): Effect.Effect<
   ProviderResult,
-  SpotifyServiceError | DeezerError,
-  SpotifyService | DeezerService
+  SpotifyServiceError | DeezerError | MusicScraperError,
+  SpotifyService | DeezerService | MusicScraperProviders
 > {
   return Effect.gen(function* () {
+    if (source.platform === 'apple_music') {
+      const { providers } = yield* MusicScraperProviders
+      const provider = providers.find((candidate) => candidate.name === 'apple_music')
+
+      if (!provider)
+        return yield* new MusicScraperError({
+          provider: 'apple_music',
+          statusCode: 503,
+          message: 'Apple Music album provider unavailable.',
+        })
+
+      return yield* provider.fetchLinks({ url, entityType: 'album' })
+    }
+
     if (source.platform === 'spotify') {
       const spotify = yield* SpotifyService
 
@@ -903,7 +926,7 @@ function findDeezerMatch(
 
 function sourceResolutionError(
   provider: DirectSource['platform'],
-  error: SpotifyServiceError | DeezerError,
+  error: SpotifyServiceError | DeezerError | MusicScraperError,
 ) {
   const statusCode = Match.value(error).pipe(
     Match.tags({
@@ -913,6 +936,7 @@ function sourceResolutionError(
       MusicProviderInvalidInput: () => 400,
       DeezerNotFound: () => 404,
       MusicProviderNotFound: () => 404,
+      MusicScraperError: (failure) => failure.statusCode ?? 503,
     }),
     Match.orElse(() => 503),
   )
@@ -936,6 +960,8 @@ function isMusicBrainzIdentityInput(input: MusicScrapeInput) {
 }
 
 function isProviderApplicable(provider: MusicDataProvider, input: MusicScrapeInput) {
+  if (provider.name === 'apple_music') return false
+
   if (provider.name === 'bandcamp') return Boolean(input.url && isBandcampUrl(input.url))
 
   if (provider.name === 'firecrawl') return Boolean(input.url)

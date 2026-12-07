@@ -14,6 +14,13 @@ provider identity. A similarly named album is never a replacement for the exact
 Spotify album. Cross-provider discovery conflicts with an incumbent's different
 exact source instead of overwriting it. Known-good existing links are preserved.
 
+Apple Music album URLs resolve directly through Apple's public lookup metadata,
+using the URL's storefront and exact collection ID. This does not depend on
+cross-platform discovery or an Apple developer token. The adapter rejects track
+query parameters, mismatched collection IDs, malformed metadata and unsafe
+artwork hosts. Artist and track lookup support is not added. Existing canonical
+URL identities, permissions, retry receipts and artwork delivery remain unchanged.
+
 `service.ts` uses the existing command preparation and execution-authority lane,
 the route's live credential verifier and `CommandAuthority` SQL checkpoints,
 and the canonical resolver. `CanonicalImportPersistence` couples the canonical

@@ -3,6 +3,7 @@ import { describe, expect, test } from 'vitest'
 
 import { MusicProviderInvalidInput, MusicProviderNotFound } from '@/errors'
 
+import { AppleMusicAlbumProvider } from './apple-music-album.provider'
 import { DeezerService } from './deezer.service'
 import {
   type CrossPlatformLinkDiscovery,
@@ -56,6 +57,76 @@ const runScrape = (deps: ScrapeDeps, input: MusicScrapeInput): Promise<ScrapeRes
 
 const runScrapeError = (deps: ScrapeDeps, input: MusicScrapeInput): Promise<MusicScraperError> =>
   Effect.runPromise(Effect.flip(provideDeps(deps)(scrapeEffect(input))))
+
+test('exact Apple albums import independently of cross-platform discovery failure', async () => {
+  const provider = new AppleMusicAlbumProvider(async () =>
+    Response.json({
+      results: [
+        {
+          wrapperType: 'collection',
+          collectionType: 'Album',
+          collectionId: 77742591,
+          collectionName: '-1',
+          artistName: 'gel:',
+          artworkUrl100: 'https://is1-ssl.mzstatic.com/cover/100x100bb.jpg',
+        },
+      ],
+    }),
+  )
+
+  const result = await runScrape(
+    { providers: [provider], discovery: unavailableOdesli },
+    { entityType: 'album', url: 'https://music.apple.com/us/album/1/77742591' },
+  )
+
+  expect(result.entityMeta).toMatchObject({ title: '-1', artistName: 'gel:', type: 'album' })
+  expect(result.links).toContainEqual(
+    expect.objectContaining({
+      platform: 'apple_music',
+      url: 'https://music.apple.com/us/album/1/77742591',
+    }),
+  )
+})
+
+test('failed exact Apple identity is not replaced with discovery metadata', async () => {
+  const attempts: Array<string> = []
+
+  const provider = new AppleMusicAlbumProvider(async () =>
+    Response.json({
+      results: [
+        {
+          wrapperType: 'collection',
+          collectionType: 'Album',
+          collectionId: 77760759,
+          collectionName: 'Different album',
+          artistName: 'Different artist',
+          artworkUrl100: 'https://is1-ssl.mzstatic.com/cover/100x100bb.jpg',
+        },
+      ],
+    }),
+  )
+
+  const error = await runScrapeError(
+    {
+      providers: [provider],
+      discovery: {
+        name: 'discovery',
+        discoverLinks: () => {
+          attempts.push('discovery')
+
+          return Effect.succeed({
+            links: [],
+            entityMeta: { title: 'Wrong fallback', type: 'album' },
+          })
+        },
+      },
+    },
+    { entityType: 'album', url: 'https://music.apple.com/us/album/1/77742591' },
+  )
+
+  expect(error).toMatchObject({ provider: 'apple_music', statusCode: 502 })
+  expect(attempts).toEqual([])
+})
 
 const unavailableOdesli: CrossPlatformLinkDiscovery = {
   name: 'odesli',

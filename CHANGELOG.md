@@ -1,3 +1,16 @@
+# [2.149.0](https://github.com/planetaryescape/gbfm/compare/v2.148.0...v2.149.0) (2026-12-07)
+
+
+### Bug Fixes
+
+* **import:** preserve Apple track discovery and body cancellation ([499a379](https://github.com/planetaryescape/gbfm/commit/499a3790a5b50ec6464f91a13aa445e8644e1e13))
+
+
+### Features
+
+* **mcp:** edit owned tweets with versioned retry-safe commands ([0f6d691](https://github.com/planetaryescape/gbfm/commit/0f6d69148f021c272d02565fea0fd6b3be2b678c))
+* **mcp:** resolve exact Apple Music albums for native imports ([e4b7f46](https://github.com/planetaryescape/gbfm/commit/e4b7f4636a85d90c047b95767c41f2cb34231fe0))
+
 # [2.148.0](https://github.com/planetaryescape/gbfm/compare/v2.147.0...v2.148.0) (2026-12-07)
 
 

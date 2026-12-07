@@ -32,3 +32,5 @@ Relational-query rules and the generated-SQL test strategy. See `docs/agents/dri
 ### MCP development
 
 Own post-deploy policy, consent and tool-discovery verification without deleting working connections. See `docs/agents/mcp-development.md`.
+
+Use `.agents/skills/mcp-capability-gaps/SKILL.md` whenever an MCP task lacks an intuitive operation or would require a less desirable fallback. Explain the user's scenario and propose the missing MCP capability before using a browser, direct API, CLI or database workaround. A gap is a proposal, not permission to build or deploy it.

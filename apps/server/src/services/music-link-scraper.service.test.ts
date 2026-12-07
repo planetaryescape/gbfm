@@ -128,6 +128,32 @@ test('failed exact Apple identity is not replaced with discovery metadata', asyn
   expect(attempts).toEqual([])
 })
 
+test('Apple song-selection URLs retain their existing track discovery path', async () => {
+  const source = 'https://music.apple.com/us/album/1/77742591?i=77742592'
+
+  const result = await runScrape(
+    {
+      providers: [
+        new AppleMusicAlbumProvider(async () => {
+          throw new Error('Album lookup must not fetch a track selection')
+        }),
+      ],
+      discovery: {
+        name: 'discovery',
+        discoverLinks: () =>
+          Effect.succeed({
+            links: [{ platform: 'apple_music', url: source, scrapedAt: new Date() }],
+            entityMeta: { type: 'song', title: 'dolozal', artistName: 'gel:' },
+          }),
+      },
+    },
+    { url: source },
+  )
+
+  expect(result.entityMeta).toMatchObject({ type: 'song', title: 'dolozal', artistName: 'gel:' })
+  expect(result.links).toContainEqual(expect.objectContaining({ url: source }))
+})
+
 const unavailableOdesli: CrossPlatformLinkDiscovery = {
   name: 'odesli',
   discoverLinks: () =>

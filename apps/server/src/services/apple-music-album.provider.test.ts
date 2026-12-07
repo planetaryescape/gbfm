@@ -1,4 +1,4 @@
-import { Effect } from 'effect'
+import { Effect, Fiber } from 'effect'
 import { expect, test } from 'vitest'
 
 import { AppleMusicAlbumProvider } from './apple-music-album.provider'
@@ -106,4 +106,41 @@ test('Apple lookup reports missing, rate-limited, malformed and oversized respon
       await Effect.runPromise(Effect.result(provider.fetchLinks({ url: source }))),
     ).toMatchObject({ failure: { statusCode } })
   }
+})
+
+test('cancelling an Apple lookup aborts the in-flight response body read', async () => {
+  const reading = Promise.withResolvers<void>()
+  let aborted = false
+
+  const provider = new AppleMusicAlbumProvider(async (_url, init) => {
+    const signal = init.signal
+
+    if (!signal) throw new Error('Expected caller signal')
+
+    return new Response(
+      new ReadableStream<Uint8Array>(
+        {
+          start(controller) {
+            signal.addEventListener(
+              'abort',
+              () => {
+                aborted = true
+                controller.error(new Error('Cancelled fixture body'))
+              },
+              { once: true },
+            )
+          },
+          pull() {
+            reading.resolve()
+          },
+        },
+        { highWaterMark: 0 },
+      ),
+    )
+  })
+
+  const fiber = Effect.runFork(provider.fetchLinks({ url: source }))
+  await reading.promise
+  await Effect.runPromise(Fiber.interrupt(fiber))
+  expect(aborted).toBe(true)
 })

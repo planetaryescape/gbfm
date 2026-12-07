@@ -819,7 +819,7 @@ function sourceDetails(input: MusicScrapeInput): DirectSource | undefined {
 
   if (hostname === 'deezer.com') return { platform: 'deezer', entityType }
 
-  if (hostname === 'music.apple.com' && entityType === 'album')
+  if (hostname === 'music.apple.com' && entityType === 'album' && !parsed.searchParams.has('i'))
     return { platform: 'apple_music', entityType }
 
   return undefined

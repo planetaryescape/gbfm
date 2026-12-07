@@ -69,16 +69,21 @@ export class AppleMusicAlbumProvider implements MusicDataProvider {
       lookup.searchParams.set('country', country.toUpperCase())
 
       const response = yield* Effect.tryPromise({
-        try: (signal) => lookupFetch(lookup.href, { signal, redirect: 'error' }),
+        try: async (signal) => {
+          const result = await lookupFetch(lookup.href, { signal, redirect: 'error' })
+
+          return {
+            status: result.status,
+            ok: result.ok,
+            payload: result.ok ? await result.text() : '',
+          }
+        },
         catch: () => failure(503),
       })
 
       if (!response.ok) return yield* failure(response.status)
 
-      const payload = yield* Effect.tryPromise({
-        try: () => response.text(),
-        catch: () => failure(502),
-      })
+      const payload = response.payload
 
       if (new TextEncoder().encode(payload).byteLength > 64 * 1024) return yield* failure(502)
 

@@ -16,6 +16,10 @@ Own that handoff instead of asking the user to diagnose missing tools.
 ## Finish the work
 
 1. Validate, atomically commit and push the authorized changes to `prod`.
+   For runtime-sensitive adapters, include a test using the target runtime's real
+   API and representative compatibility settings. Replacing `fetch` in a unit
+   test does not verify Workers request-option support. Confirm the regression
+   test fails against the broken implementation before accepting the fix.
 2. Verify release and production deployment independently.
 3. Inspect the live resource policy using `apps/server/scripts/mcp-resource-policy.ts`.
    For approved scope additions, preserve unrelated scopes and use its version-checked

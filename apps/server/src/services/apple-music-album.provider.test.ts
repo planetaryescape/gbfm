@@ -43,7 +43,7 @@ test('Apple album lookup pins the exact ID and storefront and returns native imp
   expect(requests[0]?.url).toBe(
     'https://itunes.apple.com/lookup?id=77742591&entity=album&country=US',
   )
-  expect(requests[0]?.init.redirect).toBe('error')
+  expect(requests[0]?.init.redirect).toBe('manual')
   expect(requests[0]?.init.signal).toBeInstanceOf(AbortSignal)
 })
 

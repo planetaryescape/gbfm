@@ -21,6 +21,12 @@ query parameters, mismatched collection IDs, malformed metadata and unsafe
 artwork hosts. Artist and track lookup support is not added. Existing canonical
 URL identities, permissions, retry receipts and artwork delivery remain unchanged.
 
+The Apple adapter is also exercised with real Workers `fetch` in the D1 test
+suite, with only the outbound HTTP response supplied by a fixture. This catches
+runtime option incompatibilities that injected-fetch unit tests cannot. Lookup
+redirects remain unfollowed and fail closed. Keep this runtime test free of the
+`fetch_redirect_error` compatibility flag so the original regression stays visible.
+
 `service.ts` uses the existing command preparation and execution-authority lane,
 the route's live credential verifier and `CommandAuthority` SQL checkpoints,
 and the canonical resolver. `CanonicalImportPersistence` couples the canonical

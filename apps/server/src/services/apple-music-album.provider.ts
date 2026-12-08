@@ -70,7 +70,7 @@ export class AppleMusicAlbumProvider implements MusicDataProvider {
 
       const response = yield* Effect.tryPromise({
         try: async (signal) => {
-          const result = await lookupFetch(lookup.href, { signal, redirect: 'error' })
+          const result = await lookupFetch(lookup.href, { signal, redirect: 'manual' })
 
           return {
             status: result.status,

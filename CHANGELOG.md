@@ -1,3 +1,10 @@
+## [2.149.3](https://github.com/planetaryescape/gbfm/compare/v2.149.2...v2.149.3) (2026-12-08)
+
+
+### Bug Fixes
+
+* **import:** authenticate exact Apple Music album lookups ([0d1d623](https://github.com/planetaryescape/gbfm/commit/0d1d623799eef967289977008651163b2c0b6f09))
+
 ## [2.149.2](https://github.com/planetaryescape/gbfm/compare/v2.149.1...v2.149.2) (2026-12-08)
 
 

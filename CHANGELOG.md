@@ -1,3 +1,10 @@
+## [2.149.1](https://github.com/planetaryescape/gbfm/compare/v2.149.0...v2.149.1) (2026-12-08)
+
+
+### Bug Fixes
+
+* **import:** use Workers-safe Apple lookup redirects ([237102f](https://github.com/planetaryescape/gbfm/commit/237102f764025c40c5ce79a6f16bb40502ba6b87))
+
 # [2.149.0](https://github.com/planetaryescape/gbfm/compare/v2.148.0...v2.149.0) (2026-12-07)
 
 

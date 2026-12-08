@@ -43,7 +43,8 @@ test('Apple adapter uses real Workers fetch without enabling redirect-error comp
   const runtime = new Miniflare({
     modules: true,
     script,
-    compatibilityDate: '2026-08-01',
+    compatibilityDate: '2026-07-04',
+    compatibilityFlags: ['nodejs_compat'],
     outboundService: async (request) => {
       requests.push(request.url)
 
@@ -70,7 +71,8 @@ test('Workers fetch rejects Apple lookup redirects without contacting the redire
   const runtime = new Miniflare({
     modules: true,
     script,
-    compatibilityDate: '2026-08-01',
+    compatibilityDate: '2026-07-04',
+    compatibilityFlags: ['nodejs_compat'],
     outboundService: async (request) => {
       requests.push(request.url)
 

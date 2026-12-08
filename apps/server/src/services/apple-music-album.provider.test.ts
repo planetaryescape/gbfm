@@ -1,6 +1,7 @@
-import { Effect, Fiber } from 'effect'
+import { Effect, Fiber, Logger } from 'effect'
 import { expect, test } from 'vitest'
 
+import { withTestLayer } from '../test/effect'
 import { AppleMusicAlbumProvider } from './apple-music-album.provider'
 
 const source = 'https://music.apple.com/us/album/1/77742591'
@@ -143,4 +144,27 @@ test('cancelling an Apple lookup aborts the in-flight response body read', async
   await reading.promise
   await Effect.runPromise(Fiber.interrupt(fiber))
   expect(aborted).toBe(true)
+})
+
+test('Apple lookup diagnostics distinguish runtime request failures without logging raw exceptions', async () => {
+  const logs: Array<string> = []
+
+  const provider = new AppleMusicAlbumProvider(async () => {
+    throw new TypeError('private exception detail')
+  })
+
+  const result = await Effect.runPromise(
+    withTestLayer(
+      Effect.result(provider.fetchLinks({ url: source })),
+      Logger.layer([
+        Logger.map(Logger.formatStructured, (entry) => {
+          logs.push(JSON.stringify(entry))
+        }),
+      ]),
+    ),
+  )
+
+  expect(result).toMatchObject({ failure: { statusCode: 503 } })
+  expect(logs.join('\n')).toContain('request_type_error')
+  expect(logs.join('\n')).not.toContain('private exception detail')
 })

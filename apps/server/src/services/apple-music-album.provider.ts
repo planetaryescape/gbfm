@@ -24,11 +24,22 @@ const AlbumResponse = Schema.Struct({
   ).check(Schema.isMaxLength(1)),
 })
 
-const failure = (statusCode: number) =>
+type FailurePhase =
+  | 'input'
+  | 'request'
+  | 'request_type_error'
+  | 'http'
+  | 'body'
+  | 'decode'
+  | 'identity'
+  | 'artwork'
+  | 'timeout'
+
+const failure = (statusCode: number, phase: FailurePhase) =>
   new MusicScraperError({
     provider: 'apple_music',
     statusCode,
-    message: 'Exact Apple Music album metadata unavailable.',
+    message: `Exact Apple Music album metadata unavailable (${phase}).`,
   })
 
 export class AppleMusicAlbumProvider implements MusicDataProvider {
@@ -61,7 +72,7 @@ export class AppleMusicAlbumProvider implements MusicDataProvider {
         !id ||
         (input.entityType !== undefined && input.entityType !== 'album')
       )
-        return yield* failure(400)
+        return yield* failure(400, 'input')
 
       const lookup = new URL('https://itunes.apple.com/lookup')
       lookup.searchParams.set('id', id)
@@ -78,24 +89,26 @@ export class AppleMusicAlbumProvider implements MusicDataProvider {
             payload: result.ok ? await result.text() : '',
           }
         },
-        catch: () => failure(503),
+        catch: (error) =>
+          failure(503, error instanceof TypeError ? 'request_type_error' : 'request'),
       })
 
-      if (!response.ok) return yield* failure(response.status)
+      if (!response.ok) return yield* failure(response.status, 'http')
 
       const payload = response.payload
 
-      if (new TextEncoder().encode(payload).byteLength > 64 * 1024) return yield* failure(502)
+      if (new TextEncoder().encode(payload).byteLength > 64 * 1024)
+        return yield* failure(502, 'body')
 
       const result = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(AlbumResponse))(
         payload,
-      ).pipe(Effect.mapError(() => failure(502)))
+      ).pipe(Effect.mapError(() => failure(502, 'decode')))
 
       const album = result.results[0]
 
-      if (!album) return yield* failure(404)
+      if (!album) return yield* failure(404, 'identity')
 
-      if (String(album.collectionId) !== id) return yield* failure(502)
+      if (String(album.collectionId) !== id) return yield* failure(502, 'identity')
 
       const artwork = URL.parse(album.artworkUrl100)
 
@@ -107,7 +120,7 @@ export class AppleMusicAlbumProvider implements MusicDataProvider {
         artwork.password ||
         artwork.port
       )
-        return yield* failure(502)
+        return yield* failure(502, 'artwork')
 
       return {
         links: [
@@ -126,7 +139,21 @@ export class AppleMusicAlbumProvider implements MusicDataProvider {
         },
       } satisfies ProviderResult
     }).pipe(
-      Effect.timeoutOrElse({ duration: '10 seconds', orElse: () => Effect.fail(failure(504)) }),
+      Effect.timeoutOrElse({
+        duration: '10 seconds',
+        orElse: () => Effect.fail(failure(504, 'timeout')),
+      }),
+      Effect.tapError((error) => {
+        if (error.statusCode === 400 || error.statusCode === 404) return Effect.void
+
+        return Effect.logWarning('Apple Music album lookup failed').pipe(
+          Effect.annotateLogs({
+            provider: 'apple_music',
+            statusCode: error.statusCode ?? 503,
+            failure: error.message,
+          }),
+        )
+      }),
       Effect.withSpan('musicScraper.appleMusicAlbum'),
     )
   }

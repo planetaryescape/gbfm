@@ -26,6 +26,9 @@ suite, with only the outbound HTTP response supplied by a fixture. This catches
 runtime option incompatibilities that injected-fetch unit tests cannot. Lookup
 redirects remain unfollowed and fail closed. Keep this runtime test free of the
 `fetch_redirect_error` compatibility flag so the original regression stays visible.
+Match the API Worker's compatibility date and flags in `alchemy/api.ts`.
+Failed Apple lookups log only a fixed failure stage and HTTP status through the
+existing logger. Raw exceptions, response bodies and source URLs are not logged.
 
 `service.ts` uses the existing command preparation and execution-authority lane,
 the route's live credential verifier and `CommandAuthority` SQL checkpoints,

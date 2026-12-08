@@ -49,11 +49,13 @@ export class AppleMusicAlbumProvider implements MusicDataProvider {
   constructor(
     private readonly credentials: AppleMusicCredentials | undefined,
     private readonly lookupFetch: LookupFetch = fetch,
+    private readonly subtle: Pick<SubtleCrypto, 'importKey' | 'sign'> = crypto.subtle,
   ) {}
 
   fetchLinks(input: MusicScrapeInput): Effect.Effect<ProviderResult, MusicScraperError> {
     const lookupFetch = this.lookupFetch
     const credentials = this.credentials
+    const subtle = this.subtle
 
     return Effect.gen(function* () {
       const source = input.url ? URL.parse(input.url) : null
@@ -81,7 +83,7 @@ export class AppleMusicAlbumProvider implements MusicDataProvider {
 
       if (!credentials) return yield* failure(503, 'configuration')
 
-      const token = yield* signAppleMusicDeveloperToken(credentials)
+      const token = yield* signAppleMusicDeveloperToken(credentials, subtle)
 
       const lookup = new URL(
         `https://api.music.apple.com/v1/catalog/${country.toLowerCase()}/albums/${id}`,

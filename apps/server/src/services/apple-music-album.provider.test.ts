@@ -252,3 +252,51 @@ test('missing or invalid signing credentials fail safely without making an HTTP 
   expect(logs.join('\n')).toContain('key_import')
   expect(logs.join('\n')).not.toContain('private invalid key detail')
 })
+
+test('signing failures report the safe sign phase without making an HTTP request', async () => {
+  const requests: Array<string> = []
+  const logs: Array<string> = []
+
+  const provider = new AppleMusicAlbumProvider(
+    appleMusicCredentials,
+    async (url) => {
+      requests.push(url)
+
+      return Response.json({ data: [album] })
+    },
+    {
+      importKey: crypto.subtle.importKey.bind(crypto.subtle),
+      sign: async () => {
+        throw new Error(
+          `private signing detail: ${Redacted.value(appleMusicCredentials.privateKey)}`,
+        )
+      },
+    },
+  )
+
+  const result = await Effect.runPromise(
+    withTestLayer(
+      Effect.result(provider.fetchLinks({ url: source })),
+      Logger.layer([
+        Logger.map(Logger.formatStructured, (entry) => {
+          logs.push(JSON.stringify(entry))
+        }),
+      ]),
+    ),
+  )
+
+  expect(result).toMatchObject({
+    failure: {
+      provider: 'apple_music',
+      statusCode: 503,
+      message: 'Apple Music developer authentication unavailable (sign).',
+    },
+  })
+  expect(requests).toEqual([])
+  expect(logs.join('\n')).toContain('Apple Music developer authentication unavailable (sign).')
+
+  for (const output of [JSON.stringify(result), logs.join('\n')]) {
+    expect(output).not.toContain('private signing detail')
+    expect(output).not.toContain(Redacted.value(appleMusicCredentials.privateKey))
+  }
+})

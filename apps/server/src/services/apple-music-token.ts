@@ -20,7 +20,10 @@ const tokenFailure = (phase: 'key_import' | 'sign') =>
     message: `Apple Music developer authentication unavailable (${phase}).`,
   })
 
-export const signAppleMusicDeveloperToken = (credentials: AppleMusicCredentials) =>
+export const signAppleMusicDeveloperToken = (
+  credentials: AppleMusicCredentials,
+  subtle: Pick<SubtleCrypto, 'importKey' | 'sign'> = crypto.subtle,
+) =>
   Effect.gen(function* () {
     const now = Math.floor((yield* Clock.currentTimeMillis) / 1000)
     const header = base64url(JSON.stringify({ alg: 'ES256', kid: credentials.keyId }))
@@ -38,7 +41,7 @@ export const signAppleMusicDeveloperToken = (credentials: AppleMusicCredentials)
           .replace('-----END PRIVATE KEY-----', '')
           .replaceAll(/\s/g, '')
 
-        return await crypto.subtle.importKey(
+        return await subtle.importKey(
           'pkcs8',
           Uint8Array.from(atob(pem), (character) => character.charCodeAt(0)),
           { name: 'ECDSA', namedCurve: 'P-256' },
@@ -51,11 +54,7 @@ export const signAppleMusicDeveloperToken = (credentials: AppleMusicCredentials)
 
     const signature = yield* Effect.tryPromise({
       try: () =>
-        crypto.subtle.sign(
-          { name: 'ECDSA', hash: 'SHA-256' },
-          key,
-          new TextEncoder().encode(unsigned),
-        ),
+        subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, new TextEncoder().encode(unsigned)),
       catch: () => tokenFailure('sign'),
     })
 

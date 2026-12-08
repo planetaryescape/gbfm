@@ -1,3 +1,10 @@
+## [2.149.2](https://github.com/planetaryescape/gbfm/compare/v2.149.1...v2.149.2) (2026-12-08)
+
+
+### Bug Fixes
+
+* **import:** expose safe Apple lookup failure stages ([3078a33](https://github.com/planetaryescape/gbfm/commit/3078a338901b464fc1155fa68e469e725f1b4b90))
+
 ## [2.149.1](https://github.com/planetaryescape/gbfm/compare/v2.149.0...v2.149.1) (2026-12-08)
 
 

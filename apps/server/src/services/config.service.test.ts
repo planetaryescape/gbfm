@@ -7,6 +7,7 @@ import {
 } from '@/lib/editorial-oauth-config'
 import { withTestLayer } from '@/test/effect'
 
+import { AppleMusicAlbumProvider } from './apple-music-album.provider'
 import {
   ConfigService,
   createConfig,
@@ -37,6 +38,65 @@ const workerBindings = (): WorkerConfigBindings => ({
   StorageAccessKeyId: 'configured',
   StorageSecretAccessKey: 'configured',
   StorageSigningEndpoint: 'configured',
+})
+
+describe('Apple Music configuration', () => {
+  test('keeps catalogue credentials optional when the integration is not configured', () => {
+    expect(createConfig(workerBindings()).appleMusic).toBeUndefined()
+  })
+
+  test('parses Worker secret bindings and keeps the private key redacted', () => {
+    const config = createConfig({
+      ...workerBindings(),
+      AppleMusicTeamId: 'AAAAAAAAAA',
+      AppleMusicKeyId: 'BBBBBBBBBB',
+      AppleMusicPrivateKey: 'synthetic-private-key',
+    })
+
+    expect(config.appleMusic?.teamId).toBe('AAAAAAAAAA')
+    expect(config.appleMusic?.keyId).toBe('BBBBBBBBBB')
+    expect(JSON.stringify(config.appleMusic)).not.toContain('synthetic-private-key')
+
+    if (!config.appleMusic) throw new Error('Expected Apple Music configuration')
+    expect(Redacted.value(config.appleMusic.privateKey)).toBe('synthetic-private-key')
+  })
+
+  test('isolates partial or invalid credentials to Apple imports without breaking the config layer', async () => {
+    for (const values of [
+      { AppleMusicPrivateKey: 'synthetic-private-key' },
+      {
+        AppleMusicTeamId: 'invalid-private-detail',
+        AppleMusicKeyId: 'BBBBBBBBBB',
+        AppleMusicPrivateKey: 'synthetic-private-key',
+      },
+    ]) {
+      const config = await Effect.runPromise(
+        withTestLayer(
+          ConfigService,
+          WorkerConfigServiceLayer({ ...workerBindings(), ...values, APP_STAGE: 'prod' }),
+        ),
+      )
+
+      expect(config.appleMusic).toBeUndefined()
+      expect(config.spotify.clientId).toBe('configured')
+      expect(config.auth.betterAuthSecret).toBe('configured')
+      expect(config.urls.frontend).toBe('https://goosebumps.fm')
+      expect(JSON.stringify(config)).not.toContain('synthetic-private-key')
+      expect(JSON.stringify(config)).not.toContain('invalid-private-detail')
+      const provider = new AppleMusicAlbumProvider(config.appleMusic)
+
+      const result = await Effect.runPromise(
+        Effect.result(
+          provider.fetchLinks({
+            url: 'https://music.apple.com/us/album/1/77742591',
+            entityType: 'album',
+          }),
+        ),
+      )
+
+      expect(result).toMatchObject({ failure: { provider: 'apple_music', statusCode: 503 } })
+    }
+  })
 })
 
 describe('editorial OAuth configuration', () => {

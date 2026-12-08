@@ -1,5 +1,6 @@
-import { Effect, Schema } from 'effect'
+import { Effect, Redacted, Schema } from 'effect'
 
+import { type AppleMusicCredentials, signAppleMusicDeveloperToken } from './apple-music-token'
 import type {
   MusicDataProvider,
   MusicScrapeInput,
@@ -10,22 +11,22 @@ import { MusicScraperError } from './music-scraper-error'
 type LookupFetch = (url: string, init: RequestInit) => Promise<Response>
 
 const AlbumResponse = Schema.Struct({
-  results: Schema.Array(
+  data: Schema.Array(
     Schema.Struct({
-      wrapperType: Schema.Literal('collection'),
-      collectionType: Schema.Literal('Album'),
-      collectionId: Schema.Int.check(
-        Schema.isBetween({ minimum: 1, maximum: Number.MAX_SAFE_INTEGER }),
-      ),
-      collectionName: Schema.NonEmptyString,
-      artistName: Schema.NonEmptyString,
-      artworkUrl100: Schema.String,
+      type: Schema.Literal('albums'),
+      id: Schema.NonEmptyString,
+      attributes: Schema.Struct({
+        name: Schema.NonEmptyString,
+        artistName: Schema.NonEmptyString,
+        artwork: Schema.Struct({ url: Schema.NonEmptyString }),
+      }),
     }),
   ).check(Schema.isMaxLength(1)),
 })
 
 type FailurePhase =
   | 'input'
+  | 'configuration'
   | 'request'
   | 'request_type_error'
   | 'http'
@@ -45,10 +46,16 @@ const failure = (statusCode: number, phase: FailurePhase) =>
 export class AppleMusicAlbumProvider implements MusicDataProvider {
   readonly name = 'apple_music'
 
-  constructor(private readonly lookupFetch: LookupFetch = fetch) {}
+  constructor(
+    private readonly credentials: AppleMusicCredentials | undefined,
+    private readonly lookupFetch: LookupFetch = fetch,
+    private readonly subtle: Pick<SubtleCrypto, 'importKey' | 'sign'> = crypto.subtle,
+  ) {}
 
   fetchLinks(input: MusicScrapeInput): Effect.Effect<ProviderResult, MusicScraperError> {
     const lookupFetch = this.lookupFetch
+    const credentials = this.credentials
+    const subtle = this.subtle
 
     return Effect.gen(function* () {
       const source = input.url ? URL.parse(input.url) : null
@@ -74,14 +81,21 @@ export class AppleMusicAlbumProvider implements MusicDataProvider {
       )
         return yield* failure(400, 'input')
 
-      const lookup = new URL('https://itunes.apple.com/lookup')
-      lookup.searchParams.set('id', id)
-      lookup.searchParams.set('entity', 'album')
-      lookup.searchParams.set('country', country.toUpperCase())
+      if (!credentials) return yield* failure(503, 'configuration')
+
+      const token = yield* signAppleMusicDeveloperToken(credentials, subtle)
+
+      const lookup = new URL(
+        `https://api.music.apple.com/v1/catalog/${country.toLowerCase()}/albums/${id}`,
+      )
 
       const response = yield* Effect.tryPromise({
         try: async (signal) => {
-          const result = await lookupFetch(lookup.href, { signal, redirect: 'manual' })
+          const result = await lookupFetch(lookup.href, {
+            signal,
+            redirect: 'manual',
+            headers: { Authorization: `Bearer ${Redacted.value(token)}` },
+          })
 
           return {
             status: result.status,
@@ -104,13 +118,15 @@ export class AppleMusicAlbumProvider implements MusicDataProvider {
         payload,
       ).pipe(Effect.mapError(() => failure(502, 'decode')))
 
-      const album = result.results[0]
+      const album = result.data[0]
 
       if (!album) return yield* failure(404, 'identity')
 
-      if (String(album.collectionId) !== id) return yield* failure(502, 'identity')
+      if (album.id !== id) return yield* failure(502, 'identity')
 
-      const artwork = URL.parse(album.artworkUrl100)
+      const artwork = URL.parse(
+        album.attributes.artwork.url.replaceAll('{w}', '600').replaceAll('{h}', '600'),
+      )
 
       if (
         !artwork ||
@@ -132,8 +148,8 @@ export class AppleMusicAlbumProvider implements MusicDataProvider {
           },
         ],
         entityMeta: {
-          title: album.collectionName,
-          artistName: album.artistName,
+          title: album.attributes.name,
+          artistName: album.attributes.artistName,
           thumbnailUrl: artwork.href,
           type: 'album',
         },

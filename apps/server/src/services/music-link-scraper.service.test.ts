@@ -3,6 +3,7 @@ import { describe, expect, test } from 'vitest'
 
 import { MusicProviderInvalidInput, MusicProviderNotFound } from '@/errors'
 
+import { appleMusicAlbum, appleMusicCredentials } from '../test/apple-music.fixture'
 import { AppleMusicAlbumProvider } from './apple-music-album.provider'
 import { DeezerService } from './deezer.service'
 import {
@@ -59,19 +60,8 @@ const runScrapeError = (deps: ScrapeDeps, input: MusicScrapeInput): Promise<Musi
   Effect.runPromise(Effect.flip(provideDeps(deps)(scrapeEffect(input))))
 
 test('exact Apple albums import independently of cross-platform discovery failure', async () => {
-  const provider = new AppleMusicAlbumProvider(async () =>
-    Response.json({
-      results: [
-        {
-          wrapperType: 'collection',
-          collectionType: 'Album',
-          collectionId: 77742591,
-          collectionName: '-1',
-          artistName: 'gel:',
-          artworkUrl100: 'https://is1-ssl.mzstatic.com/cover/100x100bb.jpg',
-        },
-      ],
-    }),
+  const provider = new AppleMusicAlbumProvider(appleMusicCredentials, async () =>
+    Response.json({ data: [appleMusicAlbum] }),
   )
 
   const result = await runScrape(
@@ -91,19 +81,8 @@ test('exact Apple albums import independently of cross-platform discovery failur
 test('failed exact Apple identity is not replaced with discovery metadata', async () => {
   const attempts: Array<string> = []
 
-  const provider = new AppleMusicAlbumProvider(async () =>
-    Response.json({
-      results: [
-        {
-          wrapperType: 'collection',
-          collectionType: 'Album',
-          collectionId: 77760759,
-          collectionName: 'Different album',
-          artistName: 'Different artist',
-          artworkUrl100: 'https://is1-ssl.mzstatic.com/cover/100x100bb.jpg',
-        },
-      ],
-    }),
+  const provider = new AppleMusicAlbumProvider(appleMusicCredentials, async () =>
+    Response.json({ data: [{ ...appleMusicAlbum, id: '77760759' }] }),
   )
 
   const error = await runScrapeError(
@@ -134,7 +113,7 @@ test('Apple song-selection URLs retain their existing track discovery path', asy
   const result = await runScrape(
     {
       providers: [
-        new AppleMusicAlbumProvider(async () => {
+        new AppleMusicAlbumProvider(appleMusicCredentials, async () => {
           throw new Error('Album lookup must not fetch a track selection')
         }),
       ],

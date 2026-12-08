@@ -48,6 +48,7 @@ import { isBandcampUrl } from '@/services/url-utils'
 
 import type { InsertMusicEntityLink, MusicPlatform } from '../db/music-entity.schema'
 import { AppleMusicAlbumProvider } from './apple-music-album.provider'
+import { ConfigService } from './config.service'
 import { MusicScraperError } from './music-scraper-error'
 
 // ---------------------------------------------------------------------------
@@ -697,10 +698,12 @@ export const scrapeEffect = Effect.fn('musicScraper.scrape')(function* (input: M
 // Live layer configuring active providers
 // ---------------------------------------------------------------------------
 
-export function makeMusicScraperProviders(): MusicScraperProviders {
+export function makeMusicScraperProviders(
+  appleMusic: ConfigService['appleMusic'],
+): MusicScraperProviders {
   const providers: Array<MusicDataProvider> = [
     new BandcampProvider(),
-    new AppleMusicAlbumProvider(),
+    new AppleMusicAlbumProvider(appleMusic),
   ]
 
   const firecrawlKey = process.env.FIRECRAWL_API_KEY
@@ -719,7 +722,8 @@ export const MusicLinkScraperServiceLayer = Layer.effect(
       SpotifyService | DeezerService | MusicBrainzIdentityService
     >()
 
-    const providerSet = makeMusicScraperProviders()
+    const config = yield* ConfigService
+    const providerSet = makeMusicScraperProviders(config.appleMusic)
 
     return {
       scrape: (input) =>

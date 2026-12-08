@@ -27,6 +27,22 @@ describe('resolveSecretBindings', () => {
     expect(resolved.BETTER_AUTH_SECRET).toBe('from-env')
   })
 
+  it('resolves MusicKit credentials through the existing Secrets Store bindings', async () => {
+    const resolved = await Effect.runPromise(
+      resolveSecretBindings({
+        AppleMusicTeamId: new FakeStoreSecret('AAAAAAAAAA'),
+        AppleMusicKeyId: new FakeStoreSecret('BBBBBBBBBB'),
+        AppleMusicPrivateKey: new FakeStoreSecret('synthetic-private-key'),
+      }),
+    )
+
+    expect(resolved).toMatchObject({
+      AppleMusicTeamId: 'AAAAAAAAAA',
+      AppleMusicKeyId: 'BBBBBBBBBB',
+      AppleMusicPrivateKey: 'synthetic-private-key',
+    })
+  })
+
   it('fails when a store read rejects rather than yielding a blank secret', async () => {
     const failing = {
       get: () => Promise.reject(new Error('store unavailable')),

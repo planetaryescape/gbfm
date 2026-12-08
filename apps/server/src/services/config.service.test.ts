@@ -39,6 +39,43 @@ const workerBindings = (): WorkerConfigBindings => ({
   StorageSigningEndpoint: 'configured',
 })
 
+describe('Apple Music configuration', () => {
+  test('keeps catalogue credentials optional when the integration is not configured', () => {
+    expect(createConfig(workerBindings()).appleMusic).toBeUndefined()
+  })
+
+  test('parses Worker secret bindings and keeps the private key redacted', () => {
+    const config = createConfig({
+      ...workerBindings(),
+      AppleMusicTeamId: 'AAAAAAAAAA',
+      AppleMusicKeyId: 'BBBBBBBBBB',
+      AppleMusicPrivateKey: 'synthetic-private-key',
+    })
+
+    expect(config.appleMusic?.teamId).toBe('AAAAAAAAAA')
+    expect(config.appleMusic?.keyId).toBe('BBBBBBBBBB')
+    expect(JSON.stringify(config.appleMusic)).not.toContain('synthetic-private-key')
+
+    if (!config.appleMusic) throw new Error('Expected Apple Music configuration')
+    expect(Redacted.value(config.appleMusic.privateKey)).toBe('synthetic-private-key')
+  })
+
+  test('rejects partial or invalid credentials without exposing configured values', () => {
+    for (const values of [
+      { AppleMusicPrivateKey: 'synthetic-private-key' },
+      {
+        AppleMusicTeamId: 'invalid-private-detail',
+        AppleMusicKeyId: 'BBBBBBBBBB',
+        AppleMusicPrivateKey: 'synthetic-private-key',
+      },
+    ]) {
+      expect(() => createConfig({ ...workerBindings(), ...values })).toThrow(
+        'Invalid Apple Music credential configuration',
+      )
+    }
+  })
+})
+
 describe('editorial OAuth configuration', () => {
   test('invalid API origin diagnostics name only the field', () => {
     const error = createConfig({

@@ -1,27 +1,25 @@
-import { Effect, Fiber, Logger } from 'effect'
+import { verify } from 'node:crypto'
+
+import { Effect, Fiber, Logger, Redacted, Schema } from 'effect'
 import { expect, test } from 'vitest'
 
+import {
+  appleMusicAlbum as album,
+  appleMusicCredentials,
+  appleMusicPublicKey,
+} from '../test/apple-music.fixture'
 import { withTestLayer } from '../test/effect'
 import { AppleMusicAlbumProvider } from './apple-music-album.provider'
 
 const source = 'https://music.apple.com/us/album/1/77742591'
 
-const album = {
-  wrapperType: 'collection',
-  collectionType: 'Album',
-  collectionId: 77742591,
-  collectionName: '-1',
-  artistName: 'gel:',
-  artworkUrl100: 'https://is1-ssl.mzstatic.com/image/cover/100x100bb.jpg',
-}
-
-test('Apple album lookup pins the exact ID and storefront and returns native import metadata', async () => {
+test('Apple album lookup signs a short-lived developer token and pins the exact ID and storefront', async () => {
   const requests: Array<{ url: string; init: RequestInit }> = []
 
-  const provider = new AppleMusicAlbumProvider(async (url, init) => {
+  const provider = new AppleMusicAlbumProvider(appleMusicCredentials, async (url, init) => {
     requests.push({ url, init })
 
-    return Response.json({ results: [album] })
+    return Response.json({ data: [album] })
   })
 
   const result = await Effect.runPromise(provider.fetchLinks({ url: source, entityType: 'album' }))
@@ -37,24 +35,49 @@ test('Apple album lookup pins the exact ID and storefront and returns native imp
       title: '-1',
       artistName: 'gel:',
       type: 'album',
-      thumbnailUrl: album.artworkUrl100,
+      thumbnailUrl: 'https://is1-ssl.mzstatic.com/image/cover/600x600bb.jpg',
     },
   })
   expect(requests).toHaveLength(1)
-  expect(requests[0]?.url).toBe(
-    'https://itunes.apple.com/lookup?id=77742591&entity=album&country=US',
-  )
+  expect(requests[0]?.url).toBe('https://api.music.apple.com/v1/catalog/us/albums/77742591')
   expect(requests[0]?.init.redirect).toBe('manual')
   expect(requests[0]?.init.signal).toBeInstanceOf(AbortSignal)
+  const authorization = new Headers(requests[0]?.init.headers).get('Authorization')
+  expect(authorization).toMatch(/^Bearer /)
+  const parts = authorization?.slice(7).split('.')
+
+  if (!parts?.[0] || !parts[1] || !parts[2]) throw new Error('Expected a signed developer token')
+
+  const decode = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Unknown))
+  expect(decode(Buffer.from(parts[0], 'base64url').toString())).toEqual({
+    alg: 'ES256',
+    kid: 'BBBBBBBBBB',
+  })
+
+  const claims = Schema.decodeUnknownSync(
+    Schema.fromJsonString(Schema.Struct({ iss: Schema.String, iat: Schema.Int, exp: Schema.Int })),
+  )(Buffer.from(parts[1], 'base64url').toString())
+
+  expect(claims.iss).toBe('AAAAAAAAAA')
+  expect(claims.exp - claims.iat).toBe(330)
+  expect(claims.exp).toBeGreaterThan(Math.floor(Date.now() / 1000))
+  expect(
+    verify(
+      'sha256',
+      Buffer.from(`${parts[0]}.${parts[1]}`),
+      { key: appleMusicPublicKey, dsaEncoding: 'ieee-p1363' },
+      Buffer.from(parts[2], 'base64url'),
+    ),
+  ).toBe(true)
 })
 
 test('Apple album lookup rejects track links, wrong hosts, unsafe URLs and wrong entity types without fetching', async () => {
   const requests: Array<string> = []
 
-  const provider = new AppleMusicAlbumProvider(async (url) => {
+  const provider = new AppleMusicAlbumProvider(appleMusicCredentials, async (url) => {
     requests.push(url)
 
-    return Response.json({ results: [album] })
+    return Response.json({ data: [album] })
   })
 
   for (const url of [
@@ -80,15 +103,26 @@ test('Apple album lookup rejects track links, wrong hosts, unsafe URLs and wrong
 })
 
 test('Apple metadata cannot substitute another release or unsafe artwork', async () => {
-  for (const results of [
-    [{ ...album, collectionId: 77760759 }],
-    [{ ...album, collectionType: 'Artist' }],
-    [{ ...album, collectionName: '' }],
-    [{ ...album, artworkUrl100: 'http://127.0.0.1/cover' }],
-    [{ ...album, artworkUrl100: 'https://mzstatic.com.evil.test/cover' }],
+  for (const data of [
+    [{ ...album, id: '77760759' }],
+    [{ ...album, type: 'artists' }],
+    [{ ...album, attributes: { ...album.attributes, name: '' } }],
+    [{ ...album, attributes: { ...album.attributes, artwork: { url: 'http://127.0.0.1/cover' } } }],
+    [
+      {
+        ...album,
+        attributes: {
+          ...album.attributes,
+          artwork: { url: 'https://mzstatic.com.evil.test/cover' },
+        },
+      },
+    ],
     [album, album],
   ]) {
-    const provider = new AppleMusicAlbumProvider(async () => Response.json({ results }))
+    const provider = new AppleMusicAlbumProvider(appleMusicCredentials, async () =>
+      Response.json({ data }),
+    )
+
     expect(
       await Effect.runPromise(Effect.result(provider.fetchLinks({ url: source }))),
     ).toMatchObject({ failure: { statusCode: 502 } })
@@ -97,12 +131,15 @@ test('Apple metadata cannot substitute another release or unsafe artwork', async
 
 test('Apple lookup reports missing, rate-limited, malformed and oversized responses as typed failures', async () => {
   for (const [response, statusCode] of [
-    [Response.json({ results: [] }), 404],
+    [Response.json({ data: [] }), 404],
+    [new Response('', { status: 401 }), 401],
+    [new Response('', { status: 403 }), 403],
+    [new Response('', { status: 404 }), 404],
     [new Response('', { status: 429 }), 429],
     [new Response('not JSON'), 502],
     [new Response('x'.repeat(65537)), 502],
   ] satisfies Array<[Response, number]>) {
-    const provider = new AppleMusicAlbumProvider(async () => response)
+    const provider = new AppleMusicAlbumProvider(appleMusicCredentials, async () => response)
     expect(
       await Effect.runPromise(Effect.result(provider.fetchLinks({ url: source }))),
     ).toMatchObject({ failure: { statusCode } })
@@ -113,7 +150,7 @@ test('cancelling an Apple lookup aborts the in-flight response body read', async
   const reading = Promise.withResolvers<void>()
   let aborted = false
 
-  const provider = new AppleMusicAlbumProvider(async (_url, init) => {
+  const provider = new AppleMusicAlbumProvider(appleMusicCredentials, async (_url, init) => {
     const signal = init.signal
 
     if (!signal) throw new Error('Expected caller signal')
@@ -149,7 +186,7 @@ test('cancelling an Apple lookup aborts the in-flight response body read', async
 test('Apple lookup diagnostics distinguish runtime request failures without logging raw exceptions', async () => {
   const logs: Array<string> = []
 
-  const provider = new AppleMusicAlbumProvider(async () => {
+  const provider = new AppleMusicAlbumProvider(appleMusicCredentials, async () => {
     throw new TypeError('private exception detail')
   })
 
@@ -167,4 +204,25 @@ test('Apple lookup diagnostics distinguish runtime request failures without logg
   expect(result).toMatchObject({ failure: { statusCode: 503 } })
   expect(logs.join('\n')).toContain('request_type_error')
   expect(logs.join('\n')).not.toContain('private exception detail')
+})
+
+test('missing or invalid signing credentials fail safely without making an HTTP request', async () => {
+  const requests: Array<string> = []
+
+  for (const credentials of [
+    undefined,
+    { ...appleMusicCredentials, privateKey: Redacted.make('private invalid key detail') },
+  ]) {
+    const provider = new AppleMusicAlbumProvider(credentials, async (url) => {
+      requests.push(url)
+
+      return Response.json({ data: [album] })
+    })
+
+    const result = await Effect.runPromise(Effect.result(provider.fetchLinks({ url: source })))
+    expect(result).toMatchObject({ failure: { provider: 'apple_music', statusCode: 503 } })
+    expect(JSON.stringify(result)).not.toContain('private invalid key detail')
+  }
+
+  expect(requests).toEqual([])
 })

@@ -1,10 +1,12 @@
 import { EditorialOAuthSettings } from '@gbfm/core/editorial-mcp'
-import { Context, Effect, Layer, Redacted, Schema } from 'effect'
+import { Context, Effect, Layer, Option, Redacted, Schema } from 'effect'
 
 import {
   EditorialOAuthConfigInvalid,
   parseEditorialOAuthConfig,
 } from '@/lib/editorial-oauth-config'
+
+import { AppleMusicCredentials } from './apple-music-token'
 
 const parseMcpConfig = (apiUrl: string) => {
   try {
@@ -24,6 +26,9 @@ const parseMcpConfig = (apiUrl: string) => {
 const secretNames = [
   'SpotifyClientId',
   'SpotifyClientSecret',
+  'AppleMusicTeamId',
+  'AppleMusicKeyId',
+  'AppleMusicPrivateKey',
   'SENTRY_BACKEND_DSN',
   'VITE_PUBLIC_SENTRY_DSN',
   'OTEL_EXPORTER_OTLP_ENDPOINT',
@@ -46,6 +51,9 @@ export const secretBindingNames = secretNames
 // The aws provider resolves credentials from the ECS instance role, so these
 // are legitimately blank in production.
 const optionalSecretNames = [
+  'AppleMusicTeamId',
+  'AppleMusicKeyId',
+  'AppleMusicPrivateKey',
   // Derived from whether an R2 account ID is bound, so it is never set directly.
   'StorageProvider',
   'StorageEndpoint',
@@ -156,6 +164,7 @@ const ConfigSchema = Schema.Struct({
     clientId: Schema.String,
     clientSecret: Schema.String,
   }),
+  appleMusic: Schema.optional(AppleMusicCredentials),
   buckets: Schema.Struct({
     userContent: Schema.String,
     mixes: Schema.String,
@@ -190,6 +199,24 @@ const ConfigSchema = Schema.Struct({
 export type ConfigService = typeof ConfigSchema.Type
 
 export const ConfigService = Context.Service<ConfigService>('ConfigService')
+
+function appleMusicConfig(bindings: WorkerConfigBindings | undefined) {
+  const teamId = bindings?.AppleMusicTeamId?.trim() ?? ''
+  const keyId = bindings?.AppleMusicKeyId?.trim() ?? ''
+  const privateKey = bindings?.AppleMusicPrivateKey?.trim() ?? ''
+
+  if (teamId.length === 0 && keyId.length === 0 && privateKey.length === 0) return undefined
+
+  const parsed = Schema.decodeUnknownOption(AppleMusicCredentials)({
+    teamId,
+    keyId,
+    privateKey: Redacted.make(privateKey),
+  })
+
+  if (Option.isNone(parsed)) throw new Error('Invalid Apple Music credential configuration')
+
+  return parsed.value
+}
 
 function requiredInProduction(isProd: boolean, bindings: WorkerConfigBindings | undefined): void {
   if (!isProd) return
@@ -297,6 +324,7 @@ export function createConfig(bindings?: WorkerConfigBindings): ConfigService {
       clientId: secrets.SpotifyClientId,
       clientSecret: secrets.SpotifyClientSecret,
     },
+    appleMusic: appleMusicConfig(bindings),
     buckets: {
       userContent: userContentBucketName,
       mixes: mixesBucketName,

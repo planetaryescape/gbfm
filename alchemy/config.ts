@@ -3,6 +3,9 @@ import * as Effect from 'effect/Effect'
 const secretSources = {
   SpotifyClientId: 'SPOTIFY_CLIENT_ID',
   SpotifyClientSecret: 'SPOTIFY_CLIENT_SECRET',
+  AppleMusicTeamId: 'APPLE_MUSIC_TEAM_ID',
+  AppleMusicKeyId: 'APPLE_MUSIC_KEY_ID',
+  AppleMusicPrivateKey: 'APPLE_MUSIC_PRIVATE_KEY',
   SENTRY_BACKEND_DSN: 'SENTRY_BACKEND_DSN',
   VITE_PUBLIC_SENTRY_DSN: 'VITE_PUBLIC_SENTRY_DSN',
   BETTER_AUTH_SECRET: 'BETTER_AUTH_SECRET',
@@ -64,6 +67,9 @@ export const deploymentConfig = (isLocalDev: boolean) =>
       secrets: {
         SpotifyClientId: spotifyClientId,
         SpotifyClientSecret: read(secretSources.SpotifyClientSecret),
+        AppleMusicTeamId: read(secretSources.AppleMusicTeamId),
+        AppleMusicKeyId: read(secretSources.AppleMusicKeyId),
+        AppleMusicPrivateKey: read(secretSources.AppleMusicPrivateKey),
         SENTRY_BACKEND_DSN: read(secretSources.SENTRY_BACKEND_DSN),
         VITE_PUBLIC_SENTRY_DSN: sentryDsn,
         BETTER_AUTH_SECRET: read(secretSources.BETTER_AUTH_SECRET),

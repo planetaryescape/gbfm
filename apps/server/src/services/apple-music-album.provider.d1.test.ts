@@ -1,20 +1,19 @@
 import { execFile } from 'node:child_process'
+import { verify } from 'node:crypto'
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { promisify } from 'node:util'
 
+import { Redacted } from 'effect'
 import { Miniflare } from 'miniflare'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 
-const album = {
-  wrapperType: 'collection',
-  collectionType: 'Album',
-  collectionId: 77742591,
-  collectionName: '-1',
-  artistName: 'gel:',
-  artworkUrl100: 'https://is1-ssl.mzstatic.com/image/cover/100x100bb.jpg',
-}
+import {
+  appleMusicAlbum as album,
+  appleMusicCredentials,
+  appleMusicPublicKey,
+} from '../test/apple-music.fixture'
 
 let directory: string
 
@@ -37,18 +36,32 @@ afterAll(async () => {
   if (directory) await rm(directory, { recursive: true, force: true })
 })
 
-test('Apple adapter uses real Workers fetch without enabling redirect-error compatibility', async () => {
+test('Apple adapter signs valid ES256 tokens and uses real Workers fetch with production compatibility', async () => {
   const requests: Array<string> = []
+  const signatures: Array<boolean> = []
 
   const runtime = new Miniflare({
     modules: true,
     script,
     compatibilityDate: '2026-07-04',
     compatibilityFlags: ['nodejs_compat'],
+    bindings: { APPLE_MUSIC_PRIVATE_KEY: Redacted.value(appleMusicCredentials.privateKey) },
     outboundService: async (request) => {
       requests.push(request.url)
 
-      return Response.json({ results: [album] })
+      const parts = request.headers.get('Authorization')?.slice(7).split('.')
+
+      if (!parts?.[0] || !parts[1] || !parts[2]) throw new Error('Expected developer JWT')
+      signatures.push(
+        verify(
+          'sha256',
+          Buffer.from(`${parts[0]}.${parts[1]}`),
+          { key: appleMusicPublicKey, dsaEncoding: 'ieee-p1363' },
+          Buffer.from(parts[2], 'base64url'),
+        ),
+      )
+
+      return Response.json({ data: [album] })
     },
   })
 
@@ -57,9 +70,8 @@ test('Apple adapter uses real Workers fetch without enabling redirect-error comp
     expect(await response.json()).toMatchObject({
       success: { entityMeta: { title: '-1', artistName: 'gel:', type: 'album' } },
     })
-    expect(requests).toEqual([
-      'https://itunes.apple.com/lookup?id=77742591&entity=album&country=US',
-    ])
+    expect(requests).toEqual(['https://api.music.apple.com/v1/catalog/us/albums/77742591'])
+    expect(signatures).toEqual([true])
   } finally {
     await runtime.dispose()
   }
@@ -73,6 +85,7 @@ test('Workers fetch rejects Apple lookup redirects without contacting the redire
     script,
     compatibilityDate: '2026-07-04',
     compatibilityFlags: ['nodejs_compat'],
+    bindings: { APPLE_MUSIC_PRIVATE_KEY: Redacted.value(appleMusicCredentials.privateKey) },
     outboundService: async (request) => {
       requests.push(request.url)
 
@@ -88,9 +101,7 @@ test('Workers fetch rejects Apple lookup redirects without contacting the redire
     expect(await response.json()).toMatchObject({
       failure: { provider: 'apple_music', statusCode: 302 },
     })
-    expect(requests).toEqual([
-      'https://itunes.apple.com/lookup?id=77742591&entity=album&country=US',
-    ])
+    expect(requests).toEqual(['https://api.music.apple.com/v1/catalog/us/albums/77742591'])
   } finally {
     await runtime.dispose()
   }

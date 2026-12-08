@@ -8,6 +8,9 @@ import { deploymentConfig, IncompleteDeploymentConfigError } from './config'
 const requiredEnvironment = [
   'SPOTIFY_CLIENT_ID',
   'SPOTIFY_CLIENT_SECRET',
+  'APPLE_MUSIC_TEAM_ID',
+  'APPLE_MUSIC_KEY_ID',
+  'APPLE_MUSIC_PRIVATE_KEY',
   'SENTRY_BACKEND_DSN',
   'VITE_PUBLIC_SENTRY_DSN',
   'BETTER_AUTH_SECRET',

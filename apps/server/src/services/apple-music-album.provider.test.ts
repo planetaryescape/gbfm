@@ -209,20 +209,46 @@ test('Apple lookup diagnostics distinguish runtime request failures without logg
 test('missing or invalid signing credentials fail safely without making an HTTP request', async () => {
   const requests: Array<string> = []
 
-  for (const credentials of [
-    undefined,
-    { ...appleMusicCredentials, privateKey: Redacted.make('private invalid key detail') },
+  const logs: Array<string> = []
+
+  for (const scenario of [
+    { credentials: undefined, phase: 'configuration' },
+    {
+      credentials: {
+        ...appleMusicCredentials,
+        privateKey: Redacted.make('private invalid key detail'),
+      },
+      phase: 'key_import',
+    },
   ]) {
-    const provider = new AppleMusicAlbumProvider(credentials, async (url) => {
+    const provider = new AppleMusicAlbumProvider(scenario.credentials, async (url) => {
       requests.push(url)
 
       return Response.json({ data: [album] })
     })
 
-    const result = await Effect.runPromise(Effect.result(provider.fetchLinks({ url: source })))
-    expect(result).toMatchObject({ failure: { provider: 'apple_music', statusCode: 503 } })
+    const result = await Effect.runPromise(
+      withTestLayer(
+        Effect.result(provider.fetchLinks({ url: source })),
+        Logger.layer([
+          Logger.map(Logger.formatStructured, (entry) => {
+            logs.push(JSON.stringify(entry))
+          }),
+        ]),
+      ),
+    )
+
+    expect(result).toMatchObject({
+      failure: {
+        provider: 'apple_music',
+        statusCode: 503,
+        message: expect.stringContaining(scenario.phase),
+      },
+    })
     expect(JSON.stringify(result)).not.toContain('private invalid key detail')
   }
 
   expect(requests).toEqual([])
+  expect(logs.join('\n')).toContain('key_import')
+  expect(logs.join('\n')).not.toContain('private invalid key detail')
 })

@@ -13,6 +13,13 @@ export type AppleMusicCredentials = typeof AppleMusicCredentials.Type
 const base64url = (value: string) =>
   btoa(value).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '')
 
+const tokenFailure = (phase: 'key_import' | 'sign') =>
+  new MusicScraperError({
+    provider: 'apple_music',
+    statusCode: 503,
+    message: `Apple Music developer authentication unavailable (${phase}).`,
+  })
+
 export const signAppleMusicDeveloperToken = (credentials: AppleMusicCredentials) =>
   Effect.gen(function* () {
     const now = Math.floor((yield* Clock.currentTimeMillis) / 1000)
@@ -24,36 +31,35 @@ export const signAppleMusicDeveloperToken = (credentials: AppleMusicCredentials)
 
     const unsigned = `${header}.${claims}`
 
-    return yield* Effect.tryPromise({
+    const key = yield* Effect.tryPromise({
       try: async () => {
         const pem = Redacted.value(credentials.privateKey)
           .replace('-----BEGIN PRIVATE KEY-----', '')
           .replace('-----END PRIVATE KEY-----', '')
           .replaceAll(/\s/g, '')
 
-        const key = await crypto.subtle.importKey(
+        return await crypto.subtle.importKey(
           'pkcs8',
           Uint8Array.from(atob(pem), (character) => character.charCodeAt(0)),
           { name: 'ECDSA', namedCurve: 'P-256' },
           false,
           ['sign'],
         )
+      },
+      catch: () => tokenFailure('key_import'),
+    })
 
-        const signature = await crypto.subtle.sign(
+    const signature = yield* Effect.tryPromise({
+      try: () =>
+        crypto.subtle.sign(
           { name: 'ECDSA', hash: 'SHA-256' },
           key,
           new TextEncoder().encode(unsigned),
-        )
-
-        return Redacted.make(
-          `${unsigned}.${base64url(String.fromCharCode(...new Uint8Array(signature)))}`,
-        )
-      },
-      catch: () =>
-        new MusicScraperError({
-          provider: 'apple_music',
-          statusCode: 503,
-          message: 'Apple Music developer authentication unavailable.',
-        }),
+        ),
+      catch: () => tokenFailure('sign'),
     })
+
+    return Redacted.make(
+      `${unsigned}.${base64url(String.fromCharCode(...new Uint8Array(signature)))}`,
+    )
   })

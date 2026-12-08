@@ -31,7 +31,7 @@ The deployment workflow refuses missing values. Alchemy maps them to `AppleMusic
 
 The private key is redacted in runtime configuration. Only the signing adapter unwraps it. Each album request gets a fresh five-minute developer JWT, with 30 seconds of issued-at leeway. Tokens and keys never reach frontend bindings, public responses, or diagnostics. No listener account or Music User Token is needed.
 
-Without credentials, local services still start, but exact Apple album imports fail explicitly. Partial or malformed configuration is rejected without including values in the error. HTTP authentication failures, missing albums, rate limits and transport errors remain typed import failures. Redirects are rejected rather than forwarding the bearer token.
+Without credentials, local services still start, but exact Apple album imports fail explicitly. Partial or malformed configuration disables only Apple imports and emits a value-free configuration diagnostic; unrelated routes remain available. Key-import and signing failures have separate safe diagnostics. HTTP authentication failures, missing albums, rate limits and transport errors remain typed import failures. Redirects are rejected rather than forwarding the bearer token.
 
 ## Verification and release
 

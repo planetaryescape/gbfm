@@ -48,8 +48,6 @@ type SecretName = (typeof secretNames)[number]
 
 export const secretBindingNames = secretNames
 
-// The aws provider resolves credentials from the ECS instance role, so these
-// are legitimately blank in production.
 const optionalSecretNames = [
   'AppleMusicTeamId',
   'AppleMusicKeyId',
@@ -57,6 +55,8 @@ const optionalSecretNames = [
   // Derived from whether an R2 account ID is bound, so it is never set directly.
   'StorageProvider',
   'StorageEndpoint',
+  // The aws provider resolves credentials from the ECS instance role, so these
+  // are legitimately blank in production.
   'StorageAccessKeyId',
   'StorageSecretAccessKey',
   'StorageSigningEndpoint',
@@ -213,7 +213,11 @@ function appleMusicConfig(bindings: WorkerConfigBindings | undefined) {
     privateKey: Redacted.make(privateKey),
   })
 
-  if (Option.isNone(parsed)) throw new Error('Invalid Apple Music credential configuration')
+  if (Option.isNone(parsed)) {
+    Effect.runSync(Effect.logError('appleMusic.configuration.invalid'))
+
+    return undefined
+  }
 
   return parsed.value
 }

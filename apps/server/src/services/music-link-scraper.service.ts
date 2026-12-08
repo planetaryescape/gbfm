@@ -699,7 +699,7 @@ export const scrapeEffect = Effect.fn('musicScraper.scrape')(function* (input: M
 // ---------------------------------------------------------------------------
 
 export function makeMusicScraperProviders(
-  appleMusic?: ConfigService['appleMusic'],
+  appleMusic: ConfigService['appleMusic'],
 ): MusicScraperProviders {
   const providers: Array<MusicDataProvider> = [
     new BandcampProvider(),

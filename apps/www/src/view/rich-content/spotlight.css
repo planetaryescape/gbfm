@@ -1232,6 +1232,31 @@ html:has(.spotlight-detail)::-webkit-scrollbar {
   padding-top: 0;
 }
 
+@media (max-width: 1023.98px) {
+  .spotlight-detail:has(> .spotlight-masthead) {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .spotlight-detail > .spotlight-masthead {
+    display: contents;
+  }
+
+  .spotlight-detail > .spotlight-masthead > .spotlight-banner {
+    margin-bottom: 1.5rem;
+  }
+
+  .spotlight-detail > .spotlight-masthead:first-child > .spotlight-banner {
+    height: calc(100vw / 3 + env(safe-area-inset-top));
+    aspect-ratio: auto;
+    margin-top: calc(-1 * env(safe-area-inset-top));
+  }
+
+  .spotlight-detail > .spotlight-masthead > .spotlight-intro-actions {
+    order: 1;
+  }
+}
+
 .spotlight-detail .spotlight-masthead h1 {
   font-size: clamp(2.5rem, 7vw, 7.5rem);
   line-height: 0.92;

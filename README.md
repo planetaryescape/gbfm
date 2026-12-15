@@ -10,6 +10,21 @@ than starting a duplicate. Portless creates and trusts its local HTTPS certifica
 read or reset the shared Cloudflare state store. Deployment commands still use remote state;
 local startup does not repair unreadable deployment state.
 
+### Local API with production storage
+
+Run `bun run dev:remote` alongside the normal web app (`bun run dev` in
+`apps/www`). The frontend and API still run locally with live reload, but the API
+and local media workers bind the existing production D1 database, R2 buckets and
+sitemap KV namespace. Reads and writes affect real production data.
+
+This mode uses Alchemy external lookups, not managed resource declarations or
+production-stage deployment. Existing resources are never migrated, updated or
+deleted by startup. Its separate `gbfm-remote-dev` stack preserves ordinary local
+dev state. Queues, consumers, Durable Objects and email remain local.
+
+Use `bun run dev:alchemy` for fully local storage. Do not run both API modes at
+once: they share local ports. `GBFM_DEV_REMOTE=prod` is rejected outside local dev.
+
 For the October 2026 deployment-state failure and recovery, see the
 [Alchemy incident retro](docs/operations/2026-10-24-alchemy-state-recovery.md).
 

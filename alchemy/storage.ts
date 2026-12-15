@@ -3,10 +3,23 @@ import { retain } from 'alchemy/RemovalPolicy'
 import * as Effect from 'effect/Effect'
 
 import { databaseProps } from './database'
+import { productionStorage, useProductionStorage } from './dev-storage'
 import type { StageConfig } from './stage'
 
 export const storage = (config: StageConfig) =>
   Effect.gen(function* () {
+    if (useProductionStorage(process.env.GBFM_DEV_REMOTE, config.isLocalDev)) {
+      const store = productionStorage()
+      const reminders = yield* Cloudflare.Queues.Queue('Reminders')
+      const playlistEnrichment = yield* Cloudflare.Queues.Queue('PlaylistEnrichment')
+
+      const playlistEnrichmentFailures = yield* Cloudflare.Queues.Queue(
+        'PlaylistEnrichmentFailures',
+      )
+
+      return { ...store, reminders, playlistEnrichment, playlistEnrichmentFailures }
+    }
+
     const db = yield* Cloudflare.D1.Database(
       'Database',
       databaseProps(config, process.env.GBFM_DEV_DATABASE_CLONE),

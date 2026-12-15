@@ -8,6 +8,7 @@
   "scripts": {
     "dev": "cmdz",
     "dev:alchemy": "alchemy dev --stage=dev --config alchemy.run.ts --no-input",
+    "dev:remote": "GBFM_DEV_REMOTE=prod bun run dev:alchemy",
     "dev:mobile": "bun --filter @gbfm/mobile start -- --lan",
     "dev:email": "bun run email:preview",
     "dev:otel": "bun run otel",

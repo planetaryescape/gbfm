@@ -20,7 +20,7 @@ import { website } from './alchemy/www'
 import { emailDeploymentConfig } from './apps/server/src/email-deployment-config'
 
 export default Alchemy.Stack(
-  'gbfm',
+  process.env.GBFM_DEV_REMOTE === 'prod' ? 'gbfm-remote-dev' : 'gbfm',
   {
     providers: Cloudflare.providers(),
     state: stackState,

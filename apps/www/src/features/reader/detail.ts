@@ -7,6 +7,7 @@ import {
   PostBody,
   PostTags,
   QuoteCard,
+  TweetBody,
   tweetHref,
 } from './cards'
 import { destination, type ReaderPageModel } from './contracts'
@@ -114,18 +115,7 @@ export const ReaderDetail = ReaderPageDef.fragment((h, model: ReaderPageModel) =
             .children(
               post.draft &&
                 h.p.attr('role', 'status').children('Draft · only visible to authorised readers'),
-              AuthorRow(h, post),
-              post.updatedAt > post.createdAt &&
-                h.p
-                  .class('text-xs text-muted-foreground')
-                  .children(
-                    `Edited ${new Date(post.updatedAt).toLocaleDateString('en-US', { timeZone: 'UTC' })}`,
-                  ),
-              post.title && h.h1.class('text-lg font-medium').children(post.title),
-              PostBody(h, post),
-              post.music && MusicCard(h, post.music, h.props.principal?.id ?? 'anonymous', post.id),
-              screen.quote && QuoteCard(h, screen.quote),
-              PostTags(h, post.tags),
+              TweetBody(h, screen, identity),
               PostActions(h, post, h.props.principal, replyCount),
             ),
           ReaderReplies(h, model),

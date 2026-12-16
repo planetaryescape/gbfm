@@ -1,5 +1,6 @@
 import { Command, Component, Head, Router, Subscription, UiSchema } from '@effect/ui'
 import { Html, HtmlHead } from '@effect/ui/html'
+import { MicroPostScreenResponse } from '@gbfm/api/post'
 import { JourneyOutcome } from '@gbfm/observability'
 import { makeStaticSiteMetadata, SiteMetadata } from '@gbfm/site-metadata'
 import { Effect, Layer, Option, Redacted, Schema, Stream } from 'effect'
@@ -12,6 +13,7 @@ import { StationNavigation } from '../features/navigation/station-navigation'
 import { PlayerProvider } from '../features/player/provider'
 import { PersistentPlayer } from '../features/player/view'
 import { membershipCommandsLayer, MembershipProvider } from '../features/public-actions/provider'
+import { QuoteCard, TweetBody } from '../features/reader/cards'
 import { concreteSlug, isEntry, parseCheckpoint } from '../features/reader/location'
 import { SearchDialog } from '../features/search/dialog'
 import { SpotifyProviderMessage } from '../features/spotify/domain'
@@ -182,6 +184,36 @@ export const currentPageDocument = (
   AsyncResult.isSuccess(result) && !result.waiting ? result.value : undefined
 
 const pathOf = (url: URL) => `${url.pathname}${url.search}`
+
+const refreshingTweet = (
+  result: AsyncResult.AsyncResult<PageDocument, PageQueryError>,
+  url: URL,
+) => {
+  if (AsyncResult.isFailure(result)) {
+    const error = Option.getOrUndefined(AsyncResult.error(result))
+
+    if (!error || error.reason !== 'transport' || (error.status !== 0 && error.status < 500))
+      return null
+  } else if (!result.waiting) return null
+
+  const previous = Option.getOrUndefined(AsyncResult.value(result))
+  const tweet = previous?.tweet
+
+  if (
+    !tweet ||
+    previous.status !== 200 ||
+    previous.failure !== null ||
+    previous.principalKnown !== true ||
+    previous.url !== url.href ||
+    concreteSlug(url) !== tweet.post.slug ||
+    tweet.post.draft ||
+    tweet.root.draft ||
+    tweet.quote?.draft
+  )
+    return null
+
+  return { ...tweet, replies: [] }
+}
 
 const readerKey = (realm: string, principalId: string | null) =>
   `${realm}:reader:${principalId === null ? 'anonymous' : `principal:${encodeURIComponent(principalId)}`}`
@@ -532,6 +564,8 @@ const RoutedChrome = Html.component({
     dashboardPrincipalId: Schema.NullOr(Schema.String),
     readerActive: Schema.Boolean,
     readerPending: Schema.Boolean,
+    preview: Schema.NullOr(MicroPostScreenResponse),
+    refreshing: Schema.Boolean,
     spotlightPending: Schema.Boolean,
     readerPrefetchPages: Schema.Array(PageQueryArgs),
     navigationId: Schema.Number,
@@ -683,6 +717,20 @@ const RoutedChrome = Html.component({
       )
 
     const content = () => {
+      const preview = h.props.preview
+
+      if (preview)
+        return h.section
+          .class('mx-auto max-w-3xl space-y-4 px-4 py-6')
+          .children(
+            preview.post.parentPostId && QuoteCard(h, preview.root),
+            h.article
+              .class('space-y-4 rounded-lg border border-border/60 bg-card/60 p-4 shadow-sm sm:p-5')
+              .children(TweetBody(h, preview, null)),
+          )
+
+      if (h.props.readerPending && reader?.tweet) return h.text('')
+
       if (
         page &&
         (h.props.navigationAction !== null || h.props.spotlightPending || h.props.pending)
@@ -713,6 +761,23 @@ const RoutedChrome = Html.component({
               .attr('type', 'button')
               .on('click', RoutedChromeMessage.RequestedRefreshPageContent())
               .children('Retry'),
+          )
+
+      if (concreteSlug(url) || url.pathname === '/tweet/latest')
+        return h.section
+          .attr('role', 'status')
+          .class('mx-auto max-w-3xl px-4 py-6')
+          .children(
+            h.span.class('sr-only').children('Loading tweet…'),
+            h.div
+              .class(
+                'space-y-4 rounded-lg border border-border/60 bg-card/60 p-5 motion-safe:animate-pulse',
+              )
+              .children(
+                h.div.class('h-5 w-1/3 bg-muted'),
+                h.div.class('h-4 w-full bg-muted'),
+                h.div.class('h-4 w-2/3 bg-muted'),
+              ),
           )
 
       return pageSkeleton(h)
@@ -755,7 +820,7 @@ const RoutedChrome = Html.component({
           RequestedSearch: () => RoutedChromeMessage.RequestedSearchStationNavigation(),
         },
       }),
-      h.props.pending
+      h.props.pending || h.props.refreshing
         ? h.div
             .attr('role', 'status')
             .attr('aria-label', 'Loading page')
@@ -768,7 +833,10 @@ const RoutedChrome = Html.component({
         .attr('data-reader-status', h.props.readerError ? 'error' : undefined)
         .attr('data-reader-request', h.props.readerError ? String(h.props.navigationId) : undefined)
         .attr('data-reader-destination', h.props.readerError ? url.href : undefined)
-        .attr('aria-busy', String(page === null || h.props.navigationAction === null))
+        .attr(
+          'aria-busy',
+          String(!h.props.failed && (page === null || h.props.navigationAction === null)),
+        )
         .children(
           h.keepAlive(
             ({ key, props }) => key === readerKey(props.realm, props.readerPrincipalId),
@@ -777,7 +845,7 @@ const RoutedChrome = Html.component({
                 ? h.div
                     .attr(
                       'hidden',
-                      (page === reader && h.props.navigationAction !== null) ||
+                      (reader !== null && page === reader && h.props.navigationAction !== null) ||
                         h.props.readerPending
                         ? undefined
                         : '',
@@ -805,7 +873,7 @@ const RoutedChrome = Html.component({
           dashboardContent(),
           creatorContent(),
           content(),
-          h.props.failed && page
+          h.props.failed && (page || h.props.preview)
             ? h.section
                 .class('page')
                 .attr('role', 'alert')
@@ -1485,7 +1553,9 @@ export const RoutedApplicationNoDeps = RoutedApplicationDefinition.make({
     )
       reader = retainedReader
 
-    const readerActive = page === reader && model.navigationAction !== null && !model.pending
+    const readerActive =
+      reader !== undefined && page === reader && model.navigationAction !== null && !model.pending
+
     const readerRoute = parseRoute(url.pathname)
 
     const readerPending =
@@ -1560,6 +1630,8 @@ export const RoutedApplicationNoDeps = RoutedApplicationDefinition.make({
                     dashboardPrincipalId: membershipPrincipalKnown ? membershipPrincipalId : null,
                     readerActive,
                     readerPending,
+                    preview: !page && !model.pending ? refreshingTweet(h.queries.page, url) : null,
+                    refreshing: h.queries.page.waiting && concreteSlug(url) !== null,
                     spotlightPending: spotlight !== undefined,
                     readerPrefetchPages: neighbourPages,
                     navigationId: model.navigationId,

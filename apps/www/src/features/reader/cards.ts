@@ -1,5 +1,9 @@
 import type { Html } from '@effect/ui/html'
-import type { CompiledPostResponse, MicroPostScreenPost } from '@gbfm/api/post'
+import type {
+  CompiledPostResponse,
+  MicroPostScreenPost,
+  MicroPostScreenResponse,
+} from '@gbfm/api/post'
 
 import type { Principal } from '../../domain/principal'
 import { artwork } from '../../ui/artwork'
@@ -63,7 +67,7 @@ export const QuoteCard = <M>(h: Html.H<M>, post: MicroPostScreenPost) =>
 export const MusicCard = <M>(
   h: Html.H<M>,
   music: NonNullable<MicroPostScreenPost['music']>,
-  identity: string,
+  identity: string | null,
   ownerId: string,
 ) =>
   h.section.class('not-prose rounded-md border border-border bg-muted/20').children(
@@ -84,14 +88,15 @@ export const MusicCard = <M>(
           h.p.children(music.entity.artistNames?.join(', ') ?? ''),
         ),
       ),
-    music.links
-      .filter((link) => link.platform === 'spotify')
-      .map((link) =>
-        SpotifyActions(h, {
-          key: `${identity}:${ownerId}:${link.url}`,
-          props: { url: link.url },
-        }),
-      ),
+    identity !== null &&
+      music.links
+        .filter((link) => link.platform === 'spotify')
+        .map((link) =>
+          SpotifyActions(h, {
+            key: `${identity}:${ownerId}:${link.url}`,
+            props: { url: link.url },
+          }),
+        ),
     h.div
       .class('flex flex-wrap gap-3 p-4')
       .children(
@@ -103,6 +108,25 @@ export const MusicCard = <M>(
         ),
       ),
   )
+
+export const TweetBody = <M>(
+  h: Html.H<M>,
+  { post, quote }: MicroPostScreenResponse,
+  identity: string | null,
+) => [
+  AuthorRow(h, post),
+  post.updatedAt > post.createdAt &&
+    h.p
+      .class('text-xs text-muted-foreground')
+      .children(
+        `Edited ${new Date(post.updatedAt).toLocaleDateString('en-US', { timeZone: 'UTC' })}`,
+      ),
+  post.title && h.h1.class('text-lg font-medium').children(post.title),
+  PostBody(h, post),
+  post.music && MusicCard(h, post.music, identity, post.id),
+  quote && QuoteCard(h, quote),
+  PostTags(h, post.tags),
+]
 
 export const PostActions = <M>(
   h: Html.H<M>,

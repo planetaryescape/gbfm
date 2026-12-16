@@ -5,6 +5,9 @@ import { ReaderPageDef } from './definition'
 import { FollowReaderEntry } from './mounts'
 
 export const ReaderList = ReaderPageDef.fragment((h, model: ReaderPageModel) => {
+  if (h.props.active === false && !isEntry(h.props.url) && h.props.posts.length === 0)
+    return h.text('')
+
   const identity = h.props.principal?.id ?? 'anonymous'
 
   if (model.identity !== identity) model = initialReader(identity)
@@ -53,6 +56,9 @@ export const ReaderList = ReaderPageDef.fragment((h, model: ReaderPageModel) => 
       .children('Latest'),
     h.props.failure && h.p.attr('role', 'alert').children(h.props.failure),
     h.props.posts.map((post) => ReaderListCard(h, post)),
-    !h.props.failure && h.props.posts.length === 0 && h.p.children('No tweets found.'),
+    h.props.active !== false &&
+      !h.props.failure &&
+      h.props.posts.length === 0 &&
+      h.p.children('No tweets found.'),
   )
 })

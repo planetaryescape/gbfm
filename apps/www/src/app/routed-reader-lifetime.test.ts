@@ -1,6 +1,7 @@
 import { Router } from '@effect/ui'
 import { Locator, TestHost } from '@effect/ui/testing'
-import { Effect } from 'effect'
+import { Effect, Layer } from 'effect'
+import { TestClock } from 'effect/testing'
 import { describe, expect, it } from 'vitest'
 
 import { screen } from '../features/reader/fixtures.test-support'
@@ -9,6 +10,7 @@ import {
   activateRenderedReader,
   makeReaderLifetimeFixture,
   pumpReaderUntil,
+  readerDocument,
   readerResponse,
   readerState,
   renderedResume,
@@ -16,6 +18,63 @@ import {
 } from './routed-reader-lifetime.test-support'
 
 describe('native routed reader lifetime', () => {
+  it.each([
+    { draft: false, offline: false },
+    { draft: true, offline: false },
+    { draft: false, offline: true },
+  ])(
+    'refreshes a stale signed-in tab without showing an empty list (draft: $draft, offline: $offline)',
+    async ({ draft, offline }) => {
+      const fixture = makeReaderLifetimeFixture('/tweet/a')
+      const pending = Promise.withResolvers<Response>()
+      const tweet = screen('a')
+      const principal = { id: 'author', name: 'Owner', username: null, role: null }
+
+      const loaded = {
+        ...readerDocument('/tweet/a'),
+        principal,
+        principalKnown: true,
+        tweet: { ...tweet, post: { ...tweet.post, draft } },
+      }
+
+      fixture.pages.set('/tweet/a', [Response.json(loaded), pending.promise])
+      await runReaderLifetime(
+        { layer: Layer.merge(fixture.layer, TestClock.layer()) },
+        Effect.gen(function* () {
+          const root = yield* TestHost.mount(RoutedApplicationNoDeps, {
+            ...fixture.props,
+            identity: { principalId: principal.id, known: true, epoch: 0 },
+          })
+
+          yield* TestHost.settle
+          expect(root.text()).toContain('Tweet a')
+          const edit = Locator.text('Edit', { exact: true })
+          expect(root.query(edit)).toBeDefined()
+          yield* TestHost.setVisible(false)
+          yield* TestClock.adjust('31 seconds')
+          yield* TestHost.setVisible(true)
+          yield* pumpReaderUntil(() => fixture.pageRequests.length === 2)
+          expect(root.text()).not.toContain('No tweets found.')
+          expect(root.query(edit)).toBeUndefined()
+          expect(root.query(Locator.attr('aria-label', 'Loading page'))).toBeDefined()
+          expect(root.text().includes('Tweet a')).toBe(!draft)
+          expect(root.text()).not.toContain('Loading page…')
+
+          if (offline) pending.reject(new Error('Offline'))
+          else pending.resolve(Response.json(loaded))
+          yield* TestHost.settle
+
+          if (offline) {
+            expect(root.text()).toContain('Tweet a')
+            expect(root.query(edit)).toBeUndefined()
+            expect(root.query(Locator.text('Retry', { exact: true }))).toBeDefined()
+          } else expect(root.query(edit)).toBeDefined()
+          expect(root.query(Locator.attr('aria-label', 'Loading page'))).toBeUndefined()
+        }),
+      )
+    },
+  )
+
   it('rejects a delayed checkpoint resolution after leaving and reentering the entry', async () => {
     const fixture = makeReaderLifetimeFixture('/tweets')
     const first = Promise.withResolvers<string | null>()

@@ -35,8 +35,7 @@ export const ReaderDate = <Message>(h: Html.H<Message>, at: string, renderedAt: 
     )
 }
 
-const arrowClass =
-  'btn inline-flex min-h-11 min-w-20 items-center justify-center gap-1 min-[375px]:min-w-24'
+const arrowClass = 'btn size-11'
 
 const optionsClass = 'btn btn-quiet inline-flex min-h-11 cursor-pointer items-center gap-1 text-sm'
 
@@ -50,11 +49,8 @@ const progressClass =
 
 const arrowLabel = { newer: 'Previous', older: 'Next' }
 
-const arrowContent = <Message>(h: Html.H<Message>, direction: 'newer' | 'older') => [
-  direction === 'newer' && glyph(h, 'chevronLeft', 'size-4 shrink-0'),
-  arrowLabel[direction],
-  direction === 'older' && glyph(h, 'chevronRight', 'size-4 shrink-0'),
-]
+const arrowContent = <Message>(h: Html.H<Message>, direction: 'newer' | 'older') =>
+  glyph(h, 'arrowRight', direction === 'newer' ? 'size-5 rotate-180' : 'size-5')
 
 export const ReaderPreviewHeader = <Message>(
   h: Html.H<Message>,
@@ -108,6 +104,7 @@ const previewArrow = <Message>(
     ? h.a
         .attr('href', tweetHref(slug))
         .attr('aria-label', `${arrowLabel[direction]} tweet`)
+        .attr('title', `${arrowLabel[direction]} tweet`)
         .class(arrowClass)
         .children(arrowContent(h, direction))
     : h.span
@@ -131,6 +128,7 @@ export const NavigationArrow = (
     .attr(`data-reader-${direction}`, '')
     .attr('href', tweetHref(slug))
     .attr('aria-label', `${arrowLabel[direction]} tweet`)
+    .attr('title', `${arrowLabel[direction]} tweet`)
     .class(arrowClass)
     .children(content)
 }

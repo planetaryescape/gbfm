@@ -774,6 +774,9 @@ const RoutedChrome = Html.component({
 
       const tweetRoute = concreteSlug(url) !== null || url.pathname === '/tweet/latest'
 
+      const readerPlaceholder =
+        'min-h-32 space-y-4 rounded-lg border border-border/60 bg-card/60 p-5'
+
       if (h.props.failed)
         return h.section
           .class(tweetRoute ? 'tweet-reader-shell tweet-reader-layout' : 'page')
@@ -781,7 +784,7 @@ const RoutedChrome = Html.component({
             tweetRoute &&
               ReaderPreviewHeader(h, null, null, RoutedChromeMessage.RequestedRefreshPageContent()),
             h.div
-              .class('space-y-4')
+              .class(tweetRoute ? readerPlaceholder : 'space-y-4')
               .children(
                 h.p.attr('role', 'alert').children('This page is unavailable. Try again.'),
                 !tweetRoute &&
@@ -799,9 +802,7 @@ const RoutedChrome = Html.component({
           .children(
             ReaderPreviewHeader(h, null),
             h.div
-              .class(
-                'space-y-4 rounded-lg border border-border/60 bg-card/60 p-5 motion-safe:animate-pulse',
-              )
+              .class(`${readerPlaceholder} motion-safe:animate-pulse`)
               .children(
                 h.span.class('sr-only').children('Loading tweet…'),
                 h.div.class('h-5 w-1/3 bg-muted'),

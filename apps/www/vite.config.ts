@@ -37,7 +37,8 @@ const devTools = DevToolsVite.plugin({
   overlay: false,
 })
 
-export default defineConfig(({ command }) => ({
+export default defineConfig(({ command, mode }) => ({
+  cacheDir: mode === 'e2e' ? 'node_modules/.vite-e2e' : undefined,
   define: {
     'import.meta.env.GBFM_BUILD_ID': JSON.stringify(buildId),
   },

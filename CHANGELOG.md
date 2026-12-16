@@ -1,3 +1,15 @@
+# [2.150.0](https://github.com/planetaryescape/gbfm/compare/v2.149.4...v2.150.0) (2026-12-16)
+
+
+### Bug Fixes
+
+* **www:** keep published tweets readable during tab refresh ([92915ca](https://github.com/planetaryescape/gbfm/commit/92915ca3a16b979613c7f371cf5c3d184660e504))
+
+
+### Features
+
+* **dev:** run the local API against production storage ([85f1d0c](https://github.com/planetaryescape/gbfm/commit/85f1d0c116f16e585227f8fd0b7330ff415a6d2c))
+
 ## [2.149.4](https://github.com/planetaryescape/gbfm/compare/v2.149.3...v2.149.4) (2026-12-09)
 
 

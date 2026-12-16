@@ -2885,8 +2885,11 @@
   .tweet-reader-date {
     --stamp: 5.5rem;
   }
+  .tweet-reader-layout > .tweet-reader-rail + div {
+    margin-inline: 2rem;
+  }
   .tweet-reader-layout :is([data-reader-article], [data-reader-preview]) {
-    padding: 0 2rem;
+    padding: 0;
     border-top: 0;
   }
 }

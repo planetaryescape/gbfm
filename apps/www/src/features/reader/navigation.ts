@@ -81,8 +81,16 @@ export const ReaderPreviewHeader = <Message>(
             h.span.class('reader-tool').children(glyph(h, 'calendar', 'size-5')),
             h.span.class('reader-tool').children(glyph(h, 'refresh', 'size-4')),
           ),
-        h.span.class(progressClass).attr('aria-disabled', 'true').children('View latest'),
-        h.span.class('reader-unread-row').attr('aria-disabled', 'true').children('Next unread'),
+        h.span
+          .class(progressClass)
+          .attr('aria-hidden', 'true')
+          .children(
+            h.span.class('reader-option').children(glyph(h, 'skipBack', 'size-5 rotate-90')),
+          ),
+        h.span
+          .class('reader-unread-row')
+          .attr('aria-hidden', 'true')
+          .children(h.span.class('reader-option').children(glyph(h, 'more', 'size-5'))),
       ),
     h.p
       .attr('role', retry ? 'alert' : 'status')
@@ -145,6 +153,22 @@ const ResetForm = (h: Html.H<ReaderPageMessage>, slug: string, label: string) =>
       h.button.attr('type', 'submit').class('btn btn-primary').children(label),
     )
 
+const unreadLink = (
+  h: Html.H<ReaderPageMessage>,
+  slug: string,
+  direction: 'older' | 'newer',
+  count: number,
+) => {
+  const label = `Next unread (${direction})`
+  return h.a
+    .attrs({ href: tweetHref(slug), 'aria-label': label, title: `${label} · ${count} unread` })
+    .class('reader-option')
+    .children(
+      h.span.class('tabular-nums text-muted-foreground').children(String(count)),
+      glyph(h, direction === 'older' ? 'skipForward' : 'skipBack', 'size-5'),
+    )
+}
+
 export const ReaderNavigation = (
   h: Html.H<ReaderPageMessage>,
   model: ReaderPageModel,
@@ -168,39 +192,36 @@ export const ReaderNavigation = (
         ),
       h.div.class('reader-unread-row').children(
         UnreadTarget.$match(nextUnread(neighbours), {
-          Older: ({ slug }) =>
-            h.a
-              .attr('href', tweetHref(slug))
+          Older: ({ slug }) => unreadLink(h, slug, 'older', neighbours?.unreadCount ?? 0),
+          Newer: ({ slug }) => unreadLink(h, slug, 'newer', neighbours?.unreadCount ?? 0),
+          CaughtUp: () =>
+            h.span
+              .attrs({ role: 'status', title: 'Caught up' })
               .class('reader-option')
-              .attr('aria-label', 'Next unread (older)')
-              .children('Next unread', glyph(h, 'arrowRight', 'size-4')),
-          Newer: ({ slug }) =>
-            h.a
-              .attr('href', tweetHref(slug))
-              .class('reader-option')
-              .attr('aria-label', 'Next unread (newer)')
-              .children('Next unread', glyph(h, 'arrowRight', 'size-4 rotate-180')),
-          CaughtUp: () => h.span.attr('role', 'status').children('Caught up'),
+              .children(glyph(h, 'check', 'size-5'), h.span.class('sr-only').children('Caught up')),
           Unavailable: () =>
             h.div.class('flex items-center text-xs').children(
               h.span
                 .attr('role', 'status')
-                .class(failed ? 'sr-only' : '')
+                .class('sr-only')
                 .children(checking ? 'Checking unread…' : 'Unread navigation unavailable'),
+              !failed &&
+                h.span
+                  .class('reader-option')
+                  .attr('title', checking ? 'Checking unread…' : 'Unread navigation unavailable')
+                  .children(glyph(h, checking ? 'more' : 'warning', 'size-5')),
               failed &&
                 h.button
                   .attr('type', 'button')
+                  .attr('title', 'Retry navigation')
                   .class('reader-option')
                   .on('click', ReaderPageMessage.ClickedRetryNavigation())
-                  .children('Retry navigation'),
+                  .children(
+                    glyph(h, 'refresh', 'size-5'),
+                    h.span.class('sr-only').children('Retry navigation'),
+                  ),
             ),
         }),
-        neighbours !== null &&
-          neighbours.unreadCount > 0 &&
-          h.span
-            .attr('role', 'status')
-            .class('tabular-nums text-muted-foreground')
-            .children(String(neighbours.unreadCount), h.span.class('sr-only').children(' unread')),
       ),
       h.div
         .key(slug)
@@ -255,22 +276,22 @@ export const ReaderNavigation = (
               .on('click', ({ ctrl, meta, shift, alt }) =>
                 ctrl || meta || shift || alt ? undefined : ReaderPageMessage.ClickedLatest(),
               )
-              .class(
-                'inline-flex min-h-11 items-center gap-2 text-xs text-muted-foreground no-underline hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-              )
+              .attrs({ 'aria-label': 'View latest', title: 'View latest' })
+              .class('reader-option relative')
               .children(
-                'View latest',
+                glyph(h, 'skipBack', 'size-5 rotate-90'),
                 neighbours?.newerUnread &&
-                  h.span.attr('aria-hidden', 'true').class('size-1.5 rounded-full bg-foreground'),
+                  h.span
+                    .attr('aria-hidden', 'true')
+                    .class('absolute right-1 top-2 size-1.5 rounded-full bg-foreground'),
               ),
           model.returnSlug &&
             model.returnSlug !== slug &&
             h.a
               .attr('href', tweetHref(model.returnSlug))
-              .class(
-                'inline-flex min-h-11 items-center text-xs text-muted-foreground underline-offset-4 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-              )
+              .class('reader-option')
+              .attr('title', 'Back to where I was')
               .attr('aria-label', 'Back to where I was')
-              .children('Go back'),
+              .children(glyph(h, 'skipBack', 'size-5')),
         ),
     )

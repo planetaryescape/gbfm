@@ -86,7 +86,7 @@ test('returning to the app discovers newly published tweets without moving the r
   await expect(page.locator('[data-tweet-swipe]')).toHaveAttribute('data-reading-status', 'ready')
   const previous = new URL(page.url()).pathname
   const latest = page.getByRole('link', { name: 'View latest', exact: true })
-  const indicator = latest.locator('[aria-hidden="true"]')
+  const indicator = latest.locator('span[aria-hidden="true"]')
   await expect(indicator).toHaveCount(0)
   const position = await latest.boundingBox()
   const slug = `e2e-new-since-focus-${crypto.randomUUID()}`

@@ -90,7 +90,12 @@ export const ReaderPreviewHeader = <Message>(
           .children(
             h.span
               .class('reader-option')
-              .attr('aria-description', 'Jump to latest · save your place')
+              .attr(
+                'aria-description',
+                display?.returnSlug
+                  ? 'Return to the tweet you left'
+                  : 'Jump to latest · ↑ / k · save your place',
+              )
               .children(
                 glyph(h, 'skipBack', display?.returnSlug ? 'size-5' : 'size-5 rotate-90'),
                 display?.newerUnread &&
@@ -250,7 +255,8 @@ export const ReaderNavigation = (
               )
               .attrs({
                 'aria-label': 'View latest',
-                'aria-description': 'Jump to latest · save your place',
+                'aria-description': 'Jump to latest · ↑ / k · save your place',
+                'aria-keyshortcuts': 'ArrowUp k',
               })
               .class('reader-option')
               .children(

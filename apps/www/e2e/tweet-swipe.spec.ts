@@ -298,6 +298,35 @@ test('touch adapter browses newer and older while preserving keyboard and visibl
   await expect(page).toHaveURL(/\/tweet\/e2e-archive-one$/)
 })
 
+for (const shortcut of ['ArrowUp', 'k']) {
+  test(`${shortcut} opens latest and keeps the original return point`, async ({ page }) => {
+    await page.goto('/tweet/e2e-archive-one')
+    await ready(page, 'e2e-archive-one')
+    const month = page.locator('summary[aria-label="Visit a month"]')
+    await month.click()
+    await page.getByRole('combobox', { name: 'Choose a month' }).focus()
+    await page.keyboard.press(shortcut)
+    await expect(page).toHaveURL(/\/tweet\/e2e-archive-one$/)
+    await page.keyboard.press('Escape')
+    await page.locator('[data-reader-article]:visible').click()
+    await page.keyboard.press(shortcut)
+    await expect(page).toHaveURL(/\/tweet\/(?!latest|e2e-archive-one)[^?]+$/)
+    await expectNativeReady(page)
+    const latest = new URL(page.url()).pathname
+    const back = page.getByRole('link', { name: 'Back to where I was', exact: true })
+    await expect(back).toHaveAttribute('href', '/tweet/e2e-archive-one')
+    await page.getByRole('link', { name: 'Next tweet', exact: true }).click()
+    await expect(page).not.toHaveURL(latest)
+    await ready(page, new URL(page.url()).pathname.slice('/tweet/'.length))
+    await page.locator('[data-reader-article]:visible').click()
+    await page.keyboard.press(shortcut)
+    await expect(page).toHaveURL(latest)
+    await expect(back).toHaveAttribute('href', '/tweet/e2e-archive-one')
+    await back.click()
+    await expect(page).toHaveURL(/\/tweet\/e2e-archive-one$/)
+  })
+}
+
 test('links, vertical gestures, edge gestures, and an open month panel never trigger tweet navigation', async ({
   page,
 }) => {

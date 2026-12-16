@@ -3,7 +3,13 @@ import { HtmlSubscription } from '@effect/ui/html'
 import type { MicroPostNeighboursResponse } from '@gbfm/api/navigation'
 import { Layer, Stream } from 'effect'
 
-import { readerCommandsLayer, RecordVisit, ResolveCheckpoint, StoreCheckpoint } from './commands'
+import {
+  NavigateLatest,
+  readerCommandsLayer,
+  RecordVisit,
+  ResolveCheckpoint,
+  StoreCheckpoint,
+} from './commands'
 import { destination, ReaderPageEvents, ReaderPageMessage, type ReaderPageModel } from './contracts'
 import {
   commitVisit,
@@ -138,6 +144,17 @@ export const ReaderPageNoDeps = ReaderPageDef.make({
       return neighbours && matchesReservation($.model, destination($.props))
         ? $.set(next).emit(readingDisplay(next, neighbours))
         : $.set(next)
+    },
+    PressedLatest: ($) => {
+      if (!$.model.current || !matchesReservation($.model, destination($.props))) return $.model
+
+      const next = { ...$.model, returnSlug: $.model.returnSlug ?? $.model.current }
+      const neighbours = $.model.navigationSnapshot?.neighbours ?? $.props.neighbours
+      const step = $.set(next).run(NavigateLatest.make())
+
+      return neighbours && matchesReservation($.model, destination($.props))
+        ? step.emit(readingDisplay(next, neighbours))
+        : step
     },
     EnteredReader: ($) =>
       $.props.active !== false && isEntry($.props.url) && !$.model.entryResolved

@@ -1,4 +1,4 @@
-import { Component, UiSchema } from '@effect/ui'
+import { Component, Router, UiSchema } from '@effect/ui'
 import { Html } from '@effect/ui/html'
 import { HtmlLocator, HtmlPlay } from '@effect/ui/html/testing'
 import { Locator, TestHost } from '@effect/ui/testing'
@@ -7,6 +7,7 @@ import { MicroPostScreenResponse } from '@gbfm/api/post'
 import { Context, Deferred, Effect, Layer, Schema } from 'effect'
 import { HttpClient } from 'effect/http'
 
+import { AppRoute } from '../../app/route'
 import { SpotifyConnection } from '../../spotify/connection'
 import { SpotifyActions } from '../spotify/actions'
 import { PerformSpotify, ReadSpotifyStatus } from '../spotify/commands'
@@ -121,6 +122,7 @@ const connectionLayer = Layer.effect(
 
 const testLayer = Layer.mergeAll(
   TestHost.layer(),
+  Router.memory({ routes: AppRoute, url: '/tweet/b' }),
   Layer.succeed(
     HttpClient.HttpClient,
     HttpClient.make(() => Effect.die('Uncommitted reader content must not request HTTP data')),

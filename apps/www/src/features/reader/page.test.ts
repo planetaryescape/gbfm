@@ -4,7 +4,7 @@ import { Locator, Story } from '@effect/ui/testing'
 import { assert, describe, it } from '@effect/vitest'
 import { Effect } from 'effect'
 
-import { RecordVisit, ResolveCheckpoint, StoreCheckpoint } from './commands'
+import { NavigateLatest, RecordVisit, ResolveCheckpoint, StoreCheckpoint } from './commands'
 import { destination, ReaderPageEvents, ReaderPageMessage } from './contracts'
 import { initialReader } from './decisions'
 import { neighbours, props, screen } from './fixtures.test-support'
@@ -67,6 +67,28 @@ describe('native reader', () => {
         .resolve(StoreCheckpoint, Component.noop)
         .resolve(RecordVisit, ReaderPageMessage.SucceededRecordVisit(token))
         .keepPending('neighbours')
+    }),
+  )
+
+  it.effect('opens latest from the keyboard without replacing a saved return point', () =>
+    Effect.gen(function* () {
+      const page = props()
+      const s = yield* Story.make(ReaderPageNoDeps, page)
+      const token = { ...destination(page), generation: 0 }
+      s.send(ReaderPageMessage.CommittedReader(token))
+        .emitted(display)
+        .keepPending(StoreCheckpoint)
+        .keepPending(RecordVisit)
+        .send(ReaderPageMessage.PressedLatest())
+        .emitted(ReaderPageEvents.ChangedReadingDisplay({ ...display, returnSlug: 'b' }))
+        .resolve(NavigateLatest, Component.noop)
+        .send(ReaderPageMessage.PressedLatest())
+        .emitted(ReaderPageEvents.ChangedReadingDisplay({ ...display, returnSlug: 'b' }))
+        .resolve(NavigateLatest, Component.noop)
+        .resolve(StoreCheckpoint, Component.noop)
+        .resolve(RecordVisit, ReaderPageMessage.SucceededRecordVisit(token))
+        .keepPending('neighbours')
+      assert.strictEqual(s.model.returnSlug, 'b')
     }),
   )
 

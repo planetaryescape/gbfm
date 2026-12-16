@@ -1,9 +1,10 @@
-import { Component, Mount, UiSchema } from '@effect/ui'
+import { Component, Mount, Router, UiSchema } from '@effect/ui'
 import { BrowserHost, Html, HtmlServer } from '@effect/ui/html'
 import { MicroPostNeighboursResponse } from '@gbfm/api/navigation'
 import { Effect, Fiber, Option, Queue, Schema, Stream } from 'effect'
 
 import { siteHttpClientLayer } from '../../src/app/http-client'
+import { AppRoute } from '../../src/app/route'
 import { screen, neighbours } from '../../src/features/reader/fixtures.test-support'
 import { ReaderPage } from '../../src/features/reader/page'
 import { spotifyCommandsLayer } from '../../src/features/spotify/commands'
@@ -145,7 +146,10 @@ const ReaderRuntime = Html.component({
           }),
         ),
   })
-  .pipe(Component.provide(spotifyCommandsLayer))
+  .pipe(
+    Component.provide(spotifyCommandsLayer),
+    Component.provide(Router.memory({ routes: AppRoute, url: '/tweet/a' })),
+  )
 
 export const renderReaderRuntime = (origin: URL) =>
   HtmlServer.renderToHtml(ReaderRuntime.pipe(Component.provide(siteHttpClientLayer(origin))), {

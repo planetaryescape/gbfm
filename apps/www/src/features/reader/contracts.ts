@@ -58,6 +58,7 @@ export const ReaderPageMessage = UiSchema.TaggedEnum({
   ClickedRetryVisit: {},
   ClickedRetryNavigation: {},
   ClickedLatest: {},
+  PressedLatest: {},
   EnteredReader: {},
   ReceivedNavigationSnapshot: { snapshot: Schema.NullOr(NavigationSnapshot) },
   ResolvedCheckpoint: {

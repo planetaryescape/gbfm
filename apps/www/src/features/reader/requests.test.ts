@@ -1,10 +1,11 @@
-import { Query } from '@effect/ui'
+import { Query, Router } from '@effect/ui'
 import { HtmlServer } from '@effect/ui/html'
 import { assert, it } from '@effect/vitest'
 import { MicroPostScreenResponse } from '@gbfm/api/post'
 import { Context, Effect, Layer } from 'effect'
 import { HttpClient, HttpClientRequest, HttpClientResponse } from 'effect/http'
 
+import { AppRoute } from '../../app/route'
 import { SpotifyConnection } from '../../spotify/connection'
 import { RecordVisit } from './commands'
 import { ReaderSsrApplication } from './composition.test-support'
@@ -54,6 +55,7 @@ const testLayer = Layer.mergeAll(
   ReaderNeighbours.layer,
   ReaderReplies.layer,
   Query.layer(),
+  Router.static({ routes: AppRoute, url: '/tweet/b' }),
   Layer.succeed(SpotifyConnection, {
     status: Effect.die('SSR must not read browser Spotify status'),
     playback: () => Effect.die('SSR must not start Spotify playback'),

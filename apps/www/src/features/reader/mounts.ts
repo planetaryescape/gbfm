@@ -208,6 +208,7 @@ export const TrackReader = Mount.makeStream(
           if (
             !interactive() ||
             event.defaultPrevented ||
+            event.isComposing ||
             event.metaKey ||
             event.ctrlKey ||
             event.altKey ||
@@ -216,6 +217,14 @@ export const TrackReader = Mount.makeStream(
             blockedKey(node, event.target)
           )
             return
+
+          if (event.key === 'ArrowUp' || event.key === 'k') {
+            event.preventDefault()
+            reset()
+            Queue.offerUnsafe(queue, ReaderPageMessage.PressedLatest())
+
+            return
+          }
 
           if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
           const direction = event.key === 'ArrowLeft' ? 'newer' : 'older'

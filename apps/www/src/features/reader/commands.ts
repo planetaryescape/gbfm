@@ -1,4 +1,4 @@
-import { Command, Component } from '@effect/ui'
+import { Command, Component, Router } from '@effect/ui'
 import { MicroPostSeenResponse } from '@gbfm/api/navigation'
 import { Effect, Layer, Schema } from 'effect'
 import { HttpClient, HttpClientResponse } from 'effect/http'
@@ -43,6 +43,18 @@ export class StoreCheckpoint extends Command.Service<StoreCheckpoint>()('reader/
   )
 }
 
+export class NavigateLatest extends Command.Service<NavigateLatest>()('reader/NavigateLatest', {
+  args: {},
+  success: Component.Noop,
+}) {
+  static readonly layer = this.toLayer(
+    Effect.map(
+      Router.Router,
+      (router) => () => router.navigate('/tweet/latest').pipe(Effect.as(Component.noop)),
+    ),
+  )
+}
+
 export class ResolveCheckpoint extends Command.Service<ResolveCheckpoint>()(
   'reader/ResolveCheckpoint',
   {
@@ -73,4 +85,5 @@ export const readerCommandsLayer = Layer.mergeAll(
   RecordVisit.layer,
   StoreCheckpoint.layer,
   ResolveCheckpoint.layer,
+  NavigateLatest.layer,
 )

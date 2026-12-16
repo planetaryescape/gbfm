@@ -1,3 +1,10 @@
+## [2.149.4](https://github.com/planetaryescape/gbfm/compare/v2.149.3...v2.149.4) (2026-12-09)
+
+
+### Bug Fixes
+
+* **www:** bleed editorial banner under iOS status bar and show intro before start on mobile ([a34cf8a](https://github.com/planetaryescape/gbfm/commit/a34cf8a66b43352615fc84a3c2bb63ad457c6a3a))
+
 ## [2.149.3](https://github.com/planetaryescape/gbfm/compare/v2.149.2...v2.149.3) (2026-12-08)
 
 

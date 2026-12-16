@@ -9,8 +9,11 @@ import { ReaderMonthPicker } from './month-picker'
 import { ReaderNewer, ReaderOlder } from './mounts'
 import { calendarDate, relativeAge } from './timeline'
 
-export const ReaderDate = <Message>(h: Html.H<Message>, at: string, renderedAt: number) =>
-  h.div
+export const ReaderDate = <Message>(h: Html.H<Message>, at: string, renderedAt: number) => {
+  const date = calendarDate(at)
+  const year = date.lastIndexOf(' ')
+
+  return h.div
     .class(
       'tweet-reader-date flex flex-col gap-y-1 min-[400px]:flex-row min-[400px]:items-baseline min-[400px]:gap-x-3',
     )
@@ -19,9 +22,10 @@ export const ReaderDate = <Message>(h: Html.H<Message>, at: string, renderedAt: 
         .el('time')
         .attr('datetime', at)
         .attr('class', 'text-xl font-semibold tracking-tight sm:text-2xl')
-        .children(calendarDate(at)),
+        .children(date.slice(0, year), h.span.children(date.slice(year))),
       h.span.class('text-sm text-muted-foreground').children(relativeAge(at, renderedAt)),
     )
+}
 
 const arrowClass =
   'btn inline-flex min-h-11 min-w-20 items-center justify-center gap-1 min-[375px]:min-w-24'

@@ -5,18 +5,27 @@ import type { Plugin } from 'vite'
 
 export const stationIdent = (): Plugin => {
   const source = readFileSync(new URL('../public/wordmark.svg', import.meta.url), 'utf8')
-  const grooves = Array.from(
-    { length: 7 },
-    (_, index) => `g:first-of-type path:nth-child(${index + 1}){animation-delay:${-index * 85}ms}`,
-  ).join('')
+  const grooves = ['#e2543a', '#c94b3f', '#ad4344', '#903c48', '#73354c', '#53304f', '#1f2a52']
+    .map(
+      (ink, index) =>
+        `g:first-of-type path:nth-child(${index + 1}){fill:${ink};animation-delay:${-index * 85}ms}`,
+    )
+    .join('')
   const svg = source.replace('200 262 442 71', '200 117 442 361').replace(
     '</svg>',
     `<style>
-    g:first-of-type path{opacity:.24}
+    svg{background:#e4ecf6;color:#1f2a52}
+    ${grooves}
+    g:first-of-type path{opacity:.7}
+    @media (prefers-color-scheme:dark){
+      svg{background:#16415a;color:#f6f1e7}
+      g:first-of-type path:nth-child(n){fill:#ff987a}
+      g:first-of-type path:nth-child(n+4){fill:#ffccb0}
+      g:first-of-type path:last-child{fill:currentColor}
+    }
     @media (prefers-reduced-motion:no-preference){
-      @keyframes signal{0%,55%,100%{opacity:.18}18%{opacity:.88}}
-      g:first-of-type path{animation:signal 1.5s ease-in-out infinite}
-      ${grooves}
+      @keyframes signal{0%,55%,100%{opacity:.36}18%{opacity:1}}
+      g:first-of-type path{animation-name:signal;animation-duration:1.5s;animation-iteration-count:infinite}
     }
   </style></svg>`,
   )

@@ -56,7 +56,6 @@ const shellHead = String.raw`
   html[data-theme='light'] { color-scheme: light; background-color: ${light.backgroundHex}; }
   #station-ident { position:fixed; inset:0; display:grid; place-items:center; pointer-events:none; color:${dark.backgroundHex}; }
   .dark #station-ident { color:${light.backgroundHex}; }
-  .dark #station-ident img { filter:invert(1); }
   #station-ident img { width:min(58vw, 17rem); height:auto; }
 </style>`
 

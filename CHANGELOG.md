@@ -1,3 +1,23 @@
+# [2.151.0](https://github.com/planetaryescape/gbfm/compare/v2.150.1...v2.151.0) (2026-12-16)
+
+
+### Bug Fixes
+
+* **www:** label tweet navigation in reading order ([c63deaf](https://github.com/planetaryescape/gbfm/commit/c63deaf9593bffb7fb5b62d338b5a16ea4292e0c))
+* **www:** reserve separate reader positions for latest and refresh feedback ([ff70f3e](https://github.com/planetaryescape/gbfm/commit/ff70f3eb9f7961d812461c5ef8b242e2d9a15b1b))
+* **www:** use the reader theme colors for the animated station mark ([b4c2a96](https://github.com/planetaryescape/gbfm/commit/b4c2a96e305c4a0f4671e7403805ef29a37088cd))
+
+
+### Features
+
+* **www:** move desktop reader controls into a sticky rail with refresh feedback ([ad9e457](https://github.com/planetaryescape/gbfm/commit/ad9e457ec13606b8d8ba3826f3e6a544e87deb07))
+* **www:** paint a cache-busted Goosebumps ident while document styles load ([2e0125d](https://github.com/planetaryescape/gbfm/commit/2e0125dfa667af267d8135a160f7a6897358ccb0))
+
+
+### Performance Improvements
+
+* **www:** reuse recent public tweets while revalidating reader navigation ([fe0ced1](https://github.com/planetaryescape/gbfm/commit/fe0ced178cb3e72aeb2c095d4300dc2a7861ba1f))
+
 ## [2.150.1](https://github.com/planetaryescape/gbfm/compare/v2.150.0...v2.150.1) (2026-12-16)
 
 

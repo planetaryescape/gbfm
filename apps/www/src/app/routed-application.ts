@@ -41,6 +41,13 @@ import {
   PublicReaderScreenArgs,
   publicReaderScreenLayer,
 } from './public-reader-screen'
+import {
+  ReaderHistoryEntry,
+  forgetReader,
+  publicTweet,
+  readerHistoryEntry,
+  rememberReader,
+} from './reader-history'
 import { ReaderNeighbourPrefetch, readerNeighbourPageArgs } from './reader-prefetch'
 import {
   AppRoute,
@@ -102,6 +109,7 @@ export const RoutedApplicationModel = Schema.Struct({
   readerNavigationPending: Schema.Boolean,
   previewBackDirection: Schema.NullOr(Schema.Literals(['older', 'newer'])),
   outgoingPublic: Schema.NullOr(MicroPostScreenResponse),
+  readerHistory: Schema.Array(ReaderHistoryEntry),
   acceptedReaderNavigation: Schema.NullOr(ReaderNavigationReceipt),
   creatorLease: Schema.NullOr(CreatorLease),
 })
@@ -196,25 +204,6 @@ export const currentPageDocument = (
   AsyncResult.isSuccess(result) && !result.waiting ? result.value : undefined
 
 const pathOf = (url: URL) => `${url.pathname}${url.search}`
-
-const publicTweet = (previous: PageDocument | undefined, url: URL) => {
-  const tweet = previous?.tweet
-
-  if (
-    !tweet ||
-    previous.status !== 200 ||
-    previous.failure !== null ||
-    previous.principalKnown !== true ||
-    previous.url !== url.href ||
-    concreteSlug(url) !== tweet.post.slug ||
-    tweet.post.draft ||
-    tweet.root.draft ||
-    tweet.quote?.draft
-  )
-    return null
-
-  return { ...tweet, replies: [] }
-}
 
 const refreshingTweet = (
   result: AsyncResult.AsyncResult<PageDocument, PageQueryError>,
@@ -1024,6 +1013,7 @@ const changedAuthentication = RoutedApplicationDefinition.update(($) => {
     readerNavigationPending: false,
     previewBackDirection: null,
     outgoingPublic: null,
+    readerHistory: [],
     acceptedReaderNavigation: null,
     creatorLease: null,
   }).run(InvalidatePages.make({}).pipe(Command.asNoop))
@@ -1098,6 +1088,7 @@ export const RoutedApplicationUnprovided = RoutedApplicationDefinition.make({
     readerNavigationPending: false,
     previewBackDirection: null,
     outgoingPublic: null,
+    readerHistory: [],
     acceptedReaderNavigation: null,
     creatorLease: null,
   }),
@@ -1111,6 +1102,19 @@ export const RoutedApplicationUnprovided = RoutedApplicationDefinition.make({
       const nextUrl = routeUrl(route, $.props.url)
       const previousUrl = routeUrl($.model.route, $.props.url)
       const loaded = $.model.pending ? undefined : currentPageDocument($.queries.page)
+      const outgoingEntry = readerHistoryEntry(loaded, previousUrl)
+
+      let readerHistory = outgoingEntry
+        ? rememberReader($.model.readerHistory, outgoingEntry)
+        : $.model.readerHistory
+
+      if (loaded?.status === 403 || loaded?.status === 404)
+        readerHistory = forgetReader(readerHistory, concreteSlug(previousUrl))
+
+      const cachedDestination = readerHistory.find((entry) => entry.slug === concreteSlug(nextUrl))
+
+      if (cachedDestination) readerHistory = rememberReader(readerHistory, cachedDestination)
+
       const documentUrl = pageDocumentUrl($.model, $.props.url)
       const spotlightDocumentPath = loadedSpotlightPath(loaded, documentUrl)
 
@@ -1168,6 +1172,7 @@ export const RoutedApplicationUnprovided = RoutedApplicationDefinition.make({
           parseCheckpoint(parsed.slug) !== null,
         previewBackDirection,
         outgoingPublic: previewBackDirection ? publicTweet(loaded, previousUrl) : null,
+        readerHistory,
         retainedPublicPath:
           nextIdentity.known && nextIdentity.principalId === null && !isPrivatePageUrl(nextUrl)
             ? $.model.retainedPublicPath
@@ -1192,7 +1197,7 @@ export const RoutedApplicationUnprovided = RoutedApplicationDefinition.make({
         )
           return changedAuthentication($, RoutedApplicationMessage.ChangedAuthentication())
 
-        if (!$.model.pending) return $.model
+        if (!$.model.pending) return $.evolve({ readerHistory: [] })
 
         return $.evolve({
           pending: false,
@@ -1201,6 +1206,7 @@ export const RoutedApplicationUnprovided = RoutedApplicationDefinition.make({
           membershipPrincipalKnown: false,
           shellPrincipal: null,
           shellPrincipalKnown: false,
+          readerHistory: [],
         }).run(completedNavigation('failed'))
       }
 
@@ -1246,6 +1252,19 @@ export const RoutedApplicationUnprovided = RoutedApplicationDefinition.make({
 
         const membershipPrincipalKnown = page.principalKnown ?? true
         const membershipPrincipalId = membershipPrincipalKnown ? (page.principal?.id ?? null) : null
+
+        const identityChanged =
+          $.model.membershipPrincipalKnown &&
+          membershipPrincipalKnown &&
+          membershipPrincipalId !== $.model.membershipPrincipalId
+
+        const currentUrl = routeUrl($.model.route, $.props.url)
+        const entry = readerHistoryEntry(page, currentUrl)
+        let readerHistory = identityChanged ? [] : $.model.readerHistory
+
+        if (entry) readerHistory = rememberReader(readerHistory, entry)
+        else if (page.status === 200 || (page.status >= 400 && page.status < 500))
+          readerHistory = forgetReader(readerHistory, concreteSlug(currentUrl))
 
         const creatorLease = creatorLeaseForPage(
           page,
@@ -1295,6 +1314,7 @@ export const RoutedApplicationUnprovided = RoutedApplicationDefinition.make({
             readerNavigationPending: false,
             previewBackDirection: null,
             outgoingPublic: null,
+            readerHistory,
             acceptedReaderNavigation: refreshSpotify
               ? { url: page.url, navigationId: $.model.navigationId, identity: spotifyIdentity }
               : $.model.acceptedReaderNavigation,
@@ -1313,6 +1333,7 @@ export const RoutedApplicationUnprovided = RoutedApplicationDefinition.make({
           retainedPublicPath === $.model.retainedPublicPath &&
           retainedPublicEpoch === $.model.retainedPublicEpoch &&
           retainedPublicRealm === $.model.retainedPublicRealm &&
+          readerHistory === $.model.readerHistory &&
           (creatorLease === $.model.creatorLease ||
             (creatorLease !== null && sameCreatorLease($.model.creatorLease, creatorLease)))
           ? $.model
@@ -1328,6 +1349,7 @@ export const RoutedApplicationUnprovided = RoutedApplicationDefinition.make({
               retainedPublicEpoch,
               retainedPublicRealm,
               creatorLease,
+              readerHistory,
             })
       }
 
@@ -1335,6 +1357,11 @@ export const RoutedApplicationUnprovided = RoutedApplicationDefinition.make({
 
       const error = Option.getOrUndefined(AsyncResult.error(result))
       const redirect = error?.location ? URL.parse(error.location, $.props.url) : null
+
+      const readerHistory =
+        error?.status === 403 || error?.status === 404
+          ? forgetReader($.model.readerHistory, concreteSlug(routeUrl($.model.route, $.props.url)))
+          : $.model.readerHistory
 
       if (
         error?.status === 401 &&
@@ -1389,6 +1416,7 @@ export const RoutedApplicationUnprovided = RoutedApplicationDefinition.make({
           readerNavigationPending: false,
           previewBackDirection: null,
           outgoingPublic: null,
+          readerHistory: [],
           acceptedReaderNavigation: null,
           creatorLease: null,
         }).run(InvalidatePages.make({}).pipe(Command.asNoop))
@@ -1413,10 +1441,13 @@ export const RoutedApplicationUnprovided = RoutedApplicationDefinition.make({
           pending: false,
           readerNavigationPending: false,
           creatorLease: null,
+          readerHistory,
           ...shell,
         }).run(completedNavigation(error?.reason === 'transport' ? 'failed' : 'succeeded'))
 
-      return keepShell ? $.model : $.evolve(shell)
+      return keepShell && readerHistory === $.model.readerHistory
+        ? $.model
+        : $.evolve({ ...shell, readerHistory })
     },
     RequestedSearchNavigation: ($) => $.evolve({ searchOpen: true }),
     RequestedCloseSearch: ($) => $.evolve({ searchOpen: false }),
@@ -1669,7 +1700,13 @@ export const RoutedApplicationUnprovided = RoutedApplicationDefinition.make({
     const previewResult = Option.getOrUndefined(AsyncResult.value(h.queries.preview))
     const sourceSlug = model.readerPath ? concreteSlug(model.readerPath) : null
     const targetSlug = concreteSlug(url)
-    const targetPreview = previewResult?.post.slug === targetSlug ? previewResult : undefined
+    const cachedTarget = model.readerHistory.find((entry) => entry.slug === targetSlug)
+    const authoritative = readerHistoryEntry(freshPage, url)
+
+    const targetPreview =
+      authoritative?.screen ??
+      cachedTarget?.screen ??
+      (previewResult?.post.slug === targetSlug ? previewResult : undefined)
 
     const outgoingPreview =
       model.outgoingPublic?.post.slug === sourceSlug ? model.outgoingPublic : undefined
@@ -1680,12 +1717,13 @@ export const RoutedApplicationUnprovided = RoutedApplicationDefinition.make({
     const blockedPreview =
       (freshPage !== undefined && (freshPage.status !== 200 || freshPage.failure !== null)) ||
       (error !== undefined &&
+        !h.queries.page.waiting &&
         (error.reason !== 'transport' || (error.status !== 0 && error.status < 500)))
 
     const failedPreview =
       !model.pending &&
       model.readerPrincipalId !== null &&
-      model.previewBackDirection !== null &&
+      (model.previewBackDirection !== null || cachedTarget !== undefined) &&
       error?.reason === 'transport' &&
       (error.status === 0 || error.status >= 500)
         ? targetPreview
@@ -1700,7 +1738,15 @@ export const RoutedApplicationUnprovided = RoutedApplicationDefinition.make({
 
     let previewNeighbours: { older: string | null; newer: string | null } | null = null
 
-    if (targetPreview && sourceSlug && targetSlug && outgoingPreview?.post.slug === sourceSlug) {
+    if (targetPreview && (authoritative || cachedTarget)) {
+      const entry = authoritative ?? cachedTarget
+      previewNeighbours = entry ? { older: entry.older, newer: entry.newer } : null
+    } else if (
+      targetPreview &&
+      sourceSlug &&
+      targetSlug &&
+      outgoingPreview?.post.slug === sourceSlug
+    ) {
       previewNeighbours = {
         older: model.previewBackDirection === 'older' ? sourceSlug : null,
         newer: model.previewBackDirection === 'newer' ? sourceSlug : null,

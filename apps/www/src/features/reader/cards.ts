@@ -5,6 +5,7 @@ import type {
   MicroPostScreenResponse,
 } from '@gbfm/api/post'
 import { spotifyEntityFromUrl } from '@gbfm/spotify/entity'
+import { Predicate } from 'effect'
 
 import type { Principal } from '../../domain/principal'
 import { artwork } from '../../ui/artwork'
@@ -77,10 +78,46 @@ export const PostTags = <M>(h: Html.H<M>, tags: ReadonlyArray<string> | null) =>
   )
 
 export const QuoteCard = <M>(h: Html.H<M>, post: MicroPostScreenPost) =>
-  h.a
-    .attr('href', tweetHref(post.slug))
-    .class('block rounded-md border border-border p-3')
-    .children(AuthorRow(h, post), h.p.children((post.content ?? post.title ?? '').slice(0, 180)))
+  h.article.class('not-prose space-y-3 rounded-md border border-border p-3').children(
+    h.div.class('flex flex-wrap items-center justify-between gap-x-3').children(
+      AuthorRow(h, post, false),
+      h.a
+        .attrs({
+          href: tweetHref(post.slug),
+          'aria-label': 'View quoted tweet',
+          title: 'View quoted tweet',
+        })
+        .class(
+          'inline-flex min-h-11 items-center gap-2 text-xs text-muted-foreground no-underline hover:text-foreground',
+        )
+        .children(
+          h.time.attr('datetime', post.createdAt).children(
+            new Date(post.createdAt).toLocaleDateString('en-GB', {
+              day: 'numeric',
+              month: 'short',
+              year: 'numeric',
+              timeZone: 'UTC',
+            }),
+          ),
+          glyph(h, 'externalLink', 'size-4'),
+        ),
+    ),
+    post.richContent
+      ? richContentView(h, {
+          ...post.richContent,
+          blocks: post.richContent.blocks.filter(
+            (block) => !Predicate.isTagged(block, 'Unsupported'),
+          ),
+        })
+      : richContent(
+          h,
+          (post.content ?? post.title ?? '')
+            .replace(/::[a-z][\w-]*\{[^}]*\}/gi, '')
+            .replace(/^:::\s*$/gm, '')
+            .trim()
+            .slice(0, 180),
+        ),
+  )
 
 export const MusicCard = <M>(
   h: Html.H<M>,

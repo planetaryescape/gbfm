@@ -95,7 +95,7 @@ const applicationLayer = () => {
 
 const application = applicationLayer().pipe(
   Layer.provide(
-    import.meta.env.DEV && bootstrap.kind === 'routed'
+    import.meta.env.DEV && import.meta.env.MODE !== 'e2e' && bootstrap.kind === 'routed'
       ? Layer.unwrap(
           Effect.promise(() => import('@effect/ui-devtools')).pipe(
             Effect.map(({ DevTools }) => DevTools.layer({ webMcp: false })),

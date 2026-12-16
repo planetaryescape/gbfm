@@ -2,6 +2,38 @@ import { expect, test } from '@playwright/test'
 
 import { parseDocumentBootstrap, parseDocumentState } from './fixtures/native-document'
 
+test('paints the station ident while styles are pending and releases SSR before hydration', async ({
+  page,
+  browserName,
+}) => {
+  const styles = Promise.withResolvers<void>()
+  await page.route('**/src/styles/main.css', async (route) => {
+    await styles.promise
+    await route.continue()
+  })
+  await page.route('**/src/entry.effect.client.ts', (route) => route.abort())
+  try {
+    await page.goto('/tweet/e2e-archive-one', { waitUntil: 'commit' })
+    const ident = page.locator('#station-ident')
+    await expect(ident).toBeVisible()
+    await expect(ident.locator('img')).toHaveAttribute('src', /^\/assets\/station-[a-f0-9]+\.svg$/)
+    await expect
+      .poll(() => ident.locator('img').evaluate((img: HTMLImageElement) => img.naturalWidth))
+      .toBeGreaterThan(0)
+    if (browserName === 'chromium')
+      await expect
+        .poll(() =>
+          page.evaluate(() => performance.getEntriesByName('first-contentful-paint').length),
+        )
+        .toBe(1)
+    styles.resolve()
+    await expect(ident).toBeHidden()
+    await expect(page.locator('[data-reader-article]')).toBeVisible()
+  } finally {
+    styles.resolve()
+  }
+})
+
 test.describe('without JavaScript', () => {
   test.use({ javaScriptEnabled: false })
 

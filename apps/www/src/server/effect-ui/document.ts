@@ -54,9 +54,23 @@ const shellHead = String.raw`
 <style>
   html[data-theme='dark'] { color-scheme: dark; background-color: ${dark.backgroundHex}; }
   html[data-theme='light'] { color-scheme: light; background-color: ${light.backgroundHex}; }
+  #station-ident { position:fixed; inset:0; display:grid; place-items:center; pointer-events:none; color:${dark.backgroundHex}; }
+  .dark #station-ident { color:${light.backgroundHex}; }
+  .dark #station-ident img { filter:invert(1); }
+  #station-ident img { width:min(58vw, 17rem); height:auto; }
 </style>`
 
 export const renderDocument = (page: RenderedPage, assets: DocumentAssets): string => {
+  const ident = import.meta.env.GBFM_IDENT
+
+  const splash = ident
+    ? `<div id="station-ident" role="status"><img alt="Loading Goosebumps FM" width="442" height="361" src="${escapeAttribute(ident)}"></div>`
+    : ''
+
+  const stylePreloads = assets.stylesheets
+    .map((href) => `<link rel="preload" as="style" href="${escapeAttribute(href)}">`)
+    .join('')
+
   const styles = assets.stylesheets
     .map((href) => `<link rel="stylesheet" href="${escapeAttribute(href)}">`)
     .join('')
@@ -67,8 +81,10 @@ export const renderDocument = (page: RenderedPage, assets: DocumentAssets): stri
 
   return `<!doctype html>
 <html ${page.htmlAttributes}>
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">${shellHead}${page.head}${page.extraHead}${styles}${preloads}</head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">${shellHead}${stylePreloads}${page.head}${page.extraHead}${preloads}</head>
 <body ${page.bodyAttributes}>
+${splash}${styles}
+<style>#station-ident { display:none; }</style>
 <div id="root">${page.html}</div>
 <script type="application/json" id="gbfm-ui-state">${HtmlServer.serializeState(page.state)}</script>
 <script type="application/json" id="gbfm-ui-props">${page.serializedProps}</script>

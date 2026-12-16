@@ -8,6 +8,7 @@ import { defineConfig, type ViteDevServer } from 'vite'
 import { effectUi } from './plugins/effect-ui.ts'
 import { repoChangelogPlugin } from './plugins/repo-changelog.ts'
 import { sentryBuildPlugins } from './plugins/sentry.ts'
+import { stationIdent } from './plugins/station-ident.ts'
 
 // VPS_PROXY_TARGET is deliberately not VITE_ prefixed: it steers the dev proxy
 // only. Setting VITE_VPS_BASE_URL would also reach the browser bundle, making
@@ -41,6 +42,7 @@ export default defineConfig(({ command }) => ({
     'import.meta.env.GBFM_BUILD_ID': JSON.stringify(buildId),
   },
   plugins: [
+    stationIdent(),
     {
       ...devTools,
       configureServer(server: ViteDevServer) {

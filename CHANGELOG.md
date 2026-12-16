@@ -1,3 +1,10 @@
+## [2.153.1](https://github.com/planetaryescape/gbfm/compare/v2.153.0...v2.153.1) (2026-12-16)
+
+
+### Bug Fixes
+
+* **www:** retain reader navigation state through refresh and reuse available data ([3280b10](https://github.com/planetaryescape/gbfm/commit/3280b10440593aeddaef3088a3eec6da9d374285))
+
 # [2.153.0](https://github.com/planetaryescape/gbfm/compare/v2.152.0...v2.153.0) (2026-12-16)
 
 

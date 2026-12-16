@@ -13,7 +13,6 @@ import {
 import { destination, ReaderPageMessage, type ReaderPageModel } from './contracts'
 import { hasPendingVisits, initialReader, matchesReservation, visitedNeighbours } from './decisions'
 import { ReaderPageDef } from './definition'
-import { ReaderArticle } from './mounts'
 import { ReaderDate, readerHintClass, ReaderNavigation } from './navigation'
 import { monthOf } from './timeline'
 
@@ -70,35 +69,37 @@ export const ReaderDetail = ReaderPageDef.fragment((h, model: ReaderPageModel) =
       ),
     )
     .attr('data-reading-status', readingStatus)
-    .class('space-y-4')
+    .class('tweet-reader-layout')
     .children(
-      ReaderDate(h, post.createdAt, h.props.renderedAt),
-      random &&
-        h.p
-          .attr('role', 'alert')
-          .class('text-sm text-destructive')
-          .children(
-            random === 'exhausted'
-              ? 'Caught up. No unread tweets remain.'
-              : 'Random unread is unavailable. Try again.',
-          ),
-      h.props.url.searchParams.get('reset') === 'failed' &&
-        h.p
-          .attr('role', 'alert')
-          .class('text-sm text-destructive')
-          .children('Reading history could not be reset. Try again.'),
-      ReaderNavigation(
-        h,
-        model,
-        post.slug,
-        neighbours,
-        chronological,
-        live && !metadata && !failed,
-        failed,
-        chronological?.timeline ?? model.lastTimeline,
-        monthOf(post.createdAt),
+      h.header.class('tweet-reader-rail space-y-4').children(
+        ReaderDate(h, post.createdAt, h.props.renderedAt),
+        random &&
+          h.p
+            .attr('role', 'alert')
+            .class('text-sm text-destructive')
+            .children(
+              random === 'exhausted'
+                ? 'Caught up. No unread tweets remain.'
+                : 'Random unread is unavailable. Try again.',
+            ),
+        h.props.url.searchParams.get('reset') === 'failed' &&
+          h.p
+            .attr('role', 'alert')
+            .class('text-sm text-destructive')
+            .children('Reading history could not be reset. Try again.'),
+        ReaderNavigation(
+          h,
+          model,
+          post.slug,
+          neighbours,
+          chronological,
+          live && !metadata && !failed,
+          failed,
+          chronological?.timeline ?? model.lastTimeline,
+          monthOf(post.createdAt),
+        ),
+        h.p.class(readerHintClass).children(hint),
       ),
-      h.p.class(readerHintClass).children(hint),
       h.div
         .attr('data-reader-motion', '')
         .attr('data-tweet-motion', '')
@@ -106,9 +107,7 @@ export const ReaderDetail = ReaderPageDef.fragment((h, model: ReaderPageModel) =
         .children(
           post.parentPostId && screen.root.id !== post.id && QuoteCard(h, screen.root),
           h.article
-            .ref(ReaderArticle)
             .attr('data-reader-article', '')
-            .attr('tabindex', '-1')
             .class('space-y-4 rounded-lg border border-border/60 bg-card/60 p-4 shadow-sm sm:p-5')
             .children(
               post.draft &&

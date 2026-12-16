@@ -1,5 +1,4 @@
 import { Component } from '@effect/ui'
-import { HtmlCommand } from '@effect/ui/html'
 import { HtmlLocator, HtmlScene } from '@effect/ui/html/testing'
 import { Locator, Story } from '@effect/ui/testing'
 import { assert, describe, it } from '@effect/vitest'
@@ -175,7 +174,6 @@ describe('native reader', () => {
           .send(ReaderPageMessage.ChangedDestination(a))
           .send(ReaderPageMessage.CommittedReader(a))
           .resolve(StoreCheckpoint, Component.noop)
-          .resolve(HtmlCommand.Focus, { found: true })
           .loaded('replies', [])
           .resolve(RecordVisit, ReaderPageMessage.SucceededRecordVisit(b))
         assert.isUndefined(s.queryInfo.find((query) => query.name === 'neighbours')?.args)

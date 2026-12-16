@@ -1,5 +1,4 @@
 import { Component } from '@effect/ui'
-import { HtmlCommand } from '@effect/ui/html'
 import { Story } from '@effect/ui/testing'
 import { Effect } from 'effect'
 import { describe, expect, it } from 'vitest'
@@ -69,7 +68,6 @@ describe('retirement: native Reader original submatrices', () => {
             .send(ReaderPageMessage.ChangedDestination(destination(second)))
             .send(ReaderPageMessage.CommittedReader(a))
             .resolve(StoreCheckpoint, Component.noop)
-            .resolve(HtmlCommand.Focus, { found: true })
             .loaded('replies', [])
             .resolve(RecordVisit, ReaderPageMessage.SucceededRecordVisit(b))
           expect(s.queryInfo.find((query) => query.name === 'neighbours')?.args).toBeUndefined()

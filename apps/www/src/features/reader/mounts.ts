@@ -12,8 +12,6 @@ import { Effect, Queue, Schema, Stream } from 'effect'
 import { ReaderPageMessage, VisitToken } from './contracts'
 import { createReaderSwipeMotion } from './swipe-motion'
 
-export const ReaderArticle = Html.ref('ReaderPage.article', 'article')
-
 export const ReaderNewer = Html.ref('ReaderPage.newer', 'a')
 
 export const ReaderOlder = Html.ref('ReaderPage.older', 'a')

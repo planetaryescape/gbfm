@@ -372,6 +372,13 @@ for (const viewport of [
     await expect(options).toHaveCSS('border-radius', '4px')
     await expect(options).toHaveCSS('min-height', '44px')
     await expect(page.locator('.tweet-reader-navigation')).toHaveCSS('position', 'relative')
+    const rail = await page.locator('.tweet-reader-rail:visible').boundingBox()
+    const article = await page.locator('[data-reader-article]:visible').boundingBox()
+    if (!rail || !article) throw new Error('Missing reader geometry')
+    if (viewport.width >= 1024) {
+      expect(rail.x + rail.width).toBeLessThan(article.x)
+      expect(rail.y).toBe(article.y)
+    } else expect(rail.y + rail.height).toBeLessThan(article.y)
     await options.click()
     await expect(page.locator('.tweet-reader-options')).toHaveCSS('border-radius', '12px')
     const button = page.getByRole('link', { name: 'Newer tweet', exact: true })

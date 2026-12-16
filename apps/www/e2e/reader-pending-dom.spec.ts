@@ -2,6 +2,42 @@ import { expect, test } from '@playwright/test'
 
 import { expectNativeReady } from './fixtures/native-ready'
 
+test('desktop Back reuses the initial tweet while both network reads are blocked', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.route('**/api/content/posts/micro/e2e-archive-one/screen?part=main', (route) =>
+    route.abort(),
+  )
+  await page.goto('/tweet/e2e-archive-one')
+  await expectNativeReady(page)
+  const article = page.locator('[data-reader-article]:visible')
+  const bounds = await article.boundingBox()
+  const rail = page.locator('.tweet-reader-navigation:visible')
+  const controls = await rail.boundingBox()
+  await rail.getByRole('link', { name: 'Newer tweet' }).click()
+  await expect(page.locator('[data-tweet-swipe="e2e-archive-two"]:visible')).toBeVisible()
+  const release = Promise.withResolvers<void>()
+  await page.route('**/tweet/e2e-archive-one?__data=1', async (route) => {
+    await release.promise
+    await route.continue()
+  })
+  try {
+    await page.goBack()
+    const preview = page.locator('[data-reader-preview="e2e-archive-one"]')
+    await expect(preview).toBeVisible()
+    await expect(page.getByText('Refreshing…', { exact: true })).toBeVisible()
+    expect(await preview.boundingBox()).toEqual(bounds)
+    expect(await rail.boundingBox()).toEqual(controls)
+    await expect(rail.getByRole('link', { name: 'Newer tweet' })).toBeVisible()
+    release.resolve()
+    await expect(preview).toHaveCount(0)
+    expect(await article.boundingBox()).toEqual(bounds)
+  } finally {
+    release.resolve()
+  }
+})
+
 test('signed-in reader keeps its position through cold navigation and failed history writes', async ({
   page,
 }) => {
@@ -94,6 +130,7 @@ test('a public preview keeps the reader in place without recording an early or d
     const preview = page.locator('[data-reader-preview="e2e-archive-two"]')
     await expect(preview).toBeVisible()
     await expect(source).toBeHidden()
+    await expect(page.getByText('Refreshing…', { exact: true })).toBeVisible()
     await expect(page.locator('main textarea[name="content"]')).not.toBeVisible()
     expect(await controls.boundingBox()).toEqual(bounds)
     const previewBounds = await preview.boundingBox()
@@ -108,6 +145,8 @@ test('a public preview keeps the reader in place without recording an early or d
       .poll(() => seen.filter((path) => path.includes('/e2e-archive-two/')).length)
       .toBe(1)
     await expect(preview).toHaveCount(0)
+    await expect(page.getByText('Refreshing…', { exact: true })).toHaveCount(0)
+    await expect(page.locator('[data-reader-article]:visible')).not.toBeFocused()
     expect(await controls.boundingBox()).toEqual(bounds)
     expect(await page.locator('[data-reader-article]:visible').boundingBox()).toEqual(previewBounds)
     expect(seen.filter((path) => path.includes('/e2e-archive-one/'))).toHaveLength(1)

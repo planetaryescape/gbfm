@@ -730,11 +730,12 @@ const RoutedChrome = Html.component({
       const preview = h.props.preview
 
       if (preview)
-        return h.section.class('mx-auto max-w-3xl space-y-4 px-4 py-6').children(
+        return h.section.class('tweet-reader-shell tweet-reader-layout').children(
           ReaderPreviewHeader(
             h,
             { at: preview.post.createdAt, renderedAt: Date.now() },
             h.props.previewNeighbours,
+            h.props.failed ? RoutedChromeMessage.RequestedRefreshPageContent() : undefined,
           ),
           h.div.class('space-y-4').children(
             preview.post.parentPostId &&
@@ -775,20 +776,26 @@ const RoutedChrome = Html.component({
 
       if (h.props.failed)
         return h.section
-          .class(tweetRoute ? 'mx-auto max-w-3xl space-y-4 px-4 py-6' : 'page')
+          .class(tweetRoute ? 'tweet-reader-shell tweet-reader-layout' : 'page')
           .children(
-            tweetRoute && ReaderPreviewHeader(h, null),
-            h.p.attr('role', 'alert').children('This page is unavailable. Try again.'),
-            h.button
-              .attr('type', 'button')
-              .on('click', RoutedChromeMessage.RequestedRefreshPageContent())
-              .children('Retry'),
+            tweetRoute &&
+              ReaderPreviewHeader(h, null, null, RoutedChromeMessage.RequestedRefreshPageContent()),
+            h.div
+              .class('space-y-4')
+              .children(
+                h.p.attr('role', 'alert').children('This page is unavailable. Try again.'),
+                !tweetRoute &&
+                  h.button
+                    .attr('type', 'button')
+                    .on('click', RoutedChromeMessage.RequestedRefreshPageContent())
+                    .children('Retry'),
+              ),
           )
 
       if (tweetRoute)
         return h.section
           .attr('role', 'status')
-          .class('mx-auto max-w-3xl space-y-4 px-4 py-6')
+          .class('tweet-reader-shell tweet-reader-layout')
           .children(
             ReaderPreviewHeader(h, null),
             h.div
@@ -899,7 +906,7 @@ const RoutedChrome = Html.component({
           dashboardContent(),
           creatorContent(),
           content(),
-          h.props.failed && (page || h.props.preview)
+          h.props.failed && page && !h.props.preview
             ? h.section
                 .class('page')
                 .attr('role', 'alert')

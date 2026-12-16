@@ -12,7 +12,7 @@ import { calendarDate, relativeAge } from './timeline'
 export const ReaderDate = <Message>(h: Html.H<Message>, at: string, renderedAt: number) =>
   h.div
     .class(
-      'flex flex-col gap-y-1 min-[400px]:flex-row min-[400px]:items-baseline min-[400px]:gap-x-3',
+      'tweet-reader-date flex flex-col gap-y-1 min-[400px]:flex-row min-[400px]:items-baseline min-[400px]:gap-x-3',
     )
     .children(
       h
@@ -32,7 +32,7 @@ const navigationClass =
   'tweet-reader-navigation relative flex shrink-0 flex-wrap items-center gap-x-1 gap-y-2 sm:gap-x-3'
 
 export const readerHintClass =
-  'tweet-reader-hint flex min-h-11 items-center text-xs text-muted-foreground sm:min-h-4 lg:hidden'
+  'tweet-reader-hint flex min-h-11 items-center text-xs text-muted-foreground sm:min-h-4'
 
 const arrowContent = <Message>(h: Html.H<Message>, direction: 'newer' | 'older') => [
   direction === 'newer' && glyph(h, 'chevronLeft', 'size-4 shrink-0'),
@@ -44,13 +44,14 @@ export const ReaderPreviewHeader = <Message>(
   h: Html.H<Message>,
   date: { readonly at: string; readonly renderedAt: number } | null,
   neighbours: { readonly older: string | null; readonly newer: string | null } | null = null,
+  retry?: Message,
 ) =>
-  h.div.class('space-y-4').children(
+  h.header.class('tweet-reader-rail space-y-4').children(
     date
       ? ReaderDate(h, date.at, date.renderedAt)
       : h.div
           .attr('aria-hidden', 'true')
-          .class('h-[3.25rem] min-[400px]:h-7 sm:h-8')
+          .class('tweet-reader-date h-[3.25rem] min-[400px]:h-7 sm:h-8')
           .children(h.div.class('h-6 w-48 rounded bg-muted')),
     h.nav
       .attr('aria-label', 'Tweet reader')
@@ -67,7 +68,18 @@ export const ReaderPreviewHeader = <Message>(
           .class(`${optionsClass} opacity-40`)
           .children('Options', glyph(h, 'chevronDown', 'size-4 shrink-0')),
       ),
-    h.p.class(readerHintClass).attr('aria-hidden', 'true'),
+    h.p
+      .attr('role', retry ? 'alert' : 'status')
+      .class(`${readerHintClass} tweet-reader-update`)
+      .children(
+        retry ? 'Refresh failed' : date ? 'Refreshing…' : 'Loading…',
+        retry &&
+          h.button
+            .attr('type', 'button')
+            .class('underline underline-offset-4')
+            .on('click', retry)
+            .children('Retry'),
+      ),
   )
 
 const previewArrow = <Message>(

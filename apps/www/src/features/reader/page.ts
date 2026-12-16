@@ -1,5 +1,5 @@
 import { Component, Subscription } from '@effect/ui'
-import { HtmlCommand, HtmlSubscription } from '@effect/ui/html'
+import { HtmlSubscription } from '@effect/ui/html'
 import { Layer, Stream } from 'effect'
 
 import { readerCommandsLayer, RecordVisit, ResolveCheckpoint, StoreCheckpoint } from './commands'
@@ -18,7 +18,7 @@ import {
 import { ReaderPageDef } from './definition'
 import { ReaderDetail } from './detail'
 import { ReaderList } from './list'
-import { ReaderArticle, TrackReader } from './mounts'
+import { TrackReader } from './mounts'
 import { ReaderNeighbours, ReaderReplies } from './requests'
 
 export const ReaderPageNoDeps = ReaderPageDef.make({
@@ -82,14 +82,9 @@ export const ReaderPageNoDeps = ReaderPageDef.make({
 
       if (next === reserved) return $.set(reserved)
 
-      let step = $.set(next).run(
+      const step = $.set(next).run(
         StoreCheckpoint.make({ identity: token.identity, slug: token.slug }),
       )
-
-      if (token.navigationId > 0 && $.props.navigationAction !== 'pop')
-        step = step.run(
-          HtmlCommand.focus(ReaderArticle, () => Component.noop, { preventScroll: true }),
-        )
 
       return next.revision !== reserved.revision ? step.run(RecordVisit.make(token)) : step
     },
@@ -201,7 +196,7 @@ export const ReaderPageNoDeps = ReaderPageDef.make({
           active: h.props.active !== false && h.props.principalKnown !== false,
         }),
       )
-      .class('mx-auto max-w-3xl space-y-4 px-4 py-6')
+      .class(h.props.screen ? 'tweet-reader-shell' : 'mx-auto max-w-3xl space-y-4 px-4 py-6')
       .children(h.props.screen ? ReaderDetail(h, model) : ReaderList(h, model)),
 })
 

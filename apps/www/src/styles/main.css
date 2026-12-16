@@ -2828,9 +2828,6 @@
     right: auto;
     max-height: max(12rem, calc(100dvh - 22rem));
   }
-  .tweet-reader-hint:not(.tweet-reader-update) {
-    visibility: hidden;
-  }
 }
 .tweet-reader-layout .prose {
   --tw-prose-body: var(--foreground);
@@ -2839,15 +2836,18 @@
   --tw-prose-links: var(--foreground);
   --tw-prose-quotes: var(--foreground);
 }
-@media (width < 40rem) or (width >= 64rem) {
-  .tweet-reader-navigation:has(.tweet-reader-progress) + .tweet-reader-hint {
-    visibility: hidden;
-  }
-  .tweet-reader-progress {
-    position: absolute;
-    inset: calc(100% + 1rem) 0 auto;
-    justify-content: space-between;
-  }
+.tweet-reader-progress {
+  position: absolute;
+  top: calc(100% + 1rem + 1px);
+  left: 0;
+  white-space: nowrap;
+}
+.tweet-reader-progress a {
+  color: inherit;
+  text-decoration: none;
+}
+.tweet-reader-progress a:hover {
+  text-decoration: underline;
 }
 .tweet-swipe-viewport {
   overflow: clip;

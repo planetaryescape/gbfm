@@ -40,11 +40,13 @@ const arrowClass =
 
 const optionsClass = 'btn btn-quiet inline-flex min-h-11 cursor-pointer items-center gap-1 text-sm'
 
-const navigationClass =
-  'tweet-reader-navigation relative flex shrink-0 flex-wrap items-center gap-x-1 gap-y-2 sm:gap-x-3'
+const navigationClass = 'tweet-reader-navigation relative flex shrink-0 items-center gap-x-1'
 
 export const readerHintClass =
-  'tweet-reader-hint flex min-h-11 items-center text-xs text-muted-foreground sm:min-h-4'
+  'tweet-reader-hint flex h-11 items-center justify-end text-xs text-muted-foreground'
+
+const progressClass =
+  'tweet-reader-progress flex h-11 items-center gap-3 text-xs text-muted-foreground'
 
 const arrowLabel = { newer: 'Previous', older: 'Next' }
 
@@ -81,6 +83,7 @@ export const ReaderPreviewHeader = <Message>(
           .attr('aria-disabled', 'true')
           .class(`${optionsClass} opacity-40`)
           .children('Options', glyph(h, 'chevronDown', 'size-4 shrink-0')),
+        h.span.class(progressClass).attr('aria-disabled', 'true').children('View latest'),
       ),
     h.p
       .attr('role', retry ? 'alert' : 'status')
@@ -233,13 +236,11 @@ export const ReaderNavigation = (
                 .children(ReaderMonthPicker(h, timeline, currentMonth)),
             ),
         ),
-      (neighbours?.newerUnread || model.returnSlug) &&
-        h.section
-          .attr('aria-label', 'Reading progress')
-          .class(
-            'tweet-reader-progress ml-auto flex flex-wrap items-center gap-3 text-xs text-muted-foreground',
-          )
-          .children(
+      h.section
+        .attr('aria-label', 'Reading progress')
+        .class(progressClass)
+        .children(
+          (neighbours?.newerUnread || model.returnSlug) &&
             h.p
               .attr('role', 'status')
               .class('sr-only')
@@ -248,20 +249,21 @@ export const ReaderNavigation = (
                   ? 'Newer unread tweets available.'
                   : 'Your earlier place is saved for this visit.',
               ),
-            neighbours?.newerUnread &&
-              h.a
+          chronological?.newer || neighbours?.newerUnread
+            ? h.a
                 .attr('href', '/tweet/latest')
                 .on('click', ReaderPageMessage.ClickedLatest())
                 .class(
                   'inline-flex min-h-11 items-center gap-2 text-xs text-muted-foreground no-underline hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                 )
-                .children('View latest'),
-            model.returnSlug &&
-              h.a
-                .attr('href', tweetHref(model.returnSlug))
-                .class(
-                  'inline-flex min-h-11 items-center text-xs text-muted-foreground underline-offset-4 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                )
-                .children('Back to where I was'),
-          ),
+                .children('View latest')
+            : h.span.attr('aria-disabled', 'true').class('opacity-50').children('View latest'),
+          model.returnSlug &&
+            h.a
+              .attr('href', tweetHref(model.returnSlug))
+              .class(
+                'inline-flex min-h-11 items-center text-xs text-muted-foreground underline-offset-4 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+              )
+              .children('Back to where I was'),
+        ),
     )

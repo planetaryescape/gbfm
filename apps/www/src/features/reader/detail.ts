@@ -51,10 +51,9 @@ export const ReaderDetail = ReaderPageDef.fragment((h, model: ReaderPageModel) =
       : (post.replyCount ?? replies.length)
 
   const random = h.props.url.searchParams.get('random')
-  let hint = 'Swipe left for next · right for previous'
+  let hint = ''
 
-  if (!chronological)
-    hint = failed ? 'Navigation unavailable · open Options to retry' : 'Loading navigation…'
+  if (!chronological) hint = failed ? 'Retry in Options' : 'Loading…'
   let readingStatus = 'loading'
 
   if (failed) readingStatus = 'error'
@@ -71,35 +70,23 @@ export const ReaderDetail = ReaderPageDef.fragment((h, model: ReaderPageModel) =
     .attr('data-reading-status', readingStatus)
     .class('tweet-reader-layout')
     .children(
-      h.header.class('tweet-reader-rail space-y-4').children(
-        ReaderDate(h, post.createdAt, h.props.renderedAt),
-        random &&
-          h.p
-            .attr('role', 'alert')
-            .class('text-sm text-destructive')
-            .children(
-              random === 'exhausted'
-                ? 'Caught up. No unread tweets remain.'
-                : 'Random unread is unavailable. Try again.',
-            ),
-        h.props.url.searchParams.get('reset') === 'failed' &&
-          h.p
-            .attr('role', 'alert')
-            .class('text-sm text-destructive')
-            .children('Reading history could not be reset. Try again.'),
-        ReaderNavigation(
-          h,
-          model,
-          post.slug,
-          neighbours,
-          chronological,
-          live && !metadata && !failed,
-          failed,
-          chronological?.timeline ?? model.lastTimeline,
-          monthOf(post.createdAt),
+      h.header
+        .class('tweet-reader-rail space-y-4')
+        .children(
+          ReaderDate(h, post.createdAt, h.props.renderedAt),
+          ReaderNavigation(
+            h,
+            model,
+            post.slug,
+            neighbours,
+            chronological,
+            live && !metadata && !failed,
+            failed,
+            chronological?.timeline ?? model.lastTimeline,
+            monthOf(post.createdAt),
+          ),
+          h.p.class(readerHintClass).children(model.returnSlug ? '' : hint),
         ),
-        h.p.class(readerHintClass).children(hint),
-      ),
       h.div
         .attr('data-reader-motion', '')
         .attr('data-tweet-motion', '')
@@ -116,6 +103,20 @@ export const ReaderDetail = ReaderPageDef.fragment((h, model: ReaderPageModel) =
               PostActions(h, post, h.props.principal, replyCount),
             ),
           ReaderReplies(h, model),
+          random &&
+            h.p
+              .attr('role', 'alert')
+              .class('text-sm text-destructive')
+              .children(
+                random === 'exhausted'
+                  ? 'Caught up. No unread tweets remain.'
+                  : 'Random unread is unavailable. Try again.',
+              ),
+          h.props.url.searchParams.get('reset') === 'failed' &&
+            h.p
+              .attr('role', 'alert')
+              .class('text-sm text-destructive')
+              .children('Reading history could not be reset. Try again.'),
           model.current !== null &&
             model.visits[model.current] === 'failed' &&
             h.p

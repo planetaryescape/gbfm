@@ -1,6 +1,22 @@
 import { expect, test } from '@playwright/test'
+import type { Page } from '@playwright/test'
 
 import { expectNativeReady } from './fixtures/native-ready'
+
+const readerGeometry = (page: Page) =>
+  page.locator('.tweet-reader-rail:visible').evaluate((rail) =>
+    [
+      '.tweet-reader-date',
+      '.tweet-reader-navigation',
+      '.tweet-reader-progress',
+      '.tweet-reader-hint',
+    ].map((selector) => {
+      const element = rail.querySelector(selector)
+      if (!element) throw new Error(`Missing ${selector}`)
+      const { x, y, width, height } = element.getBoundingClientRect()
+      return { x, y, width, height }
+    }),
+  )
 
 test('desktop Back reuses the initial tweet while both network reads are blocked', async ({
   page,
@@ -15,6 +31,7 @@ test('desktop Back reuses the initial tweet while both network reads are blocked
   const bounds = await article.boundingBox()
   const rail = page.locator('.tweet-reader-navigation:visible')
   const controls = await rail.boundingBox()
+  const geometry = await readerGeometry(page)
   await rail.getByRole('link', { name: 'Previous tweet' }).click()
   await expect(page.locator('[data-tweet-swipe="e2e-archive-two"]:visible')).toBeVisible()
   const release = Promise.withResolvers<void>()
@@ -27,11 +44,13 @@ test('desktop Back reuses the initial tweet while both network reads are blocked
     const preview = page.locator('[data-reader-preview="e2e-archive-one"]')
     await expect(preview).toBeVisible()
     await expect(page.getByText('Refreshing…', { exact: true })).toBeVisible()
+    expect(await readerGeometry(page)).toEqual(geometry)
     expect(await preview.boundingBox()).toEqual(bounds)
     expect(await rail.boundingBox()).toEqual(controls)
     await expect(rail.getByRole('link', { name: 'Previous tweet' })).toBeVisible()
     release.resolve()
     await expect(preview).toHaveCount(0)
+    expect(await readerGeometry(page)).toEqual(geometry)
     expect(await article.boundingBox()).toEqual(bounds)
   } finally {
     release.resolve()
@@ -68,11 +87,13 @@ test('signed-in reader keeps its position through cold navigation and failed his
     const controls = page.getByRole('navigation', { name: 'Tweet reader', exact: true })
     const article = page.locator('[data-reader-article]:visible')
     const controlsBefore = await controls.boundingBox()
+    const geometry = await readerGeometry(page)
     const top = (await article.boundingBox())?.y
     expect(top).toBeDefined()
     await controls.getByRole('link', { name: 'Previous tweet' }).click()
     const outgoing = page.locator('[data-reader-preview="e2e-archive-one"]')
     await expect(outgoing).toBeVisible()
+    expect(await readerGeometry(page)).toEqual(geometry)
     expect((await outgoing.boundingBox())?.y).toBe(top)
     expect(await controls.boundingBox()).toEqual(controlsBefore)
     screen.resolve()
@@ -86,10 +107,12 @@ test('signed-in reader keeps its position through cold navigation and failed his
     pageData.resolve()
     const retry = page.getByRole('button', { name: 'Retry', exact: true })
     await expect(retry).toBeVisible()
+    expect(await readerGeometry(page)).toEqual(geometry)
     expect(await preview.boundingBox()).toEqual(bounds)
     expect(await controls.boundingBox()).toEqual(controlsBefore)
     await retry.evaluate((button: HTMLButtonElement) => button.click())
     await expect(page.getByRole('button', { name: 'Retry saving history' })).toBeVisible()
+    expect(await readerGeometry(page)).toEqual(geometry)
     await expect(page.locator('main textarea[name="content"]')).toBeVisible()
     expect(await article.boundingBox()).toEqual(bounds)
     expect(await controls.boundingBox()).toEqual(controlsBefore)

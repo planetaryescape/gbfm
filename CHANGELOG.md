@@ -1,3 +1,17 @@
+# [2.152.0](https://github.com/planetaryescape/gbfm/compare/v2.151.0...v2.152.0) (2026-12-16)
+
+
+### Bug Fixes
+
+* **www:** align replies and tweet content on the same desktop column ([a2e512b](https://github.com/planetaryescape/gbfm/commit/a2e512b1b711e2ed8c51f21ad4672ff1c3a7c299))
+* **www:** keep the cold reader placeholder sized through load failures ([9654290](https://github.com/planetaryescape/gbfm/commit/9654290a22dc0b019b8fd6ba6f75c9eab8c02214))
+* **www:** render embedded albums and independent links inside quoted tweets ([d897447](https://github.com/planetaryescape/gbfm/commit/d897447bf3d294b3486ac2b50bcc258960c2da79))
+
+
+### Features
+
+* **www:** replace reader options with direct controls and stable unread feedback ([4e4cdb4](https://github.com/planetaryescape/gbfm/commit/4e4cdb41a769c4991ebfa719c9b367b81f8afaf4))
+
 # [2.151.0](https://github.com/planetaryescape/gbfm/compare/v2.150.1...v2.151.0) (2026-12-16)
 
 

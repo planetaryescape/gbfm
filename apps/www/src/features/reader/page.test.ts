@@ -112,7 +112,7 @@ describe('native reader', () => {
         .toHaveAttribute('href', '/tweet/c')
         .expect(HtmlLocator.role('link', { name: 'a link' }))
         .toHaveAttribute('href', 'https://example.com')
-        .expect(HtmlLocator.role('link', { name: 'Sign in' }))
+        .expect(HtmlLocator.role('link', { name: 'Sign in to reply' }))
         .toHaveAttribute('href', '/auth/sign-in?returnTo=%2Ftweet%2Fb')
     }),
   )

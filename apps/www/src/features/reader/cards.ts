@@ -209,19 +209,19 @@ const postActionsClass =
 export const ReaderPreviewFooter = <M>(h: Html.H<M>) =>
   h.footer.attr('aria-hidden', 'true').class(postActionsClass)
 
-export const ReaderPreviewReplies = <M>(h: Html.H<M>) =>
+export const ReaderPreviewReplies = <M>(h: Html.H<M>, signedIn: boolean, hasReplies: boolean) =>
   h.section
     .class('scroll-mt-4 space-y-4')
     .children(
-      h.h2.class('text-lg font-medium').children('Replies'),
-      h.div.attr('aria-hidden', 'true').class('min-h-40'),
+      (signedIn || hasReplies) && h.h2.class('text-lg font-medium').children('Replies'),
+      signedIn && h.div.attr('aria-hidden', 'true').class('min-h-40'),
     )
 
 export const PostActions = <M>(
   h: Html.H<M>,
   post: typeof CompiledPostResponse.Type,
   principal: Principal | null,
-  replies: number,
+  replies: number | null,
 ) =>
   h.footer.class(postActionsClass).children(
     canEditPost(principal, post) &&
@@ -229,7 +229,18 @@ export const PostActions = <M>(
         .attr('href', `/new/tweet?edit=${encodeURIComponent(post.slug)}`)
         .class('btn btn-quiet')
         .children('Edit'),
-    replies > 0 &&
+    replies !== null &&
+      !principal &&
+      h.a
+        .attrs({
+          href: `/auth/sign-in?returnTo=${encodeURIComponent(tweetHref(post.slug))}`,
+          'aria-label': 'Sign in to reply',
+          title: 'Sign in to reply',
+        })
+        .class('btn min-h-11')
+        .children(glyph(h, 'reply', 'size-5'), 'Reply'),
+    replies !== null &&
+      replies > 0 &&
       h.a
         .attr('href', '#replies')
         .class('btn btn-quiet')

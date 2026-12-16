@@ -160,6 +160,7 @@ const unreadLink = (
   count: number,
 ) => {
   const label = `Next unread (${direction})`
+
   return h.a
     .attrs({ href: tweetHref(slug), 'aria-label': label, title: `${label} · ${count} unread` })
     .class('reader-option')

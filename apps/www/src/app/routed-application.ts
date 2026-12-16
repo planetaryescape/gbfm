@@ -745,7 +745,11 @@ const RoutedChrome = Html.component({
               .attr('data-reader-preview', preview.post.slug)
               .class('space-y-4 rounded-lg border border-border/60 bg-card/60 p-4 shadow-sm sm:p-5')
               .children(TweetBody(h, preview, null), ReaderPreviewFooter(h)),
-            ReaderPreviewReplies(h),
+            ReaderPreviewReplies(
+              h,
+              h.props.shellPrincipal !== null,
+              (preview.post.replyCount ?? 0) > 0,
+            ),
           ),
         )
 

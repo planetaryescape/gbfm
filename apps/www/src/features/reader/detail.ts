@@ -151,33 +151,28 @@ const ReaderReplies = ReaderPageDef.fragment((h, model: ReaderPageModel) => {
     .attr('id', 'replies')
     .class('scroll-mt-4 space-y-4')
     .children(
-      h.h2.class('text-lg font-medium').children('Replies'),
-      h.div.class('min-h-40').children(
-        h.props.principal
-          ? h.form
-              .attrs({
-                method: 'post',
-                action: `/actions/reply?slug=${encodeURIComponent(post.slug)}`,
-              })
-              .class('space-y-2 rounded-lg border border-border p-3')
-              .children(
-                h.textarea
-                  .attrs({
-                    name: 'content',
-                    required: '',
-                    placeholder: 'Write a reply…',
-                    'aria-label': 'Reply',
-                  })
-                  .class('h-20 w-full border border-input bg-background p-3'),
-                h.button.attr('type', 'submit').class('btn btn-primary').children('Reply'),
-              )
-          : h.p.children(
-              h.a
-                .attr('href', `/auth/sign-in?returnTo=${encodeURIComponent(tweetHref(post.slug))}`)
-                .children('Sign in'),
-              ' to reply',
+      (h.props.principal || replies.length > 0 || (post.replyCount ?? 0) > 0) &&
+        h.h2.class('text-lg font-medium').children('Replies'),
+      h.props.principal &&
+        h.div.class('min-h-40').children(
+          h.form
+            .attrs({
+              method: 'post',
+              action: `/actions/reply?slug=${encodeURIComponent(post.slug)}`,
+            })
+            .class('space-y-2 rounded-lg border border-border p-3')
+            .children(
+              h.textarea
+                .attrs({
+                  name: 'content',
+                  required: '',
+                  placeholder: 'Write a reply…',
+                  'aria-label': 'Reply',
+                })
+                .class('h-20 w-full border border-input bg-background p-3'),
+              h.button.attr('type', 'submit').class('btn btn-primary').children('Reply'),
             ),
-      ),
+        ),
       (!live || AsyncResult.isInitial(repliesResult)) &&
         (post.replyCount ?? 0) > replies.length &&
         h.p.attr('role', 'status').children('Loading replies…'),
@@ -190,7 +185,7 @@ const ReaderReplies = ReaderPageDef.fragment((h, model: ReaderPageModel) => {
           PostBody(h, reply),
           reply.music && MusicCard(h, reply.music, h.props.principal?.id ?? 'anonymous', reply.id),
           PostTags(h, reply.tags),
-          PostActions(h, reply, h.props.principal, 0),
+          PostActions(h, reply, h.props.principal, null),
           h.a
             .attr('href', tweetHref(reply.slug))
             .class('btn btn-quiet')

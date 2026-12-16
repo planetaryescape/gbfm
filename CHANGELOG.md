@@ -1,3 +1,15 @@
+# [2.153.0](https://github.com/planetaryescape/gbfm/compare/v2.152.0...v2.153.0) (2026-12-16)
+
+
+### Bug Fixes
+
+* **www:** anchor unread controls and suppress transient reader loading flashes ([f370bd7](https://github.com/planetaryescape/gbfm/commit/f370bd74e56c7567aeda503b8ac56fd8aee4f314))
+
+
+### Features
+
+* **www:** group reader controls in one row with instant hover and focus hints ([e9c8892](https://github.com/planetaryescape/gbfm/commit/e9c88925ce58a32bfdbee784adaf4f1a4b715f90))
+
 # [2.152.0](https://github.com/planetaryescape/gbfm/compare/v2.151.0...v2.152.0) (2026-12-16)
 
 

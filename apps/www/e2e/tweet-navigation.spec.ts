@@ -148,7 +148,7 @@ test('hard Tweets entry preserves resume intent without marking latest and prefe
   const latest = new URL(page.url()).pathname
 
   const prefetched = page.waitForResponse((response) =>
-    response.url().includes('/tweet/e2e-archive-two?__data=1'),
+    response.url().includes('/api/content/posts/micro/e2e-archive-two/screen?part=main'),
   )
 
   await page.goto('/tweet/e2e-archive-one')

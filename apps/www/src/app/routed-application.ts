@@ -13,8 +13,14 @@ import { StationNavigation } from '../features/navigation/station-navigation'
 import { PlayerProvider } from '../features/player/provider'
 import { PersistentPlayer } from '../features/player/view'
 import { membershipCommandsLayer, MembershipProvider } from '../features/public-actions/provider'
-import { QuoteCard, TweetBody } from '../features/reader/cards'
+import {
+  QuoteCard,
+  ReaderPreviewFooter,
+  ReaderPreviewReplies,
+  TweetBody,
+} from '../features/reader/cards'
 import { concreteSlug, isEntry, parseCheckpoint } from '../features/reader/location'
+import { ReaderPreviewHeader } from '../features/reader/navigation'
 import { SearchDialog } from '../features/search/dialog'
 import { SpotifyProviderMessage } from '../features/spotify/domain'
 import { spotifyCommandsLayer, SpotifyProvider } from '../features/spotify/provider'
@@ -26,11 +32,15 @@ import { PageContent, ReaderContent } from './page-content'
 import {
   GetPage,
   PageIdentity,
-  PageQueryArgs,
   pageIdentityForNavigation,
   pageQueryArgs,
   type PageQueryError,
 } from './page-query'
+import {
+  PublicReaderScreen,
+  PublicReaderScreenArgs,
+  publicReaderScreenLayer,
+} from './public-reader-screen'
 import { ReaderNeighbourPrefetch, readerNeighbourPageArgs } from './reader-prefetch'
 import {
   AppRoute,
@@ -90,6 +100,8 @@ export const RoutedApplicationModel = Schema.Struct({
   retainedPublicEpoch: Schema.Number,
   retainedPublicRealm: Schema.NullOr(Schema.String),
   readerNavigationPending: Schema.Boolean,
+  previewBackDirection: Schema.NullOr(Schema.Literals(['older', 'newer'])),
+  outgoingPublic: Schema.NullOr(MicroPostScreenResponse),
   acceptedReaderNavigation: Schema.NullOr(ReaderNavigationReceipt),
   creatorLease: Schema.NullOr(CreatorLease),
 })
@@ -185,18 +197,7 @@ export const currentPageDocument = (
 
 const pathOf = (url: URL) => `${url.pathname}${url.search}`
 
-const refreshingTweet = (
-  result: AsyncResult.AsyncResult<PageDocument, PageQueryError>,
-  url: URL,
-) => {
-  if (AsyncResult.isFailure(result)) {
-    const error = Option.getOrUndefined(AsyncResult.error(result))
-
-    if (!error || error.reason !== 'transport' || (error.status !== 0 && error.status < 500))
-      return null
-  } else if (!result.waiting) return null
-
-  const previous = Option.getOrUndefined(AsyncResult.value(result))
+const publicTweet = (previous: PageDocument | undefined, url: URL) => {
   const tweet = previous?.tweet
 
   if (
@@ -213,6 +214,20 @@ const refreshingTweet = (
     return null
 
   return { ...tweet, replies: [] }
+}
+
+const refreshingTweet = (
+  result: AsyncResult.AsyncResult<PageDocument, PageQueryError>,
+  url: URL,
+) => {
+  if (AsyncResult.isFailure(result)) {
+    const error = Option.getOrUndefined(AsyncResult.error(result))
+
+    if (!error || error.reason !== 'transport' || (error.status !== 0 && error.status < 500))
+      return null
+  } else if (!result.waiting) return null
+
+  return publicTweet(Option.getOrUndefined(AsyncResult.value(result)), url)
 }
 
 const readerKey = (realm: string, principalId: string | null) =>
@@ -565,9 +580,15 @@ const RoutedChrome = Html.component({
     readerActive: Schema.Boolean,
     readerPending: Schema.Boolean,
     preview: Schema.NullOr(MicroPostScreenResponse),
+    previewNeighbours: Schema.NullOr(
+      Schema.Struct({
+        older: Schema.NullOr(Schema.String),
+        newer: Schema.NullOr(Schema.String),
+      }),
+    ),
     refreshing: Schema.Boolean,
     spotlightPending: Schema.Boolean,
-    readerPrefetchPages: Schema.Array(PageQueryArgs),
+    readerPrefetchPages: Schema.Array(PublicReaderScreenArgs),
     navigationId: Schema.Number,
     navigationAction: Schema.NullOr(NavigationAction),
     pending: Schema.Boolean,
@@ -720,14 +741,23 @@ const RoutedChrome = Html.component({
       const preview = h.props.preview
 
       if (preview)
-        return h.section
-          .class('mx-auto max-w-3xl space-y-4 px-4 py-6')
-          .children(
-            preview.post.parentPostId && QuoteCard(h, preview.root),
+        return h.section.class('mx-auto max-w-3xl space-y-4 px-4 py-6').children(
+          ReaderPreviewHeader(
+            h,
+            { at: preview.post.createdAt, renderedAt: Date.now() },
+            h.props.previewNeighbours,
+          ),
+          h.div.class('space-y-4').children(
+            preview.post.parentPostId &&
+              preview.root.id !== preview.post.id &&
+              QuoteCard(h, preview.root),
             h.article
+              .attr('data-reader-preview', preview.post.slug)
               .class('space-y-4 rounded-lg border border-border/60 bg-card/60 p-4 shadow-sm sm:p-5')
-              .children(TweetBody(h, preview, null)),
-          )
+              .children(TweetBody(h, preview, null), ReaderPreviewFooter(h)),
+            ReaderPreviewReplies(h),
+          ),
+        )
 
       if (h.props.readerPending && reader?.tweet) return h.text('')
 
@@ -752,10 +782,13 @@ const RoutedChrome = Html.component({
         })
       }
 
+      const tweetRoute = concreteSlug(url) !== null || url.pathname === '/tweet/latest'
+
       if (h.props.failed)
         return h.section
-          .class('page')
+          .class(tweetRoute ? 'mx-auto max-w-3xl space-y-4 px-4 py-6' : 'page')
           .children(
+            tweetRoute && ReaderPreviewHeader(h, null),
             h.p.attr('role', 'alert').children('This page is unavailable. Try again.'),
             h.button
               .attr('type', 'button')
@@ -763,17 +796,18 @@ const RoutedChrome = Html.component({
               .children('Retry'),
           )
 
-      if (concreteSlug(url) || url.pathname === '/tweet/latest')
+      if (tweetRoute)
         return h.section
           .attr('role', 'status')
-          .class('mx-auto max-w-3xl px-4 py-6')
+          .class('mx-auto max-w-3xl space-y-4 px-4 py-6')
           .children(
-            h.span.class('sr-only').children('Loading tweet…'),
+            ReaderPreviewHeader(h, null),
             h.div
               .class(
                 'space-y-4 rounded-lg border border-border/60 bg-card/60 p-5 motion-safe:animate-pulse',
               )
               .children(
+                h.span.class('sr-only').children('Loading tweet…'),
                 h.div.class('h-5 w-1/3 bg-muted'),
                 h.div.class('h-4 w-full bg-muted'),
                 h.div.class('h-4 w-2/3 bg-muted'),
@@ -845,8 +879,11 @@ const RoutedChrome = Html.component({
                 ? h.div
                     .attr(
                       'hidden',
-                      (reader !== null && page === reader && h.props.navigationAction !== null) ||
-                        h.props.readerPending
+                      !h.props.preview &&
+                        ((reader !== null &&
+                          page === reader &&
+                          h.props.navigationAction !== null) ||
+                          h.props.readerPending)
                         ? undefined
                         : '',
                     )
@@ -908,6 +945,20 @@ export const RoutedApplicationDefinition = Html.component({
       args: ({ props, model }) =>
         pageQueryArgs(pageDocumentUrl(model, props.url), model.identity, props.realm),
       onChange: () => RoutedApplicationMessage.ChangedPage(),
+    },
+    preview: {
+      query: PublicReaderScreen,
+      args: ({ props, model }) => {
+        const slug = concreteSlug(routeUrl(model.route, props.url))
+        const source = model.readerPath ? concreteSlug(model.readerPath) : null
+
+        return (model.pending || model.previewBackDirection !== null) &&
+          source &&
+          slug &&
+          source !== slug
+          ? { origin: props.url.origin, realm: props.realm, slug }
+          : undefined
+      },
     },
     retainedReader: {
       query: GetPage,
@@ -971,6 +1022,8 @@ const changedAuthentication = RoutedApplicationDefinition.update(($) => {
     retainedPublicPath: null,
     retainedPublicRealm: null,
     readerNavigationPending: false,
+    previewBackDirection: null,
+    outgoingPublic: null,
     acceptedReaderNavigation: null,
     creatorLease: null,
   }).run(InvalidatePages.make({}).pipe(Command.asNoop))
@@ -1019,7 +1072,7 @@ const retryPage = RoutedApplicationDefinition.update(($) => {
   return $.model.pending ? next : next.run(startedNavigation())
 })
 
-export const RoutedApplicationNoDeps = RoutedApplicationDefinition.make({
+export const RoutedApplicationUnprovided = RoutedApplicationDefinition.make({
   init: ({ props }) => ({
     route: routeFromUrl(props.url),
     identity: props.identity,
@@ -1043,6 +1096,8 @@ export const RoutedApplicationNoDeps = RoutedApplicationDefinition.make({
     retainedPublicEpoch: props.identity.epoch,
     retainedPublicRealm: null,
     readerNavigationPending: false,
+    previewBackDirection: null,
+    outgoingPublic: null,
     acceptedReaderNavigation: null,
     creatorLease: null,
   }),
@@ -1069,6 +1124,21 @@ export const RoutedApplicationNoDeps = RoutedApplicationDefinition.make({
       const shell = verifiedShell(loaded)
       const parsed = parseRoute(nextUrl.pathname)
       const identity = pageIdentityForNavigation($.model.identity, nextUrl)
+      const destinationSlug = concreteSlug(nextUrl)
+      const currentSlug = concreteSlug(previousUrl)
+      let previewBackDirection: 'older' | 'newer' | null = null
+
+      if (
+        loaded?.status === 200 &&
+        loaded.failure === null &&
+        loaded.tweet?.post.slug === currentSlug &&
+        currentSlug &&
+        destinationSlug
+      ) {
+        if (loaded.neighbours?.older === destinationSlug) previewBackDirection = 'newer'
+
+        if (loaded.neighbours?.newer === destinationSlug) previewBackDirection = 'older'
+      }
 
       const freshReader =
         previousUrl.pathname !== nextUrl.pathname &&
@@ -1096,6 +1166,8 @@ export const RoutedApplicationNoDeps = RoutedApplicationDefinition.make({
           PageRoute.guards.Detail(parsed) &&
           parsed.kind === 'tweets' &&
           parseCheckpoint(parsed.slug) !== null,
+        previewBackDirection,
+        outgoingPublic: previewBackDirection ? publicTweet(loaded, previousUrl) : null,
         retainedPublicPath:
           nextIdentity.known && nextIdentity.principalId === null && !isPrivatePageUrl(nextUrl)
             ? $.model.retainedPublicPath
@@ -1221,6 +1293,8 @@ export const RoutedApplicationNoDeps = RoutedApplicationDefinition.make({
             retainedPublicRealm,
             creatorLease,
             readerNavigationPending: false,
+            previewBackDirection: null,
+            outgoingPublic: null,
             acceptedReaderNavigation: refreshSpotify
               ? { url: page.url, navigationId: $.model.navigationId, identity: spotifyIdentity }
               : $.model.acceptedReaderNavigation,
@@ -1313,6 +1387,8 @@ export const RoutedApplicationNoDeps = RoutedApplicationDefinition.make({
           retainedPublicPath: null,
           retainedPublicRealm: null,
           readerNavigationPending: false,
+          previewBackDirection: null,
+          outgoingPublic: null,
           acceptedReaderNavigation: null,
           creatorLease: null,
         }).run(InvalidatePages.make({}).pipe(Command.asNoop))
@@ -1412,6 +1488,8 @@ export const RoutedApplicationNoDeps = RoutedApplicationDefinition.make({
           pending: false,
           creatorLease: failed ? null : $.model.creatorLease,
           readerNavigationPending: false,
+          previewBackDirection: ready ? null : $.model.previewBackDirection,
+          outgoingPublic: ready ? null : $.model.outgoingPublic,
           acceptedReaderNavigation:
             refreshSpotify && page
               ? {
@@ -1581,13 +1659,53 @@ export const RoutedApplicationNoDeps = RoutedApplicationDefinition.make({
       !model.pending &&
         model.navigationAction !== null &&
         freshPage &&
-        isPublicReaderDocument(freshPage)
+        isReaderPageDocument(freshPage)
         ? freshPage
         : undefined,
       url,
-      model.identity,
       h.props.realm,
     )
+
+    const previewResult = Option.getOrUndefined(AsyncResult.value(h.queries.preview))
+    const sourceSlug = model.readerPath ? concreteSlug(model.readerPath) : null
+    const targetSlug = concreteSlug(url)
+    const targetPreview = previewResult?.post.slug === targetSlug ? previewResult : undefined
+
+    const outgoingPreview =
+      model.outgoingPublic?.post.slug === sourceSlug ? model.outgoingPublic : undefined
+
+    const refreshPreview = !page && !model.pending ? refreshingTweet(h.queries.page, url) : null
+    const error = Option.getOrUndefined(AsyncResult.error(h.queries.page))
+
+    const blockedPreview =
+      (freshPage !== undefined && (freshPage.status !== 200 || freshPage.failure !== null)) ||
+      (error !== undefined &&
+        (error.reason !== 'transport' || (error.status !== 0 && error.status < 500)))
+
+    const failedPreview =
+      !model.pending &&
+      model.readerPrincipalId !== null &&
+      model.previewBackDirection !== null &&
+      error?.reason === 'transport' &&
+      (error.status === 0 || error.status >= 500)
+        ? targetPreview
+        : undefined
+
+    let preview = null
+
+    if (!blockedPreview) {
+      if (model.pending && targetSlug) preview = targetPreview ?? outgoingPreview ?? null
+      else preview = failedPreview ?? refreshPreview ?? null
+    }
+
+    let previewNeighbours: { older: string | null; newer: string | null } | null = null
+
+    if (targetPreview && sourceSlug && targetSlug && outgoingPreview?.post.slug === sourceSlug) {
+      previewNeighbours = {
+        older: model.previewBackDirection === 'older' ? sourceSlug : null,
+        newer: model.previewBackDirection === 'newer' ? sourceSlug : null,
+      }
+    }
 
     return SpotifyProvider(h, {
       props: {
@@ -1630,7 +1748,8 @@ export const RoutedApplicationNoDeps = RoutedApplicationDefinition.make({
                     dashboardPrincipalId: membershipPrincipalKnown ? membershipPrincipalId : null,
                     readerActive,
                     readerPending,
-                    preview: !page && !model.pending ? refreshingTweet(h.queries.page, url) : null,
+                    preview,
+                    previewNeighbours,
                     refreshing: h.queries.page.waiting && concreteSlug(url) !== null,
                     spotlightPending: spotlight !== undefined,
                     readerPrefetchPages: neighbourPages,
@@ -1673,6 +1792,10 @@ export const RoutedApplicationNoDeps = RoutedApplicationDefinition.make({
     })
   },
 })
+
+export const RoutedApplicationNoDeps = RoutedApplicationUnprovided.pipe(
+  Component.provide(publicReaderScreenLayer()),
+)
 
 export const RoutedApplication = RoutedApplicationNoDeps.pipe(
   Component.provide(

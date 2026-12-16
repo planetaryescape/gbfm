@@ -15,6 +15,7 @@ import { concreteSlug, isEntry } from '../features/reader/location'
 import { PerformSpotify, ReadSpotifyStatus } from '../features/spotify/commands'
 import { pageFixture } from '../server/page-fixture.test-support'
 import { browserPageLayer } from './page-query'
+import { publicReaderScreenLayer } from './public-reader-screen'
 import { AppRoute } from './route'
 import {
   AppBootstrap,
@@ -61,6 +62,9 @@ export const makeReaderLifetimeFixture = (start: string, stored: string | null =
   const reads: Array<Promise<string | null>> = []
   const checkpointReads: Array<string> = []
   const pageRequests: Array<string> = []
+  const screenRequests: Array<{ slug: string; credentials: RequestCredentials }> = []
+  const screenSignals = new Map<string, AbortSignal>()
+  const screens = new Map<string, Array<Response | Promise<Response> | Error>>()
   const apiRequests: Array<string> = []
   const writes: Array<{ identity: string; slug: string | null }> = []
   const focus: Array<Element> = []
@@ -150,6 +154,18 @@ export const makeReaderLifetimeFixture = (start: string, stored: string | null =
     TestHost.layer(),
     controllers,
     documents,
+    publicReaderScreenLayer(async (input, init) => {
+      const request = new Request(input, init)
+      const url = new URL(request.url)
+      const slug = decodeURIComponent(url.pathname.split('/').at(-2) ?? '')
+      screenRequests.push({ slug, credentials: request.credentials })
+      screenSignals.set(slug, request.signal)
+      const queued = screens.get(slug)?.shift()
+
+      if (queued instanceof Error) throw queued
+
+      return queued ?? Response.json(screen(slug))
+    }),
     api,
     checkpoints,
     nativePlayerServerLayer,
@@ -179,6 +195,9 @@ export const makeReaderLifetimeFixture = (start: string, stored: string | null =
     storage,
     writes,
     pageRequests,
+    screenRequests,
+    screenSignals,
+    screens,
     apiRequests,
     focus,
   }

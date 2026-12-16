@@ -2,7 +2,69 @@ import { expect, test } from '@playwright/test'
 
 import { expectNativeReady } from './fixtures/native-ready'
 
-test('a pending reader neighbour is visible but inert and cannot record an early or duplicate visit', async ({
+test('signed-in reader keeps its position through cold navigation and failed history writes', async ({
+  page,
+}) => {
+  await page.goto('/auth/sign-in')
+  await expectNativeReady(page)
+  await page.getByRole('textbox', { name: 'Email', exact: true }).fill('creator@gbfm.local')
+  await page.getByRole('textbox', { name: 'Password', exact: true }).fill('LocalTest123!')
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await expect(page).toHaveURL(/\/dashboard$/)
+  const screen = Promise.withResolvers<void>()
+  const pageData = Promise.withResolvers<void>()
+  await page.route('**/api/content/posts/micro/*/screen?part=main', async (route) => {
+    await screen.promise
+    await route.continue()
+  })
+  await page.route(
+    '**/tweet/e2e-archive-two?__data=1',
+    async (route) => {
+      await pageData.promise
+      await route.abort()
+    },
+    { times: 1 },
+  )
+  await page.route('**/api/content/posts/micro/e2e-archive-two/seen', (route) => route.abort())
+  try {
+    await page.goto('/tweet/e2e-archive-one')
+    await expectNativeReady(page)
+    const controls = page.getByRole('navigation', { name: 'Tweet reader', exact: true })
+    const article = page.locator('[data-reader-article]:visible')
+    const controlsBefore = await controls.boundingBox()
+    const top = (await article.boundingBox())?.y
+    expect(top).toBeDefined()
+    await controls.getByRole('link', { name: 'Newer tweet' }).click()
+    const outgoing = page.locator('[data-reader-preview="e2e-archive-one"]')
+    await expect(outgoing).toBeVisible()
+    expect((await outgoing.boundingBox())?.y).toBe(top)
+    expect(await controls.boundingBox()).toEqual(controlsBefore)
+    screen.resolve()
+    const preview = page.locator('[data-reader-preview="e2e-archive-two"]')
+    await expect(preview).toBeVisible()
+    const bounds = await preview.boundingBox()
+    expect(bounds?.y).toBe(top)
+    await expect(page.locator('main textarea:visible')).toHaveCount(0)
+    const replies = page.getByRole('heading', { name: 'Replies', exact: true })
+    const repliesBefore = await replies.boundingBox()
+    pageData.resolve()
+    const retry = page.getByRole('button', { name: 'Retry', exact: true })
+    await expect(retry).toBeVisible()
+    expect(await preview.boundingBox()).toEqual(bounds)
+    expect(await controls.boundingBox()).toEqual(controlsBefore)
+    await retry.evaluate((button: HTMLButtonElement) => button.click())
+    await expect(page.getByRole('button', { name: 'Retry saving history' })).toBeVisible()
+    await expect(page.locator('main textarea[name="content"]')).toBeVisible()
+    expect(await article.boundingBox()).toEqual(bounds)
+    expect(await controls.boundingBox()).toEqual(controlsBefore)
+    expect(await replies.boundingBox()).toEqual(repliesBefore)
+  } finally {
+    screen.resolve()
+    pageData.resolve()
+  }
+})
+
+test('a public preview keeps the reader in place without recording an early or duplicate visit', async ({
   page,
 }) => {
   const release = Promise.withResolvers<void>()
@@ -17,6 +79,9 @@ test('a pending reader neighbour is visible but inert and cannot record an early
   const source = page.locator('[data-tweet-swipe="e2e-archive-one"]')
   await expect(source).toHaveAttribute('data-swipe-ready', 'true')
   await expect.poll(() => seen.filter((path) => path.includes('/e2e-archive-one/')).length).toBe(1)
+  const controls = page.getByRole('navigation', { name: 'Tweet reader', exact: true })
+  const bounds = await controls.boundingBox()
+  expect(bounds).not.toBeNull()
   await page.route('**/tweet/e2e-archive-two?__data=1', async (route) => {
     requested.resolve()
     await release.promise
@@ -26,9 +91,13 @@ test('a pending reader neighbour is visible but inert and cannot record an early
   try {
     await page.getByRole('link', { name: 'Newer tweet', exact: true }).click()
     await requested.promise
-    await expect(source).toBeVisible()
-    await expect(source).toHaveAttribute('data-swipe-ready', 'false')
-    await expect(page.locator('[inert] [data-tweet-swipe="e2e-archive-one"]')).toBeVisible()
+    const preview = page.locator('[data-reader-preview="e2e-archive-two"]')
+    await expect(preview).toBeVisible()
+    await expect(source).toBeHidden()
+    await expect(page.locator('main textarea[name="content"]')).not.toBeVisible()
+    expect(await controls.boundingBox()).toEqual(bounds)
+    const previewBounds = await preview.boundingBox()
+    expect(previewBounds).not.toBeNull()
     expect(seen.filter((path) => path.includes('/e2e-archive-two/'))).toHaveLength(0)
     release.resolve()
     await expect(page.locator('[data-tweet-swipe="e2e-archive-two"]')).toHaveAttribute(
@@ -38,6 +107,9 @@ test('a pending reader neighbour is visible but inert and cannot record an early
     await expect
       .poll(() => seen.filter((path) => path.includes('/e2e-archive-two/')).length)
       .toBe(1)
+    await expect(preview).toHaveCount(0)
+    expect(await controls.boundingBox()).toEqual(bounds)
+    expect(await page.locator('[data-reader-article]:visible').boundingBox()).toEqual(previewBounds)
     expect(seen.filter((path) => path.includes('/e2e-archive-one/'))).toHaveLength(1)
   } finally {
     release.resolve()

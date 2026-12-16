@@ -94,7 +94,7 @@ test('tweet follows the finger and springs back below the slow-drag threshold', 
   await expect(page).toHaveURL(/\/tweet\/e2e-archive-one$/)
 })
 
-test('a slow swipe keeps the current post visible while the next request is waiting', async ({
+test('a slow swipe keeps the outgoing post visible until the public screen arrives', async ({
   page,
 }) => {
   let release = () => {}
@@ -110,6 +110,10 @@ test('a slow swipe keeps the current post visible while the next request is wait
   })
 
   let navigating = false
+  await page.route('**/api/content/posts/micro/e2e-archive-two/screen?part=main', async (route) => {
+    await waiting
+    await route.continue()
+  })
   await page.route('**/tweet/e2e-archive-two**', async (route) => {
     if (!navigating) return route.abort()
     requested()
@@ -133,17 +137,14 @@ test('a slow swipe keeps the current post visible while the next request is wait
   await started
 
   try {
-    const motion = page.locator('[data-tweet-motion]')
+    const motion = page.locator('[data-reader-preview="e2e-archive-one"]')
+    await expect(motion).toBeVisible()
     await expect(motion).toHaveCSS('opacity', '1')
-    await expect(page.locator('[data-tweet-swipe]')).toHaveAttribute(
-      'data-tweet-swipe',
-      'e2e-archive-one',
-    )
     await expect
       .poll(async () => Math.abs((await motion.boundingBox())?.x ?? Infinity))
       .toBeLessThan(80)
     await expect(motion).toHaveCSS('opacity', '1')
-    await expect(page.locator('summary[aria-label="Reading options"]')).toBeVisible()
+    await expect(page.getByRole('navigation', { name: 'Tweet reader', exact: true })).toBeVisible()
   } finally {
     release()
   }

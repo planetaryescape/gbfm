@@ -1,3 +1,10 @@
+# [2.154.0](https://github.com/planetaryescape/gbfm/compare/v2.153.1...v2.154.0) (2026-12-16)
+
+
+### Features
+
+* **www:** jump to latest tweet with ArrowUp or k ([8612d67](https://github.com/planetaryescape/gbfm/commit/8612d670b5cd6fb0cac8ee68195d397442dbe64f))
+
 ## [2.153.1](https://github.com/planetaryescape/gbfm/compare/v2.153.0...v2.153.1) (2026-12-16)
 
 

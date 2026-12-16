@@ -14,13 +14,17 @@ export const ReaderMonthPicker = (
     return h.span
       .class('reader-tool')
       .attr('aria-disabled', 'true')
+      .attr('aria-description', 'Month archive unavailable')
       .children(glyph(h, 'calendar', 'size-5'))
   const months = timelineMonths(timeline)
   const years = [...new Set(months.map((month) => month.month.slice(0, 4)))]
 
   return h.details.attrs({ 'data-tweet-dock': '', name: 'reader-tools' }).children(
     h.summary
-      .attr('title', 'Visit a month')
+      .attrs({
+        'aria-label': 'Visit a month',
+        'aria-description': 'Browse tweets by month',
+      })
       .class('reader-tool')
       .children(glyph(h, 'calendar', 'size-5'), h.span.class('sr-only').children('Visit a month')),
     h.form

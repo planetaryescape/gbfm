@@ -35,9 +35,9 @@ export const ReaderDate = <Message>(h: Html.H<Message>, at: string, renderedAt: 
     )
 }
 
-const arrowClass = 'btn size-11'
+const arrowClass = 'btn h-11'
 
-const navigationClass = 'tweet-reader-navigation relative flex shrink-0 items-center gap-x-1'
+const navigationClass = 'tweet-reader-navigation relative grid items-center'
 
 export const readerHintClass =
   'tweet-reader-hint absolute right-0 top-0 flex h-11 items-center justify-end text-xs text-muted-foreground'
@@ -46,6 +46,10 @@ const progressClass =
   'tweet-reader-progress flex h-11 items-center gap-3 text-xs text-muted-foreground'
 
 const arrowLabel = { newer: 'Previous', older: 'Next' }
+
+const arrowHint = { newer: 'Read the newer tweet · ←', older: 'Read the older tweet · →' }
+
+const arrowLimit = { newer: 'No newer tweet', older: 'No older tweet' }
 
 const arrowContent = <Message>(h: Html.H<Message>, direction: 'newer' | 'older') =>
   glyph(h, 'arrowRight', direction === 'newer' ? 'size-5 rotate-180' : 'size-5')
@@ -67,30 +71,47 @@ export const ReaderPreviewHeader = <Message>(
       .attr('aria-label', 'Tweet reader')
       .class(navigationClass)
       .children(
+        h.span
+          .class(progressClass)
+          .attr('aria-hidden', 'true')
+          .children(
+            h.span
+              .class('reader-option')
+              .attr('aria-description', 'Jump to the latest tweet')
+              .children(glyph(h, 'skipBack', 'size-5 rotate-90')),
+          ),
         h.div
-          .class('flex items-center gap-2')
+          .class('reader-arrows')
           .children(
             previewArrow(h, 'newer', neighbours?.newer),
             previewArrow(h, 'older', neighbours?.older),
+          ),
+        h.span
+          .class('reader-unread-row')
+          .attr('aria-hidden', 'true')
+          .children(
+            h.span
+              .class('reader-option')
+              .attr('aria-description', 'Checking for unread tweets…')
+              .children(glyph(h, 'more', 'size-5')),
           ),
         h.div
           .class('reader-tools')
           .attr('aria-disabled', 'true')
           .children(
-            h.span.class('reader-tool').children(glyph(h, 'shuffle', 'size-5')),
-            h.span.class('reader-tool').children(glyph(h, 'calendar', 'size-5')),
-            h.span.class('reader-tool').children(glyph(h, 'refresh', 'size-4')),
+            h.span
+              .class('reader-tool')
+              .attr('aria-description', 'Read a random unread tweet')
+              .children(glyph(h, 'shuffle', 'size-5')),
+            h.span
+              .class('reader-tool')
+              .attr('aria-description', 'Browse tweets by month')
+              .children(glyph(h, 'calendar', 'size-5')),
+            h.span
+              .class('reader-tool')
+              .attr('aria-description', 'Mark all tweets as unread')
+              .children(glyph(h, 'refresh', 'size-4')),
           ),
-        h.span
-          .class(progressClass)
-          .attr('aria-hidden', 'true')
-          .children(
-            h.span.class('reader-option').children(glyph(h, 'skipBack', 'size-5 rotate-90')),
-          ),
-        h.span
-          .class('reader-unread-row')
-          .attr('aria-hidden', 'true')
-          .children(h.span.class('reader-option').children(glyph(h, 'more', 'size-5'))),
       ),
     h.p
       .attr('role', retry ? 'alert' : 'status')
@@ -116,12 +137,13 @@ const previewArrow = <Message>(
     ? h.a
         .attr('href', tweetHref(slug))
         .attr('aria-label', `${arrowLabel[direction]} tweet`)
-        .attr('title', `${arrowLabel[direction]} tweet`)
+        .attr('aria-description', arrowHint[direction])
         .class(arrowClass)
         .children(arrowContent(h, direction))
     : h.span
         .attr('aria-disabled', 'true')
-        .class(`${arrowClass} opacity-40`)
+        .attr('aria-description', 'Loading nearby tweets…')
+        .class(arrowClass)
         .children(arrowContent(h, direction))
 
 export const NavigationArrow = (
@@ -132,7 +154,11 @@ export const NavigationArrow = (
   const content = arrowContent(h, direction)
 
   if (!slug)
-    return h.span.attr('aria-disabled', 'true').class(`${arrowClass} opacity-40`).children(content)
+    return h.span
+      .attr('aria-disabled', 'true')
+      .attr('aria-description', arrowLimit[direction])
+      .class(arrowClass)
+      .children(content)
 
   return h.a
     .ref(direction === 'newer' ? ReaderNewer : ReaderOlder)
@@ -140,7 +166,7 @@ export const NavigationArrow = (
     .attr(`data-reader-${direction}`, '')
     .attr('href', tweetHref(slug))
     .attr('aria-label', `${arrowLabel[direction]} tweet`)
-    .attr('title', `${arrowLabel[direction]} tweet`)
+    .attr('aria-description', arrowHint[direction])
     .class(arrowClass)
     .children(content)
 }
@@ -162,7 +188,11 @@ const unreadLink = (
   const label = `Next unread (${direction})`
 
   return h.a
-    .attrs({ href: tweetHref(slug), 'aria-label': label, title: `${label} · ${count} unread` })
+    .attrs({
+      href: tweetHref(slug),
+      'aria-label': label,
+      'aria-description': `Next unread tweet · ${count} left`,
+    })
     .class('reader-option')
     .children(
       h.span.class('tabular-nums text-muted-foreground').children(String(count)),
@@ -185,8 +215,48 @@ export const ReaderNavigation = (
     .attr('aria-label', 'Tweet reader')
     .class(navigationClass)
     .children(
+      h.section
+        .attr('aria-label', 'Reading progress')
+        .class(progressClass)
+        .children(
+          (neighbours?.newerUnread || model.returnSlug) &&
+            h.p
+              .attr('role', 'status')
+              .class('sr-only')
+              .children(
+                neighbours?.newerUnread
+                  ? 'Newer unread tweets available.'
+                  : 'Your earlier place is saved for this visit.',
+              ),
+          (!model.returnSlug || model.returnSlug === slug) &&
+            h.a
+              .attr('href', '/tweet/latest')
+              .on('click', ({ ctrl, meta, shift, alt }) =>
+                ctrl || meta || shift || alt ? undefined : ReaderPageMessage.ClickedLatest(),
+              )
+              .attrs({
+                'aria-label': 'View latest',
+                'aria-description': 'Jump to latest · save your place',
+              })
+              .class('reader-option')
+              .children(
+                glyph(h, 'skipBack', 'size-5 rotate-90'),
+                neighbours?.newerUnread &&
+                  h.span
+                    .attr('aria-hidden', 'true')
+                    .class('reader-latest-dot size-1.5 rounded-full bg-foreground'),
+              ),
+          model.returnSlug &&
+            model.returnSlug !== slug &&
+            h.a
+              .attr('href', tweetHref(model.returnSlug))
+              .class('reader-option')
+              .attr('aria-description', 'Return to the tweet you left')
+              .attr('aria-label', 'Back to where I was')
+              .children(glyph(h, 'skipBack', 'size-5')),
+        ),
       h.div
-        .class('flex items-center gap-2')
+        .class('reader-arrows')
         .children(
           NavigationArrow(h, 'newer', chronological?.newer),
           NavigationArrow(h, 'older', chronological?.older),
@@ -197,7 +267,7 @@ export const ReaderNavigation = (
           Newer: ({ slug }) => unreadLink(h, slug, 'newer', neighbours?.unreadCount ?? 0),
           CaughtUp: () =>
             h.span
-              .attrs({ role: 'status', title: 'Caught up' })
+              .attrs({ role: 'status', 'aria-description': 'You’ve read every tweet' })
               .class('reader-option')
               .children(glyph(h, 'check', 'size-5'), h.span.class('sr-only').children('Caught up')),
           Unavailable: () =>
@@ -209,12 +279,15 @@ export const ReaderNavigation = (
               !failed &&
                 h.span
                   .class('reader-option')
-                  .attr('title', checking ? 'Checking unread…' : 'Unread navigation unavailable')
+                  .attr(
+                    'aria-description',
+                    checking ? 'Checking for unread tweets…' : 'Unread navigation unavailable',
+                  )
                   .children(glyph(h, checking ? 'more' : 'warning', 'size-5')),
               failed &&
                 h.button
                   .attr('type', 'button')
-                  .attr('title', 'Retry navigation')
+                  .attr('aria-description', 'Try loading unread tweets again')
                   .class('reader-option')
                   .on('click', ReaderPageMessage.ClickedRetryNavigation())
                   .children(
@@ -235,7 +308,12 @@ export const ReaderNavigation = (
               .attrs({
                 disabled: UnreadTarget.$is('CaughtUp')(nextUnread(neighbours)) ? '' : undefined,
               })
-              .attrs({ 'aria-label': 'Surprise me', title: 'Surprise me' })
+              .attrs({
+                'aria-label': 'Surprise me',
+                'aria-description': UnreadTarget.$is('CaughtUp')(nextUnread(neighbours))
+                  ? 'No unread tweets to shuffle'
+                  : 'Read a random unread tweet',
+              })
               .class('reader-tool')
               .children(glyph(h, 'shuffle', 'size-5')),
           ),
@@ -244,7 +322,10 @@ export const ReaderNavigation = (
             .children(ReaderMonthPicker(h, timeline, currentMonth)),
           h.details.attrs({ 'data-tweet-dock': '', name: 'reader-tools' }).children(
             h.summary
-              .attr('title', 'Reset reading history')
+              .attrs({
+                'aria-label': 'Reset reading history',
+                'aria-description': 'Mark all tweets as unread',
+              })
               .class('reader-tool')
               .children(
                 glyph(h, 'refresh', 'size-4'),
@@ -257,42 +338,5 @@ export const ReaderNavigation = (
                 ResetForm(h, slug, 'Reset'),
               ),
           ),
-        ),
-      h.section
-        .attr('aria-label', 'Reading progress')
-        .class(progressClass)
-        .children(
-          (neighbours?.newerUnread || model.returnSlug) &&
-            h.p
-              .attr('role', 'status')
-              .class('sr-only')
-              .children(
-                neighbours?.newerUnread
-                  ? 'Newer unread tweets available.'
-                  : 'Your earlier place is saved for this visit.',
-              ),
-          (!model.returnSlug || model.returnSlug === slug) &&
-            h.a
-              .attr('href', '/tweet/latest')
-              .on('click', ({ ctrl, meta, shift, alt }) =>
-                ctrl || meta || shift || alt ? undefined : ReaderPageMessage.ClickedLatest(),
-              )
-              .attrs({ 'aria-label': 'View latest', title: 'View latest' })
-              .class('reader-option relative')
-              .children(
-                glyph(h, 'skipBack', 'size-5 rotate-90'),
-                neighbours?.newerUnread &&
-                  h.span
-                    .attr('aria-hidden', 'true')
-                    .class('absolute right-1 top-2 size-1.5 rounded-full bg-foreground'),
-              ),
-          model.returnSlug &&
-            model.returnSlug !== slug &&
-            h.a
-              .attr('href', tweetHref(model.returnSlug))
-              .class('reader-option')
-              .attr('title', 'Back to where I was')
-              .attr('aria-label', 'Back to where I was')
-              .children(glyph(h, 'skipBack', 'size-5')),
         ),
     )

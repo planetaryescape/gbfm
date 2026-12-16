@@ -187,14 +187,14 @@ test('opening the month panel during the exit cancels delayed swipe navigation',
   await drag(page, 'start', 150, 0)
   await drag(page, 'move', 190, 40)
   await drag(page, 'end', 190, 50)
-  await page.locator('summary[title="Visit a month"]').evaluate((element) => {
+  await page.locator('summary[aria-label="Visit a month"]').evaluate((element) => {
     if (element instanceof HTMLElement) element.click()
   })
   await ready(page, 'e2e-archive-one')
   await expect(
     page
       .locator('details[data-tweet-dock]')
-      .filter({ has: page.locator('summary[title="Visit a month"]') }),
+      .filter({ has: page.locator('summary[aria-label="Visit a month"]') }),
   ).toHaveAttribute('open', '')
   await expect(page).toHaveURL(/\/tweet\/e2e-archive-one$/)
 })
@@ -310,7 +310,7 @@ test('links, vertical gestures, edge gestures, and an open month panel never tri
   await expect(page).toHaveURL(path)
   await touchSwipe(page, 'article', 100, 0, 16)
   await expect(page).toHaveURL(path)
-  await page.locator('summary[title="Visit a month"]').click()
+  await page.locator('summary[aria-label="Visit a month"]').click()
   await touchSwipe(page, 'article', 100)
   await expect(page).toHaveURL(path)
 })
@@ -371,11 +371,26 @@ for (const viewport of [
     await page.setViewportSize(viewport)
     await page.goto('/tweet/e2e-archive-one')
     await ready(page, 'e2e-archive-one')
-    const options = page.locator('summary[title="Visit a month"]')
+    const options = page.locator('summary[aria-label="Visit a month"]')
     const panel = options.locator('..').locator('.reader-panel')
     await expect(options).toHaveCSS('border-width', '0px')
     await expect(options).toHaveCSS('height', '44px')
     await expect(page.locator('.tweet-reader-navigation')).toHaveCSS('position', 'relative')
+    const controls = page.locator('.tweet-reader-navigation [aria-description]')
+    await expect(controls).toHaveCount(7)
+    const boxes = await controls.evaluateAll((elements) =>
+      elements
+        .map((element) => {
+          const { left, right, top, bottom } = element.getBoundingClientRect()
+          return { left, right, top, bottom }
+        })
+        .sort((a, b) => a.left - b.left),
+    )
+    expect(Math.max(...boxes.map((box) => box.top))).toBeLessThan(
+      Math.min(...boxes.map((box) => box.bottom)),
+    )
+    for (let index = 1; index < boxes.length; index++)
+      expect(boxes[index - 1].right).toBeLessThanOrEqual(boxes[index].left)
     const rail = await page.locator('.tweet-reader-rail:visible').boundingBox()
     const article = await page.locator('[data-reader-article]:visible').boundingBox()
     if (!rail || !article) throw new Error('Missing reader geometry')
@@ -412,7 +427,7 @@ for (const viewport of [
     await expect(panel).toBeHidden()
     expect(await page.locator('[data-reader-article]:visible').boundingBox()).toEqual(article)
     await options.click()
-    const reset = page.locator('summary[title="Reset reading history"]')
+    const reset = page.locator('summary[aria-label="Reset reading history"]')
     await reset.click()
     await expect(panel).toBeHidden()
     await expect(reset.locator('..').locator('.reader-panel')).toBeVisible()

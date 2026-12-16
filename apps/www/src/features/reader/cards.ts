@@ -26,7 +26,7 @@ export const AuthorRow = <M>(
   post: typeof CompiledPostResponse.Type,
   showDate = true,
 ) =>
-  h.header.class('flex items-center gap-3').children(
+  h.header.class(showDate ? 'flex items-center gap-3' : 'tweet-byline').children(
     (post.creators ?? []).map((creator) =>
       h.a
         .attr('href', creator.username ? `/profile/${encodeURIComponent(creator.username)}` : '#')
@@ -40,9 +40,20 @@ export const AuthorRow = <M>(
             false,
             'size-10 rounded-sm object-cover',
           ),
-          h.span.children(creator.name, creator.username ? ` @${creator.username}` : ''),
+          h.span.children(
+            creator.name,
+            creator.username && h.span.class('tweet-handle').children(` @${creator.username}`),
+          ),
         ),
     ),
+    !showDate &&
+      post.updatedAt > post.createdAt &&
+      h.time
+        .attr('datetime', post.updatedAt)
+        .attr('title', new Date(post.updatedAt).toUTCString())
+        .children(
+          `Edited ${new Date(post.updatedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })}`,
+        ),
     showDate &&
       h.time
         .attr('datetime', post.createdAt)
@@ -148,12 +159,6 @@ export const TweetBody = <M>(
   identity: string | null,
 ) => [
   AuthorRow(h, post, false),
-  post.updatedAt > post.createdAt &&
-    h.p
-      .class('text-xs text-muted-foreground')
-      .children(
-        `Edited ${new Date(post.updatedAt).toLocaleDateString('en-US', { timeZone: 'UTC' })}`,
-      ),
   post.title && h.h1.class('text-lg font-medium').children(post.title),
   PostBody(h, post),
   post.music && MusicCard(h, post.music, identity, post.id),

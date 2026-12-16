@@ -11,18 +11,26 @@ import { calendarDate, relativeAge } from './timeline'
 
 export const ReaderDate = <Message>(h: Html.H<Message>, at: string, renderedAt: number) => {
   const date = calendarDate(at)
-  const year = date.lastIndexOf(' ')
+  const stamp = new Date(at)
+  const day = String(stamp.getUTCDate()).padStart(2, '0')
+
+  const month = stamp.toLocaleDateString('en-US', {
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  })
 
   return h.div
-    .class(
-      'tweet-reader-date flex flex-col gap-y-1 min-[400px]:flex-row min-[400px]:items-baseline min-[400px]:gap-x-3',
-    )
+    .class('tweet-reader-date')
     .children(
       h
         .el('time')
         .attr('datetime', at)
-        .attr('class', 'text-xl font-semibold tracking-tight sm:text-2xl')
-        .children(date.slice(0, year), h.span.children(date.slice(year))),
+        .children(
+          h.span.class('sr-only').children(date),
+          h.span.attr('aria-hidden', 'true').class('tweet-reader-day').children(day),
+          h.span.attr('aria-hidden', 'true').class('tweet-reader-month').children(month),
+        ),
       h.span.class('text-sm text-muted-foreground').children(relativeAge(at, renderedAt)),
     )
 }
@@ -55,7 +63,7 @@ export const ReaderPreviewHeader = <Message>(
       ? ReaderDate(h, date.at, date.renderedAt)
       : h.div
           .attr('aria-hidden', 'true')
-          .class('tweet-reader-date h-[3.25rem] min-[400px]:h-7 sm:h-8')
+          .class('tweet-reader-date')
           .children(h.div.class('h-6 w-48 rounded bg-muted')),
     h.nav
       .attr('aria-label', 'Tweet reader')

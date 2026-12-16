@@ -369,8 +369,7 @@ for (const viewport of [
     await page.goto('/tweet/e2e-archive-one')
     await ready(page, 'e2e-archive-one')
     const options = page.locator('summary[aria-label="Reading options"]')
-    const radius = viewport.width >= 1024 ? '0px' : '4px'
-    await expect(options).toHaveCSS('border-radius', radius)
+    await expect(options).toHaveCSS('border-width', '0px')
     await expect(options).toHaveCSS('min-height', '44px')
     await expect(page.locator('.tweet-reader-navigation')).toHaveCSS('position', 'relative')
     const rail = await page.locator('.tweet-reader-rail:visible').boundingBox()
@@ -383,7 +382,7 @@ for (const viewport of [
     await options.click()
     await expect(page.locator('.tweet-reader-options')).toHaveCSS('border-radius', '12px')
     const button = page.getByRole('link', { name: 'Newer tweet', exact: true })
-    await expect(button).toHaveCSS('border-radius', radius)
+    await expect(button).toHaveCSS('border-width', '0px')
     await expect(button).toHaveCSS('font-size', '14px')
     await expect(page.getByRole('navigation', { name: 'Tweets per month' })).toHaveCount(0)
     await page.getByText('Visit a month', { exact: true }).click()

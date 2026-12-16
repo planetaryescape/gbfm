@@ -1,3 +1,15 @@
+## [2.150.1](https://github.com/planetaryescape/gbfm/compare/v2.150.0...v2.150.1) (2026-12-16)
+
+
+### Bug Fixes
+
+* **www:** anchor tweet navigation to the date and stabilize reader layout ([84bc39a](https://github.com/planetaryescape/gbfm/commit/84bc39ab0c0cd90084954e0aed99fed7e42faecd))
+
+
+### Performance Improvements
+
+* **www:** show public neighbour tweets while account data revalidates ([1c13957](https://github.com/planetaryescape/gbfm/commit/1c13957dfa339d767c62ed8b26a7c1a61e6cab9e))
+
 # [2.150.0](https://github.com/planetaryescape/gbfm/compare/v2.149.4...v2.150.0) (2026-12-16)
 
 

@@ -1,6 +1,6 @@
 import { expect, it } from '@effect/vitest'
 
-import { monthLabel, monthOf, relativeAge, timelineMonths } from './timeline'
+import { calendarDate, monthLabel, monthOf, relativeAge, timelineMonths } from './timeline'
 
 it('fills calendar gaps newest first without inventing an unread navigation target', () => {
   const months = timelineMonths([
@@ -19,6 +19,7 @@ it('fills calendar gaps newest first without inventing an unread navigation targ
 it('keeps month boundaries and labels in UTC', () => {
   expect(monthOf('2024-03-01T00:30:00+02:00')).toBe('2024-02')
   expect(monthLabel('2024-02')).toBe('Feb 2024')
+  expect(calendarDate('2024-03-01T00:30:00+02:00')).toBe('February 29, 2024')
 })
 
 it('uses the supplied render time, not ambient client time, for reading age', () => {

@@ -1,11 +1,90 @@
 import type { Html } from '@effect/ui/html'
 import type { MicroPostNeighboursResponse, MicroPostTimelineMonth } from '@gbfm/api/navigation'
 
+import { glyph } from '../../ui/icons'
 import { tweetHref } from './cards'
 import { ReaderPageMessage, type ReaderPageModel } from './contracts'
 import { nextUnread, UnreadTarget } from './decisions'
 import { ReaderMonthPicker } from './month-picker'
 import { ReaderNewer, ReaderOlder } from './mounts'
+import { calendarDate, relativeAge } from './timeline'
+
+export const ReaderDate = <Message>(h: Html.H<Message>, at: string, renderedAt: number) =>
+  h.div
+    .class(
+      'flex flex-col gap-y-1 min-[400px]:flex-row min-[400px]:items-baseline min-[400px]:gap-x-3',
+    )
+    .children(
+      h
+        .el('time')
+        .attr('datetime', at)
+        .attr('class', 'text-xl font-semibold tracking-tight sm:text-2xl')
+        .children(calendarDate(at)),
+      h.span.class('text-sm text-muted-foreground').children(relativeAge(at, renderedAt)),
+    )
+
+const arrowClass =
+  'btn inline-flex min-h-11 min-w-20 items-center justify-center gap-1 min-[375px]:min-w-24'
+
+const optionsClass = 'btn btn-quiet inline-flex min-h-11 cursor-pointer items-center gap-1 text-sm'
+
+const navigationClass =
+  'tweet-reader-navigation relative flex shrink-0 flex-wrap items-center gap-x-1 gap-y-2 sm:gap-x-3'
+
+export const readerHintClass =
+  'tweet-reader-hint flex min-h-11 items-center text-xs text-muted-foreground sm:min-h-4 lg:hidden'
+
+const arrowContent = <Message>(h: Html.H<Message>, direction: 'newer' | 'older') => [
+  direction === 'newer' && glyph(h, 'chevronLeft', 'size-4 shrink-0'),
+  direction === 'newer' ? 'Newer' : 'Older',
+  direction === 'older' && glyph(h, 'chevronRight', 'size-4 shrink-0'),
+]
+
+export const ReaderPreviewHeader = <Message>(
+  h: Html.H<Message>,
+  date: { readonly at: string; readonly renderedAt: number } | null,
+  neighbours: { readonly older: string | null; readonly newer: string | null } | null = null,
+) =>
+  h.div.class('space-y-4').children(
+    date
+      ? ReaderDate(h, date.at, date.renderedAt)
+      : h.div
+          .attr('aria-hidden', 'true')
+          .class('h-[3.25rem] min-[400px]:h-7 sm:h-8')
+          .children(h.div.class('h-6 w-48 rounded bg-muted')),
+    h.nav
+      .attr('aria-label', 'Tweet reader')
+      .class(navigationClass)
+      .children(
+        h.div
+          .class('flex items-center gap-2')
+          .children(
+            previewArrow(h, 'newer', neighbours?.newer),
+            previewArrow(h, 'older', neighbours?.older),
+          ),
+        h.span
+          .attr('aria-disabled', 'true')
+          .class(`${optionsClass} opacity-40`)
+          .children('Options', glyph(h, 'chevronDown', 'size-4 shrink-0')),
+      ),
+    h.p.class(readerHintClass).attr('aria-hidden', 'true'),
+  )
+
+const previewArrow = <Message>(
+  h: Html.H<Message>,
+  direction: 'newer' | 'older',
+  slug: string | null | undefined,
+) =>
+  slug
+    ? h.a
+        .attr('href', tweetHref(slug))
+        .attr('aria-label', `${direction === 'newer' ? 'Newer' : 'Older'} tweet`)
+        .class(arrowClass)
+        .children(arrowContent(h, direction))
+    : h.span
+        .attr('aria-disabled', 'true')
+        .class(`${arrowClass} opacity-40`)
+        .children(arrowContent(h, direction))
 
 export const NavigationArrow = (
   h: Html.H<ReaderPageMessage>,
@@ -14,7 +93,10 @@ export const NavigationArrow = (
 ) => {
   const label = direction === 'newer' ? 'Newer' : 'Older'
 
-  if (!slug) return h.span.attr('aria-disabled', 'true').class('btn opacity-30').children(label)
+  const content = arrowContent(h, direction)
+
+  if (!slug)
+    return h.span.attr('aria-disabled', 'true').class(`${arrowClass} opacity-40`).children(content)
 
   return h.a
     .ref(direction === 'newer' ? ReaderNewer : ReaderOlder)
@@ -22,8 +104,8 @@ export const NavigationArrow = (
     .attr(`data-reader-${direction}`, '')
     .attr('href', tweetHref(slug))
     .attr('aria-label', `${label} tweet`)
-    .class('btn')
-    .children(label)
+    .class(arrowClass)
+    .children(content)
 }
 
 const ResetForm = (h: Html.H<ReaderPageMessage>, slug: string, label: string) =>
@@ -47,7 +129,7 @@ export const ReaderNavigation = (
 ) =>
   h.nav
     .attr('aria-label', 'Tweet reader')
-    .class('tweet-reader-navigation relative flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2')
+    .class(navigationClass)
     .children(
       h.div
         .class('flex items-center gap-2')
@@ -58,15 +140,15 @@ export const ReaderNavigation = (
       h.details
         .key(slug)
         .attr('data-tweet-dock', '')
-        .class('group relative')
+        .class('group sm:relative')
         .children(
           h.summary
             .attr('aria-label', 'Reading options')
-            .class('btn btn-quiet cursor-pointer text-xs text-muted-foreground')
-            .children('Options'),
+            .class(optionsClass)
+            .children('Options', glyph(h, 'chevronDown', 'size-4 shrink-0')),
           h.div
             .class(
-              'tweet-reader-options absolute right-0 top-full z-30 mt-2 max-h-[min(70dvh,36rem)] w-[min(24rem,calc(100vw-2rem))] space-y-4 overflow-y-auto rounded-xl border border-border bg-background p-4 shadow-xl',
+              'tweet-reader-options absolute right-0 top-full z-30 mt-2 max-h-[min(70dvh,36rem)] w-[min(24rem,calc(100vw-2rem))] space-y-4 overflow-y-auto rounded-xl border border-border bg-background p-4 shadow-xl sm:left-0 sm:right-auto',
             )
             .children(
               h.a
@@ -130,7 +212,9 @@ export const ReaderNavigation = (
       (neighbours?.newerUnread || model.returnSlug) &&
         h.section
           .attr('aria-label', 'Reading progress')
-          .class('ml-auto flex flex-wrap items-center gap-3 text-xs text-muted-foreground')
+          .class(
+            'tweet-reader-progress ml-auto flex flex-wrap items-center gap-3 text-xs text-muted-foreground',
+          )
           .children(
             h.p
               .attr('role', 'status')
@@ -155,17 +239,5 @@ export const ReaderNavigation = (
                   'inline-flex min-h-11 items-center text-xs text-muted-foreground underline-offset-4 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                 )
                 .children('Back to where I was'),
-          ),
-      model.current !== null &&
-        model.visits[model.current] === 'failed' &&
-        h.p
-          .attr('role', 'alert')
-          .children(
-            'Reading history could not be saved. ',
-            h.button
-              .attr('type', 'button')
-              .class('btn')
-              .on('click', ReaderPageMessage.ClickedRetryVisit())
-              .children('Retry saving history'),
           ),
     )

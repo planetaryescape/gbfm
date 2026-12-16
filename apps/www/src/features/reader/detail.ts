@@ -10,12 +10,12 @@ import {
   TweetBody,
   tweetHref,
 } from './cards'
-import { destination, type ReaderPageModel } from './contracts'
+import { destination, ReaderPageMessage, type ReaderPageModel } from './contracts'
 import { hasPendingVisits, initialReader, matchesReservation, visitedNeighbours } from './decisions'
 import { ReaderPageDef } from './definition'
 import { ReaderArticle } from './mounts'
-import { ReaderNavigation } from './navigation'
-import { monthOf, relativeAge } from './timeline'
+import { ReaderDate, readerHintClass, ReaderNavigation } from './navigation'
+import { monthOf } from './timeline'
 
 export const ReaderDetail = ReaderPageDef.fragment((h, model: ReaderPageModel) => {
   const identity = h.props.principal?.id ?? 'anonymous'
@@ -72,9 +72,7 @@ export const ReaderDetail = ReaderPageDef.fragment((h, model: ReaderPageModel) =
     .attr('data-reading-status', readingStatus)
     .class('space-y-4')
     .children(
-      h.p
-        .class('font-mono text-xs text-muted-foreground')
-        .children(relativeAge(post.createdAt, h.props.renderedAt)),
+      ReaderDate(h, post.createdAt, h.props.renderedAt),
       random &&
         h.p
           .attr('role', 'alert')
@@ -100,7 +98,7 @@ export const ReaderDetail = ReaderPageDef.fragment((h, model: ReaderPageModel) =
         chronological?.timeline ?? model.lastTimeline,
         monthOf(post.createdAt),
       ),
-      h.p.class('text-xs text-muted-foreground lg:hidden').children(hint),
+      h.p.class(readerHintClass).children(hint),
       h.div
         .attr('data-reader-motion', '')
         .attr('data-tweet-motion', '')
@@ -119,6 +117,18 @@ export const ReaderDetail = ReaderPageDef.fragment((h, model: ReaderPageModel) =
               PostActions(h, post, h.props.principal, replyCount),
             ),
           ReaderReplies(h, model),
+          model.current !== null &&
+            model.visits[model.current] === 'failed' &&
+            h.p
+              .attr('role', 'alert')
+              .children(
+                'Reading history could not be saved. ',
+                h.button
+                  .attr('type', 'button')
+                  .class('btn')
+                  .on('click', ReaderPageMessage.ClickedRetryVisit())
+                  .children('Retry saving history'),
+              ),
         ),
     )
 })
@@ -142,30 +152,32 @@ const ReaderReplies = ReaderPageDef.fragment((h, model: ReaderPageModel) => {
     .class('scroll-mt-4 space-y-4')
     .children(
       h.h2.class('text-lg font-medium').children('Replies'),
-      h.props.principal
-        ? h.form
-            .attrs({
-              method: 'post',
-              action: `/actions/reply?slug=${encodeURIComponent(post.slug)}`,
-            })
-            .class('space-y-2 rounded-lg border border-border p-3')
-            .children(
-              h.textarea
-                .attrs({
-                  name: 'content',
-                  required: '',
-                  placeholder: 'Write a reply…',
-                  'aria-label': 'Reply',
-                })
-                .class('h-20 w-full border border-input bg-background p-3'),
-              h.button.attr('type', 'submit').class('btn btn-primary').children('Reply'),
-            )
-        : h.p.children(
-            h.a
-              .attr('href', `/auth/sign-in?returnTo=${encodeURIComponent(tweetHref(post.slug))}`)
-              .children('Sign in'),
-            ' to reply',
-          ),
+      h.div.class('min-h-40').children(
+        h.props.principal
+          ? h.form
+              .attrs({
+                method: 'post',
+                action: `/actions/reply?slug=${encodeURIComponent(post.slug)}`,
+              })
+              .class('space-y-2 rounded-lg border border-border p-3')
+              .children(
+                h.textarea
+                  .attrs({
+                    name: 'content',
+                    required: '',
+                    placeholder: 'Write a reply…',
+                    'aria-label': 'Reply',
+                  })
+                  .class('h-20 w-full border border-input bg-background p-3'),
+                h.button.attr('type', 'submit').class('btn btn-primary').children('Reply'),
+              )
+          : h.p.children(
+              h.a
+                .attr('href', `/auth/sign-in?returnTo=${encodeURIComponent(tweetHref(post.slug))}`)
+                .children('Sign in'),
+              ' to reply',
+            ),
+      ),
       (!live || AsyncResult.isInitial(repliesResult)) &&
         (post.replyCount ?? 0) > replies.length &&
         h.p.attr('role', 'status').children('Loading replies…'),

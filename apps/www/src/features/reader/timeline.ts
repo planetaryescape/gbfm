@@ -51,6 +51,14 @@ export const monthOf = (at: string) => {
   return monthKey(date.getUTCFullYear(), date.getUTCMonth())
 }
 
+export const calendarDate = (at: string) =>
+  new Date(at).toLocaleDateString('en-US', {
+    month: 'long',
+    day: 'numeric',
+    year: 'numeric',
+    timeZone: 'UTC',
+  })
+
 export const relativeAge = (at: string, now: number) => {
   const days = Math.floor((now - new Date(at).getTime()) / (24 * 60 * 60 * 1000))
   const format = new Intl.RelativeTimeFormat('en-US', { numeric: 'auto' })

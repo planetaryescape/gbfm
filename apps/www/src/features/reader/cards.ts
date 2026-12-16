@@ -4,9 +4,11 @@ import type {
   MicroPostScreenPost,
   MicroPostScreenResponse,
 } from '@gbfm/api/post'
+import { spotifyEntityFromUrl } from '@gbfm/spotify/entity'
 
 import type { Principal } from '../../domain/principal'
 import { artwork } from '../../ui/artwork'
+import { glyph } from '../../ui/icons'
 import { richContent } from '../../ui/rich-content/fallback'
 import { richContentView } from '../../ui/rich-content/render'
 import { SpotifyActions } from '../spotify/actions'
@@ -19,7 +21,11 @@ export const canEditPost = (principal: Principal | null, post: typeof CompiledPo
   (principal.role === 'admin' ||
     post.creators?.some((creator) => creator.id === principal.id) === true)
 
-export const AuthorRow = <M>(h: Html.H<M>, post: typeof CompiledPostResponse.Type) =>
+export const AuthorRow = <M>(
+  h: Html.H<M>,
+  post: typeof CompiledPostResponse.Type,
+  showDate = true,
+) =>
   h.header.class('flex items-center gap-3').children(
     (post.creators ?? []).map((creator) =>
       h.a
@@ -37,10 +43,11 @@ export const AuthorRow = <M>(h: Html.H<M>, post: typeof CompiledPostResponse.Typ
           h.span.children(creator.name, creator.username ? ` @${creator.username}` : ''),
         ),
     ),
-    h.time
-      .attr('datetime', post.createdAt)
-      .class('font-mono text-xs text-muted-foreground')
-      .children(new Date(post.createdAt).toLocaleDateString('en-US', { timeZone: 'UTC' })),
+    showDate &&
+      h.time
+        .attr('datetime', post.createdAt)
+        .class('font-mono text-xs text-muted-foreground')
+        .children(new Date(post.createdAt).toLocaleDateString('en-US', { timeZone: 'UTC' })),
   )
 
 export const PostBody = <M>(h: Html.H<M>, post: typeof CompiledPostResponse.Type) =>
@@ -88,15 +95,41 @@ export const MusicCard = <M>(
           h.p.children(music.entity.artistNames?.join(', ') ?? ''),
         ),
       ),
-    identity !== null &&
-      music.links
-        .filter((link) => link.platform === 'spotify')
-        .map((link) =>
-          SpotifyActions(h, {
-            key: `${identity}:${ownerId}:${link.url}`,
-            props: { url: link.url },
-          }),
+    music.links
+      .filter((link) => link.platform === 'spotify' && spotifyEntityFromUrl(link.url) !== null)
+      .map((link) =>
+        h.div.class('grid').children(
+          h.div
+            .attr('aria-hidden', 'true')
+            .class(
+              'invisible col-start-1 row-start-1 space-y-2 border-t border-border/40 px-4 py-3',
+            )
+            .children(
+              h.div
+                .class('flex flex-wrap gap-2')
+                .children(
+                  h.span
+                    .class('btn')
+                    .children(glyph(h, 'play', 'size-5'), h.span.class('w-[15ch]')),
+                  h.span
+                    .class('btn')
+                    .children(glyph(h, 'listPlus', 'size-5'), h.span.class('w-[16ch]')),
+                ),
+              h.p
+                .class('text-xs text-muted-foreground')
+                .children(
+                  'Spotify Premium and an active Spotify device required. Audio plays in Spotify, not the mix player.',
+                ),
+            ),
+          identity !== null &&
+            h.div.class('col-start-1 row-start-1').children(
+              SpotifyActions(h, {
+                key: `${identity}:${ownerId}:${link.url}`,
+                props: { url: link.url },
+              }),
+            ),
         ),
+      ),
     h.div
       .class('flex flex-wrap gap-3 p-4')
       .children(
@@ -114,7 +147,7 @@ export const TweetBody = <M>(
   { post, quote }: MicroPostScreenResponse,
   identity: string | null,
 ) => [
-  AuthorRow(h, post),
+  AuthorRow(h, post, false),
   post.updatedAt > post.createdAt &&
     h.p
       .class('text-xs text-muted-foreground')
@@ -128,13 +161,27 @@ export const TweetBody = <M>(
   PostTags(h, post.tags),
 ]
 
+const postActionsClass =
+  'flex min-h-[calc(2.75rem+0.75rem+1px)] gap-4 border-t border-border/40 pt-3'
+
+export const ReaderPreviewFooter = <M>(h: Html.H<M>) =>
+  h.footer.attr('aria-hidden', 'true').class(postActionsClass)
+
+export const ReaderPreviewReplies = <M>(h: Html.H<M>) =>
+  h.section
+    .class('scroll-mt-4 space-y-4')
+    .children(
+      h.h2.class('text-lg font-medium').children('Replies'),
+      h.div.attr('aria-hidden', 'true').class('min-h-40'),
+    )
+
 export const PostActions = <M>(
   h: Html.H<M>,
   post: typeof CompiledPostResponse.Type,
   principal: Principal | null,
   replies: number,
 ) =>
-  h.footer.class('flex gap-4 border-t border-border/40 pt-3').children(
+  h.footer.class(postActionsClass).children(
     canEditPost(principal, post) &&
       h.a
         .attr('href', `/new/tweet?edit=${encodeURIComponent(post.slug)}`)

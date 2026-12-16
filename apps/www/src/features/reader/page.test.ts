@@ -103,6 +103,8 @@ describe('native reader', () => {
       const page = props()
       const s = yield* HtmlScene.make(ReaderPageNoDeps, page)
       s.expectMount(TrackReader({ ...destination(page), generation: 0, active: true }))
+        .expect(Locator.text('April 1, 2024'))
+        .toExist()
         .expect(HtmlLocator.role('heading', { name: 'Tweet b' }))
         .toExist()
         .expect(HtmlLocator.role('link', { name: 'Older tweet' }))
@@ -131,6 +133,13 @@ describe('native reader', () => {
           .loadFailed('neighbours', new ReaderUnavailable({ resource: 'navigation' }))
           .expect(HtmlLocator.role('button', { name: 'Retry saving history' }))
           .toExist()
+          .expect(
+            Locator.inside(
+              HtmlLocator.role('navigation', { name: 'Tweet reader' }),
+              HtmlLocator.role('button', { name: 'Retry saving history' }),
+            ),
+          )
+          .toBeAbsent()
           .expect(HtmlLocator.role('button', { name: 'Retry navigation' }))
           .toExist()
           .expect(Locator.text('Caught up'))

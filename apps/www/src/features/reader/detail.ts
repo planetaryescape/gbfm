@@ -53,7 +53,7 @@ export const ReaderDetail = ReaderPageDef.fragment((h, model: ReaderPageModel) =
   const random = h.props.url.searchParams.get('random')
   let hint = ''
 
-  if (!chronological) hint = failed ? 'Retry in Options' : 'Loading…'
+  if (!chronological && !failed) hint = 'Loading…'
   let readingStatus = 'loading'
 
   if (failed) readingStatus = 'error'

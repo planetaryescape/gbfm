@@ -3,11 +3,8 @@ import { Schema } from 'effect'
 
 import { expectModalOpen } from './fixtures/native-ready'
 
-const openReader = async (page: Page) => {
-  await page.locator('summary[aria-label="Reading options"]').click()
-
-  return page.locator('details[data-tweet-dock]')
-}
+const readerNav = (page: Page) =>
+  page.getByRole('navigation', { name: 'Tweet reader', exact: true })
 
 const chooseTweets = async (page: Page) => {
   await page.getByRole('button', { name: 'Menu', exact: true }).click()
@@ -29,17 +26,17 @@ test('visiting a month opens one full post without background keyboard navigatio
 }) => {
   await page.goto('/tweet/e2e-archive-one')
   await expect(page.getByRole('button', { name: 'Menu', exact: true })).toBeEnabled()
-  const reader = await openReader(page)
+  const reader = readerNav(page)
+  await reader.locator('summary[title="Visit a month"]').click()
   await page.keyboard.press('ArrowLeft')
   await expect(page).toHaveURL(/\/tweet\/e2e-archive-one$/)
   await expect(page.locator('.tweet-browse-row')).toHaveCount(0)
   await expect(page.getByRole('link', { name: 'Browse tweets', exact: true })).toHaveCount(0)
-  await reader.getByText('Visit a month', { exact: true }).click()
   await reader.getByRole('combobox', { name: 'Choose a month' }).selectOption('e2e-archive-two')
   await reader.getByRole('button', { name: 'Visit', exact: true }).click()
   await expect(page).toHaveURL(/\/tweet\/e2e-archive-two$/)
-  const next = await openReader(page)
-  await next.getByText('Visit a month', { exact: true }).click()
+  const next = readerNav(page)
+  await next.locator('summary[title="Visit a month"]').click()
   await expect(next.getByRole('combobox', { name: 'Choose a month' })).toHaveValue(
     'e2e-archive-two',
   )
@@ -52,15 +49,15 @@ test('visiting a month works without JavaScript', async ({ browser }) => {
   const context = await browser.newContext({ javaScriptEnabled: false })
   const page = await context.newPage()
   await page.goto('/tweet/e2e-archive-one')
-  const reader = await openReader(page)
-  await reader.getByText('Visit a month', { exact: true }).click()
+  const reader = readerNav(page)
+  await reader.locator('summary[title="Visit a month"]').click()
   await reader.getByRole('combobox', { name: 'Choose a month' }).selectOption('e2e-archive-two')
   await reader.getByRole('button', { name: 'Visit', exact: true }).click()
   await expect(page).toHaveURL(/\/tweet\/e2e-archive-two$/)
   await context.close()
 })
 
-test('reading options stay in the header and do not add a fixed layer over the tweet', async ({
+test('reader tools stay in the header and do not add a fixed layer over the tweet', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 })
@@ -114,10 +111,10 @@ test('random unread form loads another published tweet through the local API', a
 
   await page.goto('/tweet/e2e-archive-one')
   expect((await seen).ok()).toBe(true)
-  await (await openReader(page)).getByRole('button', { name: 'Surprise me', exact: true }).click()
+  await readerNav(page).getByRole('button', { name: 'Surprise me', exact: true }).click()
   await expect(page).toHaveURL(/\/tweet\/(?!e2e-archive-one)[^?]+$/)
   await expect(
-    (await openReader(page)).getByRole('link', { name: 'Latest', exact: true }),
+    readerNav(page).getByRole('link', { name: 'View latest', exact: true }),
   ).toBeVisible()
   await expect(page.getByText('No unread tweet could be loaded. Try again.')).toHaveCount(0)
 })
@@ -131,7 +128,7 @@ test('Tweets resumes the last successful visit across leaving and reload, while 
   await page.reload()
   await chooseTweets(page)
   await expect(page).toHaveURL(/\/tweet\/e2e-archive-one$/)
-  await (await openReader(page)).getByRole('link', { name: 'Latest', exact: true }).click()
+  await readerNav(page).getByRole('link', { name: 'View latest', exact: true }).click()
   await expect(page).toHaveURL(/\/tweet\/(?!latest|e2e-archive-one)[^?]+$/)
   await page.goBack()
   await expect(page).toHaveURL(/\/tweet\/e2e-archive-one$/)
@@ -179,7 +176,7 @@ test('a deleted automatic checkpoint falls back once, but a direct missing URL s
   await page.goto('/tweets')
   await expect(page).toHaveURL(/\/tweet\/(?!latest|e2e-deleted-tweet)[^?]+$/)
   await expect(
-    (await openReader(page)).getByRole('link', { name: 'Latest', exact: true }),
+    readerNav(page).getByRole('link', { name: 'View latest', exact: true }),
   ).toBeVisible()
   await page.goto('/tweet/e2e-deleted-tweet')
   await expect(page).toHaveURL(/\/tweet\/e2e-deleted-tweet$/)
@@ -220,7 +217,7 @@ test('tweet search URLs do not resume and unread failures do not claim caught up
   )
   await page.goto('/tweet/e2e-archive-one')
   await expect(page.getByRole('button', { name: 'Menu', exact: true })).toBeEnabled()
-  const reader = await openReader(page)
+  const reader = readerNav(page)
   await expect(reader.getByText('Unread navigation unavailable', { exact: true })).toBeVisible()
   await expect(page.getByText('Caught up', { exact: true })).toHaveCount(0)
   await expect(reader.getByRole('button', { name: 'Retry navigation', exact: true })).toBeVisible()
@@ -254,19 +251,19 @@ test('Next unread goes older first, then clearly changes to newer, and reports c
 
   await page.goto('/tweet/e2e-archive-two')
   await expect(page.getByRole('button', { name: 'Menu', exact: true })).toBeEnabled()
-  const first = await openReader(page)
+  const first = readerNav(page)
   await expect(
     first.getByRole('link', { name: 'Next unread (older)', exact: true }),
   ).toHaveAttribute('href', '/tweet/e2e-archive-one')
   await first.getByRole('link', { name: 'Next unread (older)', exact: true }).click()
   await expect(page).toHaveURL(/\/tweet\/e2e-archive-one$/)
-  const second = await openReader(page)
+  const second = readerNav(page)
   await expect(
     second.getByRole('link', { name: 'Next unread (newer)', exact: true }),
   ).toHaveAttribute('href', '/tweet/e2e-music-thread')
   await second.getByRole('link', { name: 'Next unread (newer)', exact: true }).click()
   await expect(page).toHaveURL(/\/tweet\/e2e-music-thread$/)
-  const last = await openReader(page)
+  const last = readerNav(page)
   await expect(last.getByText('Caught up', { exact: true })).toBeVisible()
   await expect(last.getByRole('button', { name: 'Surprise me', exact: true })).toBeDisabled()
 })
@@ -274,13 +271,13 @@ test('Next unread goes older first, then clearly changes to newer, and reports c
 test('starting over resets reading history and opens the latest tweet', async ({ page }) => {
   await page.goto('/tweet/e2e-archive-two')
   await expect(page.getByRole('button', { name: 'Menu', exact: true })).toBeEnabled()
-  const reader = await openReader(page)
-  await reader.getByText('Reset reading history…', { exact: true }).click()
+  const reader = readerNav(page)
+  await reader.locator('summary[title="Reset reading history"]').click()
   await reader.getByRole('button', { name: 'Reset', exact: true }).click()
   await expect(page).toHaveURL(/\/tweet\/(?!latest)[^?]+$/)
   await expect(page.getByRole('alert')).toHaveCount(0)
   await expect(
-    (await openReader(page)).getByRole('link', { name: 'Next unread (older)', exact: true }),
+    readerNav(page).getByRole('link', { name: 'Next unread (older)', exact: true }),
   ).toBeVisible()
 })
 
@@ -314,7 +311,7 @@ test('seen write failures are visible and retryable', async ({ page }) => {
     0,
   )
   await expect(
-    (await openReader(page)).getByRole('link', { name: 'Next unread (newer)', exact: true }),
+    readerNav(page).getByRole('link', { name: 'Next unread (newer)', exact: true }),
   ).toBeVisible()
 })
 
@@ -324,7 +321,7 @@ test('random immediate click records the submitted tweet before leaving', async 
 }) => {
   await page.route('**/api/content/posts/micro/e2e-archive-one/seen', (route) => route.abort())
   await page.goto('/tweet/e2e-archive-one')
-  await (await openReader(page)).getByRole('button', { name: 'Surprise me', exact: true }).click()
+  await readerNav(page).getByRole('button', { name: 'Surprise me', exact: true }).click()
   await expect(page).toHaveURL(/\/tweet\/(?!e2e-archive-one)[^?]+$/)
   const cookies = await page.context().cookies()
 
@@ -341,7 +338,7 @@ test('Tweets entry without JavaScript still opens latest', async ({ browser }) =
   await page.goto('/tweets')
   await expect(page).toHaveURL(/\/tweet\/(?!latest)[^?]+$/)
   await expect(
-    (await openReader(page)).getByRole('link', { name: 'Latest', exact: true }),
+    readerNav(page).getByRole('link', { name: 'View latest', exact: true }),
   ).toBeVisible()
   await context.close()
 })
@@ -355,8 +352,8 @@ test('a modified Latest click opens a separate tab without changing the current 
 
   const [other] = await Promise.all([
     context.waitForEvent('page'),
-    (await openReader(page))
-      .getByRole('link', { name: 'Latest', exact: true })
+    readerNav(page)
+      .getByRole('link', { name: 'View latest', exact: true })
       .click({ modifiers: ['ControlOrMeta'] }),
   ])
 
@@ -385,7 +382,6 @@ test('late prefetched and loaded tweet responses cannot change a superseding pag
   })
   await page.goto('/tweet/e2e-archive-one')
   await expect(page.getByRole('button', { name: 'Menu', exact: true })).toBeEnabled()
-  await openReader(page)
 
   const newer = page
     .getByRole('navigation', { name: 'Tweet reader', exact: true })

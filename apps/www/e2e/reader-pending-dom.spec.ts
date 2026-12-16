@@ -10,6 +10,8 @@ const readerGeometry = (page: Page) =>
       '.tweet-reader-navigation',
       '.tweet-reader-progress',
       '.tweet-reader-hint',
+      '.reader-tools',
+      '.reader-unread-row',
     ].map((selector) => {
       const element = rail.querySelector(selector)
       if (!element) throw new Error(`Missing ${selector}`)

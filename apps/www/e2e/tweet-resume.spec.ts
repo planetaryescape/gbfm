@@ -64,9 +64,7 @@ test('different accounts and signed-out reading retain their own places', async 
   await expect(page).toHaveURL(/\/tweet\/e2e-archive-two$/)
 })
 
-test('newer unread tweets are visible without opening Options and Latest keeps a return point', async ({
-  page,
-}) => {
+test('newer unread tweets are visible and Latest keeps a return point', async ({ page }) => {
   await page.goto('/tweet/e2e-archive-one')
   const progress = page.getByRole('region', { name: 'Reading progress', exact: true })
   await expect(progress.getByText('Newer unread tweets available.', { exact: true })).toBeVisible()
@@ -87,7 +85,10 @@ test('returning to the app discovers newly published tweets without moving the r
   await page.goto('/tweet/latest')
   await expect(page.locator('[data-tweet-swipe]')).toHaveAttribute('data-reading-status', 'ready')
   const previous = new URL(page.url()).pathname
-  await expect(page.getByRole('link', { name: 'View latest', exact: true })).toHaveCount(0)
+  const latest = page.getByRole('link', { name: 'View latest', exact: true })
+  const indicator = latest.locator('[aria-hidden="true"]')
+  await expect(indicator).toHaveCount(0)
+  const position = await latest.boundingBox()
   const slug = `e2e-new-since-focus-${crypto.randomUUID()}`
 
   const created = await page.request.post('/api/content/post', {
@@ -108,7 +109,8 @@ test('returning to the app discovers newly published tweets without moving the r
 
   await page.evaluate(() => window.dispatchEvent(new Event('focus')))
   expect((await refreshed).ok()).toBe(true)
-  await expect(page.getByRole('link', { name: 'View latest', exact: true })).toBeVisible()
+  await expect(indicator).toBeVisible()
+  expect(await latest.boundingBox()).toEqual(position)
   await expect(page).toHaveURL((url) => url.pathname === previous)
   await page.getByRole('link', { name: 'View latest', exact: true }).click()
   await expect(page).toHaveURL(new RegExp(`/tweet/${slug}$`))

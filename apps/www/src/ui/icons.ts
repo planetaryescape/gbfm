@@ -10,6 +10,7 @@ import type { Html } from '@effect/ui/html'
 export type GlyphDef = { readonly fill?: string; readonly stroke?: string }
 
 export const glyphs = {
+  calendar: { stroke: 'M3 5H21V21H3ZM3 10H21M8 3V7M16 3V7M8 15H10M14 15H16' },
   // ---- canonical mobile glyphs (identical paths) ----
   heart: { stroke: 'M3 5H9V8H15V5H21V14H18V17H15V20H9V17H6V14H3Z' },
   play: { fill: 'M6 4V20H10V17H14V14H18V10H14V7H10V4Z' },

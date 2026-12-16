@@ -179,7 +179,7 @@ test('holding a short flick or reversing a long drag cancels the commit', async 
   await expect(page).toHaveURL(/\/tweet\/e2e-archive-one$/)
 })
 
-test('opening reading options during the exit cancels delayed swipe navigation', async ({
+test('opening the month panel during the exit cancels delayed swipe navigation', async ({
   page,
 }) => {
   await page.goto('/tweet/e2e-archive-one')
@@ -187,11 +187,15 @@ test('opening reading options during the exit cancels delayed swipe navigation',
   await drag(page, 'start', 150, 0)
   await drag(page, 'move', 190, 40)
   await drag(page, 'end', 190, 50)
-  await page.locator('summary[aria-label="Reading options"]').evaluate((element) => {
+  await page.locator('summary[title="Visit a month"]').evaluate((element) => {
     if (element instanceof HTMLElement) element.click()
   })
   await ready(page, 'e2e-archive-one')
-  await expect(page.locator('details[data-tweet-dock]')).toHaveAttribute('open', '')
+  await expect(
+    page
+      .locator('details[data-tweet-dock]')
+      .filter({ has: page.locator('summary[title="Visit a month"]') }),
+  ).toHaveAttribute('open', '')
   await expect(page).toHaveURL(/\/tweet\/e2e-archive-one$/)
 })
 
@@ -289,13 +293,12 @@ test('touch adapter browses newer and older while preserving keyboard and visibl
   await ready(page, 'e2e-archive-one')
   await page.keyboard.press('ArrowLeft')
   await expect(page).toHaveURL(/\/tweet\/e2e-archive-two$/)
-  await page.locator('summary[aria-label="Reading options"]').click()
   await expect(page.getByRole('link', { name: 'Next tweet', exact: true })).toBeVisible()
   await page.getByRole('link', { name: 'Next tweet', exact: true }).click()
   await expect(page).toHaveURL(/\/tweet\/e2e-archive-one$/)
 })
 
-test('links, vertical gestures, edge gestures, and open reading options never trigger tweet navigation', async ({
+test('links, vertical gestures, edge gestures, and an open month panel never trigger tweet navigation', async ({
   page,
 }) => {
   await page.goto('/tweet/e2e-archive-one')
@@ -307,7 +310,7 @@ test('links, vertical gestures, edge gestures, and open reading options never tr
   await expect(page).toHaveURL(path)
   await touchSwipe(page, 'article', 100, 0, 16)
   await expect(page).toHaveURL(path)
-  await page.locator('summary[aria-label="Reading options"]').click()
+  await page.locator('summary[title="Visit a month"]').click()
   await touchSwipe(page, 'article', 100)
   await expect(page).toHaveURL(path)
 })
@@ -368,9 +371,10 @@ for (const viewport of [
     await page.setViewportSize(viewport)
     await page.goto('/tweet/e2e-archive-one')
     await ready(page, 'e2e-archive-one')
-    const options = page.locator('summary[aria-label="Reading options"]')
+    const options = page.locator('summary[title="Visit a month"]')
+    const panel = options.locator('..').locator('.reader-panel')
     await expect(options).toHaveCSS('border-width', '0px')
-    await expect(options).toHaveCSS('min-height', '44px')
+    await expect(options).toHaveCSS('height', '44px')
     await expect(page.locator('.tweet-reader-navigation')).toHaveCSS('position', 'relative')
     const rail = await page.locator('.tweet-reader-rail:visible').boundingBox()
     const article = await page.locator('[data-reader-article]:visible').boundingBox()
@@ -380,25 +384,41 @@ for (const viewport of [
       expect(rail.y).toBe(article.y)
     } else expect(rail.y + rail.height).toBeLessThan(article.y)
     await options.click()
-    await expect(page.locator('.tweet-reader-options')).toHaveCSS('border-radius', '12px')
+    await expect(panel).toBeVisible()
     const button = page.getByRole('link', { name: 'Previous tweet', exact: true })
     await expect(button).toHaveCSS('border-width', '0px')
     await expect(button).toHaveCSS('font-size', '14px')
     await expect(page.getByRole('navigation', { name: 'Tweets per month' })).toHaveCount(0)
-    await page.getByText('Visit a month', { exact: true }).click()
     const month = page.getByRole('combobox', { name: 'Choose a month' })
     const target = await month.boundingBox()
     expect(target?.height).toBeGreaterThanOrEqual(44)
     expect(target?.width).toBeGreaterThanOrEqual(44)
-    const bounds = await page.locator('.tweet-reader-options').boundingBox()
+    const bounds = await panel.boundingBox()
 
     if (!bounds) throw new Error('Missing reading options bounds')
 
     expect(bounds.x).toBeGreaterThanOrEqual(0)
+    expect(bounds.x).toBeGreaterThanOrEqual(rail.x)
+    expect(bounds.x + bounds.width).toBeLessThanOrEqual(rail.x + rail.width)
     expect(bounds.x + bounds.width).toBeLessThanOrEqual(viewport.width)
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
       viewport.width,
     )
+    await page.keyboard.press('Escape')
+    await expect(options).toBeFocused()
+    await expect(panel).toBeHidden()
+    await options.click()
+    await page.locator('.tweet-reader-day:visible').click()
+    await expect(panel).toBeHidden()
+    expect(await page.locator('[data-reader-article]:visible').boundingBox()).toEqual(article)
+    await options.click()
+    const reset = page.locator('summary[title="Reset reading history"]')
+    await reset.click()
+    await expect(panel).toBeHidden()
+    await expect(reset.locator('..').locator('.reader-panel')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(reset).toBeFocused()
+    await expect(reset.locator('..').locator('.reader-panel')).toBeHidden()
   })
 }
 

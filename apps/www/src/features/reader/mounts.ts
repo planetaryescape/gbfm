@@ -185,7 +185,27 @@ export const TrackReader = Mount.makeStream(
           motion.rebound()
         }
 
+        const openOptions = () =>
+          node.querySelector<HTMLDetailsElement>('details[data-tweet-dock][open]')
+
+        const dismissOptions = (event: Event) => {
+          const options = openOptions()
+
+          if (options && !event.composedPath().includes(options)) options.open = false
+        }
+
         const key = (event: KeyboardEvent) => {
+          if (event.key === 'Escape' && !event.defaultPrevented && interactive()) {
+            const options = openOptions()
+
+            if (!options) return
+            event.preventDefault()
+            options.open = false
+            options.querySelector('summary')?.focus({ preventScroll: true })
+
+            return
+          }
+
           if (
             !interactive() ||
             event.defaultPrevented ||
@@ -231,6 +251,8 @@ export const TrackReader = Mount.makeStream(
             node.addEventListener('touchend', end)
             node.addEventListener('touchcancel', cancel)
             document.addEventListener('keydown', key)
+            document.addEventListener('pointerdown', dismissOptions)
+            document.addEventListener('focusin', dismissOptions)
             window.addEventListener('scroll', progress, { passive: true })
             window.addEventListener('resize', progress)
             window.addEventListener('blur', reset)
@@ -246,6 +268,8 @@ export const TrackReader = Mount.makeStream(
               node.removeEventListener('touchend', end)
               node.removeEventListener('touchcancel', cancel)
               document.removeEventListener('keydown', key)
+              document.removeEventListener('pointerdown', dismissOptions)
+              document.removeEventListener('focusin', dismissOptions)
               window.removeEventListener('scroll', progress)
               window.removeEventListener('resize', progress)
               window.removeEventListener('blur', reset)

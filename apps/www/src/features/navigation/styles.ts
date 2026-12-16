@@ -9,12 +9,6 @@ export const navigationStyles = `
 .station-navigation .mobile-menu-backdrop[data-ending-style] { transition-duration: 240ms; }
 .station-navigation .station-fallback { display: none; }
 @media (scripting: none) {
-  .tweet-reader-options {
-    position: static;
-    max-height: none;
-    width: 100%;
-    margin-bottom: 6rem;
-  }
   .station-navigation .station-fallback {
     display: flex;
     position: fixed;

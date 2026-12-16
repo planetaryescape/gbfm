@@ -1,6 +1,7 @@
 import type { Html } from '@effect/ui/html'
 import type { MicroPostTimelineMonth } from '@gbfm/api/navigation'
 
+import { glyph } from '../../ui/icons'
 import type { ReaderPageMessage } from './contracts'
 import { monthLabel, timelineMonths } from './timeline'
 
@@ -9,19 +10,26 @@ export const ReaderMonthPicker = (
   timeline: ReadonlyArray<MicroPostTimelineMonth>,
   current: string,
 ) => {
-  if (timeline.length === 0) return h.text('')
+  if (timeline.length === 0)
+    return h.span
+      .class('reader-tool')
+      .attr('aria-disabled', 'true')
+      .children(glyph(h, 'calendar', 'size-5'))
   const months = timelineMonths(timeline)
   const years = [...new Set(months.map((month) => month.month.slice(0, 4)))]
 
-  return h.details.children(
-    h.summary.class('btn btn-quiet w-full cursor-pointer').children('Visit a month'),
+  return h.details.attrs({ 'data-tweet-dock': '', name: 'reader-tools' }).children(
+    h.summary
+      .attr('title', 'Visit a month')
+      .class('reader-tool')
+      .children(glyph(h, 'calendar', 'size-5'), h.span.class('sr-only').children('Visit a month')),
     h.form
       .attrs({ method: 'get', action: '/tweet' })
-      .class('mt-3 space-y-3')
+      .class('reader-panel flex items-center gap-2')
       .children(
         h.label
           .attr('for', 'reader-month')
-          .class('block text-xs text-muted-foreground')
+          .class('sr-only')
           .children('Open a post from another time.'),
         h.select
           .attrs({ id: 'reader-month', name: 'visit', 'aria-label': 'Choose a month' })
@@ -43,7 +51,7 @@ export const ReaderMonthPicker = (
               ),
             ),
           ),
-        h.button.attr('type', 'submit').class('btn w-full').children('Visit'),
+        h.button.attr('type', 'submit').class('btn').children('Visit'),
       ),
   )
 }

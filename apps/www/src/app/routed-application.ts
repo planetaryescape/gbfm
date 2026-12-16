@@ -860,6 +860,7 @@ const RoutedChrome = Html.component({
             .attr('role', 'status')
             .attr('aria-label', 'Loading page')
             .class('pointer-events-none fixed inset-x-0 top-0 z-50 h-0.5 bg-highlight')
+            .attr('data-reader-loading', concreteSlug(url) !== null ? '' : undefined)
         : null,
       h.main
         .key('main-content')

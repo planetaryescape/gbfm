@@ -13,7 +13,7 @@ import {
 import { destination, ReaderPageMessage, type ReaderPageModel } from './contracts'
 import { hasPendingVisits, initialReader, matchesReservation, visitedNeighbours } from './decisions'
 import { ReaderPageDef } from './definition'
-import { ReaderDate, readerHintClass, ReaderNavigation } from './navigation'
+import { ReaderDate, ReaderNavigation } from './navigation'
 import { monthOf } from './timeline'
 
 export const ReaderDetail = ReaderPageDef.fragment((h, model: ReaderPageModel) => {
@@ -51,9 +51,6 @@ export const ReaderDetail = ReaderPageDef.fragment((h, model: ReaderPageModel) =
       : (post.replyCount ?? replies.length)
 
   const random = h.props.url.searchParams.get('random')
-  let hint = ''
-
-  if (!chronological && !failed) hint = 'Loading…'
   let readingStatus = 'loading'
 
   if (failed) readingStatus = 'error'
@@ -80,12 +77,11 @@ export const ReaderDetail = ReaderPageDef.fragment((h, model: ReaderPageModel) =
             post.slug,
             neighbours,
             chronological,
-            live && !metadata && !failed,
+            !neighbours && !failed,
             failed,
             chronological?.timeline ?? model.lastTimeline,
             monthOf(post.createdAt),
           ),
-          h.p.class(readerHintClass).children(model.returnSlug ? '' : hint),
         ),
       h.div
         .attr('data-reader-motion', '')

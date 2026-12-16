@@ -255,16 +255,36 @@ test('Next unread goes older first, then clearly changes to newer, and reports c
   await expect(
     first.getByRole('link', { name: 'Next unread (older)', exact: true }),
   ).toHaveAttribute('href', '/tweet/e2e-archive-one')
-  await first.getByRole('link', { name: 'Next unread (older)', exact: true }).click()
+  const unreadIcon = first.locator('.reader-unread-row svg')
+  const position = await unreadIcon.boundingBox()
+  expect(position).not.toBeNull()
+  const release = Promise.withResolvers<void>()
+  await page.route('**/tweet/e2e-archive-one?__data=1', async (route) => {
+    await release.promise
+    await route.continue()
+  })
+  try {
+    await first.getByRole('link', { name: 'Next unread (older)', exact: true }).click()
+    await expect(page.locator('[data-reader-loading]')).toBeVisible()
+    expect(await unreadIcon.boundingBox()).toEqual(position)
+    await expect(first.locator('.reader-unread-row [aria-description]')).toHaveAttribute(
+      'aria-description',
+      'Read the next unread tweet',
+    )
+  } finally {
+    release.resolve()
+  }
   await expect(page).toHaveURL(/\/tweet\/e2e-archive-one$/)
   const second = readerNav(page)
   await expect(
     second.getByRole('link', { name: 'Next unread (newer)', exact: true }),
   ).toHaveAttribute('href', '/tweet/e2e-music-thread')
+  expect(await unreadIcon.boundingBox()).toEqual(position)
   await second.getByRole('link', { name: 'Next unread (newer)', exact: true }).click()
   await expect(page).toHaveURL(/\/tweet\/e2e-music-thread$/)
   const last = readerNav(page)
   await expect(last.getByText('Caught up', { exact: true })).toBeVisible()
+  expect(await unreadIcon.boundingBox()).toEqual(position)
   await expect(last.getByRole('button', { name: 'Surprise me', exact: true })).toBeDisabled()
 })
 

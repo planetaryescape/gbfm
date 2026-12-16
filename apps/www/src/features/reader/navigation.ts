@@ -39,8 +39,20 @@ const arrowClass = 'btn h-11'
 
 const navigationClass = 'tweet-reader-navigation relative grid items-center'
 
-export const readerHintClass =
-  'tweet-reader-hint absolute right-0 top-0 flex h-11 items-center justify-end text-xs text-muted-foreground'
+const unreadHint = 'Read the next unread tweet'
+
+const unreadContent = <Message>(h: Html.H<Message>, count?: number) => [
+  h.span
+    .class('reader-unread-count tabular-nums')
+    .children(count === undefined ? '' : String(count)),
+  glyph(h, 'mail', 'size-5'),
+]
+
+const pendingUnread = <Message>(h: Html.H<Message>) =>
+  h.span
+    .attrs({ 'aria-disabled': 'true', 'aria-description': unreadHint })
+    .class('reader-option')
+    .children(unreadContent(h))
 
 const progressClass =
   'tweet-reader-progress flex h-11 items-center gap-3 text-xs text-muted-foreground'
@@ -77,7 +89,7 @@ export const ReaderPreviewHeader = <Message>(
           .children(
             h.span
               .class('reader-option')
-              .attr('aria-description', 'Jump to the latest tweet')
+              .attr('aria-description', 'Jump to latest · save your place')
               .children(glyph(h, 'skipBack', 'size-5 rotate-90')),
           ),
         h.div
@@ -86,15 +98,7 @@ export const ReaderPreviewHeader = <Message>(
             previewArrow(h, 'newer', neighbours?.newer),
             previewArrow(h, 'older', neighbours?.older),
           ),
-        h.span
-          .class('reader-unread-row')
-          .attr('aria-hidden', 'true')
-          .children(
-            h.span
-              .class('reader-option')
-              .attr('aria-description', 'Checking for unread tweets…')
-              .children(glyph(h, 'more', 'size-5')),
-          ),
+        h.span.class('reader-unread-row').attr('aria-hidden', 'true').children(pendingUnread(h)),
         h.div
           .class('reader-tools')
           .attr('aria-disabled', 'true')
@@ -113,19 +117,18 @@ export const ReaderPreviewHeader = <Message>(
               .children(glyph(h, 'refresh', 'size-4')),
           ),
       ),
-    h.p
-      .attr('role', retry ? 'alert' : 'status')
-      .class(`${readerHintClass} tweet-reader-update`)
-      .children(
-        retry && h.span.class('sr-only').children('Refresh failed'),
-        !retry && (date ? 'Refreshing…' : 'Loading…'),
-        retry &&
+    retry &&
+      h.p
+        .attr('role', 'alert')
+        .class('absolute right-0 top-0 flex h-11 items-center text-xs text-destructive')
+        .children(
+          h.span.class('sr-only').children('Refresh failed'),
           h.button
             .attr('type', 'button')
             .class('underline underline-offset-4')
             .on('click', retry)
             .children('Retry'),
-      ),
+        ),
   )
 
 const previewArrow = <Message>(
@@ -191,12 +194,13 @@ const unreadLink = (
     .attrs({
       href: tweetHref(slug),
       'aria-label': label,
-      'aria-description': `Next unread tweet · ${count} left`,
+      'aria-description': unreadHint,
+      'aria-describedby': 'reader-unread-total',
     })
     .class('reader-option')
     .children(
-      h.span.class('tabular-nums text-muted-foreground').children(String(count)),
-      glyph(h, direction === 'older' ? 'skipForward' : 'skipBack', 'size-5'),
+      unreadContent(h, count),
+      h.span.attr('id', 'reader-unread-total').class('sr-only').children(`${count} unread tweets`),
     )
 }
 
@@ -276,14 +280,13 @@ export const ReaderNavigation = (
                 .attr('role', 'status')
                 .class('sr-only')
                 .children(checking ? 'Checking unread…' : 'Unread navigation unavailable'),
-              !failed &&
+              checking && pendingUnread(h),
+              !checking &&
+                !failed &&
                 h.span
                   .class('reader-option')
-                  .attr(
-                    'aria-description',
-                    checking ? 'Checking for unread tweets…' : 'Unread navigation unavailable',
-                  )
-                  .children(glyph(h, checking ? 'more' : 'warning', 'size-5')),
+                  .attr('aria-description', 'Unread navigation unavailable')
+                  .children(glyph(h, 'warning', 'size-5')),
               failed &&
                 h.button
                   .attr('type', 'button')

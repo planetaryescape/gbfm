@@ -9,9 +9,10 @@ const readerGeometry = (page: Page) =>
       '.tweet-reader-date',
       '.tweet-reader-navigation',
       '.tweet-reader-progress',
-      '.tweet-reader-hint',
       '.reader-tools',
       '.reader-unread-row',
+      '.reader-unread-row .reader-option',
+      '.reader-unread-row svg',
     ].map((selector) => {
       const element = rail.querySelector(selector)
       if (!element) throw new Error(`Missing ${selector}`)
@@ -45,7 +46,7 @@ test('desktop Back reuses the initial tweet while both network reads are blocked
     await page.goBack()
     const preview = page.locator('[data-reader-preview="e2e-archive-one"]')
     await expect(preview).toBeVisible()
-    await expect(page.getByText('Refreshing…', { exact: true })).toBeVisible()
+    await expect(page.locator('[data-reader-loading]')).toHaveCSS('opacity', '1')
     expect(await readerGeometry(page)).toEqual(geometry)
     expect(await preview.boundingBox()).toEqual(bounds)
     expect(await rail.boundingBox()).toEqual(controls)
@@ -155,7 +156,7 @@ test('a public preview keeps the reader in place without recording an early or d
     const preview = page.locator('[data-reader-preview="e2e-archive-two"]')
     await expect(preview).toBeVisible()
     await expect(source).toBeHidden()
-    await expect(page.getByText('Refreshing…', { exact: true })).toBeVisible()
+    await expect(page.locator('[data-reader-loading]')).toHaveCSS('opacity', '1')
     await expect(page.locator('main textarea[name="content"]')).not.toBeVisible()
     expect(await controls.boundingBox()).toEqual(bounds)
     const previewBounds = await preview.boundingBox()
@@ -170,7 +171,7 @@ test('a public preview keeps the reader in place without recording an early or d
       .poll(() => seen.filter((path) => path.includes('/e2e-archive-two/')).length)
       .toBe(1)
     await expect(preview).toHaveCount(0)
-    await expect(page.getByText('Refreshing…', { exact: true })).toHaveCount(0)
+    await expect(page.locator('[data-reader-loading]')).toHaveCount(0)
     await expect(page.locator('[data-reader-article]:visible')).not.toBeFocused()
     expect(await controls.boundingBox()).toEqual(bounds)
     expect(await page.locator('[data-reader-article]:visible').boundingBox()).toEqual(previewBounds)

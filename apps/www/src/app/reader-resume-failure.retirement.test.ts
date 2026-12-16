@@ -185,9 +185,7 @@ describe('native Root entry resume transport presentation', () => {
           expect(fixture.apiRequests.filter((path) => path.endsWith('/neighbours'))).toEqual([
             'GET /api/content/posts/micro/a/neighbours',
           ])
-          expect(fixture.apiRequests.filter((path) => path.endsWith('/screen/replies'))).toEqual([
-            'GET /api/content/posts/micro/a/screen/replies',
-          ])
+          expect(fixture.apiRequests.filter((path) => path.endsWith('/screen/replies'))).toEqual([])
           expect(activateRenderedReader(root, '/tweet/a')).toBe(true)
           yield* TestHost.settle
           expect(fixture.writes).toHaveLength(1)

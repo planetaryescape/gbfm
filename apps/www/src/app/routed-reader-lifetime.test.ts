@@ -230,6 +230,14 @@ describe('native routed reader lifetime', () => {
 
   it('keeps current replies after leaving and returning to the same slug', async () => {
     const fixture = makeReaderLifetimeFixture('/tweet/a')
+    const tweet = screen('a')
+
+    const withReplies = {
+      ...readerDocument('/tweet/a'),
+      tweet: { ...tweet, post: { ...tweet.post, replyCount: 1 } },
+    }
+
+    fixture.pages.set('/tweet/a', [Response.json(withReplies), Response.json(withReplies)])
     const oldReplies = Promise.withResolvers<Response>()
     fixture.replies.push(oldReplies.promise, Response.json([screen('fresh-reply').post]))
     await runReaderLifetime(

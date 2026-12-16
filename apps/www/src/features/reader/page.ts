@@ -1,9 +1,10 @@
 import { Component, Subscription } from '@effect/ui'
 import { HtmlSubscription } from '@effect/ui/html'
+import type { MicroPostNeighboursResponse } from '@gbfm/api/navigation'
 import { Layer, Stream } from 'effect'
 
 import { readerCommandsLayer, RecordVisit, ResolveCheckpoint, StoreCheckpoint } from './commands'
-import { destination, ReaderPageMessage } from './contracts'
+import { destination, ReaderPageEvents, ReaderPageMessage, type ReaderPageModel } from './contracts'
 import {
   commitVisit,
   concreteSlug,
@@ -20,6 +21,14 @@ import { ReaderDetail } from './detail'
 import { ReaderList } from './list'
 import { TrackReader } from './mounts'
 import { ReaderNeighbours, ReaderReplies } from './requests'
+
+const readingDisplay = (model: ReaderPageModel, neighbours: MicroPostNeighboursResponse) =>
+  ReaderPageEvents.ChangedReadingDisplay({
+    identity: model.identity,
+    unreadCount: neighbours.unreadCount,
+    newerUnread: Boolean(neighbours.newerUnread),
+    returnSlug: model.returnSlug,
+  })
 
 export const ReaderPageNoDeps = ReaderPageDef.make({
   init: ($) => {
@@ -86,7 +95,11 @@ export const ReaderPageNoDeps = ReaderPageDef.make({
         StoreCheckpoint.make({ identity: token.identity, slug: token.slug }),
       )
 
-      return next.revision !== reserved.revision ? step.run(RecordVisit.make(token)) : step
+      const display = $.props.neighbours
+        ? step.emit(readingDisplay(next, $.props.neighbours))
+        : step
+
+      return next.revision !== reserved.revision ? display.run(RecordVisit.make(token)) : display
     },
     SucceededRecordVisit: ($, token) => $.set(settleVisit($.model, token, true)),
     FailedRecordVisit: ($, token) => $.set(settleVisit($.model, token, false)),
@@ -118,7 +131,14 @@ export const ReaderPageNoDeps = ReaderPageDef.make({
       !hasPendingVisits($.model)
         ? $.evolve({ refresh: $.model.refresh + 1 })
         : $.model,
-    ClickedLatest: ($) => $.evolve({ returnSlug: $.model.returnSlug ?? $.model.current }),
+    ClickedLatest: ($) => {
+      const next = { ...$.model, returnSlug: $.model.returnSlug ?? $.model.current }
+      const neighbours = $.model.navigationSnapshot?.neighbours ?? $.props.neighbours
+
+      return neighbours && matchesReservation($.model, destination($.props))
+        ? $.set(next).emit(readingDisplay(next, neighbours))
+        : $.set(next)
+    },
     EnteredReader: ($) =>
       $.props.active !== false && isEntry($.props.url) && !$.model.entryResolved
         ? $.run(
@@ -129,15 +149,29 @@ export const ReaderPageNoDeps = ReaderPageDef.make({
             }),
           )
         : $.model,
-    ReceivedNavigationSnapshot: ($, { snapshot }) =>
-      snapshot &&
-      matchesReservation($.model, snapshot) &&
-      snapshot.generation === $.model.generation &&
-      snapshot.revision === $.model.revision &&
-      snapshot.refresh === $.model.refresh &&
-      !hasPendingVisits($.model)
-        ? $.evolve({ lastTimeline: snapshot.neighbours.timeline })
-        : $.model,
+    ReceivedNavigationSnapshot: ($, { snapshot }) => {
+      if (
+        !snapshot ||
+        !matchesReservation($.model, destination($.props)) ||
+        !matchesReservation($.model, snapshot) ||
+        snapshot.generation !== $.model.generation ||
+        snapshot.revision !== $.model.revision ||
+        snapshot.refresh !== $.model.refresh ||
+        hasPendingVisits($.model)
+      )
+        return $.model
+
+      if (
+        JSON.stringify($.model.navigationSnapshot?.neighbours) ===
+        JSON.stringify(snapshot.neighbours)
+      )
+        return $.model
+
+      return $.evolve({
+        navigationSnapshot: snapshot,
+        lastTimeline: snapshot.neighbours.timeline,
+      }).emit(readingDisplay($.model, snapshot.neighbours))
+    },
     ResolvedCheckpoint: ($, { identity, generation, navigationId, slug }) =>
       identity === $.model.identity &&
       generation === $.model.generation &&
@@ -146,10 +180,6 @@ export const ReaderPageNoDeps = ReaderPageDef.make({
       $.model.current === null &&
       isEntry($.props.url)
         ? $.evolve({ resumeSlug: slug, resumeNavigationId: navigationId, entryResolved: true })
-        : $.model,
-    MeasuredProgress: ($, token) =>
-      matchesReservation($.model, token) && token.generation === $.model.generation
-        ? $.evolve({ progress: token.progress })
         : $.model,
   },
   subscriptions: ({ props, model }) => [

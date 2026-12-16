@@ -15,6 +15,7 @@ import { InvitationPage } from '../features/invitation/page'
 import { ListeningPage } from '../features/listening/page'
 import { NewsletterPage, safeNewsletterPageProps } from '../features/newsletter/page'
 import { ReaderPage } from '../features/reader'
+import { ReadingDisplay } from '../features/reader/contracts'
 import { parseRoute, Route } from '../route'
 import { richContentView } from '../ui/rich-content/render'
 import { StaticPage } from './static-page'
@@ -36,6 +37,16 @@ export const PageContentMessage = UiSchema.TaggedEnum({
 
 type PageContentMessage = typeof PageContentMessage.Type
 
+const ReaderContentEvents = UiSchema.TaggedEnum({
+  RequestedRefresh: {},
+  ChangedReadingDisplay: ReadingDisplay.fields,
+})
+
+const ReaderContentMessage = UiSchema.TaggedEnum({
+  RequestedRefresh: {},
+  ChangedReadingDisplay: ReadingDisplay.fields,
+})
+
 export const ReaderContentProps = Schema.Struct({
   page: Schema.NullOr(PageDocument),
   url: Schema.URL,
@@ -50,13 +61,15 @@ export const ReaderContent = Html.component({
   name: 'ReaderContent',
   props: ReaderContentProps,
   model: Schema.Null,
-  message: PageContentMessage,
-  events: PageContentEvents,
+  message: ReaderContentMessage,
+  events: ReaderContentEvents,
   restore: false,
 }).make({
   init: () => null,
   update: {
-    RequestedRefresh: ($) => $.emit(PageContentEvents.RequestedRefresh()),
+    RequestedRefresh: ($) => $.emit(ReaderContentEvents.RequestedRefresh()),
+    ChangedReadingDisplay: ($, display) =>
+      $.emit(ReaderContentEvents.ChangedReadingDisplay(display)),
   },
   view: (h) => {
     const page = h.props.page
@@ -69,7 +82,7 @@ export const ReaderContent = Html.component({
     const failure =
       page?.failure ?? (page && page.status >= 500 ? 'This page could not be loaded.' : null)
 
-    const retry = () => PageContentMessage.RequestedRefresh()
+    const retry = () => ReaderContentMessage.RequestedRefresh()
 
     return h.div.class('contents').children(
       h.props.active &&
@@ -92,6 +105,9 @@ export const ReaderContent = Html.component({
           navigationAction: h.props.navigationAction,
           active: h.props.active && page !== null,
           visible: h.props.visible ?? h.props.active,
+        },
+        onEmit: {
+          ChangedReadingDisplay: (display) => ReaderContentMessage.ChangedReadingDisplay(display),
         },
       }),
       h.props.active &&
@@ -177,7 +193,10 @@ export const PageContent = Html.component({
           navigationAction: h.props.navigationAction ?? 'initial',
           active: h.props.active ?? true,
         },
-        onEmit: { RequestedRefresh: () => PageContentMessage.RequestedRefresh() },
+        onEmit: {
+          RequestedRefresh: () => PageContentMessage.RequestedRefresh(),
+          ChangedReadingDisplay: () => undefined,
+        },
       })
 
     const auth = (action: string, location = url.href) =>

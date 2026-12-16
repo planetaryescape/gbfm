@@ -3,7 +3,7 @@ import type { MicroPostNeighboursResponse, MicroPostTimelineMonth } from '@gbfm/
 
 import { glyph } from '../../ui/icons'
 import { tweetHref } from './cards'
-import { ReaderPageMessage, type ReaderPageModel } from './contracts'
+import { ReaderPageMessage, type ReaderPageModel, type ReadingDisplay } from './contracts'
 import { nextUnread, UnreadTarget } from './decisions'
 import { ReaderMonthPicker } from './month-picker'
 import { ReaderNewer, ReaderOlder } from './mounts'
@@ -48,11 +48,11 @@ const unreadContent = <Message>(h: Html.H<Message>, count?: number) => [
   glyph(h, 'mail', 'size-5'),
 ]
 
-const pendingUnread = <Message>(h: Html.H<Message>) =>
+const pendingUnread = <Message>(h: Html.H<Message>, count?: number) =>
   h.span
     .attrs({ 'aria-disabled': 'true', 'aria-description': unreadHint })
     .class('reader-option')
-    .children(unreadContent(h))
+    .children(count === 0 ? glyph(h, 'check', 'size-5') : unreadContent(h, count))
 
 const progressClass =
   'tweet-reader-progress flex h-11 items-center gap-3 text-xs text-muted-foreground'
@@ -71,6 +71,7 @@ export const ReaderPreviewHeader = <Message>(
   date: { readonly at: string; readonly renderedAt: number } | null,
   neighbours: { readonly older: string | null; readonly newer: string | null } | null = null,
   retry?: Message,
+  display?: ReadingDisplay,
 ) =>
   h.header.class('tweet-reader-rail space-y-4').children(
     date
@@ -90,7 +91,13 @@ export const ReaderPreviewHeader = <Message>(
             h.span
               .class('reader-option')
               .attr('aria-description', 'Jump to latest · save your place')
-              .children(glyph(h, 'skipBack', 'size-5 rotate-90')),
+              .children(
+                glyph(h, 'skipBack', display?.returnSlug ? 'size-5' : 'size-5 rotate-90'),
+                display?.newerUnread &&
+                  h.span
+                    .attr('aria-hidden', 'true')
+                    .class('reader-latest-dot size-1.5 rounded-full bg-foreground'),
+              ),
           ),
         h.div
           .class('reader-arrows')
@@ -98,7 +105,10 @@ export const ReaderPreviewHeader = <Message>(
             previewArrow(h, 'newer', neighbours?.newer),
             previewArrow(h, 'older', neighbours?.older),
           ),
-        h.span.class('reader-unread-row').attr('aria-hidden', 'true').children(pendingUnread(h)),
+        h.span
+          .class('reader-unread-row')
+          .attr('aria-hidden', 'true')
+          .children(pendingUnread(h, display?.unreadCount)),
         h.div
           .class('reader-tools')
           .attr('aria-disabled', 'true')
@@ -266,39 +276,44 @@ export const ReaderNavigation = (
           NavigationArrow(h, 'older', chronological?.older),
         ),
       h.div.class('reader-unread-row').children(
-        UnreadTarget.$match(nextUnread(neighbours), {
-          Older: ({ slug }) => unreadLink(h, slug, 'older', neighbours?.unreadCount ?? 0),
-          Newer: ({ slug }) => unreadLink(h, slug, 'newer', neighbours?.unreadCount ?? 0),
-          CaughtUp: () =>
-            h.span
-              .attrs({ role: 'status', 'aria-description': 'You’ve read every tweet' })
-              .class('reader-option')
-              .children(glyph(h, 'check', 'size-5'), h.span.class('sr-only').children('Caught up')),
-          Unavailable: () =>
-            h.div.class('flex items-center text-xs').children(
-              h.span
-                .attr('role', 'status')
-                .class('sr-only')
-                .children(checking ? 'Checking unread…' : 'Unread navigation unavailable'),
-              checking && pendingUnread(h),
-              !checking &&
-                !failed &&
+        checking
+          ? pendingUnread(h, neighbours?.unreadCount)
+          : UnreadTarget.$match(nextUnread(neighbours), {
+              Older: ({ slug }) => unreadLink(h, slug, 'older', neighbours?.unreadCount ?? 0),
+              Newer: ({ slug }) => unreadLink(h, slug, 'newer', neighbours?.unreadCount ?? 0),
+              CaughtUp: () =>
                 h.span
+                  .attrs({ role: 'status', 'aria-description': 'You’ve read every tweet' })
                   .class('reader-option')
-                  .attr('aria-description', 'Unread navigation unavailable')
-                  .children(glyph(h, 'warning', 'size-5')),
-              failed &&
-                h.button
-                  .attr('type', 'button')
-                  .attr('aria-description', 'Try loading unread tweets again')
-                  .class('reader-option')
-                  .on('click', ReaderPageMessage.ClickedRetryNavigation())
                   .children(
-                    glyph(h, 'refresh', 'size-5'),
-                    h.span.class('sr-only').children('Retry navigation'),
+                    glyph(h, 'check', 'size-5'),
+                    h.span.class('sr-only').children('Caught up'),
                   ),
-            ),
-        }),
+              Unavailable: () =>
+                h.div.class('flex items-center text-xs').children(
+                  h.span
+                    .attr('role', 'status')
+                    .class('sr-only')
+                    .children(checking ? 'Checking unread…' : 'Unread navigation unavailable'),
+                  checking && pendingUnread(h),
+                  !checking &&
+                    !failed &&
+                    h.span
+                      .class('reader-option')
+                      .attr('aria-description', 'Unread navigation unavailable')
+                      .children(glyph(h, 'warning', 'size-5')),
+                  failed &&
+                    h.button
+                      .attr('type', 'button')
+                      .attr('aria-description', 'Try loading unread tweets again')
+                      .class('reader-option')
+                      .on('click', ReaderPageMessage.ClickedRetryNavigation())
+                      .children(
+                        glyph(h, 'refresh', 'size-5'),
+                        h.span.class('sr-only').children('Retry navigation'),
+                      ),
+                ),
+            }),
       ),
       h.div
         .key(slug)

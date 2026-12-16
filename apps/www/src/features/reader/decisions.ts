@@ -22,8 +22,8 @@ export const initialReader = (identity: string): ReaderPageModel => ({
   returnSlug: null,
   revision: 0,
   refresh: 0,
-  progress: 0,
   lastTimeline: [],
+  navigationSnapshot: null,
   visits: {},
   visitNavigation: {},
 })
@@ -48,7 +48,13 @@ export const reserveVisit = (model: ReaderPageModel, token: VisitDestination): R
 
   if (own.navigationId === token.navigationId && own.reserved === slug) return own
 
-  return { ...own, navigationId: token.navigationId, reserved: slug, current: null, progress: 0 }
+  return {
+    ...own,
+    navigationId: token.navigationId,
+    reserved: slug,
+    current: null,
+    navigationSnapshot: null,
+  }
 }
 
 export const matchesReservation = (model: ReaderPageModel, token: VisitDestination) =>

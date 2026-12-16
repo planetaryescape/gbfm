@@ -1,15 +1,17 @@
 import { Router } from '@effect/ui'
 import { HtmlServer } from '@effect/ui/html'
 import { Locator, TestHost } from '@effect/ui/testing'
-import { Effect, Layer, Option } from 'effect'
+import { Effect, Layer, Option, Schema } from 'effect'
 import { HttpClient } from 'effect/http'
 import { AsyncResult } from 'effect/reactivity'
 import { describe, expect, it } from 'vitest'
 
+import { PageDocument } from '../domain/page'
 import { nativePlayerServerLayer } from '../features/player/provider'
 import { neighbours, screen } from '../features/reader/fixtures.test-support'
 import { browserPageLayer } from './page-query'
 import { PublicReaderScreen } from './public-reader-screen'
+import { readerNeighbourPageArgs } from './reader-prefetch'
 import { AppRoute } from './route'
 import {
   RoutedApplication,
@@ -27,6 +29,102 @@ import {
 } from './routed-reader-lifetime.test-support'
 
 describe('routed Reader neighbour prefetch', () => {
+  it('filters retained neighbours without excluding uncached neighbours', () => {
+    const url = new URL('https://preview.example.test/tweet/b')
+
+    const page = Schema.decodeUnknownSync(PageDocument)({
+      ...readerDocument('/tweet/b'),
+      neighbours,
+    })
+
+    const args = (slug: string) => ({ origin: url.origin, realm: 'realm', slug })
+
+    expect(readerNeighbourPageArgs(page, url, 'realm')).toEqual([args('a'), args('c')])
+    expect(readerNeighbourPageArgs(page, url, 'realm', ['a'])).toEqual([args('c')])
+    expect(readerNeighbourPageArgs(page, url, 'realm', ['a', 'c'])).toEqual([])
+  })
+
+  it.each(['anonymous', 'signed-in'])(
+    'retains %s unread indicators as display only while the destination is pending',
+    async (kind) => {
+      const fixture = makeReaderLifetimeFixture('/tweet/b')
+
+      const principal =
+        kind === 'signed-in'
+          ? { id: 'owner-a', name: 'Owner A', username: 'owner-a', role: null }
+          : null
+
+      const pending = Promise.withResolvers<Response>()
+      fixture.pages.set('/tweet/b', [
+        Response.json({ ...readerDocument('/tweet/b'), neighbours, principal }),
+      ])
+      fixture.pages.set('/tweet/a', [pending.promise])
+
+      await runReaderLifetime(
+        fixture,
+        Effect.gen(function* () {
+          const router = yield* Router.Router
+
+          const root = yield* TestHost.mount(RoutedApplicationUnprovided, {
+            ...fixture.props,
+            identity: { principalId: principal?.id ?? null, known: true, epoch: 0 },
+          })
+
+          yield* pumpReaderUntil(() => fixture.screenRequests.length === 2)
+          expect(activateRenderedReader(root, '/tweet/b', principal?.id ?? 'anonymous')).toBe(true)
+          yield* TestHost.settle
+          yield* router.navigate('/tweet/a')
+          yield* pumpReaderUntil(
+            () => root.query(Locator.attr('data-reader-preview', 'a')) !== undefined,
+          )
+
+          const counts = root.all(Locator.attr('class', 'reader-unread-count tabular-nums'))
+          expect(counts.some((node) => Locator.textOf(node) === '2')).toBe(true)
+          expect(
+            root.query(
+              Locator.attr('class', 'reader-latest-dot size-1.5 rounded-full bg-foreground'),
+            ),
+          ).toBeDefined()
+          expect(root.query(Locator.attr('aria-label', 'Next unread (older)'))).toBeUndefined()
+          expect(root.query(Locator.attr('aria-label', 'Next unread (newer)'))).toBeUndefined()
+          expect(root.model()?.pending).toBe(true)
+          pending.resolve(Response.json({ ...readerDocument('/tweet/a'), principal }))
+          yield* TestHost.settle
+        }),
+      )
+    },
+  )
+
+  it('does not refetch a neighbour already retained in public history', async () => {
+    const fixture = makeReaderLifetimeFixture('/tweet/b')
+    fixture.pages.set('/tweet/b', [Response.json({ ...readerDocument('/tweet/b'), neighbours })])
+    fixture.pages.set('/tweet/a', [
+      Response.json({
+        ...readerDocument('/tweet/a'),
+        neighbours: { ...neighbours, older: null, newer: 'b' },
+      }),
+    ])
+
+    await runReaderLifetime(
+      fixture,
+      Effect.gen(function* () {
+        const router = yield* Router.Router
+        const root = yield* TestHost.mount(RoutedApplicationUnprovided, fixture.props)
+        yield* pumpReaderUntil(() => fixture.screenRequests.length === 2)
+        expect(activateRenderedReader(root, '/tweet/b')).toBe(true)
+        yield* TestHost.settle
+        yield* router.navigate('/tweet/a')
+        yield* pumpReaderUntil(
+          () => !root.model()?.pending && root.model()?.readerPath === '/tweet/a',
+        )
+        yield* TestHost.settle
+
+        expect(fixture.screenRequests.filter((request) => request.slug === 'b')).toEqual([])
+        expect(fixture.pageRequests.filter((path) => path === '/tweet/a')).toHaveLength(1)
+      }),
+    )
+  })
+
   it.each(['anonymous', 'signed-in'])(
     'shows a warm public destination while %s navigation waits',
     async (kind) => {

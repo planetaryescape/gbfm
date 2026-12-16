@@ -329,11 +329,11 @@ test('trusted Chromium touch input navigates in both directions', async ({
   const cdp = await context.newCDPSession(page)
 
   const swipe = async (from: number, to: number) => {
-    const bounds = await page.locator('article').boundingBox()
+    const bounds = await page.locator('article .prose').boundingBox()
 
     if (!bounds) throw new Error('Missing article bounds')
 
-    const y = bounds.y + bounds.height - 60
+    const y = bounds.y + bounds.height / 2
     await cdp.send('Input.dispatchTouchEvent', {
       type: 'touchStart',
       touchPoints: [{ x: from, y }],

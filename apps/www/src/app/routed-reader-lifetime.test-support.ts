@@ -231,13 +231,13 @@ export const runReaderLifetime = <A, E, R>(
     ),
   )
 
-export const readerState = (root: ReaderLifetimeRoot) => {
+export const readerState = (root: ReaderLifetimeRoot, identity = 'anonymous') => {
   const entry = root
     .log()
     .findLast(
       (entry) =>
         (Predicate.isTagged(entry, 'Mounted') || Predicate.isTagged(entry, 'Update')) &&
-        entry.path.endsWith('/ReaderPage[reader:anonymous]'),
+        entry.path.endsWith(`/ReaderPage[reader:${identity}]`),
     )
 
   if (!entry || (!Predicate.isTagged(entry, 'Mounted') && !Predicate.isTagged(entry, 'Update')))
@@ -249,9 +249,13 @@ export const readerState = (root: ReaderLifetimeRoot) => {
   }
 }
 
-export const activateRenderedReader = (root: ReaderLifetimeRoot, currentUrl: string) => {
+export const activateRenderedReader = (
+  root: ReaderLifetimeRoot,
+  currentUrl: string,
+  identity = 'anonymous',
+) => {
   const slug = concreteSlug(new URL(currentUrl, 'https://preview.example.test'))
-  const { model, props } = readerState(root)
+  const { model, props } = readerState(root, identity)
 
   if (
     !slug ||

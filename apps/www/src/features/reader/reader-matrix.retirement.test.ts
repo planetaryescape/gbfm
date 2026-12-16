@@ -4,10 +4,18 @@ import { Effect } from 'effect'
 import { describe, expect, it } from 'vitest'
 
 import { RecordVisit, StoreCheckpoint } from './commands'
-import { destination, ReaderPageMessage } from './contracts'
+import { destination, ReaderPageEvents, ReaderPageMessage } from './contracts'
 import { nextUnread, UnreadTarget } from './decisions'
 import { neighbours, props } from './fixtures.test-support'
 import { ReaderPageNoDeps } from './page'
+
+const display = (identity: string) =>
+  ReaderPageEvents.ChangedReadingDisplay({
+    identity,
+    unreadCount: 2,
+    newerUnread: true,
+    returnSlug: null,
+  })
 
 describe('retirement: native Reader original submatrices', () => {
   it.each(['success', 'failure'])(
@@ -24,9 +32,9 @@ describe('retirement: native Reader original submatrices', () => {
             const token = { ...destination(page), generation: 0 }
             const s = yield* Story.make(ReaderPageNoDeps, page)
             s.send(ReaderPageMessage.CommittedReader(token))
+              .emitted(display('owner'))
               .resolve(StoreCheckpoint, Component.noop)
               .keepPending(RecordVisit)
-              .loaded('replies', [])
             const pending = s.model
             const wrong = { ...token, identity: 'anonymous' }
             s.send(
@@ -59,16 +67,16 @@ describe('retirement: native Reader original submatrices', () => {
           const b = { ...destination(first), generation: 0 }
           const s = yield* Story.make(ReaderPageNoDeps, first)
           s.send(ReaderPageMessage.CommittedReader(b))
+            .emitted(display('anonymous'))
             .resolve(StoreCheckpoint, Component.noop)
             .keepPending(RecordVisit)
-            .loaded('replies', [])
           const second = props('a', 1)
           const a = { ...destination(second), generation: 0 }
           s.props(second)
             .send(ReaderPageMessage.ChangedDestination(destination(second)))
             .send(ReaderPageMessage.CommittedReader(a))
+            .emitted(display('anonymous'))
             .resolve(StoreCheckpoint, Component.noop)
-            .loaded('replies', [])
             .resolve(RecordVisit, ReaderPageMessage.SucceededRecordVisit(b))
           expect(s.queryInfo.find((query) => query.name === 'neighbours')?.args).toBeUndefined()
           s.resolve(RecordVisit, ReaderPageMessage.FailedRecordVisit(a))
@@ -99,9 +107,9 @@ describe('retirement: native Reader original submatrices', () => {
           const token = { ...destination(page), generation: 0 }
           const s = yield* Story.make(ReaderPageNoDeps, page)
           s.send(ReaderPageMessage.CommittedReader(token))
+            .emitted(display('anonymous'))
             .resolve(StoreCheckpoint, Component.noop)
             .resolve(RecordVisit, ReaderPageMessage.SucceededRecordVisit(token))
-            .loaded('replies', [])
             .keepPending('neighbours')
 
           const valid = {
@@ -123,8 +131,20 @@ describe('retirement: native Reader original submatrices', () => {
             expect(s.model).toEqual(before)
           }
 
-          s.send(ReaderPageMessage.ReceivedNavigationSnapshot({ snapshot: valid }))
+          s.send(ReaderPageMessage.ReceivedNavigationSnapshot({ snapshot: valid })).emitted(
+            display('anonymous'),
+          )
           expect(s.model.lastTimeline).toEqual(neighbours.timeline)
+          expect(s.model.navigationSnapshot).toEqual(valid)
+          const retained = s.model
+          s.send(ReaderPageMessage.ReceivedNavigationSnapshot({ snapshot: valid }))
+          expect(s.model).toBe(retained)
+
+          const next = props('a', 1)
+          s.props(next).send(ReaderPageMessage.ChangedDestination(destination(next)))
+          expect(s.model.navigationSnapshot).toBeNull()
+          s.send(ReaderPageMessage.ReceivedNavigationSnapshot({ snapshot: valid }))
+          expect(s.model.navigationSnapshot).toBeNull()
         }),
       ),
     )

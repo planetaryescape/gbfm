@@ -61,7 +61,6 @@ export const TrackReader = Mount.makeStream(
         let gesture: ReaderSwipe | null = null
         let identifier: number | null = null
         let held = _args
-        let lastProgress = -1
         const document = node.ownerDocument
         const window = document.defaultView
 
@@ -227,23 +226,6 @@ export const TrackReader = Mount.makeStream(
           navigate(direction)
         }
 
-        const progress = () => {
-          if (!interactive()) return
-          const article = node.querySelector<HTMLElement>('[data-reader-article]')
-
-          if (!article) return
-          const bounds = article.getBoundingClientRect()
-          const extent = Math.max(1, bounds.height - window.innerHeight)
-          const value = Math.round(Math.min(1, Math.max(0, -bounds.top / extent)) * 100)
-
-          if (value === lastProgress) return
-          lastProgress = value
-          Queue.offerUnsafe(
-            queue,
-            ReaderPageMessage.MeasuredProgress({ ...token, progress: value }),
-          )
-        }
-
         yield* Effect.acquireRelease(
           Effect.sync(() => {
             node.addEventListener('touchstart', start, { passive: true })
@@ -253,8 +235,6 @@ export const TrackReader = Mount.makeStream(
             document.addEventListener('keydown', key)
             document.addEventListener('pointerdown', dismissOptions)
             document.addEventListener('focusin', dismissOptions)
-            window.addEventListener('scroll', progress, { passive: true })
-            window.addEventListener('resize', progress)
             window.addEventListener('blur', reset)
             window.addEventListener('popstate', reset)
             window.addEventListener('gbfm:navigation-end', motion.navigationEnded)
@@ -270,8 +250,6 @@ export const TrackReader = Mount.makeStream(
               document.removeEventListener('keydown', key)
               document.removeEventListener('pointerdown', dismissOptions)
               document.removeEventListener('focusin', dismissOptions)
-              window.removeEventListener('scroll', progress)
-              window.removeEventListener('resize', progress)
               window.removeEventListener('blur', reset)
               window.removeEventListener('popstate', reset)
               window.removeEventListener('gbfm:navigation-end', motion.navigationEnded)
@@ -285,14 +263,11 @@ export const TrackReader = Mount.makeStream(
             token = next
             gesture = null
             identifier = null
-            lastProgress = -1
 
             if (next.active) {
               motion.navigationEnded()
               Queue.offerUnsafe(queue, ReaderPageMessage.CommittedReader(next))
             }
-
-            progress()
           }),
         ).pipe(Effect.forkScoped)
       }),

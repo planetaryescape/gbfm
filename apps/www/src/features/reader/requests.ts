@@ -44,6 +44,7 @@ export class ReaderReplies extends Query.Service<ReaderReplies>()('reader/Reader
     generation: Schema.Number,
     slug: Schema.String,
     navigationId: Schema.Number,
+    refresh: Schema.Number,
   },
   success: MicroPostScreenRepliesResponse,
   error: ReaderUnavailable,

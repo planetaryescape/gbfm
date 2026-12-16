@@ -100,7 +100,7 @@ it.layer(testLayer, { buildPerTest: true })('reader HTTP boundary', (it) => {
 
         const result = yield* Effect.all({
           navigation: ReaderNeighbours.get(args),
-          replies: ReaderReplies.get(token),
+          replies: ReaderReplies.get({ ...token, refresh: 0 }),
         })
 
         assert.deepStrictEqual(result.navigation, { ...args, neighbours })

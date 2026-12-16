@@ -28,17 +28,35 @@ export const ReaderDetail = ReaderPageDef.fragment((h, model: ReaderPageModel) =
   const result = h.queries.neighbours
   const failed = live && AsyncResult.isFailure(result)
 
+  const currentDestination = destination(h.props)
+  const validProps = currentDestination.slug === post.slug
+  const snapshot = model.navigationSnapshot
+
+  const retained =
+    live &&
+    snapshot &&
+    matchesReservation(model, snapshot) &&
+    snapshot.generation === model.generation
+      ? snapshot.neighbours
+      : null
+
   const metadata =
-    live && AsyncResult.isSuccess(result) && !hasPendingVisits(model)
+    live &&
+    AsyncResult.isSuccess(result) &&
+    matchesReservation(model, result.value) &&
+    result.value.generation === model.generation &&
+    result.value.revision === model.revision &&
+    result.value.refresh === model.refresh &&
+    !hasPendingVisits(model)
       ? result.value.neighbours
       : null
 
-  const initial =
-    model.current === post.slug
-      ? visitedNeighbours(h.props.neighbours, post.parentPostId ? null : monthOf(post.createdAt))
-      : h.props.neighbours
+  let initial = validProps ? h.props.neighbours : null
 
-  const neighbours = live ? metadata : initial
+  if (validProps && model.current === post.slug)
+    initial = visitedNeighbours(initial, post.parentPostId ? null : monthOf(post.createdAt))
+
+  const neighbours = failed ? null : (metadata ?? retained ?? initial)
   const chronological = neighbours ?? initial
   const repliesResult = h.queries.replies
 
@@ -54,7 +72,7 @@ export const ReaderDetail = ReaderPageDef.fragment((h, model: ReaderPageModel) =
   let readingStatus = 'loading'
 
   if (failed) readingStatus = 'error'
-  else if (metadata) readingStatus = 'ready'
+  else if (live && neighbours) readingStatus = 'ready'
 
   return h.div
     .attr('data-tweet-swipe', post.slug)
@@ -77,7 +95,7 @@ export const ReaderDetail = ReaderPageDef.fragment((h, model: ReaderPageModel) =
             post.slug,
             neighbours,
             chronological,
-            !neighbours && !failed,
+            !failed && (!neighbours || (live && hasPendingVisits(model))),
             failed,
             chronological?.timeline ?? model.lastTimeline,
             monthOf(post.createdAt),

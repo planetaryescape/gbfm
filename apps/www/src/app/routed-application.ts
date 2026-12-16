@@ -19,6 +19,7 @@ import {
   ReaderPreviewReplies,
   TweetBody,
 } from '../features/reader/cards'
+import { ReadingDisplay } from '../features/reader/contracts'
 import { concreteSlug, isEntry, parseCheckpoint } from '../features/reader/location'
 import { ReaderPreviewHeader } from '../features/reader/navigation'
 import { SearchDialog } from '../features/search/dialog'
@@ -539,6 +540,8 @@ const completedNavigation = (outcome: typeof JourneyOutcome.Type = 'succeeded') 
   ReportNavigation.make({ phase: 'completed', outcome }).pipe(Command.asNoop)
 
 const RoutedChromeMessage = UiSchema.TaggedEnum({
+  ChangedReadingDisplay: ReadingDisplay.fields,
+  ClearedReadingDisplay: {},
   RequestedSearchStationNavigation: {},
   RequestedOpenSearchDialog: {},
   RequestedCloseSearchDialog: {},
@@ -591,6 +594,7 @@ const RoutedChrome = Html.component({
     shellPrincipalKnown: Schema.Boolean,
   }),
   model: Schema.Struct({
+    readingDisplay: Schema.NullOr(ReadingDisplay),
     observedReaderNavigation: Schema.NullOr(ReaderNavigationReceipt),
     creatorKey: Schema.NullOr(Schema.String),
   }),
@@ -599,10 +603,17 @@ const RoutedChrome = Html.component({
   restore: false,
 }).make({
   init: ({ props }) => ({
+    readingDisplay: null,
     observedReaderNavigation: props.acceptedReaderNavigation,
     creatorKey: retainedCreatorKey(props),
   }),
   subscriptions: ({ model, props }) => [
+    model.readingDisplay &&
+      model.readingDisplay.identity !== (props.readerPrincipalId ?? 'anonymous') &&
+      Subscription.make(
+        'clearReadingDisplay',
+        Stream.succeed(RoutedChromeMessage.ClearedReadingDisplay()),
+      ),
     retainedCreatorKey(props) !== model.creatorKey &&
       Subscription.make('creatorDocument', [retainedCreatorKey(props)], () =>
         Stream.succeed(RoutedChromeMessage.ObservedCreatorDocument()),
@@ -624,6 +635,11 @@ const RoutedChrome = Html.component({
       ),
   ],
   update: {
+    ClearedReadingDisplay: ($) => $.evolve({ readingDisplay: null }),
+    ChangedReadingDisplay: ($, display) =>
+      display.identity === ($.props.readerPrincipalId ?? 'anonymous')
+        ? $.evolve({ readingDisplay: display })
+        : $.model,
     ObservedCreatorDocument: ($) => $.evolve({ creatorKey: retainedCreatorKey($.props) }),
     RequestedSearchStationNavigation: ($) => $.emit(RoutedChromeEvents.RequestedSearch()),
     RequestedOpenSearchDialog: ($) => $.emit(RoutedChromeEvents.RequestedSearch()),
@@ -736,6 +752,9 @@ const RoutedChrome = Html.component({
             { at: preview.post.createdAt, renderedAt: Date.now() },
             h.props.previewNeighbours,
             h.props.failed ? RoutedChromeMessage.RequestedRefreshPageContent() : undefined,
+            model.readingDisplay?.identity === (h.props.readerPrincipalId ?? 'anonymous')
+              ? model.readingDisplay
+              : undefined,
           ),
           h.div.class('space-y-4').children(
             preview.post.parentPostId &&
@@ -903,6 +922,8 @@ const RoutedChrome = Html.component({
                           visible: h.props.readerActive || h.props.readerPending,
                         },
                         onEmit: {
+                          ChangedReadingDisplay: (display) =>
+                            RoutedChromeMessage.ChangedReadingDisplay(display),
                           RequestedRefresh: () => RoutedChromeMessage.RequestedRefreshPageContent(),
                         },
                       }),
@@ -1708,6 +1729,7 @@ export const RoutedApplicationUnprovided = RoutedApplicationDefinition.make({
         : undefined,
       url,
       h.props.realm,
+      model.readerHistory.map((entry) => entry.slug),
     )
 
     const previewResult = Option.getOrUndefined(AsyncResult.value(h.queries.preview))

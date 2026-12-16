@@ -10,6 +10,7 @@ export const readerNeighbourPageArgs = (
   page: PageDocument | undefined,
   url: URL,
   realm: string,
+  retainedSlugs: ReadonlyArray<string> = [],
 ): ReadonlyArray<typeof PublicReaderScreenArgs.Type> => {
   if (!page || page.principalKnown !== true) return []
   const source = URL.parse(page.url)
@@ -32,7 +33,7 @@ export const readerNeighbourPageArgs = (
   const slugs = [...new Set([page.neighbours.older, page.neighbours.newer])].flatMap((value) => {
     const target = parseCheckpoint(value)
 
-    return target !== null && target !== slug ? [target] : []
+    return target !== null && target !== slug && !retainedSlugs.includes(target) ? [target] : []
   })
 
   return slugs.map((slug) => ({ origin: url.origin, realm, slug }))

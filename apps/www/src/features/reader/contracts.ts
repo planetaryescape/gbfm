@@ -66,10 +66,22 @@ export const ReaderPageMessage = UiSchema.TaggedEnum({
     navigationId: Schema.Number,
     slug: Schema.NullOr(Schema.String),
   },
-  MeasuredProgress: { ...VisitToken.fields, progress: Schema.Number },
 })
 
 export type ReaderPageMessage = typeof ReaderPageMessage.Type
+
+export const ReadingDisplay = Schema.Struct({
+  identity: Schema.String,
+  unreadCount: Schema.Number,
+  newerUnread: Schema.Boolean,
+  returnSlug: Schema.NullOr(Schema.String),
+})
+
+export type ReadingDisplay = typeof ReadingDisplay.Type
+
+export const ReaderPageEvents = UiSchema.TaggedEnum({
+  ChangedReadingDisplay: ReadingDisplay.fields,
+})
 
 export const ReaderPageModel = Schema.Struct({
   identity: Schema.String,
@@ -85,8 +97,8 @@ export const ReaderPageModel = Schema.Struct({
   returnSlug: Schema.NullOr(Schema.String),
   revision: Schema.Number,
   refresh: Schema.Number,
-  progress: Schema.Number,
   lastTimeline: Schema.Array(MicroPostTimelineMonth),
+  navigationSnapshot: Schema.NullOr(NavigationSnapshot),
   visits: Schema.Record(Schema.String, Schema.Literals(['pending', 'recorded', 'failed'])),
   visitNavigation: Schema.Record(Schema.String, Schema.Number),
 })

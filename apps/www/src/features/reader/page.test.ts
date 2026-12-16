@@ -5,14 +5,111 @@ import { assert, describe, it } from '@effect/vitest'
 import { Effect } from 'effect'
 
 import { RecordVisit, ResolveCheckpoint, StoreCheckpoint } from './commands'
-import { destination, ReaderPageMessage } from './contracts'
+import { destination, ReaderPageEvents, ReaderPageMessage } from './contracts'
 import { initialReader } from './decisions'
-import { neighbours, props } from './fixtures.test-support'
+import { neighbours, props, screen } from './fixtures.test-support'
 import { FollowReaderEntry, TrackReader } from './mounts'
 import { ReaderPageNoDeps } from './page'
 import { ReaderUnavailable } from './requests'
 
+const display = ReaderPageEvents.ChangedReadingDisplay({
+  identity: 'anonymous',
+  unreadCount: 2,
+  newerUnread: true,
+  returnSlug: null,
+})
+
 describe('native reader', () => {
+  it.effect('queries replies immediately unless the current screen has an authoritative zero', () =>
+    Effect.gen(function* () {
+      for (const replyCount of [0, 1, undefined]) {
+        const initial = props()
+
+        if (!initial.screen) return
+
+        const page = {
+          ...initial,
+          screen: { ...initial.screen, post: { ...initial.screen.post, replyCount } },
+        }
+
+        const token = { ...destination(page), generation: 0 }
+        const s = yield* Story.make(ReaderPageNoDeps, page)
+        s.send(ReaderPageMessage.CommittedReader(token))
+          .emitted(display)
+          .keepPending(StoreCheckpoint)
+          .keepPending(RecordVisit)
+        const args = s.queryInfo.find((query) => query.name === 'replies')?.args
+
+        if (replyCount === 0) assert.isUndefined(args)
+        else {
+          assert.isDefined(args)
+          s.loaded('replies', [])
+        }
+
+        s.resolve(StoreCheckpoint, Component.noop)
+          .resolve(RecordVisit, ReaderPageMessage.SucceededRecordVisit(token))
+          .keepPending('neighbours')
+      }
+    }),
+  )
+
+  it.effect('reports the saved return point when latest is clicked', () =>
+    Effect.gen(function* () {
+      const page = props()
+      const token = { ...destination(page), generation: 0 }
+      const s = yield* Story.make(ReaderPageNoDeps, page)
+      s.send(ReaderPageMessage.CommittedReader(token))
+        .emitted(display)
+        .keepPending(StoreCheckpoint)
+        .keepPending(RecordVisit)
+        .send(ReaderPageMessage.ClickedLatest())
+        .emitted(ReaderPageEvents.ChangedReadingDisplay({ ...display, returnSlug: 'b' }))
+        .resolve(StoreCheckpoint, Component.noop)
+        .resolve(RecordVisit, ReaderPageMessage.SucceededRecordVisit(token))
+        .keepPending('neighbours')
+    }),
+  )
+
+  it.effect('retains destination metadata during the visit and focus refresh', () =>
+    Effect.gen(function* () {
+      const page = props()
+      const token = { ...destination(page), generation: 0 }
+      const s = yield* HtmlScene.make(ReaderPageNoDeps, page)
+      s.expect(HtmlLocator.role('link', { name: 'Next unread (older)' }))
+        .toHaveAttribute('href', '/tweet/a')
+        .expect(Locator.text('Newer unread tweets available.'))
+        .toExist()
+        .mounted(TrackReader, ReaderPageMessage.CommittedReader(token))
+        .emitted(display)
+        .keepPending(StoreCheckpoint)
+        .keepPending(RecordVisit)
+        .expect(Locator.attr('aria-description', 'Read the next unread tweet'))
+        .toHaveAttribute('aria-disabled', 'true')
+        .expect(Locator.text('2'))
+        .toExist()
+        .expect(Locator.text('Newer unread tweets available.'))
+        .toExist()
+        .resolve(StoreCheckpoint, Component.noop)
+        .resolve(RecordVisit, ReaderPageMessage.SucceededRecordVisit(token))
+        .loaded('neighbours', {
+          ...token,
+          revision: 2,
+          refresh: 0,
+          neighbours: { ...neighbours, unreadCount: 7 },
+        })
+        .emitted(ReaderPageEvents.ChangedReadingDisplay({ ...display, unreadCount: 7 }))
+        .fireWindow('focus')
+        .keepPending('neighbours')
+        .loaded('replies', [screen('new-reply').post])
+        .expect(HtmlLocator.role('link', { name: 'Open reply' }))
+        .toHaveAttribute('href', '/tweet/new-reply')
+        .expect(Locator.text('7 unread tweets'))
+        .toExist()
+        .expect(Locator.text('Newer unread tweets available.'))
+        .toExist()
+    }),
+  )
+
   it.effect(
     'refreshes current unread metadata on focus without navigating or bypassing pending visits',
     () =>
@@ -21,16 +118,18 @@ describe('native reader', () => {
         const s = yield* Story.make(ReaderPageNoDeps, page)
         const token = { ...destination(page), generation: 0 }
         s.send(ReaderPageMessage.CommittedReader(token))
+          .emitted(display)
           .expectExact(StoreCheckpoint, RecordVisit)
           .keepPending(StoreCheckpoint)
           .keepPending(RecordVisit)
-          .loaded('replies', [])
           .send(ReaderPageMessage.FocusedReaderWindow())
         assert.strictEqual(s.model.refresh, 0)
         s.resolve(StoreCheckpoint, Component.noop)
           .resolve(RecordVisit, ReaderPageMessage.SucceededRecordVisit(token))
           .loaded('neighbours', { ...token, revision: 2, refresh: 0, neighbours })
+          .emitted(display)
           .send(ReaderPageMessage.FocusedReaderWindow())
+          .loaded('replies', [])
           .loaded('neighbours', { ...token, revision: 2, refresh: 1, neighbours })
         assert.strictEqual(s.model.refresh, 1)
         assert.strictEqual(s.model.current, token.slug)
@@ -82,16 +181,17 @@ describe('native reader', () => {
       assert.isTrue(s.queryInfo.every((query) => query.args === undefined))
       const token = { ...destination(page), generation: 0 }
       s.send(ReaderPageMessage.CommittedReader(token))
+        .emitted(display)
         .expectExact(StoreCheckpoint, RecordVisit)
         .resolve(StoreCheckpoint, Component.noop)
         .resolve(RecordVisit, ReaderPageMessage.SucceededRecordVisit(token))
-        .loaded('replies', [])
         .loaded('neighbours', {
           ...token,
           revision: 2,
           refresh: 0,
           neighbours: { ...neighbours, seen: true },
         })
+        .emitted(display)
       assert.strictEqual(s.model.current, 'b')
       assert.strictEqual(s.model.visits.b, 'recorded')
     }),
@@ -126,9 +226,9 @@ describe('native reader', () => {
         const s = yield* HtmlScene.make(ReaderPageNoDeps, page)
         s.expectMount(TrackReader({ ...token, active: true }))
           .mounted(TrackReader, ReaderPageMessage.CommittedReader(token))
+          .emitted(display)
           .resolve(StoreCheckpoint, Component.noop)
           .resolve(RecordVisit, ReaderPageMessage.FailedRecordVisit(token))
-          .loaded('replies', [])
           .loadFailed('neighbours', new ReaderUnavailable({ resource: 'navigation' }))
           .expect(HtmlLocator.role('button', { name: 'Retry saving history' }))
           .toExist()
@@ -152,6 +252,7 @@ describe('native reader', () => {
             refresh: 0,
             neighbours: { ...neighbours, seen: true },
           })
+          .emitted(display)
           .expect(HtmlLocator.role('button', { name: 'Retry saving history' }))
           .toBeAbsent()
       }),
@@ -165,24 +266,26 @@ describe('native reader', () => {
         const b = { ...destination(first), generation: 0 }
         const s = yield* Story.make(ReaderPageNoDeps, first)
         s.send(ReaderPageMessage.CommittedReader(b))
+          .emitted(display)
           .resolve(StoreCheckpoint, Component.noop)
-          .loaded('replies', [])
           .keepPending(RecordVisit)
         const second = props('a', 1)
         const a = { ...destination(second), generation: 0 }
         s.props(second)
           .send(ReaderPageMessage.ChangedDestination(a))
           .send(ReaderPageMessage.CommittedReader(a))
+          .emitted(display)
           .resolve(StoreCheckpoint, Component.noop)
-          .loaded('replies', [])
           .resolve(RecordVisit, ReaderPageMessage.SucceededRecordVisit(b))
         assert.isUndefined(s.queryInfo.find((query) => query.name === 'neighbours')?.args)
-        s.resolve(RecordVisit, ReaderPageMessage.SucceededRecordVisit(a)).loaded('neighbours', {
-          ...a,
-          revision: 4,
-          refresh: 0,
-          neighbours,
-        })
+        s.resolve(RecordVisit, ReaderPageMessage.SucceededRecordVisit(a))
+          .loaded('neighbours', {
+            ...a,
+            revision: 4,
+            refresh: 0,
+            neighbours,
+          })
+          .emitted(display)
         assert.deepStrictEqual(s.model.visits, { b: 'recorded', a: 'recorded' })
         assert.strictEqual(s.model.current, 'a')
       }),
@@ -196,10 +299,11 @@ describe('native reader', () => {
         const token = { ...destination(page), generation: 0 }
         const s = yield* Story.make(ReaderPageNoDeps, page)
         s.send(ReaderPageMessage.CommittedReader(token))
+          .emitted(display)
           .resolve(StoreCheckpoint, Component.noop)
           .resolve(RecordVisit, ReaderPageMessage.SucceededRecordVisit(token))
-          .loaded('replies', [])
           .loaded('neighbours', { ...token, revision: 2, refresh: 0, neighbours })
+          .emitted(display)
 
         const entry = {
           ...page,
@@ -312,5 +416,30 @@ describe('native reader', () => {
       assert.deepStrictEqual(s.model.visits, {})
       assert.deepStrictEqual(s.pending, [])
     }),
+  )
+
+  it.effect(
+    'does not expose retained unread targets for an inactive or different destination',
+    () =>
+      Effect.gen(function* () {
+        for (const page of [
+          { ...props(), active: false },
+          { ...props(), principalKnown: false },
+          { ...props(), url: new URL('https://goosebumps.fm/tweet/new-destination') },
+        ]) {
+          const s = yield* HtmlScene.make(ReaderPageNoDeps, page)
+          s.expectMount(
+            TrackReader({
+              ...destination(page),
+              generation: 0,
+              active: page.active !== false && page.principalKnown !== false,
+            }),
+          )
+            .expect(HtmlLocator.role('link', { name: 'Next unread (older)' }))
+            .toBeAbsent()
+            .expect(Locator.text('Newer unread tweets available.'))
+            .toBeAbsent()
+        }
+      }),
   )
 })

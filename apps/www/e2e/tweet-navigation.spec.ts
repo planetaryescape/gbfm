@@ -389,7 +389,7 @@ test('late prefetched and loaded tweet responses cannot change a superseding pag
 
   const newer = page
     .getByRole('navigation', { name: 'Tweet reader', exact: true })
-    .getByRole('link', { name: 'Newer tweet', exact: true })
+    .getByRole('link', { name: 'Previous tweet', exact: true })
 
   await expect(newer).toHaveCount(1)
   await expect(newer).toHaveAttribute('href', '/tweet/e2e-archive-two')

@@ -15,7 +15,7 @@ test('desktop Back reuses the initial tweet while both network reads are blocked
   const bounds = await article.boundingBox()
   const rail = page.locator('.tweet-reader-navigation:visible')
   const controls = await rail.boundingBox()
-  await rail.getByRole('link', { name: 'Newer tweet' }).click()
+  await rail.getByRole('link', { name: 'Previous tweet' }).click()
   await expect(page.locator('[data-tweet-swipe="e2e-archive-two"]:visible')).toBeVisible()
   const release = Promise.withResolvers<void>()
   await page.route('**/tweet/e2e-archive-one?__data=1', async (route) => {
@@ -29,7 +29,7 @@ test('desktop Back reuses the initial tweet while both network reads are blocked
     await expect(page.getByText('Refreshing…', { exact: true })).toBeVisible()
     expect(await preview.boundingBox()).toEqual(bounds)
     expect(await rail.boundingBox()).toEqual(controls)
-    await expect(rail.getByRole('link', { name: 'Newer tweet' })).toBeVisible()
+    await expect(rail.getByRole('link', { name: 'Previous tweet' })).toBeVisible()
     release.resolve()
     await expect(preview).toHaveCount(0)
     expect(await article.boundingBox()).toEqual(bounds)
@@ -70,7 +70,7 @@ test('signed-in reader keeps its position through cold navigation and failed his
     const controlsBefore = await controls.boundingBox()
     const top = (await article.boundingBox())?.y
     expect(top).toBeDefined()
-    await controls.getByRole('link', { name: 'Newer tweet' }).click()
+    await controls.getByRole('link', { name: 'Previous tweet' }).click()
     const outgoing = page.locator('[data-reader-preview="e2e-archive-one"]')
     await expect(outgoing).toBeVisible()
     expect((await outgoing.boundingBox())?.y).toBe(top)
@@ -125,7 +125,7 @@ test('a public preview keeps the reader in place without recording an early or d
   })
 
   try {
-    await page.getByRole('link', { name: 'Newer tweet', exact: true }).click()
+    await page.getByRole('link', { name: 'Previous tweet', exact: true }).click()
     await requested.promise
     const preview = page.locator('[data-reader-preview="e2e-archive-two"]')
     await expect(preview).toBeVisible()

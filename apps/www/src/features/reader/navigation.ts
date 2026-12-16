@@ -46,9 +46,11 @@ const navigationClass =
 export const readerHintClass =
   'tweet-reader-hint flex min-h-11 items-center text-xs text-muted-foreground sm:min-h-4'
 
+const arrowLabel = { newer: 'Previous', older: 'Next' }
+
 const arrowContent = <Message>(h: Html.H<Message>, direction: 'newer' | 'older') => [
   direction === 'newer' && glyph(h, 'chevronLeft', 'size-4 shrink-0'),
-  direction === 'newer' ? 'Newer' : 'Older',
+  arrowLabel[direction],
   direction === 'older' && glyph(h, 'chevronRight', 'size-4 shrink-0'),
 ]
 
@@ -102,7 +104,7 @@ const previewArrow = <Message>(
   slug
     ? h.a
         .attr('href', tweetHref(slug))
-        .attr('aria-label', `${direction === 'newer' ? 'Newer' : 'Older'} tweet`)
+        .attr('aria-label', `${arrowLabel[direction]} tweet`)
         .class(arrowClass)
         .children(arrowContent(h, direction))
     : h.span
@@ -115,8 +117,6 @@ export const NavigationArrow = (
   direction: 'newer' | 'older',
   slug: string | null | undefined,
 ) => {
-  const label = direction === 'newer' ? 'Newer' : 'Older'
-
   const content = arrowContent(h, direction)
 
   if (!slug)
@@ -127,7 +127,7 @@ export const NavigationArrow = (
     .attr('id', `tweet-${direction}`)
     .attr(`data-reader-${direction}`, '')
     .attr('href', tweetHref(slug))
-    .attr('aria-label', `${label} tweet`)
+    .attr('aria-label', `${arrowLabel[direction]} tweet`)
     .class(arrowClass)
     .children(content)
 }

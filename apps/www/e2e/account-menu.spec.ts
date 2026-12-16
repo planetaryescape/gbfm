@@ -144,7 +144,7 @@ test('account popover blocks tweet shortcuts and closes on browser history navig
   await page.keyboard.press('Escape')
   await expect(menu).not.toBeVisible()
   await expect(trigger).toBeFocused()
-  await page.getByRole('link', { name: 'Newer tweet', exact: true }).focus()
+  await page.getByRole('link', { name: 'Previous tweet', exact: true }).focus()
   await page.keyboard.press('ArrowLeft')
   await expect(page).toHaveURL(/\/tweet\/e2e-archive-two$/)
   await trigger.click()

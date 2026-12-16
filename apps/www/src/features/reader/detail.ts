@@ -51,7 +51,7 @@ export const ReaderDetail = ReaderPageDef.fragment((h, model: ReaderPageModel) =
       : (post.replyCount ?? replies.length)
 
   const random = h.props.url.searchParams.get('random')
-  let hint = 'Swipe left for older · right for newer'
+  let hint = 'Swipe left for next · right for previous'
 
   if (!chronological)
     hint = failed ? 'Navigation unavailable · open Options to retry' : 'Loading navigation…'

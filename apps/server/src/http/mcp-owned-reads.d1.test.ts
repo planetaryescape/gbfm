@@ -189,6 +189,7 @@ test('central owned reads and membership commands isolate grants and owners unde
     'list_favorites',
     'list_show_subscriptions',
     'list_music_reminders',
+    'list_listening_reminders',
   ]
 
   const membershipCommands = ['set_favorite', 'set_show_subscription']

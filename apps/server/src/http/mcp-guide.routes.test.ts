@@ -76,6 +76,7 @@ test.each([
       'list_favorites',
       'list_show_subscriptions',
       'list_music_reminders',
+      'list_listening_reminders',
       'get_admin_overview',
     ]) {
       expect(text).toContain(`- ${name}:`)

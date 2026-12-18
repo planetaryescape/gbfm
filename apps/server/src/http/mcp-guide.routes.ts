@@ -219,13 +219,14 @@ resource-policy authorization are separate requirements. Canonical-music catalog
 tools and read_micro_thread are not registered; thread privacy and playlist rendering
 remain gated.
 
-Six owner/admin reads are registered but require fresh consent and an explicitly
-enabled resource policy; production allowedScopes remains unchanged:
+These owner/admin reads require the listed scopes in both the grant and resource
+policy; production allowedScopes remains unchanged:
 - list_saved_mixes: your saved mix metadata and private notes; requires listening:read.
 - list_collections: your collection metadata; requires listening:read.
 - list_favorites: your favorites pointing to currently public audio; requires favorites:read.
 - list_show_subscriptions: your subscriptions to currently public shows; requires subscriptions:read.
 - list_music_reminders: your reminder summaries, without notes or source URLs; requires reminders:read.
+- list_listening_reminders: your upcoming, sent or cancelled reminders with links, delivery state and available actions; requires reminders:read.
 - get_admin_overview: fixed draft/published publishing counts; requires admin:read and a current admin role.
 These reads do not change library state or send notifications. Listening, favorite
 and subscription commands are not registered, even with write grants.
@@ -256,9 +257,10 @@ when reading the reminder. Stale intent conflicts; do not silently reread a revi
 and retry the old command. A delivery_may_have_started conflict means cancellation
 cannot promise recall. Cancellation retains a private tombstone.
 
-Read and write permissions are independent. reminders:write does not grant
-list_music_reminders. Registration does not change production resource policy or
-existing grants; enable approved permissions explicitly, then obtain fresh consent.
+Read and write permissions are independent. Both reminder reads require
+reminders:read. list_listening_reminders uses a cursor for the same view and
+connection. Existing reminders:read grants can use it after tool rediscovery.
+Registration does not change production resource policy or existing grants.
 
 ## Other clients, including Claude Code
 

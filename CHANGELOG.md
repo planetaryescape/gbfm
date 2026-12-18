@@ -1,3 +1,17 @@
+# [2.155.0](https://github.com/planetaryescape/gbfm/compare/v2.154.0...v2.155.0) (2026-12-18)
+
+
+### Bug Fixes
+
+* **auth:** preserve typed OAuth discovery endpoints ([e740e71](https://github.com/planetaryescape/gbfm/commit/e740e716df595d1c14fb27d03b9a8fd434823077))
+* **auth:** reject listening grants when the managed client identity changes ([48ae8b7](https://github.com/planetaryescape/gbfm/commit/48ae8b71c335e91bfe5e1279fb059e9cbeac5cb7))
+
+
+### Features
+
+* **auth:** connect the Listening Room with email OTP ([010c687](https://github.com/planetaryescape/gbfm/commit/010c687d62bc44ce41b5362333b39c45b14827e1))
+* **reminders:** add private listening reminder paging and delivery holds ([3a9699f](https://github.com/planetaryescape/gbfm/commit/3a9699f16c5e1c31ae6982d587378a94144424d2))
+
 # [2.154.0](https://github.com/planetaryescape/gbfm/compare/v2.153.1...v2.154.0) (2026-12-16)
 
 

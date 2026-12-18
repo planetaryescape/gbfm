@@ -4,6 +4,7 @@ import { drizzle } from 'drizzle-orm/d1'
 import { expect, test } from 'vitest'
 
 import { applyD1Migrations, createMigratedD1Database, d1MigrationFiles } from '@/test/migrate-d1'
+import { seedMigrationUser } from '@/test/migration-user'
 
 import { user } from './auth.schema'
 import { mcpOperations } from './mcp-operation.schema'
@@ -29,7 +30,7 @@ const importing = {
 
 const seedReceipt = async (database: D1Database) => {
   const db = drizzle(database)
-  await db.insert(user).values({ id: 'actor', name: 'Actor', email: 'actor@example.test' })
+  await seedMigrationUser(database)
   await db.insert(mcpOperations).values({
     id: operationId,
     actorId: 'actor',

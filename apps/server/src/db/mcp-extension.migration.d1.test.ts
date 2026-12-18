@@ -3,6 +3,7 @@ import { drizzle } from 'drizzle-orm/d1'
 import { expect, test } from 'vitest'
 
 import { applyD1Migrations, createMigratedD1Database, d1MigrationFiles } from '@/test/migrate-d1'
+import { seedMigrationUser } from '@/test/migration-user'
 
 import { audioTable } from './audio.schema'
 import { user } from './auth.schema'
@@ -82,10 +83,8 @@ test('metadata proposals preserve scalar null and pending-only owner-scoped dupl
 
   await applyD1Migrations(resource.database, ['0023_metadata_review.sql'])
   const db = drizzle(resource.database)
-  await db.insert(user).values([
-    { id: 'actor', name: 'Actor', email: 'actor@example.test' },
-    { id: 'other', name: 'Other', email: 'other@example.test' },
-  ])
+  await seedMigrationUser(resource.database)
+  await seedMigrationUser(resource.database, 'other')
   await db.insert(oauthClient).values({ id: 'client-row', clientId: 'client', redirectUris: '[]' })
   await db
     .insert(oauthResource)
@@ -182,7 +181,7 @@ test('metadata proposals preserve scalar null and pending-only owner-scoped dupl
 test('metadata scalar bounds cannot be bypassed by embedded NUL in either JSON scalar', async () => {
   await using resource = await createMigratedD1Database()
   const db = drizzle(resource.database)
-  await db.insert(user).values({ id: 'actor', name: 'Actor', email: 'actor@example.test' })
+  await seedMigrationUser(resource.database)
   await db.insert(oauthClient).values({ id: 'client-row', clientId: 'client', redirectUris: '[]' })
   await db
     .insert(oauthResource)
@@ -214,7 +213,7 @@ test.each(['actor', 'client', 'resource'] as const)(
 
     await applyD1Migrations(resource.database, ['0023_metadata_review.sql'])
     const db = drizzle(resource.database)
-    await db.insert(user).values({ id: 'actor', name: 'Actor', email: 'actor@example.test' })
+    await seedMigrationUser(resource.database)
     await db
       .insert(oauthClient)
       .values({ id: 'client-row', clientId: 'client', redirectUris: '[]' })

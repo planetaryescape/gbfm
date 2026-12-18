@@ -1,7 +1,7 @@
 import type { D1Database } from '@cloudflare/workers-types'
 import { eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
-import { Clock, Effect, Layer, Schema } from 'effect'
+import { Clock, Effect, Layer, Redacted, Result, Schema } from 'effect'
 import { describe, expect, test, vi } from 'vitest'
 
 import { session, user } from '@/db/auth.schema'
@@ -10,6 +10,7 @@ import * as databaseSchema from '@/db/exports'
 import { Database, DatabaseLayer } from '@/db/layer'
 import { getOrCreateEmailPreferencesByUserId } from '@/repositories/email-preferences.repository'
 import { ConfigService, createConfig, type WorkerConfigBindings } from '@/services/config.service'
+import { EditorialOAuth, EditorialOAuthLive } from '@/services/editorial-oauth.service'
 import { EmailDeliveryLive } from '@/services/email-delivery.service'
 import { EmailTransport, type OutboundEmailMessage } from '@/services/email-transport.service'
 import { withTestLayer } from '@/test/effect'
@@ -576,6 +577,27 @@ test('a provisioned Listening Room client completes scoped OAuth with a new OTP 
     }
 
     expect(audiences.get('access_token')).toEqual([resourceUrl])
+    const config = createConfig({ ...workerBindings(), SHARE_URL: origin, FRONTEND_URL: origin })
+
+    const service = await Effect.runPromise(
+      withTestLayer(
+        EditorialOAuth,
+        EditorialOAuthLive.pipe(
+          Layer.provide(DatabaseLayer(resource.database)),
+          Layer.provide(Layer.succeed(ConfigService, config)),
+        ),
+      ),
+    )
+
+    const verifyAccess = () =>
+      Effect.runPromise(service.verify(Redacted.make(grant.access_token)).pipe(Effect.result))
+
+    expect((await verifyAccess())._tag).toBe('Success')
+    vi.stubEnv('LISTENING_ROOM_CLIENT_ID', undefined)
+    const missingClient = await verifyAccess()
+    expect(Result.isFailure(missingClient) && missingClient.failure._tag).toBe(
+      'EditorialOAuthInvalidToken',
+    )
   } finally {
     vi.unstubAllEnvs()
   }

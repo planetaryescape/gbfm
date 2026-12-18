@@ -24,6 +24,7 @@ import {
   oauthResource,
 } from '@/db/oauth.schema'
 import { hashEditorialOAuthToken } from '@/lib/editorial-oauth-token'
+import { isListeningRoomClient, listeningClientReference } from '@/lib/listening-room-client'
 import { ConfigService } from '@/services/config.service'
 
 export class EditorialOAuthInvalidToken extends Schema.TaggedError<
@@ -48,6 +49,7 @@ const PersistedGrant = Schema.Struct({
   sessionExpiresAt: Schema.NullOr(Schema.Date),
   confirmation: Schema.NullOr(Schema.String),
   clientDisabled: Schema.NullOr(Schema.Boolean),
+  clientReference: Schema.NullOr(Schema.String),
   userBanned: Schema.NullOr(Schema.Boolean),
   role: Role,
 })
@@ -87,6 +89,7 @@ const makeEditorialOAuth = Effect.gen(function* () {
           sessionExpiresAt: session.expiresAt,
           confirmation: oauthAccessToken.confirmation,
           clientDisabled: oauthClient.disabled,
+          clientReference: oauthClient.referenceId,
           userBanned: user.banned,
           role: user.role,
         })
@@ -121,6 +124,8 @@ const makeEditorialOAuth = Effect.gen(function* () {
 
     if (
       grant.clientDisabled ||
+      (grant.clientReference === listeningClientReference) !==
+        isListeningRoomClient(grant.clientId) ||
       grant.userBanned ||
       !canAuthorizeMcp({ role: grant.role, banned: grant.userBanned }, grant.scopes) ||
       grant.confirmation ||

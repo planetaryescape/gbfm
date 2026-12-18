@@ -2,6 +2,8 @@ export const listeningRoomScopes = ['reminders:read', 'reminders:write', 'offlin
 
 export const listeningRoomName = 'Guidefari Listening Room'
 
+export const listeningClientReference = 'gbfm-listening-room'
+
 export const listeningRoomClientId = () => {
   const configured = process.env.LISTENING_ROOM_CLIENT_ID
 

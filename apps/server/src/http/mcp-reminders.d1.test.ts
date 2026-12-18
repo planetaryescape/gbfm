@@ -6,7 +6,8 @@ import { user } from '@/db/auth.schema'
 import { emailDeliveryLogsTable, userEmailPreferencesTable } from '@/db/email.schema'
 import { DatabaseLayer } from '@/db/layer'
 import { musicReminder } from '@/db/music-reminder.schema'
-import { oauthResource } from '@/db/oauth.schema'
+import { oauthClient, oauthResource } from '@/db/oauth.schema'
+import { listeningClientReference } from '@/lib/listening-room-client'
 import { ListeningReminderPage, ReminderCommandResult } from '@/mcp/reminders/contracts'
 import { ConfigService } from '@/services/config.service'
 import { EmailDeliveryLive } from '@/services/email-delivery.service'
@@ -19,7 +20,7 @@ import { reminderClock } from '@/test/reminder-clock'
 
 const commandNames = ['create_music_reminder', 'reschedule_music_reminder', 'cancel_music_reminder']
 
-const fixture = async () => {
+const fixture = async (listening = false) => {
   const f = await createEditorialOAuthFixture()
   const scopes = 'reminders:read reminders:write offline_access'
   const client = await f.register(scopes)
@@ -34,6 +35,14 @@ const fixture = async () => {
   const reader = await tokens('reader', 'reminders:read offline_access')
   const other = await tokens('other', scopes)
   const writeOnly = await tokens('owner', 'reminders:write offline_access')
+
+  if (listening) {
+    vi.stubEnv('LISTENING_ROOM_CLIENT_ID', client)
+    await f.db
+      .update(oauthClient)
+      .set({ referenceId: listeningClientReference })
+      .where(eq(oauthClient.clientId, client))
+  }
 
   const config = Layer.succeed(ConfigService, {
     ...f.config,
@@ -332,8 +341,7 @@ test('removing reminder write policy blocks fresh calls and receipt replay witho
 }, 15_000)
 
 test('listening reminders expose the exact private page with tied-date keysets bound to view and OAuth grant', async () => {
-  await using h = await fixture()
-  vi.stubEnv('LISTENING_ROOM_CLIENT_ID', h.client)
+  await using h = await fixture(true)
 
   const decode = Schema.decodeUnknownSync(
     Schema.Struct({ result: Schema.Struct({ structuredContent: ListeningReminderPage }) }),
@@ -452,6 +460,11 @@ test('listening reminders expose the exact private page with tied-date keysets b
   ])
   expect((await list({ view: 'upcoming' })).reminders).toEqual([])
   vi.unstubAllEnvs()
+  expect((await h.call('list_listening_reminders', { view: 'upcoming' })).status).toBe(401)
+  await h.db
+    .update(oauthClient)
+    .set({ referenceId: null })
+    .where(eq(oauthClient.clientId, h.client))
 
   const refreshed = Schema.decodeUnknownSync(OAuthTokens)(
     await (
@@ -470,8 +483,7 @@ test('listening reminders expose the exact private page with tied-date keysets b
 }, 15_000)
 
 test('revoking a listening-room connection blocks reads and receipt replay while accepted reminders still dispatch', async () => {
-  await using h = await fixture()
-  vi.stubEnv('LISTENING_ROOM_CLIENT_ID', h.client)
+  await using h = await fixture(true)
   const create = input()
   const saved = result((await h.call('create_music_reminder', create)).body)
 
@@ -497,8 +509,7 @@ test('revoking a listening-room connection blocks reads and receipt replay while
 }, 15_000)
 
 test('listening commands refuse fresh ineligible schedules but preserve receipts and allow cancellation', async () => {
-  await using h = await fixture()
-  vi.stubEnv('LISTENING_ROOM_CLIENT_ID', h.client)
+  await using h = await fixture(true)
   const create = input()
   await h.db.update(user).set({ emailVerified: false }).where(eq(user.id, 'reader'))
   expect((await h.call('create_music_reminder', create)).body).toMatchObject(denied('verify_email'))

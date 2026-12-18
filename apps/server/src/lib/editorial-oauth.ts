@@ -32,6 +32,7 @@ import type { ConfigService } from '@/services/config.service'
 
 import {
   isListeningRoomClient,
+  listeningClientReference,
   listeningRoomClientId,
   listeningRoomName,
 } from './listening-room-client'
@@ -46,7 +47,6 @@ import {
   enforceListeningManagedPreset,
   inspectListeningClient,
   isLiveListeningAdmin,
-  listeningClientReference,
   provisionListeningRoomClient,
   wasProvisionedForListeningRoom,
 } from './listening-room-provisioning'

@@ -14,14 +14,13 @@ import { oauthClient, oauthClientResource, oauthResource } from '@/db/oauth.sche
 import type { ConfigService } from '@/services/config.service'
 
 import {
+  listeningClientReference,
   listeningRoomCallback,
   listeningRoomClientId,
   listeningRoomName,
   listeningRoomScopes,
 } from './listening-room-client'
 import { listeningAuthRequest } from './listening-room-onboarding'
-
-export const listeningClientReference = 'gbfm-listening-room'
 
 export const wasProvisionedForListeningRoom = async (db: DatabaseClient, clientId: string) => {
   const [client] = await db

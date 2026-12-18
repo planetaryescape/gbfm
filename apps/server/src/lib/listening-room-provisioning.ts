@@ -163,9 +163,20 @@ export const provisionListeningRoomClient = (
       const state = listeningAuthRequest.getStore()
       const issuer = URL.parse(config.mcp?.issuer ?? '')
       const origin = ctx.headers?.get('origin')
+
+      const website =
+        origin === config.urls.frontend &&
+        origin.startsWith('https://') &&
+        ctx.headers?.get('sec-fetch-site') === 'same-origin'
+
       const session = await getAuthoritativeSessionFromCtx(ctx)
 
-      if (!state || !issuer || origin !== issuer.origin || !isLiveListeningAdmin(session))
+      if (
+        !state ||
+        !issuer ||
+        (!website && origin !== issuer.origin) ||
+        !isLiveListeningAdmin(session)
+      )
         throw new APIError('FORBIDDEN')
 
       const { action } = Schema.decodeUnknownOption(Action)(ctx.body, {

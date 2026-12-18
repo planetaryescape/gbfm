@@ -200,6 +200,7 @@ test('a provisioned Listening Room client completes scoped OAuth with a new OTP 
   await using resource = await createMigratedD1Database()
   const db = Effect.runSync(withTestLayer(Database, DatabaseLayer(resource.database)))
   const origin = 'https://editorial-test.localhost'
+  const frontend = 'https://listening-admin.localhost'
   const callback = 'https://listening-test.localhost/api/auth/gbfm/callback'
   const clientId = 'disposable-listening-client'
   const resourceUrl = `${origin}/mcp`
@@ -224,7 +225,7 @@ test('a provisioned Listening Room client completes scoped OAuth with a new OTP 
         authLayer(resource.database, transport, undefined, {
           ...workerBindings(),
           SHARE_URL: origin,
-          FRONTEND_URL: origin,
+          FRONTEND_URL: frontend,
         }),
       ),
     )
@@ -240,7 +241,8 @@ test('a provisioned Listening Room client completes scoped OAuth with a new OTP 
       const init: RequestInit = { headers: head }
 
       if (body) {
-        head.set('origin', origin)
+        if (!head.has('origin'))
+          head.set('origin', path === '/listening-room/managed-client' ? origin : frontend)
         head.set('content-type', 'application/json')
         init.method = 'POST'
         init.body = JSON.stringify(body)
@@ -320,7 +322,19 @@ test('a provisioned Listening Room client completes scoped OAuth with a new OTP 
     expect(
       (await request('/oauth2/create-client', { redirect_uris: [callback] }, admin)).status,
     ).toBe(401)
-    const provisioned = await request(manage, { action: 'create' }, admin)
+    const browser = { ...admin, origin: frontend, 'sec-fetch-site': 'same-origin' }
+
+    for (const headers of [
+      { ...admin, origin: frontend },
+      { ...browser, 'sec-fetch-site': 'same-site' },
+      { ...browser, origin: 'https://www.goosebumps.fm' },
+      { ...browser, authorization: 'Bearer impersonating-admin-token' },
+      { ...browser, authorization: 'Bearer user-session-token' },
+    ]) {
+      expect((await request(manage, { action: 'create' }, headers)).status).toBe(403)
+    }
+
+    const provisioned = await request(manage, { action: 'create' }, browser)
     expect(provisioned.status).toBe(200)
     expect(provisioned.headers.get('cache-control')).toContain('no-store')
 

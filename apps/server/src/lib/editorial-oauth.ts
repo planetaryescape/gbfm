@@ -140,7 +140,7 @@ export const editorialOAuthPlugins = (config: ConfigService, db: DatabaseClient)
     }
   }
 
-  const plugins: Array<BetterAuthPlugin> = [
+  const policy = [
     {
       id: 'editorial-oauth-policy' satisfies 'editorial-oauth-policy',
       hooks: {
@@ -409,7 +409,7 @@ export const editorialOAuthPlugins = (config: ConfigService, db: DatabaseClient)
         ],
       },
     },
-  ]
+  ] satisfies Array<BetterAuthPlugin>
 
   const provider = oauthProvider({
     disableJwtPlugin: true,
@@ -509,12 +509,14 @@ export const editorialOAuthPlugins = (config: ConfigService, db: DatabaseClient)
     },
   })
 
-  plugins.push(provider, {
-    id: 'listening-room-provisioning',
-    endpoints: {
-      provisionListeningRoomClient: provisionListeningRoomClient(provider, config, db),
+  return [
+    ...policy,
+    provider,
+    {
+      id: 'listening-room-provisioning',
+      endpoints: {
+        provisionListeningRoomClient: provisionListeningRoomClient(provider, config, db),
+      },
     },
-  })
-
-  return plugins
+  ] satisfies Array<BetterAuthPlugin>
 }

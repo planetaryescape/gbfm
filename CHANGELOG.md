@@ -1,3 +1,10 @@
+## [2.155.1](https://github.com/planetaryescape/gbfm/compare/v2.155.0...v2.155.1) (2026-12-18)
+
+
+### Bug Fixes
+
+* **auth:** allow same-origin listening client provisioning from the GBFM website ([b4c345d](https://github.com/planetaryescape/gbfm/commit/b4c345d44077942cb8d32559289fff970984d6a8))
+
 # [2.155.0](https://github.com/planetaryescape/gbfm/compare/v2.154.0...v2.155.0) (2026-12-18)
 
 

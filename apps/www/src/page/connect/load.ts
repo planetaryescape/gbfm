@@ -8,11 +8,21 @@ import { ConsentState, type PendingContinuation } from './domain'
 const Client = Schema.Struct({
   client_name: Schema.optional(Schema.String),
   logo_uri: Schema.optional(Schema.Unknown),
+  listening_room: Schema.optional(Schema.Literal(true)),
 })
 
 const Session = Schema.Struct({
-  user: Schema.Struct({ name: Schema.String, email: Schema.String }),
+  user: Schema.Struct({
+    name: Schema.String,
+    email: Schema.String,
+    emailVerified: Schema.optional(Schema.Boolean),
+  }),
 })
+
+type ClientIdentity = Pick<
+  typeof ConsentState.cases.LoginRequired.Type,
+  'clientName' | 'clientLogo' | 'listeningRoom'
+>
 
 export const loadConnection = async (
   request: Request,
@@ -52,7 +62,11 @@ export const loadConnection = async (
   if (!client) return { state: ConsentState.cases.Failed.make({ status: 502 }), cookies }
   const clientName = client.client_name || 'This app'
   const clientLogo = Option.getOrUndefined(parseClientLogo(client.logo_uri))
-  const identity = clientLogo ? { clientName, clientLogo } : { clientName }
+  const identity: ClientIdentity = { clientName }
+
+  if (clientLogo) Object.assign(identity, { clientLogo })
+
+  if (client.listening_room) Object.assign(identity, { listeningRoom: client.listening_room })
 
   if (metadataResponse) {
     const metadata = metadataResponse.ok
@@ -91,6 +105,9 @@ export const loadConnection = async (
     return { state: ConsentState.cases.LoginRequired.make({ continuation, ...identity }), cookies }
 
   const session = Option.getOrNull(Schema.decodeUnknownOption(Session)(payload))
+
+  if (session && identity.listeningRoom && session.user.emailVerified !== true)
+    return { state: ConsentState.cases.LoginRequired.make({ continuation, ...identity }), cookies }
 
   return {
     state: session

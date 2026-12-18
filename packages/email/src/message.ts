@@ -3,6 +3,7 @@ export const emailTemplateNames = [
   'test',
   'welcome',
   'password-reset',
+  'listening-sign-in',
   'invite',
   'music-reminder',
   'mix-notification',

@@ -54,6 +54,7 @@ const scopeLabel = (scope: McpScope) => {
 export const consentDocument = ({
   clientName: name,
   clientLogo,
+  listeningRoom,
   continuation: { query, scopes },
   account,
 }: typeof ConsentState.cases.Verified.Type) => {
@@ -81,6 +82,10 @@ export const consentDocument = ({
       'Only the permissions listed above. Private content remains limited to its owner. New permissions require fresh consent.'
   }
 
+  if (listeningRoom)
+    limitation =
+      'This connection can manage your private reminders. You’ll choose whether to schedule a reminder when you return.'
+
   return connectionDocument(
     `Connect ${name}`,
     `${appIdentity(name, clientLogo)}<h1>Connect ${escape(name)}?</h1>
@@ -89,6 +94,6 @@ export const consentDocument = ({
 <p class="muted row">${icons.lock}<span>${limitation}</span></p>
 <p class="destination row">${loopback ? icons.monitor : icons.globe}<span>Returns to <strong>${escape(destination)}</strong>${loopback ? ' <span class="muted">(app on this computer)</span>' : ''}</span></p></section>
 <form class="actions" method="post" action="/connect/gbfm/consent"><input type="hidden" name="oauth_query" value="${escape(query)}"><button class="primary" name="decision" value="allow" type="submit">Allow connection</button><button name="decision" value="deny" type="submit">Cancel</button></form>
-<small>App names are set by developers, not verified by Goosebumps FM. Revoke anytime in <a href="/dashboard/connections">Connections</a>.</small>`,
+<small>${listeningRoom ? '' : 'App names are set by developers, not verified by Goosebumps FM. '}Revoke anytime in <a href="/dashboard/connections">Connections</a>.</small>`,
   )
 }

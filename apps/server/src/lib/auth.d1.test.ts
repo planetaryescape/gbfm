@@ -2,12 +2,13 @@ import type { D1Database } from '@cloudflare/workers-types'
 import { eq } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/d1'
 import { Clock, Effect, Layer, Schema } from 'effect'
-import { describe, expect, test } from 'vitest'
+import { describe, expect, test, vi } from 'vitest'
 
 import { session, user } from '@/db/auth.schema'
 import { emailDeliveryLogsTable } from '@/db/email.schema'
 import * as databaseSchema from '@/db/exports'
 import { Database, DatabaseLayer } from '@/db/layer'
+import { getOrCreateEmailPreferencesByUserId } from '@/repositories/email-preferences.repository'
 import { ConfigService, createConfig, type WorkerConfigBindings } from '@/services/config.service'
 import { EmailDeliveryLive } from '@/services/email-delivery.service'
 import { EmailTransport, type OutboundEmailMessage } from '@/services/email-transport.service'
@@ -15,6 +16,8 @@ import { withTestLayer } from '@/test/effect'
 import { createMigratedD1Database } from '@/test/migrate-d1'
 
 import { Auth, AuthLive } from './auth'
+import { hashEditorialOAuthToken } from './editorial-oauth-token'
+import { listeningRoomScopes } from './listening-room-client'
 
 const workerBindings = (): WorkerConfigBindings => ({
   APP_STAGE: 'test',
@@ -191,6 +194,392 @@ test('AuthLive uses the explicit MCP issuer, durable rate limits and only truste
 
   expect(registration.status).toBe(201)
 })
+
+test('a provisioned Listening Room client completes scoped OAuth with a new OTP account', async () => {
+  await using resource = await createMigratedD1Database()
+  const db = Effect.runSync(withTestLayer(Database, DatabaseLayer(resource.database)))
+  const origin = 'https://editorial-test.localhost'
+  const callback = 'https://listening-test.localhost/api/auth/gbfm/callback'
+  const clientId = 'disposable-listening-client'
+  const resourceUrl = `${origin}/mcp`
+  const messages: Array<OutboundEmailMessage> = []
+
+  const transport = Layer.succeed(EmailTransport, {
+    send: (message) =>
+      Effect.sync(() => {
+        messages.push(message)
+
+        return { provider: 'cloudflare' as const, messageId: `receipt-${messages.length}` }
+      }),
+  })
+
+  vi.stubEnv('LISTENING_ROOM_CLIENT_ID', clientId)
+  vi.stubEnv('LISTENING_ROOM_CALLBACK', callback)
+
+  try {
+    const auth = await Effect.runPromise(
+      withTestLayer(
+        Auth,
+        authLayer(resource.database, transport, undefined, {
+          ...workerBindings(),
+          SHARE_URL: origin,
+          FRONTEND_URL: origin,
+        }),
+      ),
+    )
+
+    const request = (
+      path: string,
+      body?: Record<string, string | boolean | Array<string>>,
+      headers?: HeadersInit,
+    ) => {
+      const head = new Headers(headers)
+
+      if (!head.has('cf-connecting-ip')) head.set('cf-connecting-ip', '192.0.2.81')
+      const init: RequestInit = { headers: head }
+
+      if (body) {
+        head.set('origin', origin)
+        head.set('content-type', 'application/json')
+        init.method = 'POST'
+        init.body = JSON.stringify(body)
+      }
+
+      return auth.handler(new Request(`${origin}/auth${path}`, init))
+    }
+
+    const cookies = (response: Response) =>
+      response.headers
+        .getSetCookie()
+        .map((cookie) => cookie.split(';')[0])
+        .join('; ')
+
+    await db.insert(user).values([
+      {
+        id: 'fixture-admin',
+        email: 'fixture-admin@example.test',
+        name: 'Test administrator',
+        role: 'admin',
+      },
+      {
+        id: 'fixture-user',
+        email: 'fixture-user@example.test',
+        name: 'Test listener',
+        emailVerified: true,
+      },
+    ])
+    await db.insert(session).values([
+      {
+        id: 'fixture-admin-session',
+        token: 'admin-session-token',
+        userId: 'fixture-admin',
+        expiresAt: new Date(Date.now() + 3600_000),
+      },
+      {
+        id: 'fixture-user-session',
+        token: 'user-session-token',
+        userId: 'fixture-user',
+        expiresAt: new Date(Date.now() + 3600_000),
+      },
+      {
+        id: 'fixture-delegated-session',
+        token: 'impersonating-admin-token',
+        userId: 'fixture-admin',
+        impersonatedBy: 'fixture-user',
+        expiresAt: new Date(Date.now() + 3600_000),
+      },
+    ])
+    await request('/get-session')
+    await db
+      .update(databaseSchema.oauthResource)
+      .set({
+        allowedScopes: JSON.stringify(listeningRoomScopes),
+      })
+      .where(eq(databaseSchema.oauthResource.identifier, resourceUrl))
+
+    const manage = '/listening-room/managed-client'
+    const admin = { authorization: 'Bearer admin-session-token' }
+    expect((await request(manage, { action: 'create' })).status).toBe(403)
+    expect(
+      (await request(manage, { action: 'create' }, { authorization: 'Bearer user-session-token' }))
+        .status,
+    ).toBe(403)
+    expect(
+      (
+        await request(
+          manage,
+          { action: 'create' },
+          { authorization: 'Bearer impersonating-admin-token' },
+        )
+      ).status,
+    ).toBe(403)
+    expect((await request(manage, { action: 'create', skip_consent: true }, admin)).status).toBe(
+      400,
+    )
+    expect(
+      (await request('/oauth2/create-client', { redirect_uris: [callback] }, admin)).status,
+    ).toBe(401)
+    const provisioned = await request(manage, { action: 'create' }, admin)
+    expect(provisioned.status).toBe(200)
+    expect(provisioned.headers.get('cache-control')).toContain('no-store')
+
+    const credentials = Schema.decodeUnknownSync(
+      Schema.Struct({
+        client_id: Schema.String,
+        client_secret: Schema.NonEmptyString,
+      }),
+    )(await provisioned.json())
+
+    expect(credentials.client_id).toBe(clientId)
+    expect(await (await request(manage, { action: 'read' }, admin)).json()).toEqual({
+      client_id: clientId,
+      status: 'ready',
+    })
+    expect((await request(manage, { action: 'create' }, admin)).status).toBe(409)
+    expect(
+      (await request('/oauth2/client/rotate-secret', { client_id: clientId }, admin)).status,
+    ).toBe(401)
+
+    const verifier = 'a'.repeat(64)
+
+    const authorize = new URLSearchParams({
+      client_id: clientId,
+      redirect_uri: callback,
+      response_type: 'code',
+      scope: listeningRoomScopes.join(' '),
+      resource: resourceUrl,
+      code_challenge: await hashEditorialOAuthToken(verifier),
+      code_challenge_method: 'S256',
+      state: 'disposable-listening-oauth-state',
+    })
+
+    const start = await request(`/oauth2/authorize?${authorize}`)
+    expect(start.status).toBe(302)
+    const signed = new URL(start.headers.get('location') ?? '').searchParams
+
+    const prelogin = await request('/oauth2/public-client-prelogin', {
+      client_id: clientId,
+      oauth_query: signed.toString(),
+    })
+
+    expect(await prelogin.json()).toEqual({
+      client_name: 'Guidefari Listening Room',
+      listening_room: true,
+    })
+
+    const optedOut = await getOrCreateEmailPreferencesByUserId('fixture-user', db)
+    await db
+      .update(databaseSchema.userEmailPreferencesTable)
+      .set({
+        promotionalEnabled: false,
+        globalUnsubscribe: true,
+      })
+      .where(eq(databaseSchema.userEmailPreferencesTable.userId, 'fixture-user'))
+    const beforeConnection = await getOrCreateEmailPreferencesByUserId('fixture-user', db)
+    expect(beforeConnection.unsubscribeToken).toBe(optedOut.unsubscribeToken)
+
+    const existing = await request(`/oauth2/authorize?${authorize}`, undefined, {
+      authorization: 'Bearer user-session-token',
+    })
+
+    const existingConsent = new URL(existing.headers.get('location') ?? '')
+    expect(existingConsent.pathname).toBe('/connect/gbfm/consent')
+
+    const rejected = await request(
+      '/oauth2/consent',
+      {
+        accept: false,
+        oauth_query: existingConsent.searchParams.toString(),
+      },
+      { authorization: 'Bearer user-session-token' },
+    )
+
+    const redirectSchema = Schema.Struct({ redirect: Schema.Boolean, url: Schema.String })
+    expect(rejected.status).toBe(200)
+    const refused = new URL(Schema.decodeUnknownSync(redirectSchema)(await rejected.json()).url)
+    expect(refused.searchParams.get('error')).toBe('access_denied')
+    expect(refused.searchParams.get('code')).toBeNull()
+    expect(await getOrCreateEmailPreferencesByUserId('fixture-user', db)).toEqual(beforeConnection)
+
+    const email = 'new-listener@example.test'
+    const send = '/email-otp/send-verification-otp'
+    const verify = '/sign-in/email-otp'
+    const startOtp = { email, type: 'sign-in', oauth_query: signed.toString() }
+    expect((await request(send, { ...startOtp, oauth_query: authorize.toString() })).status).toBe(
+      400,
+    )
+    const sent = await request(send, startOtp)
+    expect(sent.status).toBe(200)
+    expect(sent.headers.getSetCookie()[0]).toContain('__Host-gbfm-listening-otp-')
+    expect(sent.headers.getSetCookie()[0]).toContain('HttpOnly')
+    expect((await request(send, startOtp)).status).toBe(429)
+    const otherContinuation = new URLSearchParams(signed)
+    otherContinuation.set('state', 'tampered-listening-oauth-state')
+    const message = messages[0]
+    expect(message?.to).toBe(email)
+    const otp = message?.text.match(/\b\d{6}\b/)?.[0]
+
+    if (!otp) throw new Error('No OTP in disposable email')
+    const answer = { email, otp, oauth_query: signed.toString() }
+    expect((await request(verify, answer)).status).toBe(400)
+    expect(
+      (await request(verify, { ...answer, email: 'other@example.test' }, { cookie: cookies(sent) }))
+        .status,
+    ).toBe(400)
+    expect(
+      (
+        await request(
+          verify,
+          { ...answer, oauth_query: otherContinuation.toString() },
+          { cookie: cookies(sent) },
+        )
+      ).status,
+    ).toBe(400)
+    expect(
+      (await request(verify, { ...answer, name: 'Forged public name' }, { cookie: cookies(sent) }))
+        .status,
+    ).toBe(400)
+    const verified = await request(verify, answer, { cookie: cookies(sent) })
+    expect(verified.status).toBe(200)
+    const consent = new URL(Schema.decodeUnknownSync(redirectSchema)(await verified.json()).url)
+    expect(consent.pathname).toBe('/connect/gbfm/consent')
+    expect(
+      (
+        await request(verify, answer, {
+          cookie: cookies(sent),
+          'cf-connecting-ip': '192.0.2.82',
+        })
+      ).status,
+    ).toBe(400)
+
+    const [listener] = await db.select().from(user).where(eq(user.email, email))
+    expect(listener).toMatchObject({
+      name: 'Listener',
+      emailVerified: true,
+      signupOrigin: 'listening_reminder',
+    })
+
+    if (!listener) throw new Error('OTP account missing')
+    expect(await db.select().from(databaseSchema.newsletterSubscribersTable)).toEqual([])
+    expect(await getOrCreateEmailPreferencesByUserId(listener.id, db)).toMatchObject({
+      promotionalEnabled: false,
+      mixReleaseEnabled: false,
+      globalUnsubscribe: false,
+    })
+    const sessionResponse = await request('/get-session', undefined, { cookie: cookies(verified) })
+    expect(await sessionResponse.text()).not.toContain('signupOrigin')
+    expect(messages).toHaveLength(1)
+
+    await db
+      .delete(databaseSchema.userEmailPreferencesTable)
+      .where(eq(databaseSchema.userEmailPreferencesTable.userId, listener.id))
+    await resource.database.exec(
+      `CREATE TRIGGER listening_preference_failure
+      BEFORE INSERT ON user_email_preferences
+      BEGIN SELECT RAISE(ABORT, 'Disposable initialization failure'); END;`.replaceAll('\n', ' '),
+    )
+    const consentBody = { accept: true, oauth_query: consent.searchParams.toString() }
+    const consentHeaders = { cookie: cookies(verified), accept: 'application/json' }
+    expect((await request('/oauth2/consent', consentBody, consentHeaders)).status).toBe(503)
+
+    const [noGrant] = await db
+      .select()
+      .from(databaseSchema.oauthConsent)
+      .where(eq(databaseSchema.oauthConsent.userId, listener.id))
+
+    expect(noGrant).toBeUndefined()
+    await resource.database.exec('DROP TRIGGER listening_preference_failure')
+
+    const accepted = await request('/oauth2/consent', consentBody, consentHeaders)
+    expect(accepted.status).toBe(200)
+    expect(await getOrCreateEmailPreferencesByUserId(listener.id, db)).toMatchObject({
+      promotionalEnabled: false,
+      mixReleaseEnabled: false,
+      globalUnsubscribe: false,
+    })
+    const returned = new URL(Schema.decodeUnknownSync(redirectSchema)(await accepted.json()).url)
+    expect(`${returned.origin}${returned.pathname}`).toBe(callback)
+    expect(returned.searchParams.get('state')).toBe(authorize.get('state'))
+    const code = returned.searchParams.get('code')
+
+    if (!code) throw new Error('No authorization code')
+
+    const token = await auth.handler(
+      new Request(`${origin}/auth/oauth2/token`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/x-www-form-urlencoded',
+          authorization: `Basic ${btoa(`${clientId}:${credentials.client_secret}`)}`,
+        },
+        body: new URLSearchParams({
+          grant_type: 'authorization_code',
+          code,
+          code_verifier: verifier,
+          redirect_uri: callback,
+          resource: resourceUrl,
+        }),
+      }),
+    )
+
+    expect(token.status).toBe(200)
+
+    const grant = Schema.decodeUnknownSync(
+      Schema.Struct({
+        access_token: Schema.NonEmptyString,
+        refresh_token: Schema.NonEmptyString,
+        scope: Schema.String,
+        token_type: Schema.String,
+      }),
+    )(await token.json())
+
+    expect({ scope: grant.scope, token_type: grant.token_type }).toMatchObject({
+      scope: listeningRoomScopes.join(' '),
+      token_type: 'Bearer',
+    })
+
+    const audiences = new Map<string, ReadonlyArray<string | undefined>>()
+
+    for (const [type, credential] of [
+      ['access_token', grant.access_token],
+      ['refresh_token', grant.refresh_token],
+    ]) {
+      if (!type || !credential) throw new Error('Disposable OAuth credential missing')
+
+      const introspection = await auth.handler(
+        new Request(`${origin}/auth/oauth2/introspect`, {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/x-www-form-urlencoded',
+            authorization: `Basic ${btoa(`${clientId}:${credentials.client_secret}`)}`,
+          },
+          body: new URLSearchParams({ token: credential, token_type_hint: type }),
+        }),
+      )
+
+      expect(introspection.status).toBe(200)
+      const claims = await introspection.json()
+      expect(claims).toMatchObject({
+        active: true,
+        iss: `${origin}/auth`,
+        client_id: clientId,
+        sub: listener.id,
+        scope: listeningRoomScopes.join(' '),
+      })
+
+      const audience = Schema.decodeUnknownSync(
+        Schema.Struct({
+          aud: Schema.optional(Schema.Union([Schema.String, Schema.Array(Schema.String)])),
+        }),
+      )(claims).aud
+
+      audiences.set(type, [audience].flat())
+    }
+
+    expect(audiences.get('access_token')).toEqual([resourceUrl])
+  } finally {
+    vi.unstubAllEnvs()
+  }
+}, 15_000)
 
 test('joined cookie sessions read current roles, renew cookies and reject immediate revocation', async () => {
   await using d1Resource = await createMigratedD1Database()

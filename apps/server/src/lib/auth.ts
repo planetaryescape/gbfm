@@ -1,4 +1,5 @@
 import {
+  buildListeningSignInEmail,
   buildNewUserNotificationEmail,
   buildPasswordResetEmail,
   buildWelcomeEmail,
@@ -7,6 +8,7 @@ import {
 } from '@gbfm/email/index'
 import { betterAuth } from 'better-auth'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
+import { APIError } from 'better-auth/api'
 import { admin, bearer, username } from 'better-auth/plugins'
 import { Clock, Context, Effect, Layer } from 'effect'
 
@@ -32,6 +34,12 @@ import {
 } from '@/services/email-delivery.service'
 
 import { ac, admin as adminRole, creator, editor, userRole } from './auth-permissions'
+import {
+  listeningAuthRequest,
+  listeningOtpIdentifier,
+  listeningOtpPlugin,
+  listeningOtpSignIn,
+} from './listening-room-onboarding'
 
 const deliverBuiltEmail = (
   message: Effect.Effect<RenderedEmail, EmailRenderError>,
@@ -49,8 +57,8 @@ const makeAuth = (
   config: Config,
   delivery: EmailDeliveryService,
   nowIso: () => Promise<string>,
-) =>
-  betterAuth({
+) => {
+  const auth = betterAuth({
     database: editorialOAuthAdapter(
       drizzleAdapter(database, {
         provider: 'sqlite',
@@ -98,10 +106,32 @@ const makeAuth = (
         )
       },
     },
+    user: {
+      additionalFields: {
+        signupOrigin: { type: 'string', input: false, returned: false },
+      },
+    },
+    verification: {
+      storeIdentifier: {
+        default: 'plain',
+        overrides: { 'sign-in-otp-': { hash: listeningOtpIdentifier } },
+      },
+    },
     databaseHooks: {
       user: {
         create: {
+          before: async (createdUser, ctx) => {
+            if (ctx?.path !== listeningOtpSignIn) return undefined
+            const attempt = listeningAuthRequest.getStore()?.otp
+
+            if (!attempt || createdUser.email !== attempt.email)
+              throw new APIError('BAD_REQUEST', { message: 'Start the connection again' })
+
+            return { data: { ...createdUser, signupOrigin: 'listening_reminder' } }
+          },
           after: async (createdUser) => {
+            if (createdUser.signupOrigin === 'listening_reminder') return
+
             try {
               const { previouslyUnsubscribed } = await linkOrCreateSubscriberForUser(
                 { userId: createdUser.id, email: createdUser.email, name: createdUser.name },
@@ -171,9 +201,34 @@ const makeAuth = (
         displayUsernameNormalization: (displayUsername) => displayUsername.toLowerCase(),
       }),
       admin({ ac, roles: { admin: adminRole, editor, creator, user: userRole } }),
+      ...(config.mcp
+        ? [
+            listeningOtpPlugin(config, database, async (email, code) => {
+              await Effect.runPromise(
+                deliverBuiltEmail(
+                  buildListeningSignInEmail({ to: email, code }),
+                  {
+                    emailType: EMAIL_NOTIFICATION_TYPES.TRANSACTIONAL,
+                  },
+                  delivery,
+                ),
+              ).catch(() => {
+                throw new APIError('SERVICE_UNAVAILABLE', {
+                  message: 'Sign-in email is temporarily unavailable',
+                })
+              })
+            }),
+          ]
+        : []),
       ...editorialOAuthPlugins(config, database),
     ],
   })
+
+  return {
+    ...auth,
+    handler: (request: Request) => listeningAuthRequest.run({}, () => auth.handler(request)),
+  }
+}
 
 export class Auth extends Context.Service<Auth, ReturnType<typeof makeAuth>>()('Auth') {}
 

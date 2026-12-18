@@ -26,12 +26,14 @@ export const ConsentState = Schema.TaggedUnion({
     continuation: Continuation.cases.PendingVerification,
     clientName: Schema.String,
     clientLogo: Schema.optionalKey(ClientLogoUrl),
+    listeningRoom: Schema.optionalKey(Schema.Literal(true)),
     account: Schema.Struct({ name: Schema.String, email: Schema.String }),
   },
   LoginRequired: {
     continuation: Continuation.cases.PendingVerification,
     clientName: Schema.String,
     clientLogo: Schema.optionalKey(ClientLogoUrl),
+    listeningRoom: Schema.optionalKey(Schema.Literal(true)),
   },
   Failed: { status: Schema.Number },
   PermissionsUnavailable: {

@@ -10,6 +10,7 @@ import {
 import { UserId } from '@gbfm/core/identity'
 import type { BetterAuthPlugin } from 'better-auth'
 import { APIError, createAuthMiddleware, getSessionFromCtx } from 'better-auth/api'
+import { generateRandomString } from 'better-auth/crypto'
 import { and, eq } from 'drizzle-orm'
 import { Effect, Match, Option, Redacted, Schema } from 'effect'
 
@@ -29,6 +30,27 @@ import {
 import { hashEditorialOAuthToken } from '@/lib/editorial-oauth-token'
 import type { ConfigService } from '@/services/config.service'
 
+import {
+  isListeningRoomClient,
+  listeningRoomClientId,
+  listeningRoomName,
+} from './listening-room-client'
+import {
+  ensureListeningAccountReady,
+  isListeningAuthorization,
+  listeningAuthRequest,
+  matchesListeningScopes,
+  verifiedListeningQuery,
+} from './listening-room-onboarding'
+import {
+  enforceListeningManagedPreset,
+  inspectListeningClient,
+  isLiveListeningAdmin,
+  listeningClientReference,
+  provisionListeningRoomClient,
+  wasProvisionedForListeningRoom,
+} from './listening-room-provisioning'
+
 export const editorialOAuthPlugins = (config: ConfigService, db: DatabaseClient) => {
   const mcp = config.mcp
 
@@ -44,6 +66,12 @@ export const editorialOAuthPlugins = (config: ConfigService, db: DatabaseClient)
     Schema.decodeUnknownOption(UserId)(value).pipe(Option.getOrThrowWith(forbidden))
 
   const GrantSession = Schema.Struct({ impersonatedBy: Schema.optional(Schema.NullOr(UserId)) })
+
+  const parseString = Schema.decodeUnknownOption(Schema.String)
+
+  const parseQueryValue = Schema.decodeUnknownOption(
+    Schema.Union([Schema.String, Schema.Array(Schema.String)]),
+  )
 
   const authorizeAccount = async (userId: UserId, scopes: McpScopes = ['posts:read']) => {
     const [resource] = await db
@@ -98,14 +126,131 @@ export const editorialOAuthPlugins = (config: ConfigService, db: DatabaseClient)
     if (!canAuthorizeMcp(account, scopes)) throw forbidden()
   }
 
-  return [
+  const assertListeningClient = async () => {
+    if ((await inspectListeningClient(db, config)) !== 'ready')
+      throw new APIError('SERVICE_UNAVAILABLE', { message: 'Listening Room client unavailable' })
+  }
+
+  const assertListeningAccount = async (clientId: string, userId: string) => {
+    if (isListeningRoomClient(clientId)) {
+      await assertListeningClient()
+      await ensureListeningAccountReady(db, userId)
+    } else if (await wasProvisionedForListeningRoom(db, clientId)) {
+      throw new APIError('SERVICE_UNAVAILABLE', { message: 'Listening Room client unavailable' })
+    }
+  }
+
+  const plugins: Array<BetterAuthPlugin> = [
     {
       id: 'editorial-oauth-policy' satisfies 'editorial-oauth-policy',
       hooks: {
         before: [
           {
+            matcher: (ctx) => ctx.path === '/sign-up/email' && ctx.body?.oauth_query !== undefined,
+            handler: createAuthMiddleware(async (ctx) => {
+              const query = parseString(ctx.body?.oauth_query).pipe(Option.getOrElse(() => ''))
+
+              if (query.length > 16384) return
+              const clientId = new URLSearchParams(query).get('client_id')
+
+              if (
+                clientId &&
+                (isListeningRoomClient(clientId) ||
+                  (await wasProvisionedForListeningRoom(db, clientId)))
+              )
+                throw new APIError('BAD_REQUEST', {
+                  message: 'Continue with the Listening Room sign-in code',
+                })
+            }),
+          },
+          {
+            matcher: (ctx) => ctx.path === '/admin/oauth2/create-client',
+            handler: enforceListeningManagedPreset(config),
+          },
+          {
             matcher: (ctx) => ctx.path?.startsWith('/oauth2/') ?? false,
             handler: createAuthMiddleware(async (ctx) => {
+              const request = listeningAuthRequest.getStore()
+
+              const continuation = parseString(ctx.body?.oauth_query).pipe(
+                Option.getOrElse(() => ''),
+              )
+
+              const continuationIds =
+                continuation.length <= 16384
+                  ? new URLSearchParams(continuation).getAll('client_id')
+                  : []
+
+              const clientId = parseString(ctx.body?.client_id).pipe(Option.getOrElse(() => ''))
+
+              if (
+                ctx.path === '/oauth2/public-client-prelogin' &&
+                (continuationIds.some(isListeningRoomClient) || isListeningRoomClient(clientId))
+              ) {
+                const signed = await verifiedListeningQuery(
+                  continuation,
+                  ctx.context.secret,
+                  config,
+                )
+
+                if (signed.get('client_id') !== clientId) throw forbidden()
+                await assertListeningClient()
+
+                return ctx.json({ client_name: listeningRoomName, listening_room: true })
+              }
+
+              if (ctx.path === '/oauth2/authorize') {
+                const query = new URLSearchParams()
+
+                for (const [key, value] of Object.entries(ctx.query ?? {})) {
+                  const parsed = parseQueryValue(value).pipe(Option.getOrUndefined)
+
+                  if (parsed === undefined) continue
+
+                  for (const entry of [parsed].flat()) query.append(key, entry)
+                }
+
+                if (query.getAll('client_id').some(isListeningRoomClient)) {
+                  if (!request || !isListeningAuthorization(query, config))
+                    throw new APIError('BAD_REQUEST', {
+                      message: 'Invalid Listening Room authorization',
+                    })
+                  await assertListeningClient()
+                  request.listeningOAuth = true
+                } else {
+                  const requestedClient = query.get('client_id')
+
+                  if (
+                    requestedClient &&
+                    (await wasProvisionedForListeningRoom(db, requestedClient))
+                  )
+                    throw new APIError('SERVICE_UNAVAILABLE', {
+                      message: 'Listening Room client unavailable',
+                    })
+                }
+              }
+
+              if (['/oauth2/consent', '/oauth2/continue'].includes(ctx.path)) {
+                if (continuationIds.some(isListeningRoomClient)) {
+                  if (!request) throw forbidden()
+                  await verifiedListeningQuery(continuation, ctx.context.secret, config)
+                  await assertListeningClient()
+
+                  if (ctx.body?.scope !== undefined) throw forbidden()
+                  request.listeningOAuth = true
+                } else {
+                  const [requestedClient] = continuationIds
+
+                  if (
+                    requestedClient &&
+                    (await wasProvisionedForListeningRoom(db, requestedClient))
+                  )
+                    throw new APIError('SERVICE_UNAVAILABLE', {
+                      message: 'Listening Room client unavailable',
+                    })
+                }
+              }
+
               if (['/oauth2/authorize', '/oauth2/consent', '/oauth2/continue'].includes(ctx.path)) {
                 const session = await getSessionFromCtx(ctx)
 
@@ -199,6 +344,8 @@ export const editorialOAuthPlugins = (config: ConfigService, db: DatabaseClient)
                             error_description: 'Invalid editorial grant',
                           })
 
+                        await assertListeningAccount(payload.query.client_id, payload.userId)
+
                         const [revoked] = await db
                           .select({ id: editorialOAuthRevokedGrant.id })
                           .from(editorialOAuthRevokedGrant)
@@ -226,13 +373,16 @@ export const editorialOAuthPlugins = (config: ConfigService, db: DatabaseClient)
                         .where(eq(oauthRefreshToken.token, hash))
                         .limit(1)
 
-                      if (refresh)
+                      if (refresh) {
                         await authorizeAccount(
                           parseUserId(refresh.userId),
                           Schema.decodeUnknownOption(Schema.fromJsonString(McpScopes))(
                             refresh.scopes,
                           ).pipe(Option.getOrThrowWith(forbidden)),
                         )
+
+                        await assertListeningAccount(refresh.clientId, refresh.userId)
+                      }
                     }),
                     Match.exhaustive,
                   )
@@ -252,80 +402,119 @@ export const editorialOAuthPlugins = (config: ConfigService, db: DatabaseClient)
                   Option.getOrThrowWith(registrationError),
                 )
               }
+
+              return undefined
             }),
           },
         ],
       },
     },
-    oauthProvider({
-      disableJwtPlugin: true,
-      scopes: [...McpScope.literals],
-      grantTypes: ['authorization_code', 'refresh_token'],
-      loginPage: `${config.urls.frontend}/connect/gbfm`,
-      consentPage: `${config.urls.frontend}/connect/gbfm/consent`,
-      allowPublicClientPrelogin: true,
-      allowDynamicClientRegistration: true,
-      allowUnauthenticatedClientRegistration: true,
-      clientRegistrationDefaultApplicationType: 'native',
-      clientRegistrationRequirePKCE: true,
-      clientRegistrationDefaultScopes: ['posts:read', 'offline_access'],
-      clientRegistrationAllowedScopes: McpScope.literals.filter(
-        (scope) => scope !== 'posts:read' && scope !== 'offline_access',
-      ),
-      resources: [
-        {
-          identifier: mcp.resourceUrl,
-          name: 'GBFM Editorial',
-          allowedScopes: ['posts:read', 'offline_access', 'drafts:write'],
-        },
-      ],
-      resourceSeedMode: 'insertOnly',
-      clientRegistrationDefaultResources: [mcp.resourceUrl],
-      enforcePerClientResources: true,
-      resourcePrivileges: () => false,
-      clientPrivileges: () => false,
-      accessTokenExpiresIn: 900,
-      refreshTokenReuseInterval: 0,
-      codeExpiresIn: 120,
-      rateLimit: { register: { window: 60, max: 5 } },
-      postLogin: {
-        page: `${config.urls.frontend}/connect/gbfm`,
-        consentReferenceId: async ({ user, session, scopes }) => {
-          const parsedScopes = Schema.decodeUnknownOption(McpScopes)(scopes).pipe(
-            Option.getOrThrowWith(
-              () =>
-                new APIError('BAD_REQUEST', {
-                  error: 'invalid_scope',
-                  error_description: 'Invalid MCP scope set',
-                }),
-            ),
-          )
+  ]
 
-          const grantSession = Schema.decodeUnknownOption(GrantSession)(session).pipe(
-            Option.getOrThrowWith(forbidden),
-          )
-
-          if (grantSession.impersonatedBy) throw forbidden()
-          await authorizeAccount(parseUserId(user.id), parsedScopes)
-
-          await db
-            .insert(editorialOAuthEpoch)
-            .values({ userId: user.id, generation: crypto.randomUUID() })
-            .onConflictDoNothing()
-
-          const [epoch] = await db
-            .select()
-            .from(editorialOAuthEpoch)
-            .where(eq(editorialOAuthEpoch.userId, user.id))
-            .limit(1)
-
-          if (!epoch)
-            throw new APIError('INTERNAL_SERVER_ERROR', { message: 'Editorial grant unavailable' })
-
-          return Schema.decodeUnknownSync(OAuthGrantId)(epoch.generation)
-        },
-        shouldRedirect: () => false,
+  const provider = oauthProvider({
+    disableJwtPlugin: true,
+    scopes: [...McpScope.literals],
+    grantTypes: ['authorization_code', 'refresh_token'],
+    loginPage: `${config.urls.frontend}/connect/gbfm`,
+    consentPage: `${config.urls.frontend}/connect/gbfm/consent`,
+    allowPublicClientPrelogin: true,
+    allowDynamicClientRegistration: true,
+    allowUnauthenticatedClientRegistration: true,
+    clientRegistrationDefaultApplicationType: 'native',
+    clientRegistrationRequirePKCE: true,
+    clientRegistrationDefaultScopes: ['posts:read', 'offline_access'],
+    clientRegistrationAllowedScopes: McpScope.literals.filter(
+      (scope) => scope !== 'posts:read' && scope !== 'offline_access',
+    ),
+    resources: [
+      {
+        identifier: mcp.resourceUrl,
+        name: 'GBFM Editorial',
+        allowedScopes: ['posts:read', 'offline_access', 'drafts:write'],
       },
-    }),
-  ] satisfies Array<BetterAuthPlugin>
+    ],
+    resourceSeedMode: 'insertOnly',
+    clientRegistrationDefaultResources: [mcp.resourceUrl],
+    enforcePerClientResources: true,
+    resourcePrivileges: ({ action, resourceId, user, session }) =>
+      listeningAuthRequest.getStore()?.manage === 'create' &&
+      action === 'link' &&
+      resourceId === mcp.resourceUrl &&
+      isLiveListeningAdmin({ user, session }),
+    clientPrivileges: ({ action, clientId, user, session }) => {
+      if (!isLiveListeningAdmin({ user, session })) return false
+      const allowed = listeningAuthRequest.getStore()?.manage
+
+      return (
+        (action === 'create' && allowed === 'create') ||
+        (action === 'rotate' &&
+          allowed === 'rotate' &&
+          clientId !== undefined &&
+          isListeningRoomClient(clientId))
+      )
+    },
+    clientReference: () =>
+      listeningAuthRequest.getStore()?.manage ? listeningClientReference : undefined,
+    generateClientId: () =>
+      (listeningAuthRequest.getStore()?.manage === 'create'
+        ? listeningRoomClientId()
+        : undefined) ?? generateRandomString(32, 'a-z', 'A-Z'),
+    accessTokenExpiresIn: 900,
+    refreshTokenReuseInterval: 0,
+    codeExpiresIn: 120,
+    rateLimit: { register: { window: 60, max: 5 } },
+    postLogin: {
+      page: `${config.urls.frontend}/connect/gbfm`,
+      consentReferenceId: async ({ user, session, scopes }) => {
+        const parsedScopes = Schema.decodeUnknownOption(McpScopes)(scopes).pipe(
+          Option.getOrThrowWith(
+            () =>
+              new APIError('BAD_REQUEST', {
+                error: 'invalid_scope',
+                error_description: 'Invalid MCP scope set',
+              }),
+          ),
+        )
+
+        const grantSession = Schema.decodeUnknownOption(GrantSession)(session).pipe(
+          Option.getOrThrowWith(forbidden),
+        )
+
+        if (grantSession.impersonatedBy) throw forbidden()
+        await authorizeAccount(parseUserId(user.id), parsedScopes)
+
+        if (listeningAuthRequest.getStore()?.listeningOAuth) {
+          if (!matchesListeningScopes(parsedScopes)) throw forbidden()
+          await ensureListeningAccountReady(db, user.id)
+        }
+
+        await db
+          .insert(editorialOAuthEpoch)
+          .values({ userId: user.id, generation: crypto.randomUUID() })
+          .onConflictDoNothing()
+
+        const [epoch] = await db
+          .select()
+          .from(editorialOAuthEpoch)
+          .where(eq(editorialOAuthEpoch.userId, user.id))
+          .limit(1)
+
+        if (!epoch)
+          throw new APIError('INTERNAL_SERVER_ERROR', { message: 'Editorial grant unavailable' })
+
+        return Schema.decodeUnknownSync(OAuthGrantId)(epoch.generation)
+      },
+      shouldRedirect: ({ user }) =>
+        listeningAuthRequest.getStore()?.listeningOAuth === true && !user.emailVerified,
+    },
+  })
+
+  plugins.push(provider, {
+    id: 'listening-room-provisioning',
+    endpoints: {
+      provisionListeningRoomClient: provisionListeningRoomClient(provider, config, db),
+    },
+  })
+
+  return plugins
 }

@@ -14,6 +14,7 @@ export { WelcomeEmail } from '../emails/welcome'
 
 export {
   buildInviteEmail,
+  buildListeningSignInEmail,
   buildMusicReminderEmail,
   buildNewMixNotificationEmail,
   buildNewUserNotificationEmail,

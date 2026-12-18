@@ -103,6 +103,12 @@ export const apiWorker = ({
           },
         ),
         APP_STAGE: config.stage,
+        ...(process.env.LISTENING_ROOM_CLIENT_ID
+          ? { LISTENING_ROOM_CLIENT_ID: process.env.LISTENING_ROOM_CLIENT_ID }
+          : undefined),
+        ...(!config.isProduction && process.env.LISTENING_ROOM_CALLBACK
+          ? { LISTENING_ROOM_CALLBACK: process.env.LISTENING_ROOM_CALLBACK }
+          : undefined),
         APP_RELEASE: config.release,
         CLOUDFLARE_ACCOUNT_ID: cloudflareAccountId,
         BROWSER_TELEMETRY_DATASET: `gbfm_www_${config.stage}`,

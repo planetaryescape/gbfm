@@ -7,11 +7,14 @@ import { newsletterSubscribersTable } from './newsletter.schema'
 import { postCreators } from './post.schema'
 import { showCreators, showSubscriptionsTable } from './show.schema'
 
+export const signupOrigins = ['standard', 'listening_reminder'] as const
+
 export const user = sqliteTable('user', {
   id: text('id').primaryKey(),
   name: text('name').notNull(),
   email: text('email').notNull().unique(),
   emailVerified: integer('email_verified', { mode: 'boolean' }).default(false).notNull(),
+  signupOrigin: text('signup_origin', { enum: signupOrigins }).default('standard').notNull(),
   image: text('image'),
   bio: text('bio'),
   createdAt: integer('created_at', { mode: 'timestamp_ms' })

@@ -1,6 +1,7 @@
 import { Option, Schema } from 'effect'
 
 import { permissionsUnavailableDocument } from '../../features/connect/document'
+import { listeningLoginDocument } from '../../features/connect/listening-login'
 import { connectionLoginDocument } from '../../features/connect/login'
 import {
   connectionFailure as failure,
@@ -23,6 +24,12 @@ import {
   ProviderOutcome,
 } from './domain'
 import { loadConnection } from './load'
+
+const loginDocument = (
+  state: Parameters<typeof connectionLoginDocument>[0] & {
+    readonly listeningRoom?: true
+  },
+) => (state.listeningRoom ? listeningLoginDocument(state) : connectionLoginDocument(state))
 
 const providerResponse = async (
   response: Response,
@@ -48,7 +55,7 @@ const connectionPage = async (request: Request, continuation: PendingContinuatio
     PermissionsUnavailable: async (state) =>
       connectionResponse(permissionsUnavailableDocument(state), undefined, 409),
     LoginRequired: async (state) =>
-      connectionResponse(connectionLoginDocument(state), continuation, 200, state.clientLogo),
+      connectionResponse(loginDocument(state), continuation, 200, state.clientLogo),
     Verified: async (state) => {
       if (!consentFormActionSource(state)) return failure(502)
 
@@ -66,18 +73,15 @@ const connectionPage = async (request: Request, continuation: PendingContinuatio
         body: JSON.stringify({ postLogin: true, oauth_query: continuation.query }),
       })
 
-      return providerResponse(response, url, continuation, () =>
-        connectionResponse(
-          connectionLoginDocument({
-            ...state,
-            email: state.account.email,
-            error: 'For this connection, the app requires you to sign in again.',
-          }),
-          continuation,
-          200,
-          state.clientLogo,
-        ),
-      )
+      return providerResponse(response, url, continuation, () => {
+        const error = 'For this connection, the app requires you to sign in again.'
+
+        const document = state.listeningRoom
+          ? listeningLoginDocument({ ...state, error })
+          : connectionLoginDocument({ ...state, email: state.account.email, error })
+
+        return connectionResponse(document, continuation, 200, state.clientLogo)
+      })
     },
   })
 
@@ -118,10 +122,87 @@ const connectionAction = async (
 
   if (url.pathname === '/connect/gbfm/sign-in') return signIn(request, continuation, form)
 
+  if (['/connect/gbfm/listening/code', '/connect/gbfm/listening/verify'].includes(url.pathname))
+    return listeningLoginAction(request, continuation, form)
+
   if (!['/connect/gbfm/account', '/connect/gbfm/cancel'].includes(url.pathname)) return failure(404)
   const { state, cookies } = await loadConnection(request, continuation)
 
   return withConnectionCookies(await actOnConnection(request, continuation, state), cookies)
+}
+
+const listeningLoginAction = async (
+  request: Request,
+  continuation: PendingContinuation,
+  form: FormData,
+) => {
+  const url = new URL(request.url)
+  const verifying = url.pathname.endsWith('/verify')
+
+  const email = Schema.decodeUnknownOption(Schema.NonEmptyString.check(Schema.isMaxLength(254)))(
+    form.get('email'),
+  ).pipe(Option.getOrUndefined)
+
+  const code = Schema.decodeUnknownOption(Schema.String.check(Schema.isPattern(/^\d{6}$/)))(
+    form.get('code'),
+  ).pipe(Option.getOrUndefined)
+
+  if (!email || (verifying && !code)) return failure(400, continuation)
+
+  const { state, cookies } = await loadConnection(request, continuation)
+
+  if (
+    (!ConsentState.guards.LoginRequired(state) && !ConsentState.guards.Verified(state)) ||
+    !state.listeningRoom
+  )
+    return failure(400)
+
+  const response = await apiRequest(
+    request,
+    verifying ? '/auth/sign-in/email-otp' : '/auth/email-otp/send-verification-otp',
+    {
+      method: 'POST',
+      redirect: 'manual',
+      headers: {
+        'content-type': 'application/json',
+        accept: 'application/json',
+        origin: url.origin,
+      },
+      body: JSON.stringify({
+        email,
+        oauth_query: continuation.query,
+        ...(verifying ? { otp: code } : { type: 'sign-in' }),
+      }),
+    },
+  )
+
+  if (response.ok && verifying) return providerResponse(response, url, continuation)
+
+  const issuedCookies = [...cookies, ...response.headers.getSetCookie()]
+  const errorCode = await readAuthErrorCode(response)
+
+  if (errorCode === 'LISTENING_RESTART' || response.status >= 500)
+    return withConnectionCookies(failure(response.status, continuation), issuedCookies)
+
+  let error: string | undefined
+
+  if (response.status === 429) error = 'Wait a minute before trying again.'
+  else if (!response.ok && verifying)
+    error = 'That code is unavailable or incorrect. Check it or request another code.'
+  else if (!response.ok) error = 'Enter a valid email address.'
+
+  return withConnectionCookies(
+    connectionResponse(
+      listeningLoginDocument({
+        ...state,
+        email: response.ok || verifying || response.status === 429 ? email : undefined,
+        error,
+      }),
+      continuation,
+      response.status,
+    ),
+    issuedCookies,
+  )
 }
 
 const actOnConnection = async (

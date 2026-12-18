@@ -29,6 +29,76 @@ const session = () =>
 
 const metadata = () => Response.json({ scopes_supported: ['posts:read', 'drafts:write'] })
 
+it('listening room onboarding forwards the verified continuation and browser cookie', async () => {
+  const origin = 'https://www.test'
+  const query = connectionQuery()
+  query.set('scope', 'reminders:read reminders:write offline_access')
+  query.set('redirect_uri', 'https://music.example.test/api/auth/gbfm/callback')
+  const email = 'listener@example.test'
+  const otp = '123456'
+  const otpCookie = '__Host-gbfm-listening-otp-fixture=browser-binding'
+
+  const action = (path: string, fields: Record<string, string>, cookie?: string) => {
+    const headers = new Headers({ origin })
+
+    if (cookie) headers.set('cookie', cookie)
+
+    return renderConnection(
+      new Request(`${origin}/connect/gbfm/listening/${path}`, {
+        method: 'POST',
+        headers,
+        body: new URLSearchParams({ email, oauth_query: query.toString(), ...fields }),
+      }),
+    )
+  }
+
+  await withConnectionApi(
+    ({ path }) => {
+      if (path === '/auth/oauth2/public-client-prelogin')
+        return Response.json({ client_name: 'Listening Room', listening_room: true })
+
+      if (path === '/auth/get-session')
+        return Response.json({ user: { name: 'Unverified', email, emailVerified: false } })
+
+      if (path === '/.well-known/oauth-protected-resource/mcp')
+        return Response.json({ scopes_supported: ['reminders:read', 'reminders:write'] })
+
+      if (path === '/auth/email-otp/send-verification-otp')
+        return connectionCookies(Response.json({ success: true }), [
+          `${otpCookie}; Path=/; HttpOnly; Secure`,
+        ])
+
+      if (path === '/auth/sign-in/email-otp')
+        return connectionCookies(
+          Response.json({ redirect: true, url: `${origin}/connect/gbfm/consent?${query}` }),
+          [sessionCookie],
+        )
+
+      return Response.json({ code: 'UNEXPECTED' }, { status: 500 })
+    },
+    async (calls) => {
+      const login = await renderConnection(new Request(`${origin}/connect/gbfm?${query}`))
+      const html = await login.text()
+      expect(login.status).toBe(200)
+      expect(html).toContain('Email me a code')
+      expect(html).not.toContain('name="password"')
+
+      const issued = await action('code', {})
+      expect(issued.headers.getSetCookie()).toEqual([`${otpCookie}; Path=/; HttpOnly; Secure`])
+      expect(await issued.text()).toContain('autocomplete="one-time-code"')
+      const verified = await action('verify', { code: otp }, otpCookie)
+      expect(verified.status).toBe(303)
+      expect(verified.headers.get('location')).toBe(`/connect/gbfm/consent?${query}`)
+      expect(verified.headers.getSetCookie()).toEqual([sessionCookie])
+      expect(calls.find(({ path }) => path === '/auth/sign-in/email-otp')).toMatchObject({
+        cookie: otpCookie,
+        origin,
+        body: JSON.stringify({ email, oauth_query: query.toString(), otp }),
+      })
+    },
+  )
+})
+
 it.each([false, true])(
   'native entry preserves exact HTTP consent, logo CSP and private-artwork grant boundaries: writes=%s',
   async (writes) => {

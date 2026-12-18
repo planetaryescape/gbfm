@@ -2,6 +2,7 @@ import type { Effect } from 'effect'
 import React from 'react'
 
 import { InviteEmail } from '../emails/invite'
+import { ListeningSignInEmail } from '../emails/listening-sign-in'
 import { MusicReminderEmail } from '../emails/music-reminder'
 import { NewMixNotification } from '../emails/new-mix-notification'
 import { NewUserNotification } from '../emails/new-user-notification'
@@ -21,6 +22,16 @@ export interface EmailRecipientInput {
   readonly to: string
   /** The optional address to which recipients can reply. */
   readonly replyTo?: string | undefined
+}
+
+export function buildListeningSignInEmail(input: EmailRecipientInput & { readonly code: string }) {
+  return renderEmail({
+    templateName: 'listening-sign-in',
+    to: input.to,
+    replyTo: input.replyTo,
+    subject: 'Your goosebumps.fm sign-in code',
+    component: React.createElement(ListeningSignInEmail, { code: input.code }),
+  })
 }
 
 /** Input for the development test-email builder. */

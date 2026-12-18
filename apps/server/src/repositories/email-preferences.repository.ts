@@ -31,14 +31,29 @@ export async function getOrCreateEmailPreferencesByUserId(
     return existing
   }
 
+  const [account] = await database
+    .select({
+      origin: userTable.signupOrigin,
+      unsubscribedAt: newsletterSubscribersTable.unsubscribedAt,
+    })
+    .from(userTable)
+    .leftJoin(newsletterSubscribersTable, eq(newsletterSubscribersTable.email, userTable.email))
+    .where(eq(userTable.id, userId))
+    .limit(1)
+
+  if (!account) throw new Error('Email preferences require an existing account')
+
+  const marketing = account.origin === 'standard'
+  const previouslyUnsubscribed = !marketing && account.unsubscribedAt !== null
+
   const [newPreferences] = await database
     .insert(userEmailPreferencesTable)
     .values({
       userId: userId,
-      mixReleaseEnabled: true,
-      promotionalEnabled: true,
-      systemEnabled: true,
-      globalUnsubscribe: false,
+      mixReleaseEnabled: marketing,
+      promotionalEnabled: marketing,
+      systemEnabled: !previouslyUnsubscribed,
+      globalUnsubscribe: previouslyUnsubscribed,
       unsubscribeToken: crypto.randomUUID(),
     })
     .onConflictDoNothing({ target: userEmailPreferencesTable.userId })

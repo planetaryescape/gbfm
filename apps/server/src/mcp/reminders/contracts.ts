@@ -1,6 +1,8 @@
 import { REMINDER_STATUSES } from '@gbfm/core/status'
 import { Schema } from 'effect'
 
+import { reminderDeliveryHolds } from '@/db/music-reminder.schema'
+
 /** Independent of the processor's updatedAt claim generation. */
 export const ReminderCommandRevision = Schema.Int.check(
   Schema.isBetween({ minimum: 1, maximum: Number.MAX_SAFE_INTEGER }),
@@ -73,6 +75,41 @@ export const ReminderUtcInstant = Schema.String.check(
     return date.toISOString() === normalized ? undefined : 'Invalid calendar date'
   }),
 )
+
+const ListeningReminderView = Schema.Literals(['upcoming', 'sent', 'cancelled'])
+
+export const ListListeningRemindersInput = Schema.Struct({
+  view: ListeningReminderView,
+  limit: ListMusicRemindersInput.fields.limit,
+  cursor: Schema.optionalKey(Schema.NonEmptyString.check(Schema.isMaxLength(2048))),
+})
+
+export const ListeningReminder = Schema.Struct({
+  id: Schema.NonEmptyString,
+  title: Schema.String,
+  artistName: Schema.String,
+  musicUrl: ReminderHttpUrl,
+  artworkUrl: Schema.NullOr(ReminderHttpUrl),
+  reminderDate: ReminderUtcInstant,
+  commandRevision: ReminderCommandRevision,
+  delivery: Schema.Union([
+    Schema.Struct({
+      state: Schema.Literals(['scheduled', 'sending', 'sent', 'failed', 'cancelled']),
+    }),
+    Schema.Struct({
+      state: Schema.Literal('paused'),
+      reason: Schema.Literals(reminderDeliveryHolds),
+    }),
+  ]),
+  canReschedule: Schema.Boolean,
+  canCancel: Schema.Boolean,
+})
+
+export const ListeningReminderPage = Schema.Struct({
+  deliveryEligibility: Schema.Literals(['allowed', 'verify_email', 'notifications_disabled']),
+  reminders: Schema.Array(ListeningReminder).check(Schema.isMaxLength(50)),
+  nextCursor: Schema.NullOr(Schema.NonEmptyString),
+})
 
 /** Only actor-derived ownership/recipient is permitted; decode with excess-property rejection. */
 export const CreateReminderCommandInput = Schema.Struct({

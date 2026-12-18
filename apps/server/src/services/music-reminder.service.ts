@@ -1,12 +1,20 @@
-import { eq } from 'drizzle-orm'
+import { eq, getTableColumns } from 'drizzle-orm'
 import { Context, Effect, Layer } from 'effect'
 
 import { Database } from '@/db/layer'
 import { type MusicReminder, musicReminder } from '@/db/music-reminder.schema'
 import { DatabaseError, getErrorMessage } from '@/errors'
 
+const {
+  sourceClientId: _sourceClientId,
+  deliveryHold: _deliveryHold,
+  ...reminderColumns
+} = getTableColumns(musicReminder)
+
 export interface MusicReminderService {
-  readonly getByUserId: (userId: string) => Effect.Effect<Array<MusicReminder>, DatabaseError>
+  readonly getByUserId: (
+    userId: string,
+  ) => Effect.Effect<Array<Pick<MusicReminder, keyof typeof reminderColumns>>, DatabaseError>
   /** Owner predicate precedes bounded pagination; no notes, recipient or delivery data. */
   readonly getPageByUserId: (
     userId: string,
@@ -41,7 +49,7 @@ const getByUserIdEffect = (userId: string) =>
     const reminders = yield* Effect.tryPromise({
       try: () =>
         db
-          .select()
+          .select(reminderColumns)
           .from(musicReminder)
           .where(eq(musicReminder.userId, userId))
           .orderBy(musicReminder.reminderDate),

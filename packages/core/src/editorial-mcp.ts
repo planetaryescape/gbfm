@@ -146,6 +146,7 @@ export type McpScopes = typeof McpScopes.Type
 export const McpPrincipal = Schema.Struct({
   ...EditorialPrincipal.fields,
   scopes: McpScopes,
+  grantId: Schema.optionalKey(OAuthGrantId),
 })
 
 export type McpPrincipal = typeof McpPrincipal.Type

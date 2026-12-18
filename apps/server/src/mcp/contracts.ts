@@ -27,6 +27,9 @@ export class McpToolError extends Schema.TaggedError<McpToolError>()('McpToolErr
     'expired',
     'rate_limited',
     'precondition_required',
+    'verify_email',
+    'notifications_disabled',
+    'invalid_time',
   ]),
   message: Schema.String,
   retryAfterSeconds: Schema.optional(

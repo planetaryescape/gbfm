@@ -170,7 +170,10 @@ test('reminder discovery, owner reads, denial and byte budget through persisted 
       }),
     )(await rpc('tools/list', {}, full.access_token))
 
-    expect(listing.result.tools.map((tool) => tool.name)).toEqual(['list_music_reminders'])
+    expect(listing.result.tools.map((tool) => tool.name)).toEqual([
+      'list_music_reminders',
+      'list_listening_reminders',
+    ])
 
     const writeOnly = Schema.decodeUnknownSync(
       Schema.Struct({

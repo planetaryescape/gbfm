@@ -1,10 +1,12 @@
 import { McpPrincipal } from '@gbfm/core/editorial-mcp'
 import { eq } from 'drizzle-orm'
+import { drizzle } from 'drizzle-orm/d1'
 import { Effect, Layer, Logger, Schema } from 'effect'
 import { HttpRouter, HttpServer } from 'effect/http'
 import { describe, expect, test } from 'vitest'
 
 import { user } from '@/db/auth.schema'
+import * as schema from '@/db/exports'
 import { Database, DatabaseLayer } from '@/db/layer'
 import { musicReminder } from '@/db/music-reminder.schema'
 import { McpActor } from '@/mcp/authorization'
@@ -13,7 +15,7 @@ import { MusicReminderService, MusicReminderServiceLayer } from '@/services/musi
 import { withTestLayer } from '@/test/effect'
 import { createMigratedD1Database } from '@/test/migrate-d1'
 
-import { ListMusicRemindersResult } from './contracts'
+import { type ListListeningRemindersInput, ListMusicRemindersResult } from './contracts'
 import { ReminderReadService, ReminderReadServiceLayer } from './reads'
 import { ReminderToolkit, ReminderToolHandlersLayer } from './toolkit'
 
@@ -66,6 +68,79 @@ const fixture = async () => {
 }
 
 describe('owner-only reminder reads on migrated D1', () => {
+  test('listening pages use three queries and seek into owner-and-view indexes rather than scanning old history', async () => {
+    await using f = await fixture()
+    await f.db.$client
+      .prepare(`
+      WITH RECURSIVE history(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM history WHERE n<2000)
+      INSERT INTO music_reminder
+        (id,user_id,music_title,artist_name,music_url,reminder_date,status,is_sent,dispatch_state,created_at,updated_at)
+      SELECT 'historic-' || n, 'listener', 'Old mix', 'Artist', 'https://example.test/mix',
+        -n, CASE WHEN n%4=0 THEN 'pending' ELSE 'sent' END,
+        CASE WHEN n%4=0 THEN 0 ELSE 1 END, CASE WHEN n%4=0 THEN 'cancelled' ELSE 'accepted' END, 0, 0
+      FROM history
+    `)
+      .run()
+    const statements: Array<{ readonly query: string; readonly params: Array<unknown> }> = []
+
+    const logged = drizzle(f.db.$client, {
+      schema,
+      logger: { logQuery: (query, params) => statements.push({ query, params }) },
+    })
+
+    const database = Layer.succeed(Database, logged)
+    const reads = ReminderReadServiceLayer.pipe(Layer.provide(f.service), Layer.provide(database))
+
+    const actor = Schema.decodeUnknownSync(McpPrincipal)({
+      ...principal(),
+      grantId: crypto.randomUUID(),
+    })
+
+    const read = async (input: typeof ListListeningRemindersInput.Type, expectedLength: number) => {
+      statements.length = 0
+
+      const page = await Effect.runPromise(
+        withTestLayer(
+          Effect.flatMap(ReminderReadService, (service) => service.listListening(input)),
+          reads,
+        ).pipe(Effect.provideService(McpActor, actor)),
+      )
+
+      expect(page.reminders).toHaveLength(expectedLength)
+      expect(statements).toHaveLength(3)
+      const query = statements.find(({ query }) => query.includes('from "music_reminder"'))
+
+      if (!query) throw new Error('Expected the owner page query')
+
+      const plan = await f.db.$client
+        .prepare(`EXPLAIN QUERY PLAN ${query.query}`)
+        .bind(...query.params)
+        .all<{ detail: string }>()
+
+      const seek = input.cursor === undefined ? ')' : ' AND (reminder_date,id)>(?,?))'
+      expect(plan.results.map(({ detail }) => detail)).toEqual([
+        `SEARCH music_reminder USING INDEX music_reminder_${input.view}_page_idx (user_id=?${seek}`,
+      ])
+
+      return page
+    }
+
+    for (const view of ['upcoming', 'sent', 'cancelled'] as const) {
+      const first = await read({ view, limit: 50 }, 50)
+
+      if (!first.nextCursor) throw new Error('Expected a second page')
+
+      const next = await read(
+        { view, limit: 50, cursor: first.nextCursor },
+        view === 'upcoming' ? 2 : 50,
+      )
+
+      expect(new Set([...first.reminders, ...next.reminders].map(({ id }) => id)).size).toBe(
+        first.reminders.length + next.reminders.length,
+      )
+    }
+  })
+
   test('defaults, ties, offset, sentinel, maximum and empty pages exclude other owners', async () => {
     await using f = await fixture()
     const first = await f.run(f.list())

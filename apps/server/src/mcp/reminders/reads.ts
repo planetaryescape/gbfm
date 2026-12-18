@@ -1,14 +1,18 @@
 import { Context, Effect, Layer, Schema } from 'effect'
 
+import { Database } from '@/db/layer'
 import { McpAuthorization, McpAuthorizationLive } from '@/mcp/authorization'
 import { McpToolError } from '@/mcp/contracts'
 import { MusicReminderService } from '@/services/music-reminder.service'
 
 import {
+  type ListListeningRemindersInput,
+  type ListeningReminderPage,
   ListMusicRemindersInput,
   ListMusicRemindersResult,
   MusicReminderSummary,
 } from './contracts'
+import { listListeningReminders } from './listening-reads'
 
 const PersistedSummary = Schema.Struct({
   ...MusicReminderSummary.fields,
@@ -25,6 +29,9 @@ export class ReminderReadService extends Context.Service<
     readonly list: (
       input: typeof ListMusicRemindersInput.Type,
     ) => Effect.Effect<typeof ListMusicRemindersResult.Type, McpToolError>
+    readonly listListening: (
+      input: typeof ListListeningRemindersInput.Type,
+    ) => Effect.Effect<typeof ListeningReminderPage.Type, McpToolError>
   }
 >()('gbfm/mcp/ReminderReadService') {}
 
@@ -34,6 +41,7 @@ export const ReminderReadServiceLayer = Layer.effect(
   Effect.gen(function* () {
     const authorization = yield* McpAuthorization
     const reminders = yield* MusicReminderService
+    const database = yield* Database
 
     const list = Effect.fn('ReminderReadService.list')(function* (
       raw: typeof ListMusicRemindersInput.Type,
@@ -112,6 +120,13 @@ export const ReminderReadServiceLayer = Layer.effect(
       return result
     })
 
-    return ReminderReadService.of({ list })
+    return ReminderReadService.of({
+      list,
+      listListening: (input) =>
+        listListeningReminders(input).pipe(
+          Effect.provideService(McpAuthorization, authorization),
+          Effect.provideService(Database, database),
+        ),
+    })
   }),
 ).pipe(Layer.provide(McpAuthorizationLive))

@@ -155,6 +155,7 @@ const makeEditorialOAuth = Effect.gen(function* () {
       userId: grant.userId,
       clientId: grant.clientId,
       scopes: grant.scopes,
+      grantId: grant.referenceId,
     }).pipe(Effect.mapError(() => new EditorialOAuthInvalidToken()))
   })
 

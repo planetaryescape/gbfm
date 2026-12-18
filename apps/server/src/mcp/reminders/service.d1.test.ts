@@ -1,6 +1,6 @@
 import { eq, sql } from 'drizzle-orm'
 import { Effect, Layer, Logger, type Schema } from 'effect'
-import { describe, expect, test } from 'vitest'
+import { afterEach, describe, expect, test, vi } from 'vitest'
 
 import { user } from '@/db/auth.schema'
 import { Database, DatabaseLayer } from '@/db/layer'
@@ -8,7 +8,9 @@ import { musicReminder } from '@/db/music-reminder.schema'
 import { CommandAuthority } from '@/mcp/command-authority'
 import { McpToolError } from '@/mcp/contracts'
 import { McpOperationStoreLayer } from '@/mcp/operations/store'
-import { EmailDelivery } from '@/services/email-delivery.service'
+import { ConfigService, createConfig } from '@/services/config.service'
+import { EmailDelivery, EmailDeliveryLive } from '@/services/email-delivery.service'
+import { makeRecordingEmailTransport } from '@/services/email-transport.service'
 import { MusicReminderService, MusicReminderServiceLayer } from '@/services/music-reminder.service'
 import {
   processReminderJob,
@@ -58,7 +60,10 @@ const fixture = async () => {
 
   // Disposable request authority over real persisted account state. Production
   // transport must supply its credential-bound P1 CommandAuthority, not this fixture.
-  const authority = (actorId = 'owner'): CommandAuthority['Service'] => ({
+  const authority = (
+    actorId = 'owner',
+    clientId = 'fixture-browser',
+  ): CommandAuthority['Service'] => ({
     checkpoint: () =>
       Effect.gen(function* () {
         const rows = yield* Effect.promise(() =>
@@ -70,7 +75,7 @@ const fixture = async () => {
 
         return {
           actorId,
-          clientId: 'fixture-browser',
+          clientId,
           resource: 'https://api.test/api',
           liveGuard: sql`EXISTS (SELECT 1 FROM user WHERE id=${actorId} AND coalesce(banned,0)=0)`,
         }
@@ -112,7 +117,144 @@ const fixture = async () => {
   return { ...resource, db, run, fail, clock, authority, page, logs }
 }
 
+afterEach(() => vi.unstubAllEnvs())
+
 describe('atomic reminder commands on fully migrated D1', () => {
+  test('a held listening reminder keeps its recorded time; only a fresh eligible reschedule clears its hold', async () => {
+    await using f = await fixture()
+    const clientId = 'disposable-listening-client'
+    vi.stubEnv('LISTENING_ROOM_CLIENT_ID', clientId)
+    const actor = f.authority('owner', clientId)
+    const schedule = create()
+    schedule.input.reminderDate = new Date(f.clock.now() + 1_000).toISOString()
+    await f.db.update(user).set({ emailVerified: true }).where(eq(user.id, 'owner'))
+    const created = await f.run(schedule, actor)
+    f.clock.advance(1_001)
+    await f.db.update(user).set({ emailVerified: false }).where(eq(user.id, 'owner'))
+    expect(await f.run(schedule, actor)).toEqual(created)
+    const transport = makeRecordingEmailTransport()
+    const database = DatabaseLayer(f.database)
+
+    const layer = Layer.mergeAll(
+      database,
+      f.clock.layer,
+      EmailDeliveryLive.pipe(
+        Layer.provide(
+          Layer.mergeAll(database, transport.layer, Layer.succeed(ConfigService, createConfig())),
+        ),
+      ),
+    )
+
+    await Effect.runPromise(withTestLayer(processReminderJob(created.reminderId), layer))
+
+    const move = {
+      operation: 'reschedule_music_reminder',
+      input: {
+        requestId: crypto.randomUUID(),
+        reminderId: created.reminderId,
+        expectedRevision: 1,
+        reminderDate: new Date(f.clock.now() + 60_000).toISOString(),
+      },
+    }
+
+    expect(await f.fail(move, actor)).toMatchObject({ code: 'verify_email' })
+    await f.db.update(user).set({ emailVerified: true }).where(eq(user.id, 'owner'))
+    expect((await f.db.select().from(musicReminder))[0]).toMatchObject({
+      deliveryHold: 'verify_email',
+      reminderDate: new Date(schedule.input.reminderDate),
+      commandRevision: 1,
+    })
+    expect(await Effect.runPromise(withTestLayer(queryDueReminders, layer))).toEqual([])
+    expect(await f.run(move, actor)).toMatchObject({ commandRevision: 2 })
+    expect((await f.db.select().from(musicReminder))[0]).toMatchObject({
+      sourceClientId: clientId,
+      deliveryHold: null,
+      reminderDate: new Date(move.input.reminderDate),
+      commandRevision: 2,
+    })
+    f.clock.advance(60_001)
+    await Effect.runPromise(withTestLayer(processReminderJob(created.reminderId), layer))
+    expect(transport.messages).toHaveLength(1)
+  })
+
+  for (const operation of ['cancel_music_reminder', 'reschedule_music_reminder'] as const) {
+    test(`an ineligible claim cannot overwrite a concurrent ${operation}`, async () => {
+      await using f = await fixture()
+      const created = await f.run(create())
+      await f.db
+        .update(musicReminder)
+        .set({ sourceClientId: 'disposable-listening-client' })
+        .where(eq(musicReminder.id, created.reminderId))
+
+      const gate = gatedPostDatabase(
+        f.database,
+        'before',
+        /^update "music_reminder" set .*"delivery_hold" = /i,
+      )
+
+      const database = DatabaseLayer(gate.database)
+      const transport = makeRecordingEmailTransport()
+
+      const layer = Layer.mergeAll(
+        database,
+        f.clock.layer,
+        EmailDeliveryLive.pipe(
+          Layer.provide(
+            Layer.mergeAll(database, transport.layer, Layer.succeed(ConfigService, createConfig())),
+          ),
+        ),
+      )
+
+      const pending = Effect.runPromise(
+        withTestLayer(processReminderJob(created.reminderId), layer),
+      )
+
+      const values = {
+        requestId: crypto.randomUUID(),
+        reminderId: created.reminderId,
+        expectedRevision: 1,
+      }
+
+      const future = new Date(f.clock.now() + 60_000).toISOString()
+
+      try {
+        await Promise.race([
+          gate.reached,
+          pending.then(() => {
+            throw new Error('Expected the pre-handoff hold write')
+          }),
+        ])
+
+        if (operation === 'reschedule_music_reminder') {
+          await f.db.update(user).set({ emailVerified: true }).where(eq(user.id, 'owner'))
+        }
+
+        const next = await f.run({
+          operation,
+          input:
+            operation === 'reschedule_music_reminder'
+              ? { ...values, reminderDate: future }
+              : values,
+        })
+
+        expect(next).toMatchObject({ commandRevision: 2 })
+      } finally {
+        gate.release()
+        await pending
+      }
+
+      expect(transport.messages).toEqual([])
+      expect((await f.db.select().from(musicReminder))[0]).toMatchObject({
+        deliveryHold: null,
+        commandRevision: 2,
+        dispatchState: operation === 'cancel_music_reminder' ? 'cancelled' : 'open',
+        reminderDate: new Date(
+          operation === 'cancel_music_reminder' ? created.reminderDate : future,
+        ),
+      })
+    })
+  }
+
   test('dependency and persisted-row failures emit coarse diagnostics without private data', async () => {
     await using f = await fixture()
     const created = await f.run(create())

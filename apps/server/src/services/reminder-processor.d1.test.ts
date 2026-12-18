@@ -5,14 +5,21 @@ import { Deferred, Effect, Fiber, Layer } from 'effect'
 import { describe, expect, test } from 'vitest'
 
 import { user } from '@/db/auth.schema'
-import { emailDeliveryLogsTable } from '@/db/email.schema'
+import { emailDeliveryLogsTable, userEmailPreferencesTable } from '@/db/email.schema'
 import { Database, DatabaseLayer } from '@/db/layer'
 import { musicReminder } from '@/db/music-reminder.schema'
 import { ConfigService, createConfig, type WorkerConfigBindings } from '@/services/config.service'
-import { EmailDelivery, EmailDeliveryLive } from '@/services/email-delivery.service'
 import {
+  EmailDelivery,
+  EmailDeliveryLive,
+  type EmailDeliveryService,
+} from '@/services/email-delivery.service'
+import {
+  EmailRejected,
   EmailTransport,
+  type EmailTransportService,
   EmailUnavailable,
+  makeRecordingEmailTransport,
   type OutboundEmailMessage,
 } from '@/services/email-transport.service'
 import {
@@ -50,9 +57,25 @@ const workerBindings = (): WorkerConfigBindings => ({
   StorageSigningEndpoint: 'configured',
 })
 
+const processorLayer = (d1: D1Database, transport: Layer.Layer<EmailTransportService>) => {
+  const database = DatabaseLayer(d1)
+
+  return Layer.mergeAll(
+    database,
+    EmailDeliveryLive.pipe(
+      Layer.provide(
+        Layer.mergeAll(
+          database,
+          transport,
+          Layer.succeed(ConfigService, createConfig(workerBindings())),
+        ),
+      ),
+    ),
+  )
+}
+
 const reminderLayer = (d1: D1Database, messages: Array<OutboundEmailMessage>, failFirst = true) => {
   let deliveryAttempts = 0
-  const database = DatabaseLayer(d1)
 
   const transport = Layer.succeed(EmailTransport, {
     send: (message) => {
@@ -65,20 +88,182 @@ const reminderLayer = (d1: D1Database, messages: Array<OutboundEmailMessage>, fa
     },
   })
 
-  const delivery = EmailDeliveryLive.pipe(
-    Layer.provide(
-      Layer.mergeAll(
-        database,
-        transport,
-        Layer.succeed(ConfigService, createConfig(workerBindings())),
-      ),
-    ),
-  )
-
-  return Layer.mergeAll(database, delivery)
+  return processorLayer(d1, transport)
 }
 
+const listeningRow = (id: string, userId = 'listener') => ({
+  id,
+  userId,
+  musicTitle: 'Mix',
+  artistName: 'Artist',
+  musicUrl: 'https://example.test/mix',
+  reminderDate: new Date(0),
+  sourceClientId: 'disposable-listening-client',
+})
+
 describe('reminder queue delivery', () => {
+  test('the delivery fence rechecks the current verified address and holds cleared eligibility until explicit reschedule', async () => {
+    await using resource = await createMigratedD1Database()
+    const db = Effect.runSync(withTestLayer(Database, DatabaseLayer(resource.database)))
+
+    const gate = gatedPostDatabase(
+      resource.database,
+      'before',
+      /^update "music_reminder" set "dispatch_state"/i,
+    )
+
+    const transport = makeRecordingEmailTransport()
+    const layer = processorLayer(gate.database, transport.layer)
+
+    const run = <A, E>(effect: Effect.Effect<A, E, Database | EmailDeliveryService>) =>
+      Effect.runPromise(withTestLayer(effect, layer))
+
+    await db.insert(user).values({
+      id: 'listener',
+      name: 'Listener',
+      email: 'old@example.test',
+      emailVerified: true,
+    })
+    await db.insert(musicReminder).values(listeningRow('changed'))
+    const pending = run(processReminderJob('changed'))
+
+    try {
+      await Promise.race([
+        gate.reached,
+        pending.then(() => {
+          throw new Error('Expected the pre-handoff fence')
+        }),
+      ])
+      await db
+        .update(user)
+        .set({ email: 'changed@example.test', emailVerified: false })
+        .where(eq(user.id, 'listener'))
+    } finally {
+      gate.release()
+      await pending
+    }
+
+    expect(await run(findReminderById('changed'))).toMatchObject({
+      deliveryHold: 'verify_email',
+      commandRevision: 1,
+      status: 'pending',
+      dispatchState: 'open',
+      isSent: false,
+    })
+    await db.update(user).set({ emailVerified: true }).where(eq(user.id, 'listener'))
+    expect(await run(queryDueReminders)).toEqual([])
+    await run(processReminderJob('changed'))
+    expect(transport.messages).toEqual([])
+    expect(await db.select().from(emailDeliveryLogsTable)).toEqual([])
+  })
+
+  test('account suppression and bans hold listening jobs, while legacy and opted-out marketing keep their delivery behavior', async () => {
+    await using resource = await createMigratedD1Database()
+    const db = Effect.runSync(withTestLayer(Database, DatabaseLayer(resource.database)))
+    const transport = makeRecordingEmailTransport()
+    const layer = processorLayer(resource.database, transport.layer)
+    await db.insert(user).values([
+      { id: 'listener', name: 'Listener', email: 'listener@example.test', emailVerified: true },
+      {
+        id: 'banned',
+        name: 'Banned',
+        email: 'banned@example.test',
+        emailVerified: true,
+        banned: true,
+      },
+      { id: 'eligible', name: 'Eligible', email: 'eligible@example.test', emailVerified: true },
+    ])
+    await db.insert(userEmailPreferencesTable).values([
+      { userId: 'listener', globalUnsubscribe: true },
+      { userId: 'eligible', mixReleaseEnabled: false, promotionalEnabled: false },
+    ])
+    await db
+      .insert(musicReminder)
+      .values([
+        listeningRow('unsubscribed'),
+        listeningRow('banned', 'banned'),
+        listeningRow('eligible', 'eligible'),
+        { ...listeningRow('legacy'), sourceClientId: null },
+      ])
+
+    for (const id of ['unsubscribed', 'banned', 'eligible', 'legacy'])
+      await Effect.runPromise(withTestLayer(processReminderJob(id), layer))
+
+    expect(
+      await db
+        .select({
+          id: musicReminder.id,
+          hold: musicReminder.deliveryHold,
+          sent: musicReminder.isSent,
+        })
+        .from(musicReminder)
+        .orderBy(musicReminder.id),
+    ).toEqual([
+      { id: 'banned', hold: 'account_unavailable', sent: false },
+      { id: 'eligible', hold: null, sent: true },
+      { id: 'legacy', hold: null, sent: true },
+      { id: 'unsubscribed', hold: 'notifications_disabled', sent: false },
+    ])
+    expect(transport.messages.map(({ to }) => to)).toEqual([
+      'eligible@example.test',
+      'listener@example.test',
+    ])
+    expect(
+      (await db.select().from(emailDeliveryLogsTable)).map(({ emailType }) => emailType).sort(),
+    ).toEqual(['MIX_RELEASE', 'MUSIC_REMINDER'])
+  })
+
+  test('only an initial definitive provider suppression releases a fence; earlier uncertainty still prevents recall', async () => {
+    await using resource = await createMigratedD1Database()
+    const db = Effect.runSync(withTestLayer(Database, DatabaseLayer(resource.database)))
+    const clock = reminderClock()
+
+    const suppression = makeRecordingEmailTransport({
+      failure: new EmailRejected({
+        reason: 'recipient-suppressed',
+        providerCode: 'E_RECIPIENT_SUPPRESSED',
+      }),
+    })
+
+    const unknown = makeRecordingEmailTransport({ unavailable: true })
+
+    const run = (id: string, transport: typeof suppression) =>
+      Effect.runPromise(
+        withTestLayer(
+          processReminderJob(id),
+          processorLayer(resource.database, transport.layer).pipe(Layer.provideMerge(clock.layer)),
+        ),
+      )
+
+    await db.insert(user).values({
+      id: 'listener',
+      name: 'Listener',
+      email: 'listener@example.test',
+      emailVerified: true,
+    })
+    await db.insert(musicReminder).values([listeningRow('suppressed'), listeningRow('uncertain')])
+    await run('suppressed', suppression)
+    await expect(run('uncertain', unknown)).rejects.toMatchObject({ stage: 'email' })
+    clock.advance(300_010)
+    await expect(run('uncertain', suppression)).rejects.toMatchObject({ stage: 'email' })
+    expect(
+      await db
+        .select({
+          id: musicReminder.id,
+          hold: musicReminder.deliveryHold,
+          state: musicReminder.dispatchState,
+          status: musicReminder.status,
+        })
+        .from(musicReminder)
+        .orderBy(musicReminder.id),
+    ).toEqual([
+      { id: 'suppressed', hold: 'recipient_suppressed', state: 'open', status: 'pending' },
+      { id: 'uncertain', hold: null, state: 'fenced', status: 'failed' },
+    ])
+    expect(suppression.messages).toHaveLength(2)
+    expect(unknown.messages).toHaveLength(1)
+  })
+
   test('provider acceptance without a persisted receipt remains ambiguous and recovery may duplicate mail', async () => {
     await using resource = await createMigratedD1Database()
     const clock = reminderClock()

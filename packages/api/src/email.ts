@@ -53,6 +53,7 @@ const EmailLogStatus = Schema.Literals([
 const EmailType = Schema.Literals([
   'TRANSACTIONAL',
   'MIX_RELEASE',
+  'MUSIC_REMINDER',
   'PROMOTIONAL',
   'SYSTEM',
 ] as const)

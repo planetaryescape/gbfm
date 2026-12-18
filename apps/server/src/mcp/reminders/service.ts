@@ -2,10 +2,16 @@ import { and, eq, sql } from 'drizzle-orm'
 import { Clock, Context, Effect, Layer, Schema } from 'effect'
 
 import { Database } from '@/db/layer'
-import { musicReminder } from '@/db/music-reminder.schema'
+import {
+  musicReminder,
+  mutableReminderStatuses,
+  reminderAllowsCommands,
+} from '@/db/music-reminder.schema'
+import { isListeningRoomClient } from '@/lib/listening-room-client'
 import { CommandAuthority } from '@/mcp/command-authority'
 import { McpToolError } from '@/mcp/contracts'
-import { McpOperationStore } from '@/mcp/operations/store'
+import { type LookupOperation, McpOperationStore } from '@/mcp/operations/store'
+import { loadReminderRecipient, reminderEligibilitySql } from '@/services/reminder-eligibility'
 
 import { prepareReminderCommand } from './commands'
 import { ReminderCommandResult } from './contracts'
@@ -49,6 +55,10 @@ const makeCommands = Effect.gen(function* () {
               id: musicReminder.id,
               reminderDate: musicReminder.reminderDate,
               dispatchState: musicReminder.dispatchState,
+              commandRevision: musicReminder.commandRevision,
+              status: musicReminder.status,
+              isSent: musicReminder.isSent,
+              sourceClientId: musicReminder.sourceClientId,
             })
             .from(musicReminder)
             .where(and(eq(musicReminder.id, id), eq(musicReminder.userId, initial.actorId)))
@@ -82,6 +92,11 @@ const makeCommands = Effect.gen(function* () {
     const instant =
       command.operation === 'cancel_music_reminder' ? undefined : command.payload.reminderDate
 
+    const sourceClientId = isListeningRoomClient(initial.clientId) ? initial.clientId : null
+
+    const checksEligibility =
+      instant !== undefined && (sourceClientId !== null || previous?.sourceClientId != null)
+
     const date = instant === undefined ? previous?.reminderDate : new Date(instant)
 
     const validDate = yield* Schema.decodeUnknownEffect(Schema.Date)(date).pipe(
@@ -99,48 +114,61 @@ const makeCommands = Effect.gen(function* () {
       Effect.mapError(unavailable),
     )
 
+    const operation: LookupOperation = {
+      key: {
+        actorId: initial.actorId,
+        clientId: initial.clientId,
+        resource: initial.resource,
+        operation: command.operation,
+        requestId: command.requestId,
+      },
+      normalizedInput: command.payload,
+      now,
+      authorize: async (outcome) => {
+        const current = await runPromise(
+          authority.checkpoint(['reminders:write']).pipe(
+            Effect.map(
+              (identity) =>
+                identity.actorId === initial.actorId &&
+                identity.clientId === initial.clientId &&
+                identity.resource === initial.resource,
+            ),
+            Effect.catchTag('McpToolError', (error) =>
+              error.code === 'access_denied' ? Effect.succeed(false) : Effect.fail(error),
+            ),
+          ),
+        )
+
+        if (!current) return false
+
+        if (!outcome) return true
+
+        const original = await runPromise(
+          Schema.decodeUnknownEffect(ReminderCommandResult)(outcome.result).pipe(
+            Effect.tapError(() => diagnose('invalid_persisted_row', 'operation-store')),
+            Effect.mapError(unavailable),
+          ),
+        )
+
+        return (await runPromise(findOwned(original.reminderId))) !== undefined
+      },
+    }
+
     const saved = yield* Effect.tryPromise({
       try: () =>
         operations.execute({
-          key: {
-            actorId: initial.actorId,
-            clientId: initial.clientId,
-            resource: initial.resource,
-            operation: command.operation,
-            requestId: command.requestId,
-          },
-          normalizedInput: command.payload,
-          now,
-          authorize: async (outcome) => {
-            const current = await runPromise(
-              authority.checkpoint(['reminders:write']).pipe(
-                Effect.map(
-                  (identity) =>
-                    identity.actorId === initial.actorId &&
-                    identity.clientId === initial.clientId &&
-                    identity.resource === initial.resource,
-                ),
-                Effect.catchTag('McpToolError', (error) =>
-                  error.code === 'access_denied' ? Effect.succeed(false) : Effect.fail(error),
-                ),
-              ),
-            )
-
-            if (!current) return false
-
-            if (!outcome) return true
-
-            const original = await runPromise(
-              Schema.decodeUnknownEffect(ReminderCommandResult)(outcome.result).pipe(
-                Effect.tapError(() => diagnose('invalid_persisted_row', 'operation-store')),
-                Effect.mapError(unavailable),
-              ),
-            )
-
-            return (await runPromise(findOwned(original.reminderId))) !== undefined
-          },
+          ...operation,
           build: (context) => {
             const guard = sql`${context.fence} AND (${initial.liveGuard})`
+
+            const canSchedule = checksEligibility
+              ? sql`AND ${validDate.getTime()} > ${now} AND ${reminderEligibilitySql(initial.actorId)} = 'allowed'`
+              : sql``
+
+            const hold =
+              instant !== undefined || command.operation === 'cancel_music_reminder'
+                ? sql`delivery_hold=NULL,`
+                : sql``
 
             const metadata =
               command.operation === 'update_music_reminder'
@@ -154,14 +182,18 @@ const makeCommands = Effect.gen(function* () {
             const statement =
               command.operation === 'create_music_reminder'
                 ? context.prepare(sql`INSERT INTO music_reminder
-              (id,user_id,music_title,artist_name,music_url,album_cover_url,notes,reminder_date,status,is_sent,command_revision,dispatch_state,last_operation_id,created_at,updated_at)
-              SELECT ${reminderId},${initial.actorId},${command.payload.musicTitle},${command.payload.artistName},${command.payload.musicUrl},${command.payload.albumCoverUrl ?? null},${command.payload.notes ?? null},${validDate.getTime()},'pending',0,1,'open',${context.attemptId},${now},${now} WHERE ${guard}`)
+              (id,user_id,music_title,artist_name,music_url,album_cover_url,notes,reminder_date,status,is_sent,command_revision,dispatch_state,last_operation_id,source_client_id,created_at,updated_at)
+              SELECT ${reminderId},${initial.actorId},${command.payload.musicTitle},${command.payload.artistName},${command.payload.musicUrl},${command.payload.albumCoverUrl ?? null},${command.payload.notes ?? null},${validDate.getTime()},'pending',0,1,'open',${context.attemptId},${sourceClientId},${now},${now} WHERE ${guard} ${canSchedule}`)
                 : context.prepare(sql`UPDATE music_reminder SET command_revision=command_revision+1,
                 dispatch_state=${result.dispatchState}, last_operation_id=${context.attemptId},
-                reminder_date=${validDate.getTime()}, status='pending', ${metadata} updated_at=max(updated_at+1,${now})
+                reminder_date=${validDate.getTime()}, status='pending', ${hold} ${metadata} updated_at=max(updated_at+1,${now})
               WHERE id=${reminderId} AND user_id=${initial.actorId} AND command_revision=${expected}
                 AND command_revision<9007199254740991 AND dispatch_state='open' AND is_sent=0
-                AND status IN ('pending','processing','failed') AND ${guard}`)
+                AND status IN (${sql.join(
+                  mutableReminderStatuses.map((status) => sql`${status}`),
+                  sql`, `,
+                )})
+                AND ${guard} ${canSchedule}`)
 
             return {
               statements: [statement],
@@ -182,6 +214,61 @@ const makeCommands = Effect.gen(function* () {
         )
       case 'conflict': {
         const current = yield* findOwned(reminderId)
+
+        if (
+          checksEligibility &&
+          (command.operation === 'create_music_reminder' ||
+            (current && current.commandRevision === expected && reminderAllowsCommands(current)))
+        ) {
+          const receipt = yield* Effect.tryPromise({
+            try: () => operations.lookup(operation),
+            catch: unavailable,
+          })
+
+          switch (receipt.status) {
+            case 'replayed':
+              return yield* Schema.decodeUnknownEffect(ReminderCommandResult)(
+                receipt.outcome.result,
+              ).pipe(Effect.mapError(unavailable))
+            case 'access_denied':
+              return yield* new McpToolError({
+                code: 'access_denied',
+                message: 'Command access denied.',
+              })
+            case 'unavailable':
+              return yield* unavailable()
+            case 'expired':
+              return yield* new McpToolError({
+                code: 'expired',
+                message: 'Reminder retry window expired.',
+              })
+            case 'miss': {
+              if (validDate.getTime() <= now)
+                return yield* new McpToolError({
+                  code: 'invalid_time',
+                  message: 'Choose a future reminder time.',
+                })
+
+              const recipient = yield* loadReminderRecipient(initial.actorId).pipe(
+                Effect.provideService(Database, db),
+                Effect.mapError(unavailable),
+              )
+
+              if (recipient?.eligibility === 'verify_email')
+                return yield* new McpToolError({
+                  code: 'verify_email',
+                  message: 'Verify your GBFM email address to schedule a reminder.',
+                })
+
+              if (recipient?.eligibility === 'notifications_disabled')
+                return yield* new McpToolError({
+                  code: 'notifications_disabled',
+                  message: 'Enable account email notifications to schedule a reminder.',
+                })
+              break
+            }
+          }
+        }
 
         return yield* new McpToolError({
           code: 'conflict',

@@ -1,21 +1,68 @@
 import { REMINDER_STATUS } from '@gbfm/core/status'
-import { buildMusicReminderEmail } from '@gbfm/email/index'
-import { and, asc, eq, lte, or, sql } from 'drizzle-orm'
-import { Clock, Effect } from 'effect'
+import { buildMusicReminderEmail, type RenderedEmail } from '@gbfm/email/index'
+import { and, asc, eq, isNull, lte, or, sql } from 'drizzle-orm'
+import { Clock, Effect, Predicate, Result } from 'effect'
 
 import { user } from '@/db/auth.schema'
 import { EMAIL_NOTIFICATION_TYPES } from '@/db/email.schema'
 import { Database } from '@/db/layer'
-import { musicReminder } from '@/db/music-reminder.schema'
+import { type MusicReminder, musicReminder } from '@/db/music-reminder.schema'
 import { getErrorMessage, ReminderProcessingError } from '@/errors'
 import { omitUndefined } from '@/lib/omit-undefined'
 
 import { EmailDelivery } from './email-delivery.service'
+import { loadReminderRecipient, reminderEligibilitySql } from './reminder-eligibility'
 
-const deliverReminderEmail = (reminder: typeof musicReminder.$inferSelect) =>
+const deliveryFailure = (reminderId: string) =>
+  new ReminderProcessingError({
+    message: 'Failed to deliver reminder email',
+    reminderId,
+    stage: 'email',
+  })
+
+const renderReminderEmail = (
+  reminder: MusicReminder,
+  recipient: { readonly email: string; readonly name: string },
+) =>
+  buildMusicReminderEmail({
+    to: recipient.email,
+    username: recipient.name || recipient.email.split('@')[0] || 'listener',
+    musicTitle: reminder.musicTitle,
+    artistName: reminder.artistName,
+    musicUrl: reminder.musicUrl,
+    reminderDate: reminder.reminderDate.toISOString(),
+    notes: reminder.notes,
+    albumCoverUrl: reminder.albumCoverUrl,
+  }).pipe(
+    Effect.mapError(
+      () =>
+        new ReminderProcessingError({
+          message: 'Failed to render reminder email',
+          reminderId: reminder.id,
+          stage: 'email',
+        }),
+    ),
+  )
+
+const deliver = (reminder: MusicReminder, message: RenderedEmail, name: string) =>
+  Effect.flatMap(EmailDelivery, (delivery) =>
+    delivery.deliver(
+      omitUndefined({
+        message,
+        emailType:
+          reminder.sourceClientId === null
+            ? EMAIL_NOTIFICATION_TYPES.MIX_RELEASE
+            : EMAIL_NOTIFICATION_TYPES.MUSIC_REMINDER,
+        userId: reminder.userId,
+        recipientName: name || undefined,
+        safeMetadata: { kind: 'music-reminder' as const, reminderId: reminder.id },
+      }),
+    ),
+  )
+
+const deliverLegacyReminder = (reminder: MusicReminder) =>
   Effect.gen(function* () {
     const db = yield* Database
-    const delivery = yield* EmailDelivery
 
     const rows = yield* Effect.tryPromise({
       try: () =>
@@ -42,25 +89,7 @@ const deliverReminderEmail = (reminder: typeof musicReminder.$inferSelect) =>
       })
     }
 
-    const message = yield* buildMusicReminderEmail({
-      to: recipient.email,
-      username: recipient.name || recipient.email.split('@')[0] || 'listener',
-      musicTitle: reminder.musicTitle,
-      artistName: reminder.artistName,
-      musicUrl: reminder.musicUrl,
-      reminderDate: reminder.reminderDate.toISOString(),
-      notes: reminder.notes,
-      albumCoverUrl: reminder.albumCoverUrl,
-    }).pipe(
-      Effect.mapError(
-        () =>
-          new ReminderProcessingError({
-            message: 'Failed to render reminder email',
-            reminderId: reminder.id,
-            stage: 'email',
-          }),
-      ),
-    )
+    const message = yield* renderReminderEmail(reminder, recipient)
 
     const now = yield* Clock.currentTimeMillis
 
@@ -81,26 +110,9 @@ const deliverReminderEmail = (reminder: typeof musicReminder.$inferSelect) =>
 
     if (eligible.length === 0) return false
 
-    yield* delivery
-      .deliver(
-        omitUndefined({
-          message,
-          emailType: EMAIL_NOTIFICATION_TYPES.MIX_RELEASE,
-          userId: reminder.userId,
-          recipientName: recipient.name || undefined,
-          safeMetadata: { kind: 'music-reminder' as const, reminderId: reminder.id },
-        }),
-      )
-      .pipe(
-        Effect.mapError(
-          () =>
-            new ReminderProcessingError({
-              message: 'Failed to deliver reminder email',
-              reminderId: reminder.id,
-              stage: 'email',
-            }),
-        ),
-      )
+    yield* deliver(reminder, message, recipient.name).pipe(
+      Effect.mapError(() => deliveryFailure(reminder.id)),
+    )
 
     return true
   })
@@ -210,9 +222,9 @@ const DUE_REMINDERS_LIMIT = 100
 
 const REMINDER_STALE_MS = 5 * 60 * 1000
 
-const dispatchable = or(
-  eq(musicReminder.dispatchState, 'open'),
-  eq(musicReminder.dispatchState, 'fenced'),
+const dispatchable = and(
+  isNull(musicReminder.deliveryHold),
+  or(eq(musicReminder.dispatchState, 'open'), eq(musicReminder.dispatchState, 'fenced')),
 )
 
 const eligibleReminder = (now: number) =>
@@ -243,6 +255,37 @@ const ownsClaim = (reminder: typeof musicReminder.$inferSelect) =>
   )
 
 const nextGeneration = (now: number) => sql`max(${musicReminder.updatedAt} + 1, ${now})`
+
+const releaseListeningClaim = (
+  reminder: MusicReminder,
+  disposition: 'eligibility' | 'suppressed',
+) =>
+  Effect.gen(function* () {
+    const db = yield* Database
+    const now = yield* Clock.currentTimeMillis
+
+    yield* Effect.tryPromise({
+      try: () =>
+        db
+          .update(musicReminder)
+          .set({
+            dispatchState: 'open',
+            status: REMINDER_STATUS.PENDING,
+            deliveryHold:
+              disposition === 'suppressed'
+                ? 'recipient_suppressed'
+                : sql`nullif(${reminderEligibilitySql(reminder.userId)}, 'allowed')`,
+            updatedAt: nextGeneration(now),
+          })
+          .where(and(ownsClaim(reminder), eq(musicReminder.dispatchState, reminder.dispatchState))),
+      catch: () =>
+        new ReminderProcessingError({
+          message: 'Failed to release reminder claim',
+          reminderId: reminder.id,
+          stage: 'update',
+        }),
+    })
+  })
 
 export const queryDueReminders = Effect.gen(function* () {
   const db = yield* Database
@@ -323,6 +366,32 @@ export const sendClaimedReminder = (reminder: typeof musicReminder.$inferSelect)
 
       if (!currentReminder) return
 
+      const beforeHandoff = currentReminder.dispatchState === 'open'
+      const listening = currentReminder.sourceClientId !== null
+
+      const recipient = listening
+        ? yield* loadReminderRecipient(currentReminder.userId).pipe(
+            Effect.mapError(
+              () =>
+                new ReminderProcessingError({
+                  message: 'Failed to validate reminder recipient',
+                  reminderId: reminder.id,
+                  stage: 'query',
+                }),
+            ),
+          )
+        : null
+
+      if (listening && recipient?.eligibility !== 'allowed') {
+        if (!beforeHandoff) yield* deliveryFailure(reminder.id)
+        yield* releaseListeningClaim(currentReminder, 'eligibility')
+
+        return
+      }
+
+      const message =
+        recipient === null ? null : yield* renderReminderEmail(currentReminder, recipient)
+
       const fenceTime = yield* Clock.currentTimeMillis
 
       const fenced = yield* Effect.tryPromise({
@@ -331,7 +400,16 @@ export const sendClaimedReminder = (reminder: typeof musicReminder.$inferSelect)
             .update(musicReminder)
             .set({ dispatchState: 'fenced', updatedAt: nextGeneration(fenceTime) })
             .where(
-              and(ownsClaim(currentReminder), lte(musicReminder.reminderDate, new Date(fenceTime))),
+              and(
+                ownsClaim(currentReminder),
+                lte(musicReminder.reminderDate, new Date(fenceTime)),
+                recipient === null
+                  ? undefined
+                  : sql`${reminderEligibilitySql(currentReminder.userId)} = 'allowed' AND EXISTS (
+                      SELECT 1 FROM ${user} WHERE ${user.id} = ${currentReminder.userId}
+                      AND ${user.email} = ${recipient.email}
+                    )`,
+              ),
             )
             .returning(),
         catch: () =>
@@ -342,11 +420,36 @@ export const sendClaimedReminder = (reminder: typeof musicReminder.$inferSelect)
           }),
       })
 
-      if (!fenced[0]) return
-      owned = fenced[0]
-      const delivered = yield* deliverReminderEmail(owned)
+      if (!fenced[0]) {
+        if (listening && beforeHandoff) yield* releaseListeningClaim(currentReminder, 'eligibility')
 
-      if (!delivered) return
+        return
+      }
+
+      owned = fenced[0]
+
+      if (message && recipient) {
+        const delivery = yield* Effect.result(deliver(owned, message, recipient.name))
+
+        if (Result.isFailure(delivery)) {
+          if (
+            beforeHandoff &&
+            Predicate.isTagged(delivery.failure, 'EmailDeliveryRejected') &&
+            delivery.failure.category === 'recipient-suppressed'
+          ) {
+            yield* releaseListeningClaim(owned, 'suppressed')
+
+            return
+          }
+
+          yield* deliveryFailure(reminder.id)
+        }
+      } else {
+        const delivered = yield* deliverLegacyReminder(owned)
+
+        if (!delivered) return
+      }
+
       const now = yield* Clock.currentTimeMillis
 
       yield* Effect.tryPromise({

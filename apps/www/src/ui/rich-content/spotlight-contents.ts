@@ -121,57 +121,61 @@ export const spotlightContents = <Message>(
         : [],
     )
 
-  return h.details
-    .key(`spotlight-contents-${current}`)
-    .class('spotlight-contents not-prose')
-    .children([
-      h.summary
-        .class('spotlight-contents-toggle')
-        .attr(
-          'aria-label',
-          `Contents. You are at ${location ? `${location.name} ${location.count}` : 'the intro'}`,
-        )
-        .children([
-          h.span
-            .class('spotlight-contents-toggle-label')
-            .children([
-              h.span.class('spotlight-contents-now').children([glyph(h, 'arrowRight', 'h-3 w-3')]),
-              h.span.class('spotlight-progress-label').children([location?.name ?? '']),
-            ]),
-          h.span
-            .class('spotlight-contents-toggle-meta')
-            .children([
-              location?.count
-                ? h.span.class('spotlight-contents-count').children([location.count])
-                : h.text(''),
-              h.span
-                .class('spotlight-contents-chevron')
-                .children([glyph(h, 'chevronDown', 'h-4 w-4')]),
-            ]),
-        ]),
-      progressTrack(h, steps, current),
-      h.nav
-        .class('spotlight-contents-panel')
-        .attr('aria-label', 'Contents')
-        .children([
-          h.ol
-            .class('spotlight-contents-list')
-            .children([entry(h, options, steps[0] ?? { kind: 'intro', blocks: [] }, 0, '00')]),
-          ...chapters.map((chapter, index) =>
-            h.section
-              .class('spotlight-contents-chapter')
+  return h.div.class('spotlight-contents not-prose').children([
+    h.details
+      .key(`spotlight-contents-${current}`)
+      .class('spotlight-contents-disclosure')
+      .children([
+        h.summary
+          .class('spotlight-contents-toggle')
+          .attr(
+            'aria-label',
+            `Contents. You are at ${location ? `${location.name} ${location.count}` : 'the intro'}`,
+          )
+          .children([
+            h.span
+              .class('spotlight-contents-toggle-label')
               .children([
-                h.p
-                  .class('spotlight-contents-chapter-name')
-                  .children([
-                    h.span
-                      .class('spotlight-contents-side')
-                      .children([`Side ${String.fromCharCode(65 + (index % 26))}`]),
-                    headingText(chapter.heading),
-                  ]),
-                h.ol.class('spotlight-contents-list').children(chapterEntries(index)),
+                h.span
+                  .class('spotlight-contents-now')
+                  .children([glyph(h, 'arrowRight', 'h-3 w-3')]),
+                h.span.class('spotlight-progress-label').children([location?.name ?? '']),
               ]),
-          ),
-        ]),
-    ])
+            h.span
+              .class('spotlight-contents-toggle-meta')
+              .children([
+                location?.count
+                  ? h.span.class('spotlight-contents-count').children([location.count])
+                  : h.text(''),
+                h.span
+                  .class('spotlight-contents-chevron')
+                  .children([glyph(h, 'chevronDown', 'h-4 w-4')]),
+              ]),
+          ]),
+        h.nav
+          .class('spotlight-contents-panel')
+          .attr('aria-label', 'Contents')
+          .children([
+            h.ol
+              .class('spotlight-contents-list')
+              .children([entry(h, options, steps[0] ?? { kind: 'intro', blocks: [] }, 0, '00')]),
+            ...chapters.map((chapter, index) =>
+              h.section
+                .class('spotlight-contents-chapter')
+                .children([
+                  h.p
+                    .class('spotlight-contents-chapter-name')
+                    .children([
+                      h.span
+                        .class('spotlight-contents-side')
+                        .children([`Side ${String.fromCharCode(65 + (index % 26))}`]),
+                      headingText(chapter.heading),
+                    ]),
+                  h.ol.class('spotlight-contents-list').children(chapterEntries(index)),
+                ]),
+            ),
+          ]),
+      ]),
+    progressTrack(h, steps, current),
+  ])
 }

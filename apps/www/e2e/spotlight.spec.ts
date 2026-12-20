@@ -135,7 +135,9 @@ for (const [label, viewport] of [
 
     const first = await start.boundingBox()
     const second = await spotify.boundingBox()
+
     if (!first || !second) throw new Error('Expected cover action layout boxes')
+
     expect(first.height).toBeGreaterThanOrEqual(44)
     expect(second.height).toBeGreaterThanOrEqual(44)
     // Start is now a queue-style card in the cover, not an inline prose action.
@@ -246,7 +248,9 @@ for (const [label, viewport] of [
           await stage.evaluate((element) => element.scrollHeight - element.clientHeight),
         ).toBeLessThanOrEqual(1)
         const frame = await stage.boundingBox()
+
         if (!frame) throw new Error('Expected reader stage')
+
         await page.mouse.move(frame.x + 20, Math.max(100, frame.y + 20))
         await page.mouse.wheel(0, 500)
         await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0)
@@ -479,6 +483,10 @@ for (const [label, viewport] of [
     const previous = page.getByRole('button', { name: 'Previous entry', exact: true })
     const toggle = page.locator('.spotlight-contents-toggle')
     const start = page.getByRole('button', { name: /^Intro/ })
+    const progress = page.getByRole('progressbar', { name: 'Reading progress' })
+    await expect(start).toBeHidden()
+    await expect(progress).toBeVisible()
+    await expect(progress).toHaveAttribute('aria-valuenow', '3')
     await controls.evaluate((element) => element.setAttribute('data-shell-identity', 'original'))
     await stage.evaluate((element) => element.setAttribute('data-shell-identity', 'original'))
     const controlsFrame = await controls.boundingBox()
@@ -487,6 +495,8 @@ for (const [label, viewport] of [
     await previous.click()
     await expect(page).toHaveURL(/at=1\.1$/)
     await expect(stage.getByRole('heading', { name: 'First record' })).toBeVisible()
+    await expect(progress).toBeVisible()
+    await expect(progress).toHaveAttribute('aria-valuenow', '2')
     await page.keyboard.press('ArrowRight')
     await expect(page).toHaveURL(/at=1\.2$/)
     await expect(stage.getByRole('heading', { name: 'Second record' })).toBeVisible()
@@ -503,6 +513,11 @@ for (const [label, viewport] of [
     expect(target?.height).toBeGreaterThanOrEqual(label === 'mobile' ? 44 : 24)
     await toggle.click()
     await expect(start).toBeVisible()
+    await expect(progress).toBeVisible()
+    await toggle.click()
+    await expect(start).toBeHidden()
+    await expect(progress).toBeVisible()
+    await toggle.click()
 
     if (label === 'mobile' && test.info().project.use.hasTouch) {
       await start.tap()
@@ -516,6 +531,8 @@ for (const [label, viewport] of [
     await expect(page.locator('.spotlight-intro')).toContainText('A synthetic introduction.')
     await expect(page.getByRole('button', { name: 'Start', exact: true })).toBeVisible()
     await expect(start).toBeHidden()
+    await expect(progress).toBeVisible()
+    await expect(progress).toHaveAttribute('aria-valuenow', '1')
     await expect(page.locator('[aria-label="Loading page"]')).toHaveCount(0)
     await expect
       .poll(() => page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? '{}'), storageKey))

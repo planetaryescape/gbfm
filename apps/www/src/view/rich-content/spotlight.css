@@ -477,7 +477,7 @@
 }
 
 .spotlight .spotlight-contents-toggle:hover,
-.spotlight-contents[open] .spotlight-contents-toggle {
+.spotlight-contents-disclosure[open] .spotlight-contents-toggle {
   border-color: var(--highlight);
   background: color-mix(in srgb, var(--highlight) 12%, transparent);
 }
@@ -519,7 +519,7 @@
   transition: transform 150ms ease-out;
 }
 
-.spotlight-contents[open] .spotlight-contents-chevron {
+.spotlight-contents-disclosure[open] .spotlight-contents-chevron {
   transform: rotate(180deg);
 }
 
@@ -1121,7 +1121,7 @@
   }
 
   .spotlight-rail .spotlight-contents-toggle:hover,
-  .spotlight-rail .spotlight-contents[open] .spotlight-contents-toggle {
+  .spotlight-rail .spotlight-contents-disclosure[open] .spotlight-contents-toggle {
     border-color: transparent;
     background: transparent;
   }

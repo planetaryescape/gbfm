@@ -1,3 +1,11 @@
+# [2.156.0](https://github.com/planetaryescape/gbfm/compare/v2.155.2...v2.156.0) (2026-12-20)
+
+
+### Features
+
+* **mcp:** read Apple Music candidates and catalogue revisions for existing cards ([763c635](https://github.com/planetaryescape/gbfm/commit/763c6350bcc937caa4deb9ae357f4b8d074e3a9c))
+* **server:** match Spotify imports to verified Apple Music recordings and releases ([b400f7b](https://github.com/planetaryescape/gbfm/commit/b400f7b738a3769fb90b35fbb70c4eec705e72fc))
+
 ## [2.155.2](https://github.com/planetaryescape/gbfm/compare/v2.155.1...v2.155.2) (2026-12-20)
 
 

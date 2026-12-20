@@ -15,6 +15,7 @@ import {
   noCrossPlatformDiscovery,
   type ProviderResult,
   type ScrapeResult,
+  type ScrapedLink,
   scrapeEffect,
 } from './music-link-scraper.service'
 import {
@@ -33,6 +34,7 @@ type ScrapeRequirements =
   | MusicBrainzIdentityService
 
 interface ScrapeDeps {
+  readonly enrichSpotify?: MusicScraperProviders['enrichSpotify']
   readonly providers?: ReadonlyArray<MusicDataProvider>
   readonly discovery?: CrossPlatformLinkDiscovery
   readonly spotify?: SpotifyService
@@ -47,6 +49,7 @@ const provideDeps =
       Effect.provideService(MusicScraperProviders, {
         providers: deps.providers ?? [],
         discovery: deps.discovery ?? noCrossPlatformDiscovery,
+        enrichSpotify: deps.enrichSpotify ?? (() => Effect.succeed(null)),
       }),
       Effect.provideService(SpotifyService, deps.spotify ?? spotify),
       Effect.provideService(DeezerService, deps.deezer ?? deezer),
@@ -234,6 +237,68 @@ const musicbrainz: MusicBrainzIdentityServiceContract = {
 }
 
 describe('scrapeEffect', () => {
+  const appleLink: ScrapedLink = {
+    platform: 'apple_music',
+    url: 'https://music.apple.com/za/song/123',
+    scrapedAt: new Date('2026-12-20T00:00:00Z'),
+    metadata: { discoveredBy: 'apple_music', confidence: 'exact_isrc' },
+  }
+
+  test('adds verified Apple lookup output to a direct Spotify import', async () => {
+    const candidates: Array<string> = []
+
+    const result = await runScrape(
+      {
+        enrichSpotify: (candidate) => {
+          candidates.push(candidate.entityType)
+
+          return Effect.succeed(appleLink)
+        },
+      },
+      { url: 'https://open.spotify.com/track/4iV5W9uYEdYUVa79Axb7Rh' },
+    )
+
+    expect(candidates).toEqual(['track'])
+    expect(result.links).toContainEqual(appleLink)
+    expect(result.links.find((link) => link.platform === 'spotify')?.metadata).toMatchObject({
+      confidence: 'exact_source',
+    })
+  })
+
+  test('preserves an existing discovered Apple link instead of replacing it', async () => {
+    const result = await runScrape(
+      {
+        discovery: { name: 'fixture', discoverLinks: () => Effect.succeed({ links: [appleLink] }) },
+        enrichSpotify: () => Effect.die('must not replace Apple link'),
+      },
+      { url: 'https://open.spotify.com/track/4iV5W9uYEdYUVa79Axb7Rh' },
+    )
+
+    expect(result.links.find((link) => link.platform === 'apple_music')).toEqual(appleLink)
+  })
+
+  test('an unavailable Apple match does not break Spotify import', async () => {
+    const result = await runScrape(
+      {
+        enrichSpotify: () => Effect.succeed(null),
+      },
+      { url: 'https://open.spotify.com/track/4iV5W9uYEdYUVa79Axb7Rh' },
+    )
+
+    expect(result.links.map((link) => link.platform)).toEqual(['spotify'])
+  })
+
+  test('Spotify playlists never invoke Apple enrichment', async () => {
+    const result = await runScrape(
+      {
+        enrichSpotify: () => Effect.die('playlist enrichment is forbidden'),
+      },
+      { url: 'https://open.spotify.com/playlist/4iV5W9uYEdYUVa79Axb7Rh' },
+    )
+
+    expect(result.links.map((link) => link.platform)).toEqual(['spotify'])
+  })
+
   test('falls back to Spotify track metadata when Odesli is unavailable', async () => {
     const result = await runScrape(
       { discovery: unavailableOdesli },

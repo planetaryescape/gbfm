@@ -48,6 +48,53 @@ const makeSourceLookups = () => ({
 })
 
 describe('resolveSpotifySourceEffect', () => {
+  test('retains exact recording and release identifiers for conservative Apple matching', async () => {
+    const lookups: Pick<SpotifyService, 'getTrack' | 'getAlbum' | 'getPlaylist'> = {
+      getTrack: () =>
+        Effect.succeed({
+          title: 'Track',
+          artists: 'Artist',
+          trackUrl: `https://open.spotify.com/track/${spotifyId}`,
+          isrc: 'USRC17607839',
+          albumTitle: 'Album',
+          durationMs: 240000,
+          trackNumber: 2,
+        }),
+      getAlbum: () =>
+        Effect.succeed({
+          albumType: 'album',
+          title: 'Album',
+          artists: 'Artist',
+          albumUrl: `https://open.spotify.com/album/${spotifyId}`,
+          tracks: [],
+          upc: '123456789012',
+        }),
+      getPlaylist: () => Effect.die('unexpected playlist request'),
+    }
+
+    expect(
+      await Effect.runPromise(
+        resolveSpotifySourceEffect(lookups, {
+          entityType: 'track',
+          urlOrId: spotifyId,
+        }),
+      ),
+    ).toMatchObject({
+      isrc: 'USRC17607839',
+      albumTitle: 'Album',
+      durationMs: 240000,
+      trackNumber: 2,
+    })
+    expect(
+      await Effect.runPromise(
+        resolveSpotifySourceEffect(lookups, {
+          entityType: 'album',
+          urlOrId: spotifyId,
+        }),
+      ),
+    ).toMatchObject({ upc: '123456789012' })
+  })
+
   test('resolves a track URL to the canonical Spotify source', async () => {
     const spotify = makeSourceLookups()
 

@@ -111,11 +111,15 @@ export type SpotifySourceCandidate =
       readonly entityType: 'track'
       readonly artists: string
       readonly isrc?: string | undefined
+      readonly albumTitle?: string | undefined
+      readonly durationMs?: number | undefined
+      readonly trackNumber?: number | undefined
       readonly crossPlatformEnrichment: 'allowed'
     })
   | (SpotifySourceCandidateBase & {
       readonly entityType: 'album'
       readonly artists: string
+      readonly upc?: string | undefined
       readonly crossPlatformEnrichment: 'allowed'
     })
   | (SpotifySourceCandidateBase & {
@@ -126,8 +130,15 @@ export type SpotifySourceCandidate =
     })
 
 export interface SpotifyService {
-  readonly getTrack: (id: string) => Effect.Effect<Track, SpotifyServiceError>
-  readonly getAlbum: (id: string) => Effect.Effect<Album, SpotifyServiceError>
+  readonly getTrack: (
+    id: string,
+  ) => Effect.Effect<
+    Track & { albumTitle?: string; durationMs?: number; trackNumber?: number },
+    SpotifyServiceError
+  >
+  readonly getAlbum: (
+    id: string,
+  ) => Effect.Effect<Album & { upc?: string | undefined }, SpotifyServiceError>
   readonly getPlaylist: (id: string) => Effect.Effect<Playlist, SpotifyServiceError>
   readonly getPlaylistForImport: (
     id: string,
@@ -301,6 +312,9 @@ export const resolveSpotifySourceEffect = (
           title: track.title,
           artists: track.artists,
           isrc: track.isrc,
+          albumTitle: track.albumTitle,
+          durationMs: track.durationMs,
+          trackNumber: track.trackNumber,
           url: track.trackUrl,
           imageUrl: track.albumImageUrl,
           crossPlatformEnrichment: 'allowed',
@@ -316,6 +330,7 @@ export const resolveSpotifySourceEffect = (
           externalId,
           title: album.title,
           artists: album.artists,
+          upc: album.upc,
           url: album.albumUrl,
           imageUrl: album.albumImageUrl,
           crossPlatformEnrichment: 'allowed',
@@ -391,7 +406,7 @@ const getTrackEffect = (id: string) =>
       ),
     )
 
-    const track: Track = {
+    const track = {
       albumType: data.album?.album_type,
       albumImageUrl: data.album?.images[0]?.url,
       title: data.name,
@@ -399,7 +414,10 @@ const getTrackEffect = (id: string) =>
       trackUrl: data.external_urls.spotify ?? '',
       isrc: data.external_ids.isrc,
       previewUrl: data.preview_url ?? undefined,
-    }
+      albumTitle: data.album?.name,
+      durationMs: data.duration_ms,
+      trackNumber: data.track_number,
+    } satisfies Track & { albumTitle?: string; durationMs?: number; trackNumber?: number }
 
     return track
   })
@@ -437,7 +455,7 @@ const getAlbumEffect = (id: string) =>
       ),
     )
 
-    const album: Album = {
+    const album = {
       albumType: data.album_type,
       albumImageUrl: data.images[0]?.url,
       title: data.name,
@@ -449,7 +467,8 @@ const getAlbumEffect = (id: string) =>
         trackUrl: track.external_urls.spotify ?? '',
       })),
       albumUrl: data.external_urls.spotify ?? '',
-    }
+      upc: data.external_ids.upc,
+    } satisfies Album & { upc?: string | undefined }
 
     return album
   })

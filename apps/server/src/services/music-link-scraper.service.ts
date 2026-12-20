@@ -50,6 +50,10 @@ import type { InsertMusicEntityLink, MusicPlatform } from '../db/music-entity.sc
 import { AppleMusicAlbumProvider } from './apple-music-album.provider'
 import { ConfigService } from './config.service'
 import { MusicScraperError } from './music-scraper-error'
+import {
+  SpotifyAppleMusicEnrichment,
+  spotifyAppleMusicEnrichmentLayer,
+} from './spotify-apple-music-enrichment'
 
 // ---------------------------------------------------------------------------
 // Error type
@@ -486,6 +490,7 @@ export const MusicLinkScraperService =
 export interface MusicScraperProviders {
   readonly providers: ReadonlyArray<MusicDataProvider>
   readonly discovery: CrossPlatformLinkDiscovery
+  readonly enrichSpotify?: (candidate: SpotifySourceCandidate) => Effect.Effect<ScrapedLink | null>
 }
 
 export const MusicScraperProviders = Context.Service<MusicScraperProviders>('MusicScraperProviders')
@@ -501,7 +506,7 @@ export const discoverCrossPlatformLinksEffect = (
   Effect.flatMap(MusicScraperProviders, ({ discovery }) => discovery.discoverLinks(input))
 
 export const scrapeEffect = Effect.fn('musicScraper.scrape')(function* (input: MusicScrapeInput) {
-  const { providers, discovery } = yield* MusicScraperProviders
+  const { providers, discovery, enrichSpotify } = yield* MusicScraperProviders
   const spotify = yield* SpotifyService
   const platformMap = new Map<string, ScrapedLink>()
   let entityMeta: EntityMeta | undefined
@@ -680,6 +685,12 @@ export const scrapeEffect = Effect.fn('musicScraper.scrape')(function* (input: M
     }
   }
 
+  if (!platformMap.has('apple_music') && exactSource?.spotifyCandidate && enrichSpotify) {
+    const link = yield* enrichSpotify(exactSource.spotifyCandidate)
+
+    if (link) platformMap.set(link.platform, link)
+  }
+
   if (!exactSource && attemptedProviders > 0 && failedProviders === attemptedProviders) {
     return yield* new MusicScraperError({
       message: 'All applicable music providers are unavailable',
@@ -724,11 +735,16 @@ export const MusicLinkScraperServiceLayer = Layer.effect(
 
     const config = yield* ConfigService
     const providerSet = makeMusicScraperProviders(config.appleMusic)
+    const appleContext = yield* Layer.build(spotifyAppleMusicEnrichmentLayer(config.appleMusic))
+    const appleEnrichment = Context.get(appleContext, SpotifyAppleMusicEnrichment)
 
     return {
       scrape: (input) =>
         scrapeEffect(input).pipe(
-          Effect.provideService(MusicScraperProviders, providerSet),
+          Effect.provideService(MusicScraperProviders, {
+            ...providerSet,
+            enrichSpotify: appleEnrichment.lookup,
+          }),
           Effect.provideContext(context),
         ),
       discoverCrossPlatformLinks: (input) =>
@@ -877,7 +893,7 @@ function resolveExactSource(
   source: DirectSource,
   url: string,
 ): Effect.Effect<
-  ProviderResult,
+  ProviderResult & { readonly spotifyCandidate?: SpotifySourceCandidate },
   SpotifyServiceError | DeezerError | MusicScraperError,
   SpotifyService | DeezerService | MusicScraperProviders
 > {
@@ -899,12 +915,12 @@ function resolveExactSource(
     if (source.platform === 'spotify') {
       const spotify = yield* SpotifyService
 
-      return spotifyResult(
-        yield* spotify.resolveSource({
-          entityType: source.entityType,
-          urlOrId: url,
-        }),
-      )
+      const candidate = yield* spotify.resolveSource({
+        entityType: source.entityType,
+        urlOrId: url,
+      })
+
+      return { ...spotifyResult(candidate), spotifyCandidate: candidate }
     }
 
     const deezer = yield* DeezerService

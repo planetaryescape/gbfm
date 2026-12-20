@@ -12,6 +12,7 @@ import { SpotifyConnection } from '../../spotify/connection'
 import { SpotifyActions } from '../spotify/actions'
 import { PerformSpotify, ReadSpotifyStatus } from '../spotify/commands'
 import { SpotifyProvider } from '../spotify/provider'
+import { SpotifyToast } from '../spotify/toast'
 import { props, screen } from './fixtures.test-support'
 import { ReaderPage } from './page'
 
@@ -84,6 +85,7 @@ const SpotifyTestApplication = Html.component({
             h.section
               .attr('data-testid', 'persistent')
               .children(SpotifyActions(h, { key: 'persistent', props: { url: firstUrl } })),
+            SpotifyToast(h, {}),
           ),
       }),
   })
@@ -156,9 +158,10 @@ it.layer(testLayer, { buildPerTest: true })('global Spotify ownership around the
         assert.deepStrictEqual(fixture.operations, [{ action: 'play', url: firstUrl }])
         yield* Deferred.succeed(fixture.gate, 'Playing')
         yield* play.expect(persistent).toBeDisabled(false)
+        yield* play.expect(Locator.attr('data-spotify-toast', 'ok')).toHaveText('Playing')
         yield* play
           .expect(Locator.inside(Locator.testId('persistent'), HtmlLocator.role('status')))
-          .toHaveText('Playing')
+          .toBeAbsent()
       }),
   )
 })

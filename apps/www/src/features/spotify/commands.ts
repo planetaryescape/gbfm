@@ -118,6 +118,7 @@ export class PerformSpotify extends Command.Service<PerformSpotify>()('spotify/P
                   status: null,
                   notice: error.message,
                   recovery: error.recovery,
+                  failed: true,
                 }),
             }),
           )
@@ -125,6 +126,13 @@ export class PerformSpotify extends Command.Service<PerformSpotify>()('spotify/P
     ),
   )
 }
+
+export const WaitBeforeSpotifyToastDismissal = Command.make(
+  'WaitBeforeSpotifyToastDismissal',
+  { args: { id: Schema.Number, millis: Schema.Number } },
+  ({ id, millis }) =>
+    Effect.sleep(`${millis} millis`).pipe(Effect.as(SpotifyProviderMessage.DismissedToast({ id }))),
+)
 
 export const StartSpotifyClient = Command.make(
   'StartSpotifyClient',

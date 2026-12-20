@@ -343,6 +343,7 @@ export const ContentDetailPageNoDeps = Html.component({
               ? spotlightView(h, spotlight, {
                   at: model.at,
                   seen: model.seen,
+                  cover: item.imageUrl,
                   direction: model.direction,
                   onStep: (at) => ContentDetailPageMessage.SteppedSpotlight({ at }),
                   onVideo: (video) => ContentDetailPageMessage.OpenedVideo({ video }),

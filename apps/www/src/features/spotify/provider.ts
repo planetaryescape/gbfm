@@ -2,8 +2,19 @@ import { Subscription } from '@effect/ui'
 import { Html } from '@effect/ui/html'
 import { Stream } from 'effect'
 
-import { PerformSpotify, StartSpotifyClient } from './commands'
-import { SpotifyProviderMessage, SpotifyProviderModel, SpotifyProviderProps } from './domain'
+import { PerformSpotify, StartSpotifyClient, WaitBeforeSpotifyToastDismissal } from './commands'
+import {
+  SpotifyProviderMessage,
+  SpotifyProviderModel,
+  SpotifyProviderProps,
+  type SpotifyToastNotice,
+} from './domain'
+
+const TOAST_MILLIS = 6000
+
+const FAILED_TOAST_MILLIS = 10000
+
+const TOAST_ACTIONS = new Set(['connect', 'play', 'queue', 'save'])
 
 interface SpotifyProviderValue {
   readonly identity: string
@@ -13,6 +24,7 @@ interface SpotifyProviderValue {
   readonly target: string | null
   readonly notice: string
   readonly recovery?: 'reload'
+  readonly toast: typeof SpotifyToastNotice.Type | null
 }
 
 const SpotifyProviderDef = Html.component({
@@ -30,6 +42,7 @@ const SpotifyProviderDef = Html.component({
       target: model.operation?.url ?? model.target,
       notice: model.operation ? 'Working…' : model.notice,
       recovery: model.operation === null ? model.recovery : undefined,
+      toast: model.toast ?? null,
     }),
     receives: [
       'RequestedPlayback',
@@ -37,6 +50,7 @@ const SpotifyProviderDef = Html.component({
       'RequestedCompleteCallback',
       'RequestedRefreshStatus',
       'ChangedConnection',
+      'DismissedToast',
     ],
   },
 })
@@ -51,6 +65,7 @@ export const updateSpotifyProvider = SpotifyProviderDef.update({
           operation: null,
           notice: '',
           recovery: undefined,
+          toast: null,
           target: null,
           operationId: $.model.operationId + 1,
           revision: $.model.operationId + 1,
@@ -76,6 +91,7 @@ export const updateSpotifyProvider = SpotifyProviderDef.update({
       target: null,
       notice: '',
       recovery: undefined,
+      toast: null,
     }).run(
       PerformSpotify.make({
         action: 'synchronize',
@@ -87,6 +103,7 @@ export const updateSpotifyProvider = SpotifyProviderDef.update({
       }),
     )
   },
+  DismissedToast: ($, { id }) => ($.model.toast?.id === id ? $.evolve({ toast: null }) : $.model),
   CompletedOperation: ($, message) => {
     if (
       !$.model.operation ||
@@ -95,13 +112,33 @@ export const updateSpotifyProvider = SpotifyProviderDef.update({
     )
       return $.model
 
-    return $.evolve({
+    const toast =
+      TOAST_ACTIONS.has($.model.operation.action) && message.notice !== ''
+        ? {
+            id: message.requestId,
+            text: message.notice,
+            failed: message.failed ?? false,
+            recovery: message.recovery,
+          }
+        : null
+
+    const next = $.evolve({
       operation: null,
       notice: message.notice,
       recovery: message.recovery,
+      toast,
       target: $.model.operation.url,
       revision: message.status === null ? $.model.revision : message.revision,
     })
+
+    return toast === null || toast.recovery
+      ? next
+      : next.run(
+          WaitBeforeSpotifyToastDismissal.make({
+            id: toast.id,
+            millis: toast.failed ? FAILED_TOAST_MILLIS : TOAST_MILLIS,
+          }),
+        )
   },
   RequestedPlayback: ($, { action, url }) => {
     if (!$.model.interactive || $.model.operation || $.model.identity !== $.props.identity)
@@ -120,6 +157,7 @@ export const updateSpotifyProvider = SpotifyProviderDef.update({
       operationId: operation.requestId,
       notice: '',
       recovery: undefined,
+      toast: null,
     }).run(PerformSpotify.make(operation))
   },
   RequestedDisconnect: ($) => {
@@ -138,6 +176,7 @@ export const updateSpotifyProvider = SpotifyProviderDef.update({
       operationId: operation.requestId,
       notice: '',
       recovery: undefined,
+      toast: null,
     }).run(PerformSpotify.make(operation))
   },
   RequestedCompleteCallback: ($) => {
@@ -156,6 +195,7 @@ export const updateSpotifyProvider = SpotifyProviderDef.update({
       operationId: operation.requestId,
       notice: '',
       recovery: undefined,
+      toast: null,
     }).run(PerformSpotify.make(operation))
   },
 })
@@ -170,6 +210,7 @@ export const SpotifyProvider = SpotifyProviderDef.make({
       operation: null,
       target: null,
       notice: '',
+      toast: null,
     }).run(StartSpotifyClient.make({ identity: $.props.identity, revision: 0 })),
   subscriptions: ({ props }) => [
     Subscription.make('SpotifyIdentity', props.identity, () =>

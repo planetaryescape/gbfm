@@ -7,6 +7,7 @@ import {
   type SpotlightStep,
 } from '@gbfm/rich-content/spotlight'
 
+import { artworkUrl, imageSource } from '../artwork'
 import { glyph } from '../icons'
 import { stepCovers } from './spotlight-pager'
 
@@ -15,6 +16,7 @@ export interface SpotlightContentsOptions<Message> {
   readonly current: number
   readonly chapters: ReadonlyArray<SpotlightChapter>
   readonly seen: ReadonlyArray<string>
+  readonly cover?: string | null
   readonly label: (step: SpotlightStep) => string
   readonly onStep: (step: number) => Message
 }
@@ -29,13 +31,21 @@ const entryMarker = <Message>(h: Html.H<Message>, active: boolean, number: strin
     .class('spotlight-contents-marker')
     .children([active ? glyph(h, 'arrowRight', 'h-3.5 w-3.5') : number])
 
-const entryCover = <Message>(h: Html.H<Message>, step: SpotlightStep) => {
-  const cover = stepCovers(step)[0]
+const THUMBNAIL_WIDTH = 96
+
+export const entryCoverSource = (step: SpotlightStep, articleCover?: string | null) =>
+  step.kind === 'intro' ? articleCover || undefined : stepCovers(step)[0]
+
+const entryCover = <Message>(
+  h: Html.H<Message>,
+  step: SpotlightStep,
+  articleCover: string | null | undefined,
+) => {
+  const cover = entryCoverSource(step, articleCover)
 
   return cover
-    ? h.img
+    ? imageSource(h, step.kind === 'intro' ? artworkUrl(cover, THUMBNAIL_WIDTH) : cover)
         .class('spotlight-contents-cover')
-        .attr('src', cover)
         .attr('alt', '')
         .attr('loading', 'lazy')
         .attr('decoding', 'async')
@@ -62,7 +72,7 @@ const entry = <Message>(
       .on('click', options.onStep(index))
       .children([
         entryMarker(h, active, number),
-        entryCover(h, step),
+        entryCover(h, step, options.cover),
         h.span.class('spotlight-contents-title').children([options.label(step)]),
         seen
           ? h.span.class('spotlight-contents-seen').attr('aria-label', 'Read').children(['✓'])

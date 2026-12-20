@@ -1,3 +1,19 @@
+## [2.156.3](https://github.com/planetaryescape/gbfm/compare/v2.156.2...v2.156.3) (2026-12-20)
+
+
+### Bug Fixes
+
+* **email:** align An ode to jazz with the published sessions and group chat ([c0e8522](https://github.com/planetaryescape/gbfm/commit/c0e8522adf2714d75ea419503fc3c768be8070c9))
+
+## [2.156.2](https://github.com/planetaryescape/gbfm/compare/v2.156.1...v2.156.2) (2026-12-20)
+
+
+### Bug Fixes
+
+* **spotify:** show action results in accessible toasts without shifting cards ([25bcf3a](https://github.com/planetaryescape/gbfm/commit/25bcf3a094aa2e2562861f8dfe41e37dea025f2a))
+* **www:** align grouped music cards across variable titles and notes ([ad1d7ce](https://github.com/planetaryescape/gbfm/commit/ad1d7ce6bcf1901abf16c85884016d2ce233f79f))
+* **www:** use the article cover for the spotlight intro thumbnail ([943fc87](https://github.com/planetaryescape/gbfm/commit/943fc87afc1a54d6d764bcc921cee2b4ec268df4))
+
 ## [2.156.1](https://github.com/planetaryescape/gbfm/compare/v2.156.0...v2.156.1) (2026-12-20)
 
 

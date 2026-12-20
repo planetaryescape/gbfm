@@ -9,6 +9,7 @@ import { SpotifyConnection } from '../../spotify/connection'
 import { runWithLayer } from '../player/testing'
 import { PerformSpotify, ReadSpotifyStatus } from '../spotify/commands'
 import { SpotifyProvider } from '../spotify/provider'
+import { SpotifyToast } from '../spotify/toast'
 import { SpotlightSpotify } from './spotify'
 
 const identity = 'listener'
@@ -68,6 +69,7 @@ const App = Html.component({
                   }),
                 ),
               ],
+          SpotifyToast(h, {}),
         ),
     }),
 })
@@ -76,6 +78,8 @@ const layers = (connection: SpotifyConnection['Service']) =>
   Layer.mergeAll(ReadSpotifyStatus.layer, PerformSpotify.layer).pipe(
     Layer.provide(Layer.succeed(SpotifyConnection, connection)),
   )
+
+const statusRegion = Locator.attr('data-spotify-toast-region', 'status')
 
 const button = (record: string, name: string) =>
   Locator.inside(Locator.attr('data-record', record), HtmlLocator.role('button', { name }))
@@ -122,7 +126,7 @@ it('offers optional Spotify onboarding and refreshes the shared connection after
   )
 })
 
-it('plays, queues and saves through the shared provider with URL-scoped notices', async () => {
+it('plays, queues and saves through the shared provider and reports outcomes in the toast without changing the card', async () => {
   const actions: Array<string> = []
 
   const live = layers({
@@ -144,6 +148,8 @@ it('plays, queues and saves through the shared provider with URL-scoped notices'
       const root = yield* TestHost.mount(App, { url: album, onboarding: false })
       yield* TestHost.settle
 
+      const first = Locator.attr('data-record', 'first')
+
       for (const [name, action] of [
         ['Play', 'play'],
         ['Queue', 'queue'],
@@ -152,15 +158,15 @@ it('plays, queues and saves through the shared provider with URL-scoped notices'
         Locator.fire(root.get(button('first', name)), 'click')
         yield* TestHost.settle
         assert.include(root.text(), `${action} completed`)
-        assert.isDefined(
-          root.query(
-            Locator.inside(Locator.attr('data-record', 'first'), HtmlLocator.role('status')),
-          ),
-        )
+        assert.isUndefined(root.query(Locator.inside(first, Locator.text(`${action} completed`))))
+        assert.isUndefined(root.query(Locator.inside(first, HtmlLocator.role('status'))))
         assert.isUndefined(
           root.query(
             Locator.inside(Locator.attr('data-record', 'second'), HtmlLocator.role('status')),
           ),
+        )
+        assert.isDefined(
+          root.query(Locator.inside(statusRegion, Locator.text(`${action} completed`))),
         )
       }
 
@@ -239,7 +245,9 @@ it('shares one busy operation and one status query across cards and route remoun
       assert.deepStrictEqual(actions, [`play:${album}`])
       yield* Deferred.succeed(completion, 'Old record completed')
       yield* TestHost.settle
-      assert.notInclude(root.text(), 'Old record completed')
+      assert.isDefined(
+        root.query(Locator.inside(statusRegion, Locator.text('Old record completed'))),
+      )
       const queue = root.get(button('first', 'Queue'))
 
       if (!Predicate.isTagged(queue, 'Element')) throw new Error('Expected a Spotify button')

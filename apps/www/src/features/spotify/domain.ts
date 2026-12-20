@@ -5,6 +5,13 @@ import { SpotifyStatus } from '../../spotify/connection'
 
 export const SpotifyAction = Schema.Literals(['connect', 'play', 'queue', 'save'])
 
+export const SpotifyToastNotice = Schema.Struct({
+  id: Schema.Number,
+  text: Schema.String,
+  failed: Schema.Boolean,
+  recovery: Schema.optional(Schema.Literal('reload')),
+})
+
 export const SpotifyProviderProps = Schema.Struct({ identity: Schema.String })
 
 export const SpotifyProviderModel = Schema.Struct({
@@ -32,6 +39,7 @@ export const SpotifyProviderModel = Schema.Struct({
   target: Schema.NullOr(Schema.String),
   notice: Schema.String,
   recovery: Schema.optional(Schema.Literal('reload')),
+  toast: Schema.optional(Schema.NullOr(SpotifyToastNotice)),
 })
 
 export const SpotifyProviderMessage = UiSchema.TaggedEnum({
@@ -42,6 +50,7 @@ export const SpotifyProviderMessage = UiSchema.TaggedEnum({
   RequestedCompleteCallback: {},
   RequestedRefreshStatus: {},
   ChangedConnection: { status: SpotifyStatus },
+  DismissedToast: { id: Schema.Number },
   CompletedOperation: {
     requestId: Schema.Number,
     identity: Schema.String,
@@ -49,6 +58,7 @@ export const SpotifyProviderMessage = UiSchema.TaggedEnum({
     revision: Schema.Number,
     status: Schema.NullOr(SpotifyStatus),
     recovery: Schema.optional(Schema.Literal('reload')),
+    failed: Schema.optional(Schema.Boolean),
   },
 })
 

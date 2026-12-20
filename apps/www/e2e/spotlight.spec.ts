@@ -349,18 +349,27 @@ for (const action of ['Play', 'Queue', 'Save']) {
       })
     })
     await open(page, '1.2')
-    await page.getByRole('button', { name: action, exact: true }).click()
+    const trigger = page.getByRole('button', { name: action, exact: true })
+    const feedback = page.getByRole('alert').filter({
+      hasText: action === 'Save' ? 'Reconnect Spotify' : 'Check your Premium account and device',
+    })
+    await trigger.click()
+    await expect(feedback).toBeVisible()
+    await expect(feedback).toHaveAttribute('data-spotify-toast', 'failed')
+    await expect(page.locator('.spotlight-actions [role="status"]')).toHaveCount(0)
+    await expect(trigger).toBeEnabled()
+    await expect(trigger).toHaveAttribute('aria-busy', 'false')
 
-    if (action === 'Save') {
-      await expect(page.getByRole('status').filter({ hasText: 'Reconnect Spotify' })).toBeVisible()
-    } else {
-      await expect(
-        page.getByRole('status').filter({ hasText: 'Check your Premium account and device' }),
-      ).toBeVisible()
+    if (action !== 'Save') {
       await expect(
         page.getByText('Reconnect Spotify to allow saving to your library.'),
       ).toHaveCount(0)
     }
+
+    await feedback.getByRole('button', { name: 'Dismiss Spotify notice' }).click()
+    await expect(feedback).toHaveCount(0)
+    await trigger.click()
+    await expect(feedback).toBeVisible()
   })
 }
 

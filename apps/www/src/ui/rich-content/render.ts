@@ -323,13 +323,16 @@ const musicView = <Message, R = never>(
                   h.li.children([
                     h.a
                       .attrs(linkAttributes(link.url))
+                      .attr('title', musicPlatformLabel(link.platform))
                       .attr(
                         'aria-label',
                         `Listen to ${credit} on ${musicPlatformLabel(link.platform)}${isOutbound(link.url) ? ' (opens in a new tab)' : ''}`,
                       )
                       .children([
                         musicPlatformIcon(h, link.platform, 'rich-content-music-link-icon'),
-                        musicPlatformLabel(link.platform),
+                        h.span
+                          .class('rich-content-music-link-label')
+                          .children([musicPlatformLabel(link.platform)]),
                       ]),
                   ]),
                 ),

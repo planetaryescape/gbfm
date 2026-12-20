@@ -486,6 +486,8 @@ describe('richContentView', () => {
     )
     expect(attribute(providerLink, 'target')).toBe('_blank')
     expect(textContent(providerLink)).toBe('Bandcamp')
+    expect(attribute(providerLink, 'title')).toBe('Bandcamp')
+    expect(findAll(providerLink, '.rich-content-music-link-label')).toHaveLength(1)
     expect(attribute(first(findAll(card, 'img')), 'loading')).toBe('lazy')
     expect(attribute(first(findAll(card, 'img')), 'decoding')).toBe('async')
   })

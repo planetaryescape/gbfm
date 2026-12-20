@@ -87,10 +87,15 @@ const SpotlightSpotifyControls = Html.component({
     const result = h.queries.status
     const status = Predicate.isTagged(result, 'Success') ? result.value : null
 
-    const button = (label: string, message: typeof SpotlightSpotifyMessage.Type, icon: GlyphName) =>
+    const button = (
+      action: 'play' | 'queue' | 'save',
+      label: string,
+      message: typeof SpotlightSpotifyMessage.Type,
+      icon: GlyphName,
+    ) =>
       h.button
         .attr('type', 'button')
-        .class('btn spotlight-action')
+        .class(`btn spotlight-action spotlight-action-${action}`)
         .disabled(!interactive || provider.busy || status === null)
         .attr('aria-busy', String(provider.busy && provider.target === h.props.url))
         .on('click', message)
@@ -165,10 +170,10 @@ const SpotlightSpotifyControls = Html.component({
         h.div
           .class('spotlight-action-row')
           .children(
-            button('Play', SpotlightSpotifyMessage.ClickedPlay(), 'play'),
-            button('Queue', SpotlightSpotifyMessage.ClickedQueue(), 'listPlus'),
+            button('play', 'Play', SpotlightSpotifyMessage.ClickedPlay(), 'play'),
+            button('queue', 'Queue', SpotlightSpotifyMessage.ClickedQueue(), 'listPlus'),
             spotifyEntityFromUrl(h.props.url)?.kind !== 'playlist' &&
-              button('Save', SpotlightSpotifyMessage.ClickedSave(), 'heart'),
+              button('save', 'Save', SpotlightSpotifyMessage.ClickedSave(), 'heart'),
           ),
         notice,
         reload,

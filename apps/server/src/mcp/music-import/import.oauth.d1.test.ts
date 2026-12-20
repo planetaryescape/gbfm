@@ -37,7 +37,8 @@ import { MusicImportArtwork, MusicImportArtworkLayer } from './artwork'
 import type { ImportMusicUrlInput } from './commands'
 import { MusicImportResult } from './service'
 
-const scopes = 'posts:read catalogue:write catalogue:import providers:read offline_access'
+const scopes =
+  'posts:read catalogue:read catalogue:write catalogue:import providers:read offline_access'
 
 const imported = Schema.decodeUnknownSync(
   Schema.Struct({
@@ -391,13 +392,13 @@ test.each(['preserve', 'required'] as const)(
 
 test('composed OAuth discovery, exact source import, original receipt replay, conflict and revoked replay', async () => {
   await using f = await setup()
-  const readId = await f.fixture.register('posts:read offline_access')
+  const readId = await f.fixture.register('posts:read catalogue:read offline_access')
 
   const readTokens = Schema.decodeUnknownSync(OAuthTokens)(
     await (
       await f.fixture.exchange(
         readId,
-        await f.fixture.authorize(readId, 'owner', 'posts:read offline_access'),
+        await f.fixture.authorize(readId, 'owner', 'posts:read catalogue:read offline_access'),
       )
     ).json(),
   )
@@ -420,9 +421,21 @@ test('composed OAuth discovery, exact source import, original receipt replay, co
   expect(readTools).not.toContain('attach_music_link')
   expect(adminTools.filter((name) => !readTools.includes(name)).sort()).toEqual([
     'attach_music_link',
+    'find_apple_music_candidates',
     'get_music_import_status',
     'import_music_url',
   ])
+
+  const lookup = {
+    name: 'find_apple_music_candidates',
+    arguments: { entityType: 'album', entityId: 'absent', code: '690398025022' },
+  }
+
+  expect(await f.rpc('tools/call', lookup, readTokens.access_token)).toMatchObject({
+    result: { isError: true },
+  })
+  expect(await f.rpc('tools/call', lookup)).toMatchObject({ result: { isError: true } })
+  expect(f.state.scrapes).toBe(0)
 
   const input = {
     requestId: crypto.randomUUID(),

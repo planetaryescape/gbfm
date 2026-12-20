@@ -36,6 +36,7 @@ import { MixUploadHandlersLive, MixUploadToolkit } from '@/mcp/mix-upload/toolki
 import { EditorialMcpSettings } from '@/mcp/model'
 import { MusicImportLiveGrant } from '@/mcp/music-import/execution-authority'
 import { MusicImportHandlersLive, MusicImportToolkit } from '@/mcp/music-import/toolkit'
+import { AppleLookupHandlers, AppleLookupToolkit } from '@/mcp/music-read/apple'
 import { MusicReadServiceLayer } from '@/mcp/music-read/service'
 import { MusicReadHandlersLayer, MusicReadToolkit } from '@/mcp/music-read/toolkit'
 import { McpArtworkStoreLayer } from '@/mcp/operations/staged-store'
@@ -533,6 +534,7 @@ export const EditorialMcpRoutesLive = makeMcpRoutes(
     MusicImportToolkit,
     MusicLinkAttachmentToolkit,
     MusicReadToolkit,
+    AppleLookupToolkit,
     PlaylistEditToolkit,
   ),
   Layer.mergeAll(
@@ -553,6 +555,7 @@ export const EditorialMcpRoutesLive = makeMcpRoutes(
     ReminderCommandToolHandlersLayer,
     LinkEditHandlersLayer,
     MusicReadHandlersLayer.pipe(Layer.provide(MusicReadServiceLayer)),
+    AppleLookupHandlers,
     PlaylistEditHandlersLayer,
     AdminReadToolHandlersLayer.pipe(Layer.provide(AdminReadServiceLayer)),
     MusicImportHandlersLive.pipe(

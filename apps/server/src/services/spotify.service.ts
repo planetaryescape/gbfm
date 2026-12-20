@@ -170,7 +170,14 @@ const describeSpotifyRequestError = (error: SpotifyRequestError) => {
       (failure) => `Rate limited, retry after ${failure.retryAfterSeconds}s`,
     ),
     Match.tag('SpotifyConfigurationError', (failure) => failure.message),
-    Match.orElse((failure) => failure.description ?? String(failure.cause)),
+    Match.tag('SpotifyReauthorizationRequired', () => 'Spotify authorization required'),
+    Match.tag('SpotifyStorageError', ({ operation }) => `Spotify session ${operation} failed`),
+    Match.tag(
+      'SpotifyParseError',
+      'SpotifyTransportError',
+      (failure) => failure.description ?? String(failure.cause),
+    ),
+    Match.exhaustive,
   )
 }
 
@@ -206,7 +213,13 @@ const toProviderError =
             })
           : new MusicProviderRequestFailed({ message, operation, statusCode: failure.status }),
       ),
-      Match.orElse(() => new MusicProviderRequestFailed({ message, operation })),
+      Match.tag(
+        'SpotifyTransportError',
+        'SpotifyReauthorizationRequired',
+        'SpotifyStorageError',
+        () => new MusicProviderRequestFailed({ message, operation }),
+      ),
+      Match.exhaustive,
     )
   }
 

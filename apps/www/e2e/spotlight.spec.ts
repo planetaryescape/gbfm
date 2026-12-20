@@ -464,7 +464,7 @@ for (const [label, viewport] of [
   ['desktop', { width: 1280, height: 900 }],
   ['mobile', { width: 390, height: 844 }],
 ] as const) {
-  test(`${label} entry steps keep the reader shell in place and the contents menu returns to the introduction`, async ({
+  test(`${label} entry steps keep the reader shell in place and contents returns to a rail-free introduction`, async ({
     page,
   }) => {
     await page.setViewportSize(viewport)
@@ -531,8 +531,11 @@ for (const [label, viewport] of [
     await expect(page.locator('.spotlight-intro')).toContainText('A synthetic introduction.')
     await expect(page.getByRole('button', { name: 'Start', exact: true })).toBeVisible()
     await expect(start).toBeHidden()
-    await expect(progress).toBeVisible()
-    await expect(progress).toHaveAttribute('aria-valuenow', '1')
+    // The cover deliberately unmounts the reading rail, but retains the stage and its focus.
+    await expect(controls).toHaveCount(0)
+    await expect(progress).toHaveCount(0)
+    await expect(stage).toHaveAttribute('data-shell-identity', 'original')
+    await expect(stage).toBeFocused()
     await expect(page.locator('[aria-label="Loading page"]')).toHaveCount(0)
     await expect
       .poll(() => page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? '{}'), storageKey))
@@ -547,6 +550,13 @@ for (const [label, viewport] of [
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
     ).toBe(true)
+    expect(pageRequests).toEqual([])
+
+    await page.getByRole('button', { name: 'Start', exact: true }).click()
+    await expect(page).toHaveURL(/at=1\.1$/)
+    await expect(controls).toBeVisible()
+    await expect(progress).toHaveAttribute('aria-valuenow', '2')
+    await expect(stage).toHaveAttribute('data-shell-identity', 'original')
     expect(pageRequests).toEqual([])
   })
 }

@@ -128,6 +128,8 @@ export const McpScope = Schema.Literals([
   'content:publish',
   'content:delete',
   'admin:read',
+  'newsletter:read',
+  'newsletter:write',
 ])
 
 export type McpScope = typeof McpScope.Type
@@ -162,6 +164,8 @@ export const canAuthorizeMcp = (account: EditorialAccount, scopes: McpScopes) =>
       case 'playlists:write':
       case 'playlists:publish':
       case 'admin:read':
+      case 'newsletter:read':
+      case 'newsletter:write':
         return account.role === 'admin'
       case 'posts:read':
       case 'drafts:write':

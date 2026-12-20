@@ -228,10 +228,18 @@ policy; production allowedScopes remains unchanged:
 - list_music_reminders: your reminder summaries, without notes or source URLs; requires reminders:read.
 - list_listening_reminders: your upcoming, sent or cancelled reminders with links, delivery state and available actions; requires reminders:read.
 - get_admin_overview: fixed draft/published publishing counts; requires admin:read and a current admin role.
+- get_newsletter_subscriber: status for one supplied email only; requires newsletter:read and a current admin role. No lists or unsubscribe tokens.
 These reads do not change library state or send notifications. Listening, favorite
 and subscription commands are not registered, even with write grants.
 Existing grants do not gain these permissions automatically. Admin access is checked
 live; demotion, bans and connection revocation do not wait for token expiry.
+
+subscribe_to_newsletter separately requires newsletter:write and a current admin.
+Add one email only after explicit recipient consent and an explicit admin request;
+set consentConfirmed=true only for that consent. It sends no email and never
+reactivates opt-outs, overrides locally recorded suppressions or edits preferences.
+After uncertainty, inspect status before retrying the same normalized email.
+The scope needs resource-policy approval and fresh OAuth consent, not token refresh.
 
 ## Private music reminders
 

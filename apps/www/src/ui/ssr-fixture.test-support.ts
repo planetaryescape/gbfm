@@ -11,6 +11,7 @@ import { SpotifyProvider } from '../features/spotify/provider'
 import { SpotifyConnection } from '../spotify/connection'
 import { artwork, imageSource } from './artwork'
 import { richContentView, type RichContentViewOptions } from './rich-content/render'
+import { spotlightBanner } from './spotlight-banner'
 
 const noBrowserHttp = Effect.die(new Error('Browser HTTP must not execute in presentation SSR.'))
 
@@ -124,4 +125,22 @@ export const renderArtwork = (input: {
       dimensions: input.dimensions ?? { width: 640, height: 640 },
       sourceOnly: input.sourceOnly ?? false,
     }).pipe(Effect.map(({ html }) => html)),
+  )
+
+const SpotlightBannerFixture = Html.component({
+  name: 'SpotlightBannerSsrFixture',
+  props: Schema.Struct({ src: Schema.String, alt: Schema.String }),
+  model: Schema.Null,
+  message: Schema.Never,
+}).make({
+  init: () => null,
+  update: ($) => $.model,
+  view: (h) => spotlightBanner(h, h.props.src, h.props.alt),
+})
+
+export const renderSpotlightBanner = (src: string, alt = 'Record collage') =>
+  Effect.runPromise(
+    HtmlServer.renderToHtml(SpotlightBannerFixture, { src, alt }).pipe(
+      Effect.map(({ html }) => html),
+    ),
   )

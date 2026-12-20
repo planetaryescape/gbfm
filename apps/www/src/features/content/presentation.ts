@@ -4,8 +4,9 @@ import type { Html } from '@effect/ui/html'
 import type { ContentItem } from '../../domain/content-item'
 import type { SpotlightBanner } from '../../domain/editorial/spotlight-presentation'
 import { formatDate } from '../../domain/format/date'
-import { artwork, spotlightBannerUrl } from '../../ui/artwork'
+import { artwork } from '../../ui/artwork'
 import { glyph } from '../../ui/icons'
+import { spotlightBanner } from '../../ui/spotlight-banner'
 import { CreatorLinks } from './cards'
 
 export const DraftNotice = <M>(h: Html.H<M>, slug: string) =>
@@ -46,14 +47,7 @@ export const ContentMasthead = <M, R = never>(
     )
     .children(
       banner
-        ? h.img
-            .class('spotlight-banner')
-            .attr('src', spotlightBannerUrl(banner.src))
-            .attr('alt', banner.alt)
-            .attr('width', '2400')
-            .attr('height', '800')
-            .attr('fetchpriority', 'high')
-            .attr('decoding', 'async')
+        ? spotlightBanner(h, banner.src, banner.alt)
         : artwork(
             h,
             item.imageUrl,

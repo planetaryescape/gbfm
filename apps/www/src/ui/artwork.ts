@@ -105,4 +105,4 @@ export const startArtworkFallback = () => {
 }
 
 /** The spotlight collage runs full-bleed, so it uses one large rendition shared by the intro and the reader band. */
-export const spotlightBannerUrl = (src: string) => artworkUrl(src, 2400)
+export const spotlightBannerUrl = (src: string) => artworkUrl(src, 2048)

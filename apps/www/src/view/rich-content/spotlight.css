@@ -21,6 +21,53 @@
   object-fit: cover;
 }
 
+.spotlight-banner-frame {
+  position: relative;
+  overflow: hidden;
+  background: var(--background);
+}
+
+.spotlight-banner-image,
+.spotlight-banner-preview,
+.spotlight-banner-preview > img {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: inherit;
+}
+
+.spotlight-banner-preview {
+  z-index: 1;
+  overflow: hidden;
+  background: var(--background);
+  pointer-events: none;
+  transition: opacity 220ms ease-out;
+}
+
+.spotlight-banner-preview > img {
+  filter: blur(12px);
+  transform: scale(1.06);
+}
+
+.spotlight-banner-frame[data-banner-state='ready'] > .spotlight-banner-preview {
+  opacity: 0;
+}
+
+@media (scripting: none) {
+  .spotlight-banner-preview {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spotlight-banner-preview {
+    transition: none;
+  }
+}
+
 .spotlight-masthead h1 {
   font-size: clamp(2rem, 4vw, 3.25rem);
   line-height: 1.1;

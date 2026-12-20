@@ -1,5 +1,5 @@
 import { Command, Component, Router, Subscription, UiSchema } from '@effect/ui'
-import { Html } from '@effect/ui/html'
+import { Html, HtmlSubscription } from '@effect/ui/html'
 import type { RichContentDocument } from '@gbfm/rich-content/schema'
 import {
   spotlightSteps,
@@ -181,6 +181,15 @@ export const ContentDetailPageNoDeps = Html.component({
   subscriptions: ($) =>
     spotlightDocument($.props)
       ? [
+          $.model.video !== null &&
+            HtmlSubscription.onDocument(
+              'keydown',
+              ({ key, composing }) =>
+                key === 'Escape' && !composing
+                  ? ContentDetailPageMessage.RequestedCloseVideoDialog()
+                  : undefined,
+              { capture: true, preventDefault: true },
+            ),
           Subscription.make('RestoreSpotlight', [new URL($.props.url).pathname], () =>
             Stream.sync(() =>
               ContentDetailPageMessage.RestoredSpotlight({

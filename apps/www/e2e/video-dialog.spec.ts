@@ -100,6 +100,12 @@ for (const viewport of [
     expect(bounds?.width).toBeLessThanOrEqual(140)
     expect(bounds?.x).toBeGreaterThan(viewport.width / 2)
     await expect(close).toBeInViewport()
+    await expect(page.locator('.video-dialog-panel')).toHaveCSS('border-radius', '0px')
+    await expect(close).toHaveCSS('border-radius', '0px')
+    await expect(page.locator('iframe[allowfullscreen]')).toHaveAttribute(
+      'referrerpolicy',
+      'strict-origin-when-cross-origin',
+    )
     await close.click()
     await expect(close).not.toBeVisible()
     await expect(page.locator('iframe[allowfullscreen]')).toHaveCount(0)
@@ -116,6 +122,18 @@ test('Escape closes from the toolbar and returns focus to the video poster', asy
   await expect(page.getByRole('button', { name: 'Close video', exact: true })).not.toBeVisible()
   await expect(poster).toBeFocused()
   await expect(page).toHaveURL(/at=1\.1$/)
+})
+
+test('Escape closes when focus is on the popup itself', async ({ page }) => {
+  await openFixture(page)
+  const poster = page.getByRole('button', { name: `Play video: ${videoTitle}` })
+  await poster.click()
+  const popup = page.locator('.video-dialog-panel')
+  await popup.focus()
+  await expect(popup).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(popup).not.toBeVisible()
+  await expect(poster).toBeFocused()
 })
 
 test('Escape closes the video before a page-level keyboard handler cancels it', async ({

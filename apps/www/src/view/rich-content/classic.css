@@ -177,7 +177,7 @@
   flex-direction: column;
   width: min(960px, calc(100vw - 2rem), calc((100dvh - 8rem) * 16 / 9));
   border: 1px solid var(--border);
-  border-radius: var(--radius-overlay);
+  border-radius: 0;
   overflow: hidden;
   background: var(--card);
   color: var(--foreground);
@@ -198,7 +198,7 @@
   width: var(--control-height);
   height: var(--control-height);
   border: 0;
-  border-radius: var(--radius-control);
+  border-radius: 0;
   background: transparent;
   color: var(--foreground);
   cursor: pointer;
@@ -243,10 +243,15 @@
 }
 
 .spotlight-video-poster:focus-visible,
-.video-dialog-close:focus-visible,
 .spotlight .rich-content-music-links a:focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 3px;
+}
+
+.video-dialog-close:focus-visible,
+.video-dialog-link:focus-visible {
+  outline: 1px solid var(--foreground);
+  outline-offset: -4px;
 }
 
 @media (max-width: 480px) {

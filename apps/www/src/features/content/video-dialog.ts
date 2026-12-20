@@ -18,11 +18,6 @@ export const VideoDialog = <M>(h: Html.H<M>, video: Video | null, onClose: () =>
         dialog
           .popup(h.div)
           .class('video-dialog-panel')
-          .on(
-            'keydown',
-            ({ key, composing }) => (key === 'Escape' && !composing ? onClose() : undefined),
-            { preventDefault: true },
-          )
           .children(
             h.header.class('video-dialog-foot').children(
               dialog
@@ -49,6 +44,7 @@ export const VideoDialog = <M>(h: Html.H<M>, video: Video | null, onClose: () =>
                   h.iframe
                     .attr('src', video.embedUrl)
                     .attr('title', video.title)
+                    .attr('referrerpolicy', 'strict-origin-when-cross-origin')
                     .attr('allow', 'autoplay; encrypted-media; picture-in-picture')
                     .attr('allowfullscreen', ''),
                 ),

@@ -1,3 +1,10 @@
+## [2.156.1](https://github.com/planetaryescape/gbfm/compare/v2.156.0...v2.156.1) (2026-12-20)
+
+
+### Bug Fixes
+
+* **apple:** retain catalogue revisions and filter related album editions by UPC ([cb45618](https://github.com/planetaryescape/gbfm/commit/cb45618a30162e858bb7184b5e161152dbbdc14d))
+
 # [2.156.0](https://github.com/planetaryescape/gbfm/compare/v2.155.2...v2.156.0) (2026-12-20)
 
 

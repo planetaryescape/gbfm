@@ -479,6 +479,21 @@ test('composed OAuth discovery, exact source import, original receipt replay, co
     artwork: { phase: 'preserved' },
   })
   expect(first.catalogue.entityId).not.toBe(other)
+  expect(
+    await f.rpc('tools/call', {
+      name: lookup.name,
+      arguments: { ...lookup.arguments, entityId: first.catalogue.entityId },
+    }),
+  ).toMatchObject({
+    result: {
+      structuredContent: {
+        revision: first.catalogue.revision,
+        spotifyUrl: input.url,
+        lookupStatus: 'unavailable',
+        candidates: [],
+      },
+    },
+  })
   await f.restart()
 
   const replay = imported(await f.call({ ...input, url: `${input.url}?si=discarded` })).result

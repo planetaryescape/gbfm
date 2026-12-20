@@ -85,18 +85,18 @@ export const albumsByUpc = (
 
   return readCatalog('albums', 'upc', upc, token, AlbumResponse).pipe(
     Effect.flatMap((response) => {
+      const exact = response.data.filter(
+        ({ attributes }) => attributes.upc.padStart(14, '0') === upc.padStart(14, '0'),
+      )
+
       if (
         response.next !== undefined ||
-        response.data.some(
-          (album) =>
-            !/^\d{12,14}$/.test(album.attributes.upc) ||
-            album.attributes.upc.padStart(14, '0') !== upc.padStart(14, '0') ||
-            !safeCatalogUrl(album.attributes.url, 'album', album.id),
-        )
+        response.data.some(({ attributes }) => !/^\d{12,14}$/.test(attributes.upc)) ||
+        exact.some((album) => !safeCatalogUrl(album.attributes.url, 'album', album.id))
       )
         return Effect.fail(new AppleResponseError())
 
-      return Effect.succeed(response.data)
+      return Effect.succeed(exact)
     }),
   )
 }

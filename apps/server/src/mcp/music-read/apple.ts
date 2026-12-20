@@ -43,6 +43,7 @@ const output = Schema.Struct({
   ...input.fields,
   revision: stored.fields.revision,
   spotifyUrl: Schema.String,
+  lookupStatus: Schema.Literals(['complete', 'unavailable']),
   candidates: Schema.Array(candidate),
 })
 
@@ -52,7 +53,7 @@ const unavailable = () =>
 export const AppleLookupToolkit = Toolkit.make(
   Tool.make('find_apple_music_candidates', {
     description:
-      'Admin read only. Supply the original Spotify track ISRC (uppercase, no separators) or album UPC for an existing GBFM entity. Returns its revision, verified Spotify URL and ZA Apple candidates with that code. Check the supplied code against the returned Spotify URL and compare editions before attaching. Never writes.',
+      'Admin read only. Supply the original Spotify track ISRC (uppercase, no separators) or album UPC for an existing GBFM entity. Returns its revision, verified Spotify URL and ZA Apple candidates with that code. An unavailable lookup retains the revision and gives no matching evidence. Check the supplied code against the returned Spotify URL and compare editions before attaching. Never writes.',
     parameters: input,
     success: output,
     failure: EditorialToolError,
@@ -114,8 +115,24 @@ export const AppleLookupHandlers = AppleLookupToolkit.toLayer(
 
         const source = yield* parseMusicSource(row.url).pipe(Effect.mapError(unavailable))
 
-        if (source.platform !== 'spotify' || source.sourceEntityType !== entityType || !appleMusic)
+        if (source.platform !== 'spotify' || source.sourceEntityType !== entityType)
           return yield* unavailable()
+
+        const observation = {
+          endpoint,
+          ...request,
+          revision: row.revision,
+          spotifyUrl: source.canonicalUrl,
+        }
+
+        const failedLookup: typeof output.Type = {
+          ...observation,
+          lookupStatus: 'unavailable',
+          candidates: [],
+        }
+
+        if (!appleMusic) return failedLookup
+
         const token = developerToken(appleMusic)
 
         const lookup = Match.value(entityType).pipe(
@@ -148,19 +165,18 @@ export const AppleLookupHandlers = AppleLookupToolkit.toLayer(
           Match.exhaustive,
         )
 
-        const candidates = yield* lookup.pipe(
+        return yield* lookup.pipe(
           Effect.provideService(HttpClient.HttpClient, client),
           Effect.timeout('8 seconds'),
-          Effect.mapError(unavailable),
+          Effect.flatMap((candidates) =>
+            Schema.decodeUnknownEffect(output)({
+              ...observation,
+              lookupStatus: 'complete',
+              candidates,
+            }),
+          ),
+          Effect.orElseSucceed(() => failedLookup),
         )
-
-        return yield* Schema.decodeUnknownEffect(output)({
-          endpoint,
-          ...request,
-          revision: row.revision,
-          spotifyUrl: source.canonicalUrl,
-          candidates,
-        }).pipe(Effect.mapError(unavailable))
       }),
     }
   }),

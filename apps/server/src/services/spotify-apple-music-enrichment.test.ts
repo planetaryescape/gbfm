@@ -200,6 +200,22 @@ describe('Spotify Apple Music enrichment', () => {
     })
   })
 
+  test('keeps only the exact UPC when Apple also returns a related edition', async () => {
+    const related = {
+      ...album,
+      id: '789',
+      attributes: {
+        ...album.attributes,
+        upc: '123456789013',
+        url: 'https://music.apple.com/za/album/album/789',
+      },
+    }
+
+    expect(await lookup(albumCandidate, { data: [related, album] }).result).toMatchObject({
+      url: album.attributes.url,
+    })
+  })
+
   test.each([302, 401, 403, 404, 429, 500])('fails softly on HTTP %i', async (status) => {
     expect(await lookup(trackCandidate, {}, appleMusicCredentials, status).result).toBeNull()
   })

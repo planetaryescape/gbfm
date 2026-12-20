@@ -1,3 +1,14 @@
+## [2.155.2](https://github.com/planetaryescape/gbfm/compare/v2.155.1...v2.155.2) (2026-12-20)
+
+
+### Bug Fixes
+
+* **deps:** patch Vite dev-server vulnerability GHSA-p4f5-76q4-ffq7 ([c462204](https://github.com/planetaryescape/gbfm/commit/c46220480651e17d431fb4335918421983d74dba))
+* **server:** handle OpenSound 0.9 session errors and enable Apple catalogue imports ([f988c40](https://github.com/planetaryescape/gbfm/commit/f988c40d2d67b4c913f31bebb80d1939f80d6cb8))
+* **www:** improve video dialog dismissal and presentation ([55bff71](https://github.com/planetaryescape/gbfm/commit/55bff7199e64afe6f008d8c0c2709a5f467e0b0a))
+* **www:** keep spotlight reading progress visible with contents closed ([75bef90](https://github.com/planetaryescape/gbfm/commit/75bef9032ac4b420314455f55d3e3c07a9f20924))
+* **www:** load responsive spotlight banners with a blurred preview ([101739d](https://github.com/planetaryescape/gbfm/commit/101739d58c7e4bb4a4ced2c142099b74f15bfaca))
+
 ## [2.155.1](https://github.com/planetaryescape/gbfm/compare/v2.155.0...v2.155.1) (2026-12-18)
 
 

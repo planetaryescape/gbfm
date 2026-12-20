@@ -25,6 +25,7 @@ import { ReaderPreviewHeader } from '../features/reader/navigation'
 import { SearchDialog } from '../features/search/dialog'
 import { SpotifyProviderMessage } from '../features/spotify/domain'
 import { spotifyCommandsLayer, SpotifyProvider } from '../features/spotify/provider'
+import { SpotifyToast } from '../features/spotify/toast'
 import { parseRoute, Route as PageRoute } from '../route'
 import { pageSkeleton } from '../ui/page-skeleton'
 import { siteHead } from './head'
@@ -947,6 +948,7 @@ const RoutedChrome = Html.component({
             : null,
         ),
       PersistentPlayer(h, { props: { renderMini: false } }),
+      SpotifyToast(h, {}),
     )
 
     return MediaPreviewBoundary(h, {

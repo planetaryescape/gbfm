@@ -109,11 +109,6 @@ const SpotlightSpotifyControls = Html.component({
       .on('click', SpotlightSpotifyMessage.ClickedConnect())
       .children(spotifyIcon(h, 'h-5 w-5'), 'Connect Spotify')
 
-    const notice =
-      provider.target === h.props.url &&
-      provider.notice !== '' &&
-      h.p.attr('role', 'status').class('spotlight-action-notice').children(provider.notice)
-
     const retry =
       Predicate.isTagged(result, 'Failure') &&
       h.div.class('spotlight-onboarding-retry').children(
@@ -127,8 +122,7 @@ const SpotlightSpotifyControls = Html.component({
       )
 
     const reload =
-      (Predicate.isTagged(result, 'Failure') ||
-        (provider.target === h.props.url && provider.recovery === 'reload')) &&
+      Predicate.isTagged(result, 'Failure') &&
       SpotifyLoadRecovery(h, {
         props: { interactive, busy: provider.busy },
       })
@@ -158,7 +152,6 @@ const SpotlightSpotifyControls = Html.component({
               'To play the music here, you’ll need Spotify Premium and Spotify open on a device.',
             ),
           retry,
-          notice,
           reload,
         )
 
@@ -175,8 +168,6 @@ const SpotlightSpotifyControls = Html.component({
             spotifyEntityFromUrl(h.props.url)?.kind !== 'playlist' &&
               button('save', 'Save', SpotlightSpotifyMessage.ClickedSave(), 'heart'),
           ),
-        notice,
-        reload,
       )
   },
 })

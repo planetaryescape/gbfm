@@ -57,7 +57,7 @@ const SpotifyStatusControls = Html.component({
     const unavailable = Predicate.isTagged(result, 'Failure')
 
     const reload =
-      (unavailable || props.recovery === 'reload') &&
+      (unavailable || (props.mode === 'connection' && props.recovery === 'reload')) &&
       SpotifyLoadRecovery(h, {
         props: { interactive: props.interactive, busy: props.busy },
       })
@@ -122,7 +122,6 @@ const SpotifyStatusControls = Html.component({
             'Connect Spotify to play, queue and save the music in this post as you go. Playing needs Spotify Premium and an open Spotify app.',
           ),
           button('connect', 'Connect Spotify', 'music'),
-          props.target === props.url && h.p.attr('role', 'status').children(props.notice),
           unavailable && refresh,
           reload,
         )
@@ -158,9 +157,6 @@ const SpotifyStatusControls = Html.component({
             .children(
               'Spotify Premium and an active Spotify device required. Audio plays in Spotify, not the mix player.',
             ),
-        props.target === props.url &&
-          props.notice !== '' &&
-          h.p.attr('role', 'status').class('text-xs text-muted-foreground').children(props.notice),
         unavailable && refresh,
         reload,
       )

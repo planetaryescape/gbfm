@@ -686,6 +686,65 @@
 :root[data-queued] .site:has(.mobile-player-pending) {
   --mobile-dock-height: 8.75rem;
 }
+.spotify-toast-host {
+  position: fixed;
+  z-index: 45;
+  left: max(0.75rem, env(safe-area-inset-left));
+  right: max(0.75rem, env(safe-area-inset-right));
+  bottom: calc(var(--mobile-dock-height, 4.75rem) + env(safe-area-inset-bottom) + 0.75rem);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  pointer-events: none;
+}
+.spotify-toast-region:empty {
+  display: none;
+}
+.spotify-toast {
+  pointer-events: auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 0.5rem;
+  width: max-content;
+  max-width: min(100%, 28rem);
+  padding: 0.25rem 0.25rem 0.25rem 1rem;
+  border: 1px solid color-mix(in srgb, var(--highlight) 40%, transparent);
+  border-radius: 0.25rem;
+  background: var(--background);
+  color: var(--foreground);
+  font-size: 0.875rem;
+  box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / 25%);
+  animation: spotify-toast-in 160ms ease-out;
+}
+.spotify-toast-failed {
+  border-color: var(--destructive, var(--highlight));
+}
+.spotify-toast-text {
+  grid-column: 1;
+  padding-block: 0.5rem;
+  line-height: 1.4;
+}
+.spotify-toast > .btn-icon {
+  grid-column: 2;
+  grid-row: 1;
+}
+.spotify-toast > .btn:not(.btn-icon) {
+  grid-column: 1 / -1;
+  justify-self: start;
+  margin: 0 0 0.5rem;
+}
+@keyframes spotify-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.5rem);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .spotify-toast {
+    animation: none;
+  }
+}
 /* Floats clear of the bottom edge so iOS Safari tints its toolbar from the page, not the dock. */
 .mobile-dock {
   --dock-ease: cubic-bezier(0.32, 0.72, 0, 1);

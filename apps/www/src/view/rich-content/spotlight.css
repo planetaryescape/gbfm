@@ -2,6 +2,46 @@
   scroll-margin-top: calc(env(safe-area-inset-top, 0px) + 1rem);
 }
 
+.rich-content.spotlight blockquote {
+  position: relative;
+  max-width: 34rem;
+  margin: 1.75rem 0 1.75rem 2.5rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--foreground);
+  font-size: 1.25em;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 1.35;
+  text-wrap: balance;
+  quotes: '\201C' '\201D' '\2018' '\2019';
+}
+
+.rich-content.spotlight blockquote > :last-child {
+  margin-bottom: 0;
+}
+
+.rich-content.spotlight blockquote::before {
+  position: absolute;
+  top: 0;
+  right: 100%;
+  margin: 0 0.4em 0 0;
+  color: var(--highlight);
+  font-size: 1.6em;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 1;
+  vertical-align: baseline;
+  content: open-quote;
+}
+
+.rich-content.spotlight blockquote::after,
+.rich-content.spotlight blockquote p::before,
+.rich-content.spotlight blockquote p::after {
+  content: none;
+}
+
 .spotlight-detail {
   max-width: 80rem;
   isolation: isolate;

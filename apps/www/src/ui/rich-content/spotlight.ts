@@ -28,6 +28,7 @@ import { spotlightTimeline } from './spotlight-timeline'
 export interface SpotlightViewOptions<Message, R = never> {
   readonly at: string | null
   readonly seen: ReadonlyArray<string>
+  readonly cover?: string | null
   readonly direction?: 'none' | 'forward' | 'backward'
   readonly onStep: (at: string | null) => Message
   readonly onVideo: (video: Video) => Message
@@ -247,6 +248,7 @@ export const spotlightView = <Message, R = never>(
                 current,
                 chapters: structure.chapters,
                 seen: options.seen,
+                cover: options.cover,
                 label,
                 onStep: go,
               }),

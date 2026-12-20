@@ -779,7 +779,7 @@
 
 .rich-content-music-card .spotlight-action-row > div {
   display: flex;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   gap: 0.375rem;
 }
 
@@ -816,14 +816,8 @@
 @media (pointer: coarse) {
   .rich-content-music-card .spotlight-action {
     min-height: var(--control-height);
-    padding: 0 0.875rem;
+    padding: 0 0.625rem;
   }
-}
-
-.spotlight-action-notice {
-  margin: 0;
-  color: var(--muted-foreground);
-  font-size: 0.8rem;
 }
 
 .spotlight-intro-actions .spotlight-onboarding {
@@ -856,6 +850,57 @@
   gap: 0.5rem;
 }
 
+@media (max-width: 767px) {
+  .spotlight .rich-content-card-group.rich-content-card-group {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: min(17rem, 85%);
+    grid-template-rows: repeat(5, auto);
+    gap: 0 1rem;
+  }
+
+  .spotlight .rich-content-card-group > .spotlight-reference-card {
+    grid-row: span 5;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: subgrid;
+  }
+
+  .spotlight .rich-content-card-group .rich-content-music-card {
+    display: grid;
+    grid-row: span 5;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: subgrid;
+    gap: 0;
+    content-visibility: visible;
+  }
+
+  .spotlight .rich-content-card-group .rich-content-music-head {
+    grid-row: 1;
+    align-content: start;
+  }
+
+  .spotlight .rich-content-card-group .spotlight-actions {
+    grid-row: 2;
+    margin-top: 0.875rem;
+  }
+
+  .spotlight .rich-content-card-group .rich-content-music-links {
+    grid-row: 3;
+    margin-top: 0.875rem;
+  }
+
+  .spotlight .rich-content-card-group .rich-content-music-blurb {
+    grid-row: 4;
+    align-self: start;
+    margin-top: 0.875rem;
+  }
+
+  .spotlight .rich-content-card-group .rich-content-music-tracks {
+    grid-row: 5;
+    margin-top: 0.875rem;
+  }
+}
+
 @media (min-width: 768px) {
   .spotlight-records,
   .spotlight .rich-content-card-group {
@@ -864,12 +909,32 @@
     overflow: visible;
   }
 
+  .spotlight .spotlight-records,
+  .spotlight .rich-content-card-group {
+    row-gap: 0;
+    margin-bottom: -1rem;
+  }
+
+  .spotlight .spotlight-records > .rich-content-music-card,
+  .spotlight .spotlight-records > .spotlight-reference-card,
+  .spotlight .rich-content-card-group > .spotlight-reference-card {
+    margin-bottom: 1rem;
+  }
+
+  .spotlight .spotlight-records > .spotlight-reference-card,
+  .spotlight .rich-content-card-group > .spotlight-reference-card {
+    grid-row: span 4;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: subgrid;
+  }
+
   .spotlight-records .rich-content-music-card,
   .spotlight .rich-content-card-group .rich-content-music-card {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
-    align-content: start;
-    gap: 0.5rem;
+    grid-template-rows: subgrid;
+    grid-row: span 4;
+    gap: 0 0.5rem;
     padding: 0.875rem;
     content-visibility: visible;
   }
@@ -880,6 +945,7 @@
     grid-row: 1;
     grid-template-columns: 3.5rem minmax(0, 1fr);
     gap: 0.75rem;
+    margin-bottom: 0.5rem;
   }
 
   .spotlight-records .rich-content-music-head:not(:has(> img)),
@@ -954,6 +1020,18 @@
   .spotlight .rich-content-card-group .rich-content-music-blurb,
   .spotlight .rich-content-card-group .rich-content-music-tracks {
     grid-column: 1 / -1;
+    margin-top: 0.5rem;
+  }
+
+  .spotlight-records .rich-content-music-blurb,
+  .spotlight .rich-content-card-group .rich-content-music-blurb {
+    grid-row: 3;
+    align-self: start;
+  }
+
+  .spotlight-records .rich-content-music-tracks,
+  .spotlight .rich-content-card-group .rich-content-music-tracks {
+    grid-row: 4;
   }
 }
 

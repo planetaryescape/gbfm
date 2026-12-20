@@ -39,6 +39,8 @@ import { MusicImportHandlersLive, MusicImportToolkit } from '@/mcp/music-import/
 import { AppleLookupHandlers, AppleLookupToolkit } from '@/mcp/music-read/apple'
 import { MusicReadServiceLayer } from '@/mcp/music-read/service'
 import { MusicReadHandlersLayer, MusicReadToolkit } from '@/mcp/music-read/toolkit'
+import { NewsletterMcpServiceLayer } from '@/mcp/newsletter/service'
+import { NewsletterToolkit, NewsletterToolHandlersLayer } from '@/mcp/newsletter/toolkit'
 import { McpArtworkStoreLayer } from '@/mcp/operations/staged-store'
 import { PlaylistEditHandlersLayer, PlaylistEditToolkit } from '@/mcp/playlist-edit/toolkit'
 import {
@@ -531,6 +533,7 @@ export const EditorialMcpRoutesLive = makeMcpRoutes(
     ReminderToolkit,
     ReminderCommandToolkit,
     AdminReadToolkit,
+    NewsletterToolkit,
     MusicImportToolkit,
     MusicLinkAttachmentToolkit,
     MusicReadToolkit,
@@ -558,6 +561,7 @@ export const EditorialMcpRoutesLive = makeMcpRoutes(
     AppleLookupHandlers,
     PlaylistEditHandlersLayer,
     AdminReadToolHandlersLayer.pipe(Layer.provide(AdminReadServiceLayer)),
+    NewsletterToolHandlersLayer.pipe(Layer.provide(NewsletterMcpServiceLayer)),
     MusicImportHandlersLive.pipe(
       Layer.provide(Layer.unwrap(Effect.map(Database, (db) => McpArtworkStoreLayer(db.$client)))),
     ),

@@ -1,3 +1,10 @@
+## [2.161.2](https://github.com/planetaryescape/gbfm/compare/v2.161.1...v2.161.2) (2026-12-22)
+
+
+### Bug Fixes
+
+* **deps:** upgrade better-auth and oauth-provider to 1.7.16 ([8b3b75a](https://github.com/planetaryescape/gbfm/commit/8b3b75a3136a4cc975c133e31662d70216670d36))
+
 ## [2.161.1](https://github.com/planetaryescape/gbfm/compare/v2.161.0...v2.161.1) (2026-12-22)
 
 

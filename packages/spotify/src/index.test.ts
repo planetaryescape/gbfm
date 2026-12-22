@@ -1,11 +1,16 @@
-import type { Device } from '@planetaryescape/opensound'
+import { SpotifyHttpError, type Device } from '@planetaryescape/opensound'
 import { describe, expect, test } from 'vitest'
 
 import {
+  isSpotifyNoActiveDevice,
+  isSpotifyPremiumRequired,
   pickSpotifyPlaybackTarget,
+  readPreferredSpotifyDevice,
   spotifyEntityFromUrl,
+  spotifyErrorMessage,
   spotifyIdFromUrl,
   spotifyUriFromUrl,
+  writePreferredSpotifyDevice,
 } from './index'
 
 test('turns supported Spotify web links and URIs into playable track, album, and playlist refs', () => {
@@ -121,5 +126,74 @@ describe('pickSpotifyPlaybackTarget', () => {
         { ...base, id: null },
       ]),
     ).toBeNull()
+  })
+
+  test('respects preferredDeviceId and preferredTypes overrides', () => {
+    const phone: Device = {
+      ...base,
+      id: 'phone',
+      type: 'Smartphone',
+      name: 'iPhone',
+      is_active: true,
+    }
+
+    expect(pickSpotifyPlaybackTarget([phone, base], { preferredDeviceId: 'computer' })).toEqual({
+      id: 'computer',
+      name: 'Mac',
+      active: false,
+    })
+
+    expect(
+      pickSpotifyPlaybackTarget([{ ...phone, is_active: false }, base], {
+        preferredTypes: ['Computer', 'Smartphone'],
+      }),
+    ).toEqual({
+      id: 'computer',
+      name: 'Mac',
+      active: false,
+    })
+  })
+})
+
+describe('preferred Spotify device storage and error helpers', () => {
+  test('reads, writes, and clears preferred Spotify device id', () => {
+    const values = new Map<string, string>()
+
+    const storage = {
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        values.set(key, value)
+      },
+      removeItem: (key: string) => {
+        values.delete(key)
+      },
+    }
+
+    expect(readPreferredSpotifyDevice(storage)).toBeNull()
+    writePreferredSpotifyDevice(storage, 'macbook-1')
+    expect(readPreferredSpotifyDevice(storage)).toBe('macbook-1')
+    writePreferredSpotifyDevice(storage, '   ')
+    expect(readPreferredSpotifyDevice(storage)).toBeNull()
+  })
+
+  test('classifies NO_ACTIVE_DEVICE and PREMIUM_REQUIRED reasons', () => {
+    const noDevice = new SpotifyHttpError({
+      status: 404,
+      method: 'PUT',
+      url: 'https://api.spotify.com/v1/me/player/play',
+      reason: 'NO_ACTIVE_DEVICE',
+    })
+
+    const premium = new SpotifyHttpError({
+      status: 403,
+      method: 'PUT',
+      url: 'https://api.spotify.com/v1/me/player/play',
+      reason: 'PREMIUM_REQUIRED',
+    })
+
+    expect(isSpotifyNoActiveDevice(noDevice)).toBe(true)
+    expect(spotifyErrorMessage(noDevice)).toBe('No active Spotify device')
+    expect(isSpotifyPremiumRequired(premium)).toBe(true)
+    expect(spotifyErrorMessage(premium)).toBe('Spotify Premium is required to control playback')
   })
 })

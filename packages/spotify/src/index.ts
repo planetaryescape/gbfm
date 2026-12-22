@@ -1,9 +1,25 @@
-import type { Device, PrivateUser, SpotifyRequestError } from '@planetaryescape/opensound'
-import { SpotifyHttpError, SpotifyRateLimitError } from '@planetaryescape/opensound'
+import type {
+  Device,
+  PrivateUser,
+  SelectPlaybackDeviceOptions,
+  SpotifyRequestError,
+  UsableDevice,
+} from '@planetaryescape/opensound'
+import {
+  getUsablePlaybackDevices,
+  selectPlaybackDevice,
+  SpotifyHttpError,
+  SpotifyRateLimitError,
+} from '@planetaryescape/opensound'
 import {
   type BrowserRefreshableTokens,
+  createSpotifyBrowserPlayer,
+  isWebPlaybackSdkSupported,
   readAuthorizationCallback,
   SpotifyBrowser,
+  SpotifyWebPlayerError,
+  type SpotifyWebPlayerController,
+  type SpotifyWebPlayerSnapshot,
 } from '@planetaryescape/opensound/browser'
 import * as Effect from 'effect/Effect'
 import * as Schema from 'effect/Schema'
@@ -37,7 +53,44 @@ export type SpotifyAuthSession = BrowserRefreshableTokens
 
 export type SpotifyProfile = PrivateUser
 
-export { readAuthorizationCallback, SpotifyBrowser }
+export {
+  createSpotifyBrowserPlayer,
+  getUsablePlaybackDevices,
+  isWebPlaybackSdkSupported,
+  readAuthorizationCallback,
+  selectPlaybackDevice,
+  SpotifyBrowser,
+  SpotifyWebPlayerError,
+  type SelectPlaybackDeviceOptions,
+  type SpotifyWebPlayerController,
+  type SpotifyWebPlayerSnapshot,
+  type UsableDevice,
+}
+
+export const SPOTIFY_PREFERRED_DEVICE_KEY = 'gbfm:spotify-preferred-device'
+
+export const SPOTIFY_BROWSER_DEVICE_PREFERENCE = 'browser'
+
+export const readPreferredSpotifyDevice = (storage: Pick<Storage, 'getItem'>): string | null => {
+  const value = storage.getItem(SPOTIFY_PREFERRED_DEVICE_KEY)?.trim()
+
+  return value && value.length > 0 ? value : null
+}
+
+export const writePreferredSpotifyDevice = (
+  storage: Pick<Storage, 'setItem' | 'removeItem'>,
+  deviceId: string | null,
+): void => {
+  const normalized = deviceId?.trim()
+
+  if (!normalized) {
+    storage.removeItem(SPOTIFY_PREFERRED_DEVICE_KEY)
+
+    return
+  }
+
+  storage.setItem(SPOTIFY_PREFERRED_DEVICE_KEY, normalized)
+}
 
 export const spotifyUriFromUrl = (url: string): string | null => {
   const entity = spotifyEntityFromUrl(url)
@@ -121,23 +174,37 @@ export type SpotifyPlaybackTarget = {
 
 export const pickSpotifyPlaybackTarget = (
   devices: ReadonlyArray<Device>,
+  options?: SelectPlaybackDeviceOptions,
 ): SpotifyPlaybackTarget | null => {
-  const usable = devices.flatMap((device) =>
-    device.id && !device.is_restricted ? [{ ...device, id: device.id }] : [],
-  )
-
-  const device =
-    usable.find((candidate) => candidate.is_active) ??
-    usable.find((candidate) => candidate.type === 'Smartphone') ??
-    usable[0]
+  const device = selectPlaybackDevice(devices, {
+    preferredTypes: ['Smartphone'],
+    ...options,
+  })
 
   return device ? { id: device.id, name: device.name, active: device.is_active } : null
 }
 
-export const spotifyPlaybackTargetEffect = Effect.fn('spotifyPlaybackTarget')(function* () {
+export const listSpotifyDevicesEffect = Effect.fn('listSpotifyDevices')(function* () {
   const spotify = yield* Effect.service(SpotifyBrowser)
 
-  return pickSpotifyPlaybackTarget(yield* spotify.player.getMyDevices())
+  return getUsablePlaybackDevices(yield* spotify.player.getMyDevices())
+})
+
+export const transferSpotifyPlaybackEffect = Effect.fn('transferSpotifyPlayback')(function* (
+  deviceId: string,
+  play?: boolean,
+) {
+  const spotify = yield* Effect.service(SpotifyBrowser)
+
+  yield* spotify.player.transferPlayback(deviceId, play === undefined ? undefined : { play })
+})
+
+export const spotifyPlaybackTargetEffect = Effect.fn('spotifyPlaybackTarget')(function* (
+  options?: SelectPlaybackDeviceOptions,
+) {
+  const spotify = yield* Effect.service(SpotifyBrowser)
+
+  return pickSpotifyPlaybackTarget(yield* spotify.player.getMyDevices(), options)
 })
 
 const QUEUE_PAGE_SIZE = 50
@@ -273,8 +340,17 @@ export const checkSavedTrackEffect = Effect.fn('checkSavedTrack')(function* (
 export const isSpotifyForbidden = (error: SpotifyRequestError): boolean =>
   error instanceof SpotifyHttpError && error.status === 403
 
+export const isSpotifyNoActiveDevice = (error: SpotifyRequestError): boolean =>
+  error instanceof SpotifyHttpError && (error.reason === 'NO_ACTIVE_DEVICE' || error.status === 404)
+
+export const isSpotifyPremiumRequired = (error: SpotifyRequestError): boolean =>
+  error instanceof SpotifyHttpError && (error.reason === 'PREMIUM_REQUIRED' || error.status === 403)
+
 export const spotifyErrorMessage = (error: SpotifyRequestError): string => {
-  if (error instanceof SpotifyHttpError && error.status === 404) return 'No active Spotify device'
+  if (isSpotifyNoActiveDevice(error)) return 'No active Spotify device'
+
+  if (error instanceof SpotifyHttpError && error.reason === 'PREMIUM_REQUIRED')
+    return 'Spotify Premium is required to control playback'
 
   if (error instanceof SpotifyRateLimitError) return 'Too many requests, try again shortly'
 

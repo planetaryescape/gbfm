@@ -2,6 +2,8 @@ import type { MicroPostNeighboursResponse } from '@gbfm/api/navigation'
 import type { MicroPostScreenResponse } from '@gbfm/api/post'
 import { Image } from 'react-native'
 
+import { cdnImageUrl } from '@/media/imageUrl'
+
 const LIMIT = 60
 
 const boundedMap = <A>() => {
@@ -28,12 +30,24 @@ const neighbours = boundedMap<MicroPostNeighboursResponse>()
 
 const cacheKey = (identity: string, slug: string) => `${identity}:${slug}`
 
-const artwork = (screen: MicroPostScreenResponse) =>
-  [
-    screen.post.music?.entity.coverImageUrl,
-    screen.post.creators?.[0]?.image,
-    ...screen.replies.map((reply) => reply.creators?.[0]?.image),
-  ].filter((url): url is string => Boolean(url))
+const artwork = (screen: MicroPostScreenResponse) => {
+  const urls: Array<string> = []
+  const cover = screen.post.music?.entity.coverImageUrl
+
+  if (cover) urls.push(cdnImageUrl(cover, { width: 240, quality: 80, format: 'webp' }))
+
+  const authorImage = screen.post.creators?.[0]?.image
+
+  if (authorImage) urls.push(cdnImageUrl(authorImage, { width: 96, quality: 80, format: 'webp' }))
+
+  for (const reply of screen.replies) {
+    const replyImage = reply.creators?.[0]?.image
+
+    if (replyImage) urls.push(cdnImageUrl(replyImage, { width: 96, quality: 80, format: 'webp' }))
+  }
+
+  return urls
+}
 
 export const readerCache = (identity: string) => ({
   screen: (slug: string) => screens.get(cacheKey(identity, slug)),

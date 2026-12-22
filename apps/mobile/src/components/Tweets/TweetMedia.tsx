@@ -1,8 +1,9 @@
 import { radii } from '@gbfm/theme'
 import { useState } from 'react'
-import { Image, Text, View } from 'react-native'
+import { Text, View } from 'react-native'
 
-import { useThemeColors } from '@/theme/colors'
+import { CachedImage } from '@/components/CachedImage'
+import { useThemeColors, withAlpha } from '@/theme/colors'
 import { fonts } from '@/theme/fonts'
 import { tweetLinkUrl, type TweetInline } from '@/tweets/tweetContent'
 
@@ -31,8 +32,9 @@ export function TweetImage({
             {alt || 'Image unavailable'}
           </Text>
         ) : (
-          <Image
-            source={{ uri }}
+          <CachedImage
+            uri={uri}
+            targetWidth={720}
             accessibilityLabel={alt || 'Tweet image'}
             onError={() => setFailed(true)}
             onLoad={({ nativeEvent }) => {
@@ -74,7 +76,7 @@ export function TweetExternalCard({
         padding: 14,
         borderRadius: radii.surface,
         borderWidth: 1,
-        borderColor: colors.muted,
+        borderColor: withAlpha(colors.muted, 0.35),
         backgroundColor: colors.surface,
       }}>
       <Text style={{ color: colors.muted, fontFamily: fonts.mono, fontSize: 11 }}>{provider}</Text>

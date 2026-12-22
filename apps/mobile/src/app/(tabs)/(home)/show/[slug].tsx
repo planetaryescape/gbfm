@@ -123,11 +123,7 @@ export default function ShowScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }} collapsable={false}>
       <Stack.Screen options={{ title: title ?? '' }} />
-      {AsyncResult.isInitial(result) || AsyncResult.isWaiting(result) ? (
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-          <ActivityIndicator size='large' color={colors.accent} />
-        </View>
-      ) : AsyncResult.isSuccess(result) && result.value.length > 0 ? (
+      {AsyncResult.isSuccess(result) && result.value.length > 0 ? (
         <FlatList
           data={result.value}
           keyExtractor={(episode) => episode.id}
@@ -191,6 +187,10 @@ export default function ShowScreen() {
           <Text style={{ color: colors.muted, fontFamily: fonts.mono, fontSize: 14 }}>
             no episodes yet
           </Text>
+        </View>
+      ) : AsyncResult.isInitial(result) || AsyncResult.isWaiting(result) ? (
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+          <ActivityIndicator size='large' color={colors.accent} />
         </View>
       ) : (
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16 }}>

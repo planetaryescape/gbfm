@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react'
-import { Image, Text, View } from 'react-native'
+import { Text, View } from 'react-native'
 
 import type { Tweet } from '@/api/tweets'
+import { CachedImage } from '@/components/CachedImage'
 import { useThemeColors } from '@/theme/colors'
 import { fonts } from '@/theme/fonts'
 import { formatTweetDate } from '@/tweets/tweetText'
@@ -28,8 +29,9 @@ export function TweetAuthor({
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
       {creator?.image ? (
-        <Image
-          source={{ uri: creator.image }}
+        <CachedImage
+          uri={creator.image}
+          targetWidth={96}
           accessibilityIgnoresInvertColors
           style={{ width: AVATAR_SIZE, height: AVATAR_SIZE, borderRadius: 4 }}
         />

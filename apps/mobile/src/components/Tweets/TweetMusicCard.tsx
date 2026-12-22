@@ -1,9 +1,10 @@
 import { radii } from '@gbfm/theme'
 import { useState } from 'react'
-import { Image, Text, View } from 'react-native'
+import { Text, View } from 'react-native'
 
 import type { TweetMusic } from '@/api/tweets'
-import { useThemeColors } from '@/theme/colors'
+import { CachedImage } from '@/components/CachedImage'
+import { useThemeColors, withAlpha } from '@/theme/colors'
 import { fonts } from '@/theme/fonts'
 
 import { TweetLink } from './TweetLink'
@@ -45,14 +46,15 @@ export function TweetMusicCard({ music }: { music: TweetMusic }) {
       style={{
         borderRadius: radii.surface,
         borderWidth: 1,
-        borderColor: colors.muted,
+        borderColor: withAlpha(colors.muted, 0.35),
         backgroundColor: colors.surface,
         overflow: 'hidden',
       }}>
       <View style={{ flexDirection: 'row', gap: 12, padding: 12 }}>
         {entity.coverImageUrl && !failed ? (
-          <Image
-            source={{ uri: entity.coverImageUrl }}
+          <CachedImage
+            uri={entity.coverImageUrl}
+            targetWidth={240}
             accessibilityLabel={`${entity.title} cover`}
             style={{ width: COVER_SIZE, height: COVER_SIZE, borderRadius: radii.artwork }}
             resizeMode='cover'

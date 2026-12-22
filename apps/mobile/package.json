@@ -15,6 +15,7 @@
     "device:install": "eas build:run --platform ios --latest",
     "device": "bun run device:build && bun run device:install",
     "device:local": "expo run:ios --device --port 8091",
+    "device:release": "sh -c 'bunx eas-cli env:exec production \"bun scripts/install-ios-release.ts $1\"' --",
     "ota": "bunx eas-cli update --channel production --environment production --platform ios --auto"
   },
   "dependencies": {

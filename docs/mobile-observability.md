@@ -64,6 +64,10 @@ Pull requests run the same archive, privacy and artifact-linkage checks without 
 
 On iOS, a read-only native bridge exposes the compiled public configuration and whether the native SDK is running. JavaScript collection fails closed unless the native DSN, release and environment match. A Debug/dev-client build that predates Metro's telemetry settings must be rebuilt; it produces a fixed development warning rather than silently exporting to an uninitialized native transport. This never falls back to native initialization without the privacy callback.
 
+Over-the-air bundles take their release from the installed app, because their own commit is newer. DSN and environment must still match. JavaScript changes since that native build are therefore reported under its release, and need their own source maps to symbolicate.
+
+Use `bun run --cwd apps/mobile device:release <UDID>` to install on an iPhone. It loads the EAS `production` variables, sets the release to `HEAD`, and refuses to build if telemetry would be disabled.
+
 The CI provenance manifest checks executable/dSYM UUID equality, the Hermes bundle/source-map debug-ID match, the immutable release in both native configuration and the JavaScript bundle, and absence of the upload credential from JavaScript artifacts. PRs explicitly check out their head SHA, not the temporary merge SHA. Prebuild deliberately starts with capture disabled; the compiled configuration must be refreshed from the build environment to pass archive verification. A thin Hermes composition adapter copies Metro's existing debug ID into the final composed map even when uploads are disabled. Native-symbol upload is disabled in the Xcode build phase and performed once, after the archive is complete, with server processing awaited.
 
 CI preserves that exact archive and map for seven days. Sign/export only a trusted artifact whose provenance records authenticated upload, without rebuilding, and check its UUID and bundle hash again before installation. A locally rebuilt binary is not the same artifact just because its source SHA matches. Upload/processing success is not proof of retained authored stack resolution.

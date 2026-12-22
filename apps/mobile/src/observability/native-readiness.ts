@@ -24,3 +24,12 @@ export const nativeTelemetryMatches = (
       settings.release === config.release &&
       settings.environment === config.environment,
   })
+
+export const telemetryRelease = (
+  bundled: string | undefined,
+  native: Option.Option<typeof NativeSettings.Type>,
+  runningOverTheAirUpdate: boolean,
+): string | undefined =>
+  runningOverTheAirUpdate
+    ? Option.getOrUndefined(Option.map(native, (settings) => settings.release))
+    : bundled

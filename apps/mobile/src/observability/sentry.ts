@@ -11,23 +11,28 @@ import { tracePropagationTargets } from '@gbfm/observability/propagation'
 import { sentryExporterLayer } from '@gbfm/observability/sentry'
 import * as Sentry from '@sentry/react-native'
 import { Effect, Layer } from 'effect'
+import * as Updates from 'expo-updates'
 import { AppState, NativeModules, Platform } from 'react-native'
 
-import { decodeNativeTelemetry, nativeTelemetryMatches } from './native-readiness'
+import { decodeNativeTelemetry, nativeTelemetryMatches, telemetryRelease } from './native-readiness'
+
+const nativeTelemetry = decodeNativeTelemetry(NativeModules.GBFMSentryConfiguration)
 
 const config = telemetryConfig({
   application: 'mobile',
   dsn: process.env.EXPO_PUBLIC_SENTRY_DSN,
   enabled: process.env.EXPO_PUBLIC_SENTRY_ENABLED,
   environment: process.env.EXPO_PUBLIC_SENTRY_ENVIRONMENT,
-  release: process.env.EXPO_PUBLIC_SENTRY_RELEASE,
+  release: telemetryRelease(
+    process.env.EXPO_PUBLIC_SENTRY_RELEASE,
+    nativeTelemetry,
+    Platform.OS === 'ios' && Updates.isEnabled && !Updates.isEmbeddedLaunch,
+  ),
   development: __DEV__,
 })
 
 const enabled =
-  config.enabled &&
-  (Platform.OS !== 'ios' ||
-    nativeTelemetryMatches(config, decodeNativeTelemetry(NativeModules.GBFMSentryConfiguration)))
+  config.enabled && (Platform.OS !== 'ios' || nativeTelemetryMatches(config, nativeTelemetry))
 
 if (__DEV__ && config.enabled && !enabled)
   Effect.runSync(

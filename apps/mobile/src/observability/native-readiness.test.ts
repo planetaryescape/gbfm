@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 
-import { decodeNativeTelemetry, nativeTelemetryMatches } from './native-readiness'
+import { decodeNativeTelemetry, nativeTelemetryMatches, telemetryRelease } from './native-readiness'
 
 const config = {
   dsn: 'https://abc123@o1.ingest.sentry.io/123',
@@ -23,4 +23,14 @@ test.each([
   { ...config, enabled: true, environment: 'production' },
 ])('missing, disabled or mismatched native configuration fails closed: %j', (native) => {
   expect(nativeTelemetryMatches(config, decodeNativeTelemetry(native))).toBe(false)
+})
+
+test('an over-the-air bundle reports the release of the app it runs in', () => {
+  const native = decodeNativeTelemetry({ ...config, enabled: true })
+  const other = `gbfm-mobile@${'b'.repeat(40)}`
+
+  expect(telemetryRelease(undefined, native, true)).toBe(config.release)
+  expect(telemetryRelease(other, native, true)).toBe(config.release)
+  expect(telemetryRelease(other, native, false)).toBe(other)
+  expect(telemetryRelease(other, decodeNativeTelemetry(undefined), true)).toBeUndefined()
 })

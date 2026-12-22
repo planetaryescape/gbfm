@@ -5,7 +5,7 @@ import type {
 } from '@gbfm/api/post'
 import { Effect } from 'effect'
 
-import { getApiClient } from '@/api/client'
+import { getPostApiClient } from '@/api/client'
 
 export type Tweet = (typeof GetMicroPostListResponse.Type)['data'][number]
 
@@ -17,9 +17,9 @@ export const TWEETS_PAGE_SIZE = 30
 
 export const getTweetsPage = (offset: number) =>
   Effect.gen(function* () {
-    const client = yield* getApiClient
+    const post = yield* getPostApiClient
 
-    const result = yield* client.post.getMicroPosts({
+    const result = yield* post.getMicroPosts({
       query: { limit: TWEETS_PAGE_SIZE, offset },
     })
 
@@ -28,13 +28,13 @@ export const getTweetsPage = (offset: number) =>
 
 export const getTweetScreen = (slug: string) =>
   Effect.gen(function* () {
-    const client = yield* getApiClient
+    const post = yield* getPostApiClient
 
-    return yield* client.post.getMicroPostScreen({ params: { slug }, query: {} })
+    return yield* post.getMicroPostScreen({ params: { slug }, query: {} })
   })
 
 export const getTweetTags = Effect.gen(function* () {
-  const client = yield* getApiClient
+  const post = yield* getPostApiClient
 
-  return yield* client.post.getMicroTags()
+  return yield* post.getMicroTags()
 })

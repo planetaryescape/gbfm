@@ -29,7 +29,15 @@
           "enableBackgroundPlayback": true
         }
       ],
-      "expo-font",
+      [
+        "expo-font",
+        {
+          "fonts": [
+            "./assets/fonts/JetBrainsMono-Regular.ttf",
+            "./assets/fonts/JetBrainsMono-SemiBold.ttf"
+          ]
+        }
+      ],
       "expo-status-bar",
       "expo-web-browser",
       [

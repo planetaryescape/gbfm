@@ -99,14 +99,23 @@ export default function Home() {
           goosebumps.fm
         </Text>
 
-        {AsyncResult.isInitial(result) || AsyncResult.isWaiting(result) ? (
-          <FeaturedMixSkeleton />
-        ) : (
+        {AsyncResult.isSuccess(result) ? (
           <FeaturedMixCard
             mix={mix}
             isPlaying={isThisMixPlaying}
             isCurrent={isThisMix}
             isLoading={isThisMixLoading}
+            onPressPlay={handlePlay}
+            onRetry={refresh}
+          />
+        ) : AsyncResult.isInitial(result) || AsyncResult.isWaiting(result) ? (
+          <FeaturedMixSkeleton />
+        ) : (
+          <FeaturedMixCard
+            mix={null}
+            isPlaying={false}
+            isCurrent={false}
+            isLoading={false}
             onPressPlay={handlePlay}
             onRetry={refresh}
           />

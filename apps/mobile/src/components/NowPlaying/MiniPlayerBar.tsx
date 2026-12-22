@@ -4,7 +4,6 @@ import { NativeTabs } from 'expo-router/native-tabs'
 import {
   ActivityIndicator,
   DynamicColorIOS as dynamicColorIOS,
-  Image,
   Platform,
   Pressable,
   Text,
@@ -12,6 +11,7 @@ import {
 } from 'react-native'
 
 import { useNowPlaying } from '@/audio/NowPlayingProvider'
+import { CachedImage } from '@/components/CachedImage'
 import { Glyph } from '@/icons/Glyph'
 import { useThemeColors } from '@/theme/colors'
 import { fonts } from '@/theme/fonts'
@@ -46,8 +46,9 @@ function Artwork({
   }
 
   return (
-    <Image
-      source={{ uri: url }}
+    <CachedImage
+      uri={url}
+      targetWidth={160}
       style={{ width: size, height: size, borderRadius: artworkRadius(size) }}
       resizeMode='cover'
     />

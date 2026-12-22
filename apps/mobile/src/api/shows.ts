@@ -1,15 +1,15 @@
 import type { GetAllShowsResponse, GetShowEpisodesResponse } from '@gbfm/api/shows'
 import { Data, Effect, Option, Stream } from 'effect'
 
-import { getApiClient, type ApiClient } from '@/api/client'
+import { getShowsApiClient, type ShowsApiClient } from '@/api/client'
 
 export type Show = (typeof GetAllShowsResponse.Type)['data'][number]
 
 export type ShowEpisode = (typeof GetShowEpisodesResponse.Type)['data'][number]
 
 export const getShows = Effect.gen(function* () {
-  const client = yield* getApiClient
-  const result = yield* client.shows.getAllShows({ query: { limit: 10, offset: 0 } })
+  const shows = yield* getShowsApiClient
+  const result = yield* shows.getAllShows({ query: { limit: 10, offset: 0 } })
 
   return result.data
 })
@@ -21,7 +21,7 @@ class IncompleteShowEpisodes extends Data.TaggedError('IncompleteShowEpisodes')<
 }> {}
 
 export const getShowEpisodesWithClient = (
-  client: Pick<ApiClient['shows'], 'getShowEpisodes'>,
+  client: Pick<ShowsApiClient, 'getShowEpisodes'>,
   slug: string,
 ) =>
   Stream.paginate(0, (offset) =>
@@ -40,4 +40,4 @@ export const getShowEpisodesWithClient = (
   ).pipe(Stream.runCollect)
 
 export const getShowEpisodes = (slug: string) =>
-  getApiClient.pipe(Effect.flatMap((client) => getShowEpisodesWithClient(client.shows, slug)))
+  getShowsApiClient.pipe(Effect.flatMap((shows) => getShowEpisodesWithClient(shows, slug)))

@@ -17,11 +17,18 @@ export const spotifyConnectionState = Atom.make<SpotifyConnectionState>(
   SpotifyConnectionState.Bootstrapping(),
 ).pipe(Atom.keepAlive)
 
+const afterInitialPaint = () =>
+  new Promise<void>((resolve) => {
+    setTimeout(resolve, 0)
+  })
+
 const makeBootstrapAtom = (setState: SetConnectionState) => {
   const owner = spotifyLifecycle.current()
 
   return Atom.make(
-    Effect.promise(() => restoreSpotifyConnection(spotifyLifecycle, owner, setState)),
+    Effect.promise(() =>
+      afterInitialPaint().then(() => restoreSpotifyConnection(spotifyLifecycle, owner, setState)),
+    ),
   )
 }
 

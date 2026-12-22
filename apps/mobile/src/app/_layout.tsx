@@ -12,10 +12,13 @@ import { instrumentRoot, mobileObservabilityLayer } from '@/observability/sentry
 import { SpotifyConnectionProvider } from '@/spotify/connection'
 import { FontsLoadedBridge, splashHideAtom, useFontsReady } from '@/store/atoms/fonts'
 import { AuthProvider } from '@/store/auth'
+import { installNativeDiskCache } from '@/store/nativeDiskCache'
 import { PreferencesProvider, useColorSchemePreference } from '@/store/preferences'
 import { useStackScreenOptions } from '@/theme/navigation'
 
 import * as globalStyles from '../global.css'
+
+installNativeDiskCache()
 
 void SplashScreen.preventAutoHideAsync()
 

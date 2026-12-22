@@ -1,4 +1,4 @@
 export const fonts = {
-  mono: 'JetBrainsMono',
+  mono: 'JetBrainsMono-Regular',
   monoSemiBold: 'JetBrainsMono-SemiBold',
 } as const

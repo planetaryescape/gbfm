@@ -1,7 +1,8 @@
 import type { AudioResponse } from '@gbfm/api/audio'
 import { LinearGradient } from 'expo-linear-gradient'
-import { ActivityIndicator, Image, Pressable, Text, View } from 'react-native'
+import { ActivityIndicator, Pressable, Text, View } from 'react-native'
 
+import { CachedImage } from '@/components/CachedImage'
 import { Glyph } from '@/icons/Glyph'
 import { useThemeColors } from '@/theme/colors'
 import { fonts } from '@/theme/fonts'
@@ -106,8 +107,9 @@ export function FeaturedMixCard({
         disabled={isLoading}
         style={({ pressed }) => ({ aspectRatio: 1, opacity: pressed ? 0.92 : 1 })}>
         {mix.thumbnailUrl ? (
-          <Image
-            source={{ uri: mix.thumbnailUrl }}
+          <CachedImage
+            uri={mix.thumbnailUrl}
+            targetWidth={720}
             style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }}
             resizeMode='cover'
           />

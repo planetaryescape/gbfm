@@ -1,5 +1,13 @@
-import * as Atom from 'effect/reactivity/Atom'
+import { AudioResponse } from '@gbfm/api/audio'
+import { Schema } from 'effect'
 
 import { getFeaturedMix } from '@/api/audio'
+import { makeCachedAtom } from '@/store/diskCache'
 
-export const featuredMixAtom = Atom.make(getFeaturedMix)
+const FeaturedMixCacheSchema = Schema.NullOr(AudioResponse)
+
+export const featuredMixAtom = makeCachedAtom(
+  'home-featured-mix-v1',
+  FeaturedMixCacheSchema,
+  getFeaturedMix,
+)

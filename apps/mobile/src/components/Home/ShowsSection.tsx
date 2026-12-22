@@ -51,18 +51,7 @@ export function ShowsSection() {
         }}>
         radio shows
       </Text>
-      {AsyncResult.isInitial(result) || AsyncResult.isWaiting(result) ? (
-        <ScrollView
-          horizontal
-          scrollEnabled={false}
-          showsHorizontalScrollIndicator={false}
-          style={{ marginHorizontal: -20 }}
-          contentContainerStyle={{ paddingHorizontal: 20, gap: 12 }}>
-          {['a', 'b', 'c'].map((key) => (
-            <ShowCardSkeleton key={key} />
-          ))}
-        </ScrollView>
-      ) : AsyncResult.isSuccess(result) && result.value.length > 0 ? (
+      {AsyncResult.isSuccess(result) && result.value.length > 0 ? (
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
@@ -86,6 +75,17 @@ export function ShowsSection() {
             no shows yet
           </Text>
         </View>
+      ) : AsyncResult.isInitial(result) || AsyncResult.isWaiting(result) ? (
+        <ScrollView
+          horizontal
+          scrollEnabled={false}
+          showsHorizontalScrollIndicator={false}
+          style={{ marginHorizontal: -20 }}
+          contentContainerStyle={{ paddingHorizontal: 20, gap: 12 }}>
+          {['a', 'b', 'c'].map((key) => (
+            <ShowCardSkeleton key={key} />
+          ))}
+        </ScrollView>
       ) : (
         <Pressable
           accessibilityRole='button'

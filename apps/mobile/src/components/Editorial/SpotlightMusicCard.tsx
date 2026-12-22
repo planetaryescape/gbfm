@@ -1,8 +1,9 @@
 import type { RichContentBlock } from '@gbfm/rich-content/schema'
 import { radii } from '@gbfm/theme'
 import { useState } from 'react'
-import { Image, Linking, Pressable, Text, View } from 'react-native'
+import { Linking, Pressable, Text, View } from 'react-native'
 
+import { CachedImage } from '@/components/CachedImage'
 import { SpotifyEntityActions } from '@/spotify/SpotifyEntityActions'
 import { useThemeColors } from '@/theme/colors'
 import { fonts } from '@/theme/fonts'
@@ -48,8 +49,9 @@ export function SpotlightMusicCard({ block, compact = false, highlighted = false
       style={{ flex: compact ? 1 : undefined, gap: 12, padding: 14 }}>
       <View style={{ flexDirection: compact ? 'column' : 'row', gap: 12 }}>
         {music.imageUrl ? (
-          <Image
-            source={{ uri: music.imageUrl }}
+          <CachedImage
+            uri={music.imageUrl}
+            targetWidth={240}
             accessibilityLabel={`Artwork for ${music.title}`}
             style={{ width: cover, height: cover, borderRadius: radii.artwork }}
           />

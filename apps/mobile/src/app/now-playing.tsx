@@ -1,8 +1,9 @@
 import { radii } from '@gbfm/theme'
 import { useRouter } from 'expo-router'
-import { ActivityIndicator, Image, Pressable, ScrollView, Text, View } from 'react-native'
+import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native'
 
 import { useNowPlaying } from '@/audio/NowPlayingProvider'
+import { CachedImage } from '@/components/CachedImage'
 import { HillScrubber } from '@/components/NowPlaying/HillScrubber'
 import { NowPlayingTitle } from '@/components/NowPlaying/NowPlayingTitle'
 import { PlayerSheetHeader } from '@/components/NowPlaying/PlayerSheetHeader'
@@ -62,8 +63,9 @@ export default function NowPlaying() {
                 elevation: 6,
               }}>
               {displayTrack.thumbnailUrl ? (
-                <Image
-                  source={{ uri: displayTrack.thumbnailUrl }}
+                <CachedImage
+                  uri={displayTrack.thumbnailUrl}
+                  targetWidth={720}
                   style={{ width: '100%', height: '100%' }}
                   resizeMode='cover'
                 />

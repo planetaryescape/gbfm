@@ -1,11 +1,11 @@
 import { Effect } from 'effect'
 
-import { getApiClient } from '@/api/client'
+import { getAudioApiClient } from '@/api/client'
 
 export const getFeaturedMix = Effect.gen(function* () {
-  const client = yield* getApiClient
+  const audio = yield* getAudioApiClient
 
-  const result = yield* client.audio.getAudioByType({
+  const result = yield* audio.getAudioByType({
     params: { type: 'mix' },
     query: { limit: 1, offset: 0 },
   })

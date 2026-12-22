@@ -1,7 +1,8 @@
 import { useRouter } from 'expo-router'
-import { Image, Pressable, Text, View } from 'react-native'
+import { Pressable, Text, View } from 'react-native'
 
 import type { Show } from '@/api/shows'
+import { CachedImage } from '@/components/CachedImage'
 import { useThemeColors } from '@/theme/colors'
 import { fonts } from '@/theme/fonts'
 
@@ -24,8 +25,9 @@ export function ShowCard({ show }: { show: Show }) {
       }
       style={({ pressed }) => ({ width: SHOW_CARD_WIDTH, gap: 8, opacity: pressed ? 0.8 : 1 })}>
       {show.thumbnailUrl ? (
-        <Image
-          source={{ uri: show.thumbnailUrl }}
+        <CachedImage
+          uri={show.thumbnailUrl}
+          targetWidth={320}
           style={{
             width: SHOW_CARD_WIDTH,
             height: 150,

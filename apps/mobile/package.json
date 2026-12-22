@@ -14,7 +14,8 @@
     "device:build": "eas build --profile development --platform ios",
     "device:install": "eas build:run --platform ios --latest",
     "device": "bun run device:build && bun run device:install",
-    "device:local": "expo run:ios --device --port 8091"
+    "device:local": "expo run:ios --device --port 8091",
+    "ota": "bunx eas-cli update --channel production --auto"
   },
   "dependencies": {
     "@effect/atom-react": "4.1.6",
@@ -46,6 +47,7 @@
     "expo-splash-screen": "~58.0.12",
     "expo-status-bar": "~58.0.4",
     "expo-symbols": "~58.0.4",
+    "expo-updates": "~58.0.24",
     "expo-web-browser": "~58.0.7",
     "nativewind": "5.0.0-rc.0",
     "react": "19.3.0",

@@ -63,6 +63,17 @@
     "name": "gbfm",
     "slug": "gbfm",
     "version": "1.0.0",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/b89560f9-d549-4ba4-9295-d1b9fc482f88",
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0,
+      "requestHeaders": {
+        "expo-channel-name": "production"
+      }
+    },
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "fm.goosebumps.gbfm",

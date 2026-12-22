@@ -12,7 +12,7 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "@planetaryescape/opensound": "npm:@jsr/planetaryescape__opensound@0.7.2",
+    "@planetaryescape/opensound": "npm:@jsr/planetaryescape__opensound@0.11.0",
     "effect": "4.1.6"
   },
   "devDependencies": {

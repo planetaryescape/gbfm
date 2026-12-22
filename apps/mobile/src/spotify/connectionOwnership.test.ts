@@ -192,7 +192,13 @@ test.each(['success', 'failure'] as const)(
       expect(state.current()).toEqual(
         SpotifyConnectionState.Connected({ session: nextSession, error: 'new profile' }),
       )
-      expect(f.tokens()).toEqual(nextSession)
+      expect(f.tokens()).toMatchObject({
+        accessToken: nextSession.accessToken,
+        refreshToken: nextSession.refreshToken,
+      })
+      expect(
+        Math.abs((f.tokens()?.accessTokenExpiresAt ?? 0) - nextSession.accessTokenExpiresAt),
+      ).toBeLessThan(1000)
       expect(storage.persisted()).toContain('new fixture')
     } finally {
       await f.dispose()

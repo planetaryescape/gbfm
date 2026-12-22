@@ -1,6 +1,8 @@
 import { radii } from '@gbfm/theme'
-import { ActivityIndicator, Image, Pressable, Text, View } from 'react-native'
+import { Pressable, Text, View } from 'react-native'
 
+import { CachedImage } from '@/components/CachedImage'
+import { StationSpinner } from '@/components/StationSpinner'
 import { Glyph } from '@/icons/Glyph'
 import { useThemeColors, withAlpha } from '@/theme/colors'
 import { fonts } from '@/theme/fonts'
@@ -34,8 +36,9 @@ export function ComposerMusicPreview({
         backgroundColor: colors.surface,
       }}>
       {music?.coverImageUrl ? (
-        <Image
-          source={{ uri: music.coverImageUrl }}
+        <CachedImage
+          uri={music.coverImageUrl}
+          targetWidth={160}
           accessibilityLabel={`${music.title} cover`}
           style={{ width: COVER_SIZE, height: COVER_SIZE, borderRadius: radii.artwork }}
         />
@@ -49,7 +52,7 @@ export function ComposerMusicPreview({
             alignItems: 'center',
             justifyContent: 'center',
           }}>
-          {loading ? <ActivityIndicator color={colors.accent} /> : null}
+          {loading ? <StationSpinner size='small' color={colors.accent} /> : null}
         </View>
       )}
       <View style={{ flex: 1, gap: 2 }}>

@@ -1,6 +1,7 @@
 import { useLocalSearchParams } from 'expo-router'
-import { ActivityIndicator } from 'react-native'
+import { View } from 'react-native'
 
+import { StationSpinner } from '@/components/StationSpinner'
 import { TweetComposer } from '@/components/Tweets/TweetComposer'
 import { useAuthReady, useAuthStore } from '@/store/auth'
 
@@ -19,6 +20,8 @@ export default function ComposeScreen() {
       replyTo={replyTo}
     />
   ) : (
-    <ActivityIndicator />
+    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+      <StationSpinner size='large' />
+    </View>
   )
 }

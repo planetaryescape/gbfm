@@ -3,7 +3,6 @@ import { useRouter } from 'expo-router'
 import { useHeaderHeight } from 'expo-router/react-navigation'
 import { type ComponentRef, useRef, useState } from 'react'
 import {
-  ActivityIndicator,
   Alert,
   KeyboardAvoidingView,
   Platform,
@@ -13,6 +12,7 @@ import {
 } from 'react-native'
 import { SafeAreaView } from 'react-native-screens/experimental'
 
+import { StationSpinner } from '@/components/StationSpinner'
 import { haptics } from '@/feedback/haptics'
 import { useAuthStore } from '@/store/auth'
 import { useThemeColors } from '@/theme/colors'
@@ -215,7 +215,7 @@ export function TweetComposer({
                 />
               </>
             ) : (
-              <ActivityIndicator color={colors.accent} />
+              <StationSpinner size='large' color={colors.accent} />
             )}
           </View>
         )}

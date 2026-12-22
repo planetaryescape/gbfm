@@ -1,17 +1,11 @@
 import { brandDark, radii } from '@gbfm/theme'
 import { useRouter } from 'expo-router'
 import { NativeTabs } from 'expo-router/native-tabs'
-import {
-  ActivityIndicator,
-  DynamicColorIOS as dynamicColorIOS,
-  Platform,
-  Pressable,
-  Text,
-  View,
-} from 'react-native'
+import { DynamicColorIOS as dynamicColorIOS, Platform, Pressable, Text, View } from 'react-native'
 
 import { useNowPlaying } from '@/audio/NowPlayingProvider'
 import { CachedImage } from '@/components/CachedImage'
+import { StationSpinner } from '@/components/StationSpinner'
 import { Glyph } from '@/icons/Glyph'
 import { useThemeColors } from '@/theme/colors'
 import { fonts } from '@/theme/fonts'
@@ -98,7 +92,7 @@ export function MiniPlayerBar() {
           onPress={togglePlayback}
           style={{ width: 32, height: 32, alignItems: 'center', justifyContent: 'center' }}>
           {showSpinner ? (
-            <ActivityIndicator size='small' color={textColor} />
+            <StationSpinner size='small' color={textColor} />
           ) : (
             <Glyph name={playGlyph} size={16} color={textColor} />
           )}
@@ -148,7 +142,7 @@ export function MiniPlayerBar() {
           onPress={togglePlayback}
           style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
           {showSpinner ? (
-            <ActivityIndicator size='small' color={textColor} />
+            <StationSpinner size='small' color={textColor} />
           ) : (
             <Glyph name={playGlyph} size={22} color={textColor} />
           )}

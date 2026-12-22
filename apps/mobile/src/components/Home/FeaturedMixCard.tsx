@@ -1,8 +1,9 @@
 import type { AudioResponse } from '@gbfm/api/audio'
 import { LinearGradient } from 'expo-linear-gradient'
-import { ActivityIndicator, Pressable, Text, View } from 'react-native'
+import { Pressable, Text, View } from 'react-native'
 
 import { CachedImage } from '@/components/CachedImage'
+import { StationSpinner } from '@/components/StationSpinner'
 import { Glyph } from '@/icons/Glyph'
 import { useThemeColors } from '@/theme/colors'
 import { fonts } from '@/theme/fonts'
@@ -179,7 +180,7 @@ export function FeaturedMixCard({
         })}>
         {isLoading ? (
           <>
-            <ActivityIndicator size='small' color={colors.surface} />
+            <StationSpinner size='small' color={colors.surface} />
             <Text
               style={{
                 color: colors.surface,

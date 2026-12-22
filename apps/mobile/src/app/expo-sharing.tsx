@@ -3,9 +3,10 @@ import { randomUUID } from 'expo-crypto'
 import { useFocusEffect, useRouter } from 'expo-router'
 import { clearSharedPayloads, getSharedPayloads } from 'expo-sharing'
 import { useCallback, useState } from 'react'
-import { ActivityIndicator, Text, View } from 'react-native'
+import { Text, View } from 'react-native'
 
 import { Screen } from '@/components/Screen'
+import { StationSpinner } from '@/components/StationSpinner'
 import { ComposerButton } from '@/components/Tweets/ComposerButton'
 import { useAuthReady, useAuthStore } from '@/store/auth'
 import { useThemeColors } from '@/theme/colors'
@@ -82,7 +83,9 @@ export default function IncomingShareScreen() {
             <ComposerButton label='Try again' onPress={receive} />
           </>
         ) : (
-          <ActivityIndicator color={colors.accent} />
+          <View style={{ alignItems: 'center' }}>
+            <StationSpinner size='large' color={colors.accent} />
+          </View>
         )}
       </View>
     </Screen>

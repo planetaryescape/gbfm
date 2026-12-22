@@ -14,6 +14,7 @@ const canonicalToWeb = {
   previous: 'skipBack',
   next: 'skipForward',
   sleeve: 'album',
+  disc: 'disc',
   warning: 'warning',
   chevronUp: 'chevronUp',
   chevronDown: 'chevronDown',

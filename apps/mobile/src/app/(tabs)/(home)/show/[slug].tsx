@@ -1,11 +1,12 @@
 import { useAtomRefresh, useAtomValue } from '@effect/atom-react'
 import { AsyncResult } from 'effect/reactivity'
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
-import { ActivityIndicator, FlatList, Pressable, Text, View } from 'react-native'
+import { FlatList, Pressable, Text, View } from 'react-native'
 
 import type { ShowEpisode } from '@/api/shows'
 import { useNowPlaying } from '@/audio/NowPlayingProvider'
 import { CachedImage } from '@/components/CachedImage'
+import { StationSpinner } from '@/components/StationSpinner'
 import { episodesFamily } from '@/store/atoms/episodes'
 import { useThemeColors, withAlpha } from '@/theme/colors'
 import { fonts } from '@/theme/fonts'
@@ -190,7 +191,7 @@ export default function ShowScreen() {
         </View>
       ) : AsyncResult.isInitial(result) || AsyncResult.isWaiting(result) ? (
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-          <ActivityIndicator size='large' color={colors.accent} />
+          <StationSpinner size='large' color={colors.accent} />
         </View>
       ) : (
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16 }}>

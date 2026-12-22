@@ -1,6 +1,6 @@
 import { radii } from '@gbfm/theme'
 import { useRouter } from 'expo-router'
-import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native'
+import { Pressable, ScrollView, Text, View } from 'react-native'
 
 import { useNowPlaying } from '@/audio/NowPlayingProvider'
 import { CachedImage } from '@/components/CachedImage'
@@ -9,6 +9,7 @@ import { NowPlayingTitle } from '@/components/NowPlaying/NowPlayingTitle'
 import { PlayerSheetHeader } from '@/components/NowPlaying/PlayerSheetHeader'
 import { QueueSheet } from '@/components/NowPlaying/QueueSheet'
 import { Screen } from '@/components/Screen'
+import { StationSpinner } from '@/components/StationSpinner'
 import { Glyph } from '@/icons/Glyph'
 import { useThemeColors, withAlpha } from '@/theme/colors'
 
@@ -122,7 +123,7 @@ export default function NowPlaying() {
                   opacity: pressed ? 0.85 : 1,
                 })}>
                 {isBuffering ? (
-                  <ActivityIndicator size='large' color={colors.controls.primaryForeground} />
+                  <StationSpinner size='large' color={colors.controls.primaryForeground} />
                 ) : (
                   <Glyph
                     name={isPlaying ? 'pause' : 'play'}

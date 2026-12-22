@@ -1,5 +1,6 @@
-import { ActivityIndicator, Pressable, Text, View } from 'react-native'
+import { Pressable, Text, View } from 'react-native'
 
+import { StationSpinner } from '@/components/StationSpinner'
 import { useThemeColors } from '@/theme/colors'
 import { fonts } from '@/theme/fonts'
 
@@ -21,7 +22,7 @@ export function TweetsStatus(props: Props) {
         gap: 16,
       }}>
       {props.kind === 'loading' ? (
-        <ActivityIndicator size='large' color={colors.accent} />
+        <StationSpinner size='large' color={colors.accent} />
       ) : (
         <Text style={{ color: colors.muted, fontFamily: fonts.mono, fontSize: 14 }}>
           {props.message}

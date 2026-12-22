@@ -3,7 +3,6 @@ import { useRouter } from 'expo-router'
 import { useHeaderHeight } from 'expo-router/react-navigation'
 import { type ComponentRef, useRef, useState } from 'react'
 import {
-  ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -15,6 +14,7 @@ import {
 
 import { login } from '@/api/auth'
 import { Screen } from '@/components/Screen'
+import { StationSpinner } from '@/components/StationSpinner'
 import { useSetAuth } from '@/store/auth'
 import { LoginSubmission } from '@/store/loginSubmission'
 import { useLoginSubmission } from '@/store/useLoginSubmission'
@@ -197,7 +197,7 @@ export default function Login({ onSignedIn }: { readonly onSignedIn?: () => void
                   opacity: pressed ? 0.8 : 1,
                 })}>
                 {isSubmitting ? (
-                  <ActivityIndicator color={colors.surface} />
+                  <StationSpinner size='small' color={colors.surface} />
                 ) : (
                   <Text
                     style={{ color: colors.surface, fontFamily: fonts.monoSemiBold, fontSize: 14 }}>

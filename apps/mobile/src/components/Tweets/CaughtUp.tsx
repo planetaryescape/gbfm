@@ -1,5 +1,6 @@
-import { ActivityIndicator, Text, View } from 'react-native'
+import { Text, View } from 'react-native'
 
+import { StationSpinner } from '@/components/StationSpinner'
 import { useThemeColors } from '@/theme/colors'
 import { fonts } from '@/theme/fonts'
 
@@ -21,7 +22,7 @@ export function CaughtUp({
   return (
     <View style={{ height, alignItems: 'center', justifyContent: 'center', gap: 16, padding: 24 }}>
       {state === 'loading' ? (
-        <ActivityIndicator color={colors.accent} />
+        <StationSpinner size='large' color={colors.accent} />
       ) : (
         <>
           <Text

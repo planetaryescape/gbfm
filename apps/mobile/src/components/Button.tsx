@@ -1,6 +1,7 @@
 import { controlMetrics, radii } from '@gbfm/theme'
-import { ActivityIndicator, Pressable, Text } from 'react-native'
+import { Pressable, Text } from 'react-native'
 
+import { StationSpinner } from '@/components/StationSpinner'
 import { Glyph } from '@/icons/Glyph'
 import type { GlyphName } from '@/icons/glyphs'
 import { useThemeColors } from '@/theme/colors'
@@ -67,7 +68,7 @@ export function Button({
         gap: controlMetrics.gap,
       })}>
       {busy ? (
-        <ActivityIndicator color={foreground} />
+        <StationSpinner size='small' color={foreground} />
       ) : glyph ? (
         <Glyph name={glyph} size={controlMetrics.iconSize} color={foreground} />
       ) : null}

@@ -14,6 +14,7 @@ import { type ComponentRef, useMemo, useRef, useState } from 'react'
 import { AccessibilityInfo, Platform, ScrollView, Text, View } from 'react-native'
 import Animated, { FadeIn, FadeInLeft, FadeInRight } from 'react-native-reanimated'
 
+import { StationSpinner } from '@/components/StationSpinner'
 import { useReaderReducedMotion } from '@/components/Tweets/useReaderMotion'
 import { stepTo } from '@/editorial/progressState'
 import { readSpotlightProgress, saveSpotlightProgress } from '@/editorial/spotlightProgress'
@@ -167,7 +168,13 @@ export function SpotlightReader({ slug }: { readonly slug: string }) {
   const journeys = useOptionalJourneys()
   const state = useEditorial(slug, undefined, journeys)
 
-  if (state.status === 'loading') return <Message>Loading…</Message>
+  if (state.status === 'loading')
+    return (
+      <View
+        style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, padding: 24 }}>
+        <StationSpinner size='large' />
+      </View>
+    )
 
   if (state.status === 'missing') return <Message>This post is not available.</Message>
 

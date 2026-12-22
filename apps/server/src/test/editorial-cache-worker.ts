@@ -21,7 +21,12 @@ export default {
       const cached = yield* cache.read(query)
 
       return Option.isSome(cached)
-        ? new Response(cached.value.body, { headers: { 'content-type': 'application/json' } })
+        ? new Response(cached.value.body, {
+            headers: {
+              'content-type': 'application/json',
+              age: String(cached.value.ageSeconds),
+            },
+          })
         : new Response(null, { status: 404 })
     })
 

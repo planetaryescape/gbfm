@@ -28,6 +28,38 @@ export interface EditorialCacheStorage {
   readonly put: (key: string, response: Response) => Promise<void>
 }
 
+const CACHED_AT_HEADER = 'x-gbfm-cached-at'
+
+const MAX_AGE_SECONDS = 60
+
+const parseNonNegativeInteger = (value: string | null) =>
+  value !== null && /^\d+$/.test(value.trim()) ? Number(value.trim()) : undefined
+
+const computeAgeSeconds = (headers: Headers, now: number) => {
+  const rawCachedAt = headers.get(CACHED_AT_HEADER)
+
+  let timestampAge: number | undefined
+
+  if (rawCachedAt !== null) {
+    const cachedAt = parseNonNegativeInteger(rawCachedAt)
+
+    if (cachedAt === undefined) return undefined
+    timestampAge = Math.floor((now - cachedAt) / 1000)
+  } else {
+    const createdAt = Date.parse(headers.get('date') ?? '')
+
+    if (Number.isFinite(createdAt)) timestampAge = Math.floor((now - createdAt) / 1000)
+  }
+
+  const headerAge = parseNonNegativeInteger(headers.get('age'))
+
+  if (timestampAge === undefined) return headerAge
+
+  if (timestampAge < 0) return undefined
+
+  return headerAge === undefined ? timestampAge : Math.max(timestampAge, headerAge)
+}
+
 export const EditorialListCacheLayer = (
   storage: EditorialCacheStorage,
   namespace: { readonly origin: string; readonly release: string },
@@ -48,19 +80,24 @@ export const EditorialListCacheLayer = (
 
   return Layer.succeed(EditorialListCache, {
     read: Effect.fn('editorialCache.read')(function* (query) {
-      const now = yield* Clock.currentTimeMillis
-
-      return yield* Effect.tryPromise(async () => {
-        const response = await storage.match(key(query))
+      return yield* Effect.gen(function* () {
+        const response = yield* Effect.tryPromise(() => storage.match(key(query)))
 
         if (!response) return Option.none<CachedEditorialList>()
-        const createdAt = Date.parse(response.headers.get('date') ?? '')
-        const ageSeconds = Math.floor((now - createdAt) / 1000)
+        const now = yield* Clock.currentTimeMillis
+        const ageSeconds = computeAgeSeconds(response.headers, now)
 
-        if (!Number.isFinite(ageSeconds) || ageSeconds < 0 || ageSeconds >= 60)
+        if (
+          ageSeconds === undefined ||
+          !Number.isFinite(ageSeconds) ||
+          ageSeconds < 0 ||
+          ageSeconds >= MAX_AGE_SECONDS
+        )
           return Option.none<CachedEditorialList>()
 
-        return Option.some({ body: await response.text(), ageSeconds })
+        const body = yield* Effect.tryPromise(() => response.text())
+
+        return Option.some({ body, ageSeconds })
       }).pipe(
         Effect.catch(() =>
           Effect.logWarning('Editorial list cache unavailable', { operation: 'read' }).pipe(
@@ -77,8 +114,9 @@ export const EditorialListCacheLayer = (
           new Response(body, {
             headers: {
               'content-type': 'application/json',
-              'cache-control': 'public, max-age=60',
+              'cache-control': `public, max-age=${MAX_AGE_SECONDS}`,
               date: new Date(now).toUTCString(),
+              [CACHED_AT_HEADER]: String(now),
             },
           }),
         ),

@@ -69,6 +69,10 @@ test('the actual Cache API retains completed values across independent Worker in
   const cached = await runtime.dispatchFetch(url)
   expect(cached.status).toBe(200)
   expect(await cached.text()).toBe(body)
+  await new Promise((resolve) => setTimeout(resolve, 1100))
+  const aged = await runtime.dispatchFetch(url)
+  expect(aged.status).toBe(200)
+  expect(Number(aged.headers.get('age'))).toBeGreaterThanOrEqual(1)
   expect((await runtime.dispatchFetch(url + '?limit=10')).status).toBe(404)
   expect((await runtime.dispatchFetch(url, { headers: { 'x-test-release': 'two' } })).status).toBe(
     404,

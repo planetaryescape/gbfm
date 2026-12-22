@@ -65,7 +65,12 @@ test('completed JSON survives fresh layers with bounded TTL and isolated query/r
 
   for (const response of entries.values()) {
     expect(response.headers.get('cache-control')).toBe('public, max-age=60')
-    expect([...response.headers.keys()].sort()).toEqual(['cache-control', 'content-type', 'date'])
+    expect([...response.headers.keys()].sort()).toEqual([
+      'cache-control',
+      'content-type',
+      'date',
+      'x-gbfm-cached-at',
+    ])
   }
 })
 
@@ -114,10 +119,40 @@ test('exposes cache age and refuses data at the 60-second expiry boundary', asyn
         yield* cache.write(query, '{}')
         yield* TestClock.setTime(1_059_000)
         expect(yield* cache.read(query)).toEqual(Option.some({ body: '{}', ageSeconds: 59 }))
+
+        // Cloudflare's Cache API can rewrite Date to the current edge time on match;
+        // x-gbfm-cached-at preserves the real creation time so Age keeps advancing.
+        for (const response of entries.values()) {
+          response.headers.set('date', new Date(1_059_000).toUTCString())
+        }
+
+        expect(yield* cache.read(query)).toEqual(Option.some({ body: '{}', ageSeconds: 59 }))
+
+        // If the platform cache also reports a larger Age header, never under-report staleness.
+        for (const response of entries.values()) {
+          response.headers.set('age', '58')
+        }
+
+        yield* TestClock.setTime(1_010_000)
+        expect(yield* cache.read(query)).toEqual(Option.some({ body: '{}', ageSeconds: 58 }))
+
+        for (const response of entries.values()) {
+          response.headers.delete('age')
+        }
+
         yield* TestClock.setTime(1_060_000)
         expect(yield* cache.read(query)).toEqual(Option.none())
 
-        for (const response of entries.values()) response.headers.set('date', 'invalid')
+        yield* TestClock.setTime(1_010_000)
+
+        for (const response of entries.values()) response.headers.set('x-gbfm-cached-at', 'invalid')
+        expect(yield* cache.read(query)).toEqual(Option.none())
+
+        for (const response of entries.values()) {
+          response.headers.delete('x-gbfm-cached-at')
+          response.headers.set('date', 'invalid')
+        }
+
         expect(yield* cache.read(query)).toEqual(Option.none())
       }),
       layer,

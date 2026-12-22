@@ -117,6 +117,15 @@ test('separate request handlers reuse public JSON without losing request telemet
   expect(decoded.pagination).toEqual({ total: 30, limit: 20, offset: 0, hasMore: true })
   expect(decoded.data.map((post) => post.id)).toEqual(ids.slice(10).toReversed())
   expect(decoded.data.every((post) => !post.draft)).toBe(true)
+
+  for (const [key, response] of stored) {
+    const headers = new Headers(response.headers)
+    const cachedAt = Number(headers.get('x-gbfm-cached-at'))
+    headers.set('x-gbfm-cached-at', String(cachedAt - 12_000))
+    headers.set('date', new Date().toUTCString())
+    stored.set(key, new Response(await response.text(), { headers }))
+  }
+
   const second = await read({ 'x-request-id': 'editorial-hit' })
 
   expect(first.status).toBe(200)
@@ -135,7 +144,7 @@ test('separate request handlers reuse public JSON without losing request telemet
   )
   expect(second.headers.get('vary')).toBe('Origin')
   expect(second.headers.get('cache-control')).toBe('public, max-age=60, stale-while-revalidate=300')
-  expect(Number(second.headers.get('age'))).toBeGreaterThanOrEqual(0)
+  expect(Number(second.headers.get('age'))).toBeGreaterThanOrEqual(12)
 
   for (const headers of [
     { cookie: 'session=private' },

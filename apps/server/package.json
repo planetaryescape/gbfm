@@ -39,7 +39,7 @@
     "@sentry/core": "10.76.2",
     "@sentry/opentelemetry": "10.76.2",
     "@planetaryescape/opensound": "npm:@jsr/planetaryescape__opensound@0.11.0",
-    "better-auth": "1.7.12",
+    "better-auth": "1.7.16",
     "dotenv": "18.0.9",
     "drizzle-orm": "0.45.4",
     "effect": "4.1.6",

@@ -1,3 +1,10 @@
+## [2.161.3](https://github.com/planetaryescape/gbfm/compare/v2.161.2...v2.161.3) (2026-12-22)
+
+
+### Bug Fixes
+
+* **server:** preserve editorial list cache Age across Cloudflare Date rewrites ([fddda95](https://github.com/planetaryescape/gbfm/commit/fddda95d7471dae280963e59b55af96efb9cb983))
+
 ## [2.161.2](https://github.com/planetaryescape/gbfm/compare/v2.161.1...v2.161.2) (2026-12-22)
 
 

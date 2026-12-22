@@ -1,6 +1,14 @@
 import { Cause, Clock, Context, Effect, Exit, Layer, Schema } from 'effect'
 
-export const JourneyName = Schema.Literals(['reader.open', 'playback.start', 'navigation'])
+export const JourneyName = Schema.Literals([
+  'reader.open',
+  'playback.start',
+  'navigation',
+  'app.boot',
+  'home.load',
+  'editorial.open',
+  'spotify.action',
+])
 
 export type JourneyName = typeof JourneyName.Type
 

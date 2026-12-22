@@ -44,6 +44,7 @@ if (enabled) {
     sampleRate: 1,
     enableAutoSessionTracking: true,
     enableNativeCrashHandling: true,
+    enableAppStartTracking: true,
     enableNetworkBreadcrumbs: false,
     enableAutoBreadcrumbTracking: false,
     enableNetworkEventBreadcrumbs: false,

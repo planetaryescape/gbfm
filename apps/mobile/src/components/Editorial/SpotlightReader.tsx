@@ -19,6 +19,7 @@ import { stepTo } from '@/editorial/progressState'
 import { readSpotlightProgress, saveSpotlightProgress } from '@/editorial/spotlightProgress'
 import { useEditorial } from '@/editorial/useEditorial'
 import { useStepAnnouncement } from '@/editorial/useStepAnnouncement'
+import { useOptionalJourneys } from '@/observability/context'
 import { useThemeColors } from '@/theme/colors'
 import { fonts } from '@/theme/fonts'
 
@@ -163,7 +164,8 @@ function Message({ children }: { readonly children: string }) {
 }
 
 export function SpotlightReader({ slug }: { readonly slug: string }) {
-  const state = useEditorial(slug)
+  const journeys = useOptionalJourneys()
+  const state = useEditorial(slug, undefined, journeys)
 
   if (state.status === 'loading') return <Message>Loading…</Message>
 

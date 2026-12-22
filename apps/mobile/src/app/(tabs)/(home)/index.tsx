@@ -1,6 +1,7 @@
 import { useAtomRefresh, useAtomValue } from '@effect/atom-react'
 import { AsyncResult } from 'effect/reactivity'
 import { useRouter } from 'expo-router'
+import { useEffect, useRef } from 'react'
 import { ScrollView, Text, View } from 'react-native'
 
 import { useNowPlaying } from '@/audio/NowPlayingProvider'
@@ -9,10 +10,13 @@ import { FeaturedMixCard } from '@/components/Home/FeaturedMixCard'
 import { FeaturedMixSkeleton } from '@/components/Home/FeaturedMixSkeleton'
 import { ShowsSection } from '@/components/Home/ShowsSection'
 import { Screen } from '@/components/Screen'
+import { useOptionalJourneys } from '@/observability/context'
 import { featuredMixAtom } from '@/store/atoms/featured-mix'
 import { useAuthStore } from '@/store/auth'
 import { useThemeColors } from '@/theme/colors'
 import { fonts } from '@/theme/fonts'
+
+let appBootTracked = false
 
 export default function Home() {
   const result = useAtomValue(featuredMixAtom)
@@ -21,6 +25,46 @@ export default function Home() {
   const router = useRouter()
   const colors = useThemeColors()
   const user = useAuthStore((state) => state.user)
+  const journeys = useOptionalJourneys()
+
+  const bootFinishRef = useRef<
+    ((outcome: 'succeeded' | 'failed' | 'canceled' | 'empty') => void) | null
+  >(null)
+
+  const homeLoadFinishRef = useRef<
+    ((outcome: 'succeeded' | 'failed' | 'canceled' | 'empty') => void) | null
+  >(null)
+
+  useEffect(() => {
+    if (!appBootTracked) {
+      appBootTracked = true
+      bootFinishRef.current = journeys.start('app.boot')
+    }
+
+    homeLoadFinishRef.current = journeys.start('home.load')
+
+    return () => {
+      bootFinishRef.current?.('canceled')
+      bootFinishRef.current = null
+      homeLoadFinishRef.current?.('canceled')
+      homeLoadFinishRef.current = null
+    }
+  }, [journeys])
+
+  useEffect(() => {
+    if (AsyncResult.isSuccess(result)) {
+      const outcome = result.value ? 'succeeded' : 'empty'
+      bootFinishRef.current?.(outcome)
+      bootFinishRef.current = null
+      homeLoadFinishRef.current?.(outcome)
+      homeLoadFinishRef.current = null
+    } else if (AsyncResult.isFailure(result)) {
+      bootFinishRef.current?.('failed')
+      bootFinishRef.current = null
+      homeLoadFinishRef.current?.('failed')
+      homeLoadFinishRef.current = null
+    }
+  }, [result])
 
   const mix = AsyncResult.isSuccess(result) ? result.value : null
   const isThisMix = mix !== null && track?.id === mix.id

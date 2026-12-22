@@ -1,4 +1,5 @@
-import { Effect, Exit } from 'effect'
+import { noJourneys, type JourneyObserver } from '@gbfm/observability/callbacks'
+import { Effect, Exit, Match } from 'effect'
 import { useEffect, useState } from 'react'
 
 import { type loadEditorial, readEditorial } from '@/api/editorialReader'
@@ -14,6 +15,7 @@ export type EditorialState =
 export const useEditorial = (
   slug: string,
   read: typeof readEditorial = readEditorial,
+  journeys: JourneyObserver = noJourneys,
 ): EditorialState => {
   const [state, setState] = useState<{ readonly slug: string; readonly value: EditorialState }>({
     slug,
@@ -24,6 +26,7 @@ export const useEditorial = (
 
   useEffect(() => {
     const controller = new AbortController()
+    const finish = journeys.start('editorial.open')
 
     void Effect.runPromiseExit(
       read(slug).pipe(
@@ -35,15 +38,28 @@ export const useEditorial = (
       ),
       { signal: controller.signal },
     ).then((exit) => {
-      if (!controller.signal.aborted)
-        setState({
-          slug,
-          value: Exit.isSuccess(exit) ? exit.value : { status: 'unavailable' },
-        })
+      if (controller.signal.aborted) {
+        finish('canceled')
+
+        return
+      }
+
+      const next: EditorialState = Exit.isSuccess(exit) ? exit.value : { status: 'unavailable' }
+      finish(
+        Match.value(next.status).pipe(
+          Match.when('ready', () => 'succeeded' as const),
+          Match.when('missing', () => 'empty' as const),
+          Match.orElse(() => 'failed' as const),
+        ),
+      )
+      setState({ slug, value: next })
     })
 
-    return () => controller.abort()
-  }, [slug, read])
+    return () => {
+      controller.abort()
+      finish('canceled')
+    }
+  }, [slug, read, journeys])
 
   return state.slug === slug ? state.value : { status: 'loading' }
 }

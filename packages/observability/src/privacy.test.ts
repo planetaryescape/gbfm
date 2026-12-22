@@ -123,6 +123,12 @@ test('browser and native route spans preserve bounded templates without concrete
     [`GET /tweet/${secret}?token=${secret}`, 'GET /tweet/:slug'],
     ['POST /actions/mosaic', 'POST /actions/:action'],
     ['www.api', 'www.api'],
+    ['/editorial/[slug]', '/editorial/[slug]'],
+    ['/settings/spotify', '/settings/spotify'],
+    ['app.boot', 'app.boot'],
+    ['home.load', 'home.load'],
+    ['editorial.open', 'editorial.open'],
+    ['spotify.action', 'spotify.action'],
   ]
 
   for (const [transaction, expected] of cases) {

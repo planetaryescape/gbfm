@@ -68,3 +68,7 @@ export function useJourneys() {
 
   return observer
 }
+
+export function useOptionalJourneys(): JourneyObserver {
+  return useContext(ObservabilityContext) ?? noJourneys
+}

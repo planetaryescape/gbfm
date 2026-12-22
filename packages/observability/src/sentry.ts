@@ -12,6 +12,10 @@ const failureNames = {
   'reader.open': 'ReaderOpenFailed',
   'playback.start': 'PlaybackStartFailed',
   navigation: 'NavigationFailed',
+  'app.boot': 'AppBootFailed',
+  'home.load': 'HomeLoadFailed',
+  'editorial.open': 'EditorialOpenFailed',
+  'spotify.action': 'SpotifyActionFailed',
 }
 
 export const sentryExporterLayer = (client: SentryClient) =>

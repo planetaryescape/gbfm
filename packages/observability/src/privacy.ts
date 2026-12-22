@@ -9,7 +9,17 @@ import type {
 import { flow, Option, Schema } from 'effect'
 
 const safeJourneyName = flow(
-  Schema.decodeUnknownOption(Schema.Literals(['reader.open', 'playback.start', 'navigation'])),
+  Schema.decodeUnknownOption(
+    Schema.Literals([
+      'reader.open',
+      'playback.start',
+      'navigation',
+      'app.boot',
+      'home.load',
+      'editorial.open',
+      'spotify.action',
+    ]),
+  ),
   Option.getOrElse(() => 'application.operation'),
 )
 
@@ -52,6 +62,10 @@ const errorTypes = new Set([
   'ReaderOpenFailed',
   'PlaybackStartFailed',
   'NavigationFailed',
+  'AppBootFailed',
+  'HomeLoadFailed',
+  'EditorialOpenFailed',
+  'SpotifyActionFailed',
 ])
 
 const metricIdentity = Schema.decodeUnknownOption(
@@ -87,6 +101,13 @@ const routes = new Set([
   '/tracks/:slug',
   '/editorial',
   '/editorial/:slug',
+  '/editorial/[slug]',
+  '/writing',
+  '/settings/account',
+  '/settings/appearance',
+  '/settings/spotify',
+  '/settings/writing',
+  '/settings/about',
   '/dashboard',
   '/dashboard/:section',
   '/profile/:username',

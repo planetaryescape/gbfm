@@ -165,3 +165,50 @@ it('replaces the previous toast when the next action starts and drops it on iden
     }),
   )
 })
+
+it('renders an Open in Spotify link when playback returns a handoff URL', async () => {
+  await runWithLayer(
+    layers(() =>
+      Effect.succeed({
+        notice: 'No active Spotify device. Open Spotify to play this.',
+        openUrl: url,
+      }),
+    ),
+    Effect.gen(function* () {
+      const root = yield* mount
+      Locator.fire(root.get(HtmlLocator.role('button', { name: 'Play' })), 'click')
+      yield* TestHost.settle
+
+      const link = root.query(
+        Locator.inside(status, HtmlLocator.role('link', { name: 'Open in Spotify' })),
+      )
+
+      assert.isDefined(link)
+    }),
+  )
+})
+
+it('renders browser Spotify controls when playback starts in the browser', async () => {
+  await runWithLayer(
+    layers(() =>
+      Effect.succeed({
+        notice: 'Playing in this browser.',
+        browser: {
+          ready: true,
+          deviceId: 'browser-1',
+          paused: false,
+          trackName: 'Blue in Green',
+          artistName: 'Miles Davis',
+        },
+      }),
+    ),
+    Effect.gen(function* () {
+      const root = yield* mount
+      Locator.fire(root.get(HtmlLocator.role('button', { name: 'Play' })), 'click')
+      yield* TestHost.settle
+      const bar = root.query(Locator.attr('data-spotify-browser-player', 'ready'))
+      assert.isDefined(bar)
+      assert.isDefined(root.query(Locator.text('Blue in Green, Miles Davis')))
+    }),
+  )
+})

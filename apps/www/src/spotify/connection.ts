@@ -5,11 +5,52 @@ export const SpotifyStatus = Schema.Struct({
   name: Schema.String,
 })
 
+export const SpotifyDeviceOption = Schema.Struct({
+  id: Schema.String,
+  name: Schema.String,
+  type: Schema.String,
+  active: Schema.Boolean,
+})
+
+export const SpotifyBrowserPlayback = Schema.Struct({
+  ready: Schema.Boolean,
+  deviceId: Schema.NullOr(Schema.String),
+  paused: Schema.Boolean,
+  trackName: Schema.NullOr(Schema.String),
+  artistName: Schema.NullOr(Schema.String),
+})
+
+export const emptyBrowserPlayback: typeof SpotifyBrowserPlayback.Type = {
+  ready: false,
+  deviceId: null,
+  paused: true,
+  trackName: null,
+  artistName: null,
+}
+
+export const SpotifyDevicesState = Schema.Struct({
+  devices: Schema.Array(SpotifyDeviceOption),
+  preferredDeviceId: Schema.NullOr(Schema.String),
+  browserSupported: Schema.Boolean,
+  browser: SpotifyBrowserPlayback,
+})
+
+export type SpotifyPlaybackResult =
+  | string
+  | {
+      readonly notice: string
+      readonly openUrl?: string
+      readonly browser?: typeof SpotifyBrowserPlayback.Type
+    }
+
+export type SpotifyBrowserAction = 'toggle' | 'pause' | 'next' | 'previous' | 'disconnect'
+
 export const disconnected = { connected: false, name: '' }
 
 export class SpotifyConnectionError extends Data.TaggedError('SpotifyConnectionError')<{
   readonly message: string
   readonly recovery?: 'reload'
+  readonly openUrl?: string
 }> {}
 
 export class SpotifyConnection extends Context.Service<
@@ -19,10 +60,17 @@ export class SpotifyConnection extends Context.Service<
     readonly playback: (input: {
       readonly url: string
       readonly action: 'play' | 'queue' | 'save'
-    }) => Effect.Effect<string, SpotifyConnectionError>
+    }) => Effect.Effect<SpotifyPlaybackResult, SpotifyConnectionError>
     readonly connect: Effect.Effect<void, SpotifyConnectionError>
     readonly disconnect: Effect.Effect<typeof SpotifyStatus.Type, SpotifyConnectionError>
     readonly completeCallback: Effect.Effect<void, SpotifyConnectionError>
+    readonly devices?: Effect.Effect<typeof SpotifyDevicesState.Type, SpotifyConnectionError>
+    readonly selectDevice?: (
+      deviceId: string | null,
+    ) => Effect.Effect<typeof SpotifyDevicesState.Type, SpotifyConnectionError>
+    readonly browserPlayer?: (
+      action: SpotifyBrowserAction,
+    ) => Effect.Effect<typeof SpotifyBrowserPlayback.Type, SpotifyConnectionError>
   }
 >()('@gbfm/www/SpotifyConnection') {}
 
@@ -60,4 +108,31 @@ export const SpotifyConnectionLive = Layer.succeed(SpotifyConnection, {
   connect: withConnection((connection) => connection.connect),
   disconnect: withConnection((connection) => connection.disconnect),
   completeCallback: withConnection((connection) => connection.completeCallback),
+  devices: withConnection((connection) =>
+    connection.devices
+      ? connection.devices
+      : Effect.succeed({
+          devices: [],
+          preferredDeviceId: null,
+          browserSupported: false,
+          browser: emptyBrowserPlayback,
+        }),
+  ),
+  selectDevice: (deviceId) =>
+    withConnection((connection) =>
+      connection.selectDevice
+        ? connection.selectDevice(deviceId)
+        : Effect.succeed({
+            devices: [],
+            preferredDeviceId: deviceId,
+            browserSupported: false,
+            browser: emptyBrowserPlayback,
+          }),
+    ),
+  browserPlayer: (action) =>
+    withConnection((connection) =>
+      connection.browserPlayer
+        ? connection.browserPlayer(action)
+        : Effect.succeed(emptyBrowserPlayback),
+    ),
 })

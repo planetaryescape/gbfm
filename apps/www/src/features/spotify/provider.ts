@@ -1,7 +1,8 @@
 import { Subscription } from '@effect/ui'
 import { Html } from '@effect/ui/html'
-import { Stream } from 'effect'
+import { Match, Stream } from 'effect'
 
+import type { SpotifyBrowserPlayback, SpotifyDevicesState } from '../../spotify/connection'
 import { PerformSpotify, StartSpotifyClient, WaitBeforeSpotifyToastDismissal } from './commands'
 import {
   SpotifyProviderMessage,
@@ -14,7 +15,14 @@ const TOAST_MILLIS = 6000
 
 const FAILED_TOAST_MILLIS = 10000
 
-const TOAST_ACTIONS = new Set(['connect', 'play', 'queue', 'save'])
+const TOAST_ACTIONS = new Set([
+  'connect',
+  'play',
+  'queue',
+  'save',
+  'select-device',
+  'browser-disconnect',
+])
 
 interface SpotifyProviderValue {
   readonly identity: string
@@ -25,6 +33,8 @@ interface SpotifyProviderValue {
   readonly notice: string
   readonly recovery?: 'reload'
   readonly toast: typeof SpotifyToastNotice.Type | null
+  readonly devicesState: typeof SpotifyDevicesState.Type | null
+  readonly browser: typeof SpotifyBrowserPlayback.Type | null
 }
 
 const SpotifyProviderDef = Html.component({
@@ -43,12 +53,17 @@ const SpotifyProviderDef = Html.component({
       notice: model.operation ? 'Working…' : model.notice,
       recovery: model.operation === null ? model.recovery : undefined,
       toast: model.toast ?? null,
+      devicesState: model.devicesState ?? null,
+      browser: model.browser ?? null,
     }),
     receives: [
       'RequestedPlayback',
       'RequestedDisconnect',
       'RequestedCompleteCallback',
       'RequestedRefreshStatus',
+      'RequestedLoadDevices',
+      'RequestedSelectDevice',
+      'RequestedBrowserPlayer',
       'ChangedConnection',
       'DismissedToast',
     ],
@@ -67,6 +82,8 @@ export const updateSpotifyProvider = SpotifyProviderDef.update({
           recovery: undefined,
           toast: null,
           target: null,
+          devicesState: null,
+          browser: null,
           operationId: $.model.operationId + 1,
           revision: $.model.operationId + 1,
         }),
@@ -112,13 +129,16 @@ export const updateSpotifyProvider = SpotifyProviderDef.update({
     )
       return $.model
 
+    const action = $.model.operation.action
+
     const toast =
-      TOAST_ACTIONS.has($.model.operation.action) && message.notice !== ''
+      TOAST_ACTIONS.has(action) && message.notice !== ''
         ? {
             id: message.requestId,
             text: message.notice,
             failed: message.failed ?? false,
             recovery: message.recovery,
+            ...(message.openUrl === undefined ? null : { openUrl: message.openUrl }),
           }
         : null
 
@@ -129,6 +149,12 @@ export const updateSpotifyProvider = SpotifyProviderDef.update({
       toast,
       target: $.model.operation.url,
       revision: message.status === null ? $.model.revision : message.revision,
+      ...(action === 'disconnect'
+        ? { devicesState: null, browser: null }
+        : {
+            ...(message.devicesState === undefined ? null : { devicesState: message.devicesState }),
+            ...(message.browser === undefined ? null : { browser: message.browser }),
+          }),
     })
 
     return toast === null || toast.recovery
@@ -136,7 +162,7 @@ export const updateSpotifyProvider = SpotifyProviderDef.update({
       : next.run(
           WaitBeforeSpotifyToastDismissal.make({
             id: toast.id,
-            millis: toast.failed ? FAILED_TOAST_MILLIS : TOAST_MILLIS,
+            millis: toast.failed || toast.openUrl ? FAILED_TOAST_MILLIS : TOAST_MILLIS,
           }),
         )
   },
@@ -158,6 +184,71 @@ export const updateSpotifyProvider = SpotifyProviderDef.update({
       notice: '',
       recovery: undefined,
       toast: null,
+    }).run(PerformSpotify.make(operation))
+  },
+  RequestedLoadDevices: ($) => {
+    if (!$.model.interactive || $.model.operation || $.model.identity !== $.props.identity)
+      return $.model
+
+    const operation = {
+      action: 'load-devices' as const,
+      url: '',
+      identity: $.props.identity,
+      requestId: $.model.operationId + 1,
+      revision: $.model.revision,
+    }
+
+    return $.evolve({
+      operation,
+      operationId: operation.requestId,
+      notice: '',
+      recovery: undefined,
+    }).run(PerformSpotify.make(operation))
+  },
+  RequestedSelectDevice: ($, { deviceId }) => {
+    if (!$.model.interactive || $.model.operation || $.model.identity !== $.props.identity)
+      return $.model
+
+    const operation = {
+      action: 'select-device' as const,
+      url: '',
+      identity: $.props.identity,
+      requestId: $.model.operationId + 1,
+      revision: $.model.revision,
+    }
+
+    return $.evolve({
+      operation,
+      operationId: operation.requestId,
+      notice: '',
+      recovery: undefined,
+      toast: null,
+    }).run(PerformSpotify.make({ ...operation, deviceId }))
+  },
+  RequestedBrowserPlayer: ($, { action }) => {
+    if (!$.model.interactive || $.model.operation || $.model.identity !== $.props.identity)
+      return $.model
+
+    const operationAction = Match.value(action).pipe(
+      Match.when('toggle', () => 'browser-toggle' as const),
+      Match.when('next', () => 'browser-next' as const),
+      Match.when('disconnect', () => 'browser-disconnect' as const),
+      Match.exhaustive,
+    )
+
+    const operation = {
+      action: operationAction,
+      url: '',
+      identity: $.props.identity,
+      requestId: $.model.operationId + 1,
+      revision: $.model.revision,
+    }
+
+    return $.evolve({
+      operation,
+      operationId: operation.requestId,
+      notice: '',
+      recovery: undefined,
     }).run(PerformSpotify.make(operation))
   },
   RequestedDisconnect: ($) => {
@@ -211,6 +302,8 @@ export const SpotifyProvider = SpotifyProviderDef.make({
       target: null,
       notice: '',
       toast: null,
+      devicesState: null,
+      browser: null,
     }).run(StartSpotifyClient.make({ identity: $.props.identity, revision: 0 })),
   subscriptions: ({ props }) => [
     Subscription.make('SpotifyIdentity', props.identity, () =>

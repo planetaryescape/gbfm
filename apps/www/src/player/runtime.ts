@@ -21,6 +21,10 @@ import {
   isPrivateMedia,
   type PreviewSession,
 } from '../media-preview/session'
+import {
+  notifyMixPlaybackStarted,
+  onSpotifyBrowserPlaybackStarted,
+} from '../spotify/audio-coordination'
 import { reportPlayerTelemetry } from '../telemetry/browser'
 import { createCreatorLookup } from './creator-lookup'
 import { recoverPlayerCreators, type CreatorLookup } from './creator-recovery'
@@ -400,6 +404,16 @@ export const makeHtmlAudioEngineLayer = (
         }),
       )
 
+      const stopSpotifyCoordination = onSpotifyBrowserPlaybackStarted(() => {
+        if (!active || active.audio.paused) return
+        journey.cancel()
+        playRequestedVersion = null
+        playVersion++
+        active.audio.pause()
+      })
+
+      yield* Effect.addFinalizer(() => Effect.sync(stopSpotifyCoordination))
+
       const setHandlers = (handlers: PlaybackCommandHandlers | null) =>
         Effect.sync(() => {
           if (!hasMediaSession()) return
@@ -582,6 +596,8 @@ export const makeHtmlAudioEngineLayer = (
 
             if (version !== playVersion)
               return yield* new PlaybackRejected({ reason: 'superseded' })
+
+            notifyMixPlaybackStarted()
 
             return undefined
           }).pipe(

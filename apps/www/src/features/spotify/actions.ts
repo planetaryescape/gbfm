@@ -3,7 +3,7 @@ import { Html } from '@effect/ui/html'
 import { spotifyEntityFromUrl } from '@gbfm/spotify/entity'
 import { Effect, Match, Predicate, Schema } from 'effect'
 
-import { disconnected } from '../../spotify/connection'
+import { disconnected, SpotifyDevicesState } from '../../spotify/connection'
 import { type GlyphName, glyph } from '../../ui/icons'
 import { ReadSpotifyStatus } from './commands'
 import { SpotifyControlMessage, SpotifyProviderMessage } from './domain'
@@ -23,6 +23,7 @@ const SpotifyStatusControls = Html.component({
     target: Schema.NullOr(Schema.String),
     notice: Schema.String,
     recovery: Schema.optional(Schema.Literal('reload')),
+    devicesState: Schema.NullOr(SpotifyDevicesState),
   }),
   model: Schema.Null,
   message: SpotifyControlMessage,
@@ -82,7 +83,79 @@ const SpotifyStatusControls = Html.component({
         .on('click', SpotifyProviderMessage.RequestedPlayback({ action, url: props.url }))
         .children(glyph(h, icon, 'size-5'), label)
 
-    if (props.mode === 'connection')
+    if (props.mode === 'connection') {
+      const devicesState = props.devicesState
+
+      const devicePicker =
+        status?.connected &&
+        h.div.class('space-y-2 border-t border-border/40 pt-3').children(
+          h.h3.class('text-sm font-semibold').children('Playback device'),
+          devicesState
+            ? h.div.class('flex flex-wrap items-center gap-2').children(
+                h.select
+                  .attr('aria-label', 'Spotify playback device')
+                  .class('btn')
+                  .disabled(!props.interactive || props.busy)
+                  .on('change', ({ value }) =>
+                    SpotifyProviderMessage.RequestedSelectDevice({
+                      deviceId: value.length > 0 ? value : null,
+                    }),
+                  )
+                  .children(
+                    h.option
+                      .attr('value', '')
+                      .attr('selected', devicesState.preferredDeviceId === null ? '' : undefined)
+                      .children(
+                        devicesState.browserSupported
+                          ? 'Automatic (active device, or this browser)'
+                          : 'Automatic (active Spotify device)',
+                      ),
+                    devicesState.browserSupported
+                      ? h.option
+                          .attr('value', 'browser')
+                          .attr(
+                            'selected',
+                            devicesState.preferredDeviceId === 'browser' ? '' : undefined,
+                          )
+                          .children('This browser (Goosebumps FM)')
+                      : null,
+                    ...devicesState.devices.map((device) =>
+                      h.option
+                        .key(device.id)
+                        .attr('value', device.id)
+                        .attr(
+                          'selected',
+                          devicesState.preferredDeviceId === device.id ? '' : undefined,
+                        )
+                        .children(
+                          `${device.name} (${device.type})${device.active ? ' - active' : ''}`,
+                        ),
+                    ),
+                  ),
+                h.button
+                  .attr('type', 'button')
+                  .class('btn')
+                  .disabled(!props.interactive || props.busy)
+                  .on('click', SpotifyProviderMessage.RequestedLoadDevices())
+                  .children('Refresh devices'),
+              )
+            : h.button
+                .attr('type', 'button')
+                .class('btn')
+                .disabled(!props.interactive || props.busy)
+                .on('click', SpotifyProviderMessage.RequestedLoadDevices())
+                .children('Choose playback device'),
+          devicesState && devicesState.devices.length === 0
+            ? h.p
+                .class('text-xs text-muted-foreground')
+                .children(
+                  devicesState.browserSupported
+                    ? 'No external Spotify apps are awake right now. Clicking Play will start in this browser.'
+                    : 'No awake Spotify devices found. Open Spotify on a device, then refresh.',
+                )
+            : null,
+        )
+
       return h.section
         .class('space-y-3')
         .children(
@@ -101,9 +174,11 @@ const SpotifyStatusControls = Html.component({
                 .children('Disconnect Spotify')
             : button('connect', 'Connect Spotify', 'music'),
           refresh,
+          devicePicker,
           h.p.attr('role', 'status').children(props.notice),
           reload,
         )
+    }
 
     if (props.mode === 'onboarding') {
       if (status?.connected)

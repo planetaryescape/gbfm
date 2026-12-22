@@ -1,15 +1,37 @@
 import { UiSchema } from '@effect/ui'
 import { Schema } from 'effect'
 
-import { SpotifyStatus } from '../../spotify/connection'
+import {
+  SpotifyBrowserPlayback,
+  SpotifyDevicesState,
+  SpotifyStatus,
+} from '../../spotify/connection'
 
 export const SpotifyAction = Schema.Literals(['connect', 'play', 'queue', 'save'])
+
+export const SpotifyBrowserControlAction = Schema.Literals(['toggle', 'next', 'disconnect'])
+
+export const SpotifyOperationAction = Schema.Literals([
+  'connect',
+  'play',
+  'queue',
+  'save',
+  'disconnect',
+  'callback',
+  'synchronize',
+  'load-devices',
+  'select-device',
+  'browser-toggle',
+  'browser-next',
+  'browser-disconnect',
+])
 
 export const SpotifyToastNotice = Schema.Struct({
   id: Schema.Number,
   text: Schema.String,
   failed: Schema.Boolean,
   recovery: Schema.optional(Schema.Literal('reload')),
+  openUrl: Schema.optional(Schema.String),
 })
 
 export const SpotifyProviderProps = Schema.Struct({ identity: Schema.String })
@@ -21,15 +43,7 @@ export const SpotifyProviderModel = Schema.Struct({
   operationId: Schema.Number,
   operation: Schema.NullOr(
     Schema.Struct({
-      action: Schema.Literals([
-        'connect',
-        'play',
-        'queue',
-        'save',
-        'disconnect',
-        'callback',
-        'synchronize',
-      ]),
+      action: SpotifyOperationAction,
       url: Schema.String,
       requestId: Schema.Number,
       identity: Schema.String,
@@ -40,6 +54,8 @@ export const SpotifyProviderModel = Schema.Struct({
   notice: Schema.String,
   recovery: Schema.optional(Schema.Literal('reload')),
   toast: Schema.optional(Schema.NullOr(SpotifyToastNotice)),
+  devicesState: Schema.optional(Schema.NullOr(SpotifyDevicesState)),
+  browser: Schema.optional(Schema.NullOr(SpotifyBrowserPlayback)),
 })
 
 export const SpotifyProviderMessage = UiSchema.TaggedEnum({
@@ -49,6 +65,9 @@ export const SpotifyProviderMessage = UiSchema.TaggedEnum({
   RequestedDisconnect: {},
   RequestedCompleteCallback: {},
   RequestedRefreshStatus: {},
+  RequestedLoadDevices: {},
+  RequestedSelectDevice: { deviceId: Schema.NullOr(Schema.String) },
+  RequestedBrowserPlayer: { action: SpotifyBrowserControlAction },
   ChangedConnection: { status: SpotifyStatus },
   DismissedToast: { id: Schema.Number },
   CompletedOperation: {
@@ -58,6 +77,9 @@ export const SpotifyProviderMessage = UiSchema.TaggedEnum({
     revision: Schema.Number,
     status: Schema.NullOr(SpotifyStatus),
     recovery: Schema.optional(Schema.Literal('reload')),
+    openUrl: Schema.optional(Schema.String),
+    devicesState: Schema.optional(SpotifyDevicesState),
+    browser: Schema.optional(SpotifyBrowserPlayback),
     failed: Schema.optional(Schema.Boolean),
   },
 })
@@ -69,5 +91,8 @@ export const SpotifyControlMessage = Schema.Union([
   SpotifyProviderMessage.cases.RequestedDisconnect,
   SpotifyProviderMessage.cases.RequestedCompleteCallback,
   SpotifyProviderMessage.cases.RequestedRefreshStatus,
+  SpotifyProviderMessage.cases.RequestedLoadDevices,
+  SpotifyProviderMessage.cases.RequestedSelectDevice,
+  SpotifyProviderMessage.cases.RequestedBrowserPlayer,
   SpotifyProviderMessage.cases.ChangedConnection,
 ])

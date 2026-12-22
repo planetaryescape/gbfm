@@ -1,13 +1,16 @@
 import { Command, Query } from '@effect/ui'
-import { Effect, Layer, Schema } from 'effect'
+import { Effect, Layer, Match, Predicate, Schema } from 'effect'
 
 import {
+  emptyBrowserPlayback,
   SpotifyConnection,
   SpotifyConnectionError,
   SpotifyConnectionLive,
   SpotifyStatus,
+  type SpotifyBrowserPlayback,
+  type SpotifyDevicesState,
 } from '../../spotify/connection'
-import { SpotifyProviderMessage } from './domain'
+import { SpotifyOperationAction, SpotifyProviderMessage } from './domain'
 
 export class ReadSpotifyStatus extends Query.Service<ReadSpotifyStatus>()(
   'spotify/ReadSpotifyStatus',
@@ -28,20 +31,13 @@ export class ReadSpotifyStatus extends Query.Service<ReadSpotifyStatus>()(
 
 export class PerformSpotify extends Command.Service<PerformSpotify>()('spotify/PerformSpotify', {
   args: {
-    action: Schema.Literals([
-      'connect',
-      'play',
-      'queue',
-      'save',
-      'disconnect',
-      'callback',
-      'synchronize',
-    ]),
+    action: SpotifyOperationAction,
     url: Schema.String,
     requestId: Schema.Number,
     identity: Schema.String,
     revision: Schema.Number,
     status: Schema.optional(SpotifyStatus),
+    deviceId: Schema.optional(Schema.NullOr(Schema.String)),
   },
   success: SpotifyProviderMessage.cases.CompletedOperation,
   invalidates: (args) =>
@@ -62,11 +58,14 @@ export class PerformSpotify extends Command.Service<PerformSpotify>()('spotify/P
     Effect.map(
       SpotifyConnection,
       (connection) =>
-        ({ action, url, requestId, identity, revision, status }) => {
+        ({ action, url, requestId, identity, revision, status, deviceId }) => {
           const operation: Effect.Effect<
             {
               readonly notice: string
               readonly status: typeof SpotifyStatus.Type | null
+              readonly openUrl?: string
+              readonly devicesState?: typeof SpotifyDevicesState.Type
+              readonly browser?: typeof SpotifyBrowserPlayback.Type
             },
             SpotifyConnectionError
           > = (() => {
@@ -78,7 +77,11 @@ export class PerformSpotify extends Command.Service<PerformSpotify>()('spotify/P
                 )
               case 'disconnect':
                 return connection.disconnect.pipe(
-                  Effect.map((status) => ({ notice: 'Disconnected from Spotify.', status })),
+                  Effect.map((status) => ({
+                    notice: 'Disconnected from Spotify.',
+                    status,
+                    browser: emptyBrowserPlayback,
+                  })),
                 )
               case 'callback':
                 return connection.completeCallback.pipe(
@@ -93,22 +96,105 @@ export class PerformSpotify extends Command.Service<PerformSpotify>()('spotify/P
                         message: 'Spotify connection status is missing.',
                       }),
                     )
+              case 'load-devices':
+                return (
+                  connection.devices ??
+                  Effect.succeed({
+                    devices: [],
+                    preferredDeviceId: null,
+                    browserSupported: false,
+                    browser: emptyBrowserPlayback,
+                  })
+                ).pipe(
+                  Effect.map((devicesState) => ({
+                    notice:
+                      devicesState.devices.length === 0 && !devicesState.browserSupported
+                        ? 'No awake Spotify devices found.'
+                        : '',
+                    status: null,
+                    devicesState,
+                    browser: devicesState.browser,
+                  })),
+                )
+              case 'select-device':
+                return (
+                  connection.selectDevice
+                    ? connection.selectDevice(deviceId ?? null)
+                    : Effect.succeed({
+                        devices: [],
+                        preferredDeviceId: deviceId ?? null,
+                        browserSupported: false,
+                        browser: emptyBrowserPlayback,
+                      })
+                ).pipe(
+                  Effect.map((devicesState) => {
+                    const chosen =
+                      devicesState.preferredDeviceId === 'browser'
+                        ? 'this browser'
+                        : (devicesState.devices.find(
+                            (device) => device.id === devicesState.preferredDeviceId,
+                          )?.name ?? 'automatic selection')
+
+                    return {
+                      notice: `Spotify playback target set to ${chosen}.`,
+                      status: null,
+                      devicesState,
+                      browser: devicesState.browser,
+                    }
+                  }),
+                )
+              case 'browser-toggle':
+              case 'browser-next':
+              case 'browser-disconnect': {
+                const browserAction = Match.value(action).pipe(
+                  Match.when('browser-toggle', () => 'toggle' as const),
+                  Match.when('browser-next', () => 'next' as const),
+                  Match.when('browser-disconnect', () => 'disconnect' as const),
+                  Match.exhaustive,
+                )
+
+                return (
+                  connection.browserPlayer
+                    ? connection.browserPlayer(browserAction)
+                    : Effect.succeed(emptyBrowserPlayback)
+                ).pipe(
+                  Effect.map((browser) => ({
+                    notice:
+                      browserAction === 'disconnect' ? 'Disconnected browser Spotify player.' : '',
+                    status: null,
+                    browser,
+                  })),
+                )
+              }
+
               default:
-                return connection
-                  .playback({ action, url })
-                  .pipe(Effect.map((notice) => ({ notice, status: null })))
+                return connection.playback({ action, url }).pipe(
+                  Effect.map((result) =>
+                    Predicate.isString(result)
+                      ? { notice: result, status: null }
+                      : {
+                          notice: result.notice,
+                          status: null,
+                          ...(result.openUrl === undefined ? null : { openUrl: result.openUrl }),
+                          ...(result.browser === undefined ? null : { browser: result.browser }),
+                        },
+                  ),
+                )
             }
           })()
 
           return operation.pipe(
             Effect.match({
-              onSuccess: ({ notice, status }) =>
+              onSuccess: ({ notice, status, openUrl, devicesState, browser }) =>
                 SpotifyProviderMessage.CompletedOperation({
                   requestId,
                   identity,
                   revision,
                   notice,
                   status,
+                  ...(openUrl === undefined ? null : { openUrl }),
+                  ...(devicesState === undefined ? null : { devicesState }),
+                  ...(browser === undefined ? null : { browser }),
                 }),
               onFailure: (error) =>
                 SpotifyProviderMessage.CompletedOperation({
@@ -118,6 +204,7 @@ export class PerformSpotify extends Command.Service<PerformSpotify>()('spotify/P
                   status: null,
                   notice: error.message,
                   recovery: error.recovery,
+                  ...(error.openUrl === undefined ? null : { openUrl: error.openUrl }),
                   failed: true,
                 }),
             }),

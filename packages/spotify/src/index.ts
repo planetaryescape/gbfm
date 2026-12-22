@@ -357,4 +357,4 @@ export const spotifyErrorMessage = (error: SpotifyRequestError): string => {
   return error.message
 }
 
-export type { SpotifyRequestError }
+export type { Device, SpotifyRequestError }

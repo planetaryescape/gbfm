@@ -421,9 +421,13 @@ test('composed OAuth discovery, exact source import, original receipt replay, co
   expect(readTools).not.toContain('attach_music_link')
   expect(adminTools.filter((name) => !readTools.includes(name)).sort()).toEqual([
     'attach_music_link',
+    'check_music_link_health',
     'find_apple_music_candidates',
     'get_music_import_status',
     'import_music_url',
+    'preview_metadata_changes',
+    'set_artist_aliases',
+    'set_recording_credits',
   ])
 
   const lookup = {

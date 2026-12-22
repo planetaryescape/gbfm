@@ -54,7 +54,7 @@ import {
 } from '@/mcp/editorial-research/toolkit'
 import { FavoritesMcpServiceLayer } from '@/mcp/favorites/service'
 import { FavoritesToolkit, FavoritesToolHandlersLayer } from '@/mcp/favorites/toolkit'
-import { LinkEditHandlersLayer, LinkEditToolkit } from '@/mcp/link-edit/toolkit'
+import { LinkEditHandlersLayer, MusicLinkAttachmentToolkit } from '@/mcp/link-edit/toolkit'
 import { LinkHealthUnavailable } from '@/mcp/link-read/health'
 import { LinkReadServiceLayer } from '@/mcp/link-read/service'
 import { LinkReadHandlersLayer, LinkReadToolkit } from '@/mcp/link-read/toolkit'
@@ -609,7 +609,7 @@ export const EditorialMcpRoutesLive = makeMcpRoutes(
     NewsletterToolkit,
     CatalogueQualityToolkit,
     MusicImportToolkit,
-    LinkEditToolkit,
+    MusicLinkAttachmentToolkit,
     LinkReadToolkit,
     MusicFactsToolkit,
     MusicEditPreviewToolkit,

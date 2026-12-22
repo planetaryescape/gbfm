@@ -19,8 +19,7 @@ export type PostMusicEntityType = (typeof POST_MUSIC_ENTITY_TYPES)[number]
 
 export const postTypeEnum = ['post', 'micro'] as const
 
-// todo: derive this at some point bossman
-export type PostType = 'post' | 'micro'
+export type PostType = (typeof postTypeEnum)[number]
 
 const { title: _title, content: _content, ...postContentFields } = defaultContentFields
 

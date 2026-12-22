@@ -1,14 +1,3 @@
-/**
- * Reserved slugs that cannot be used for usernames or show slugs.
- *
- * AUTO-GENERATED FILE - DO NOT EDIT DIRECTLY
- * Run `bun scripts/generate-reserved-slugs.ts` to regenerate.
- *
- * Generated from: apps/www/src/routeTree.gen.ts
- */
-
-// Slugs derived from frontend routes
-// TODO: generate this file programmatically
 const ROUTE_SLUGS = [
   'admin',
   'auth',

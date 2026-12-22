@@ -1,6 +1,6 @@
 export const tracePropagationTargets = (input: {
-  readonly origin?: string
-  readonly apiUrl?: string
+  readonly origin?: string | undefined
+  readonly apiUrl?: string | undefined
   readonly development: boolean
 }) => {
   const origins = new Set([

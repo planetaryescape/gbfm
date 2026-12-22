@@ -12,12 +12,18 @@ test('JS telemetry requires a running native client with the same immutable conf
   expect(nativeTelemetryMatches(config, decodeNativeTelemetry({ ...config, enabled: true }))).toBe(
     true,
   )
+  expect(nativeTelemetryMatches(config, decodeNativeTelemetry({ ...config, enabled: 1 }))).toBe(
+    true,
+  )
 })
 
 test.each([
   undefined,
   {},
   { ...config, enabled: false },
+  { ...config, enabled: 0 },
+  { ...config, enabled: 2 },
+  { ...config, enabled: 'true' },
   { ...config, enabled: true, dsn: 'https://def456@o1.ingest.sentry.io/123' },
   { ...config, enabled: true, release: `gbfm-mobile@${'b'.repeat(40)}` },
   { ...config, enabled: true, environment: 'production' },

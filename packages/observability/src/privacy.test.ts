@@ -84,6 +84,10 @@ test('automatic span and transaction metadata cannot export raw paths, SQL, or a
   expect(safeSpan({ data: { 'http.response.status_code': 600 } }).data).not.toHaveProperty(
     'http.response.status_code',
   )
+  expect(safeSpan({ description: `/tweets/${secret}` })).toEqual({
+    description: '/tweets/:slug',
+    data: { 'gbfm.operation': 'application.operation', 'gbfm.outcome': 'unknown' },
+  })
   expect(safeBreadcrumb({ category: 'navigation', data: { to: secret } })).toBeNull()
   expect(
     safeBreadcrumb({ category: 'gbfm.journey', message: secret, data: { outcome: secret } }),

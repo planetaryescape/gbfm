@@ -300,17 +300,21 @@ export const sanitizeTransaction = (event: TransactionEvent): TransactionEvent =
   return clean
 }
 
-export const safeSpan = <T extends { description?: string; data: Record<string, unknown> }>(
+export const safeSpan = <T extends { description?: string; data?: Record<string, unknown> }>(
   span: T,
-): T => ({
-  ...span,
-  description: safeSpanName(span.description),
-  data: {
-    'gbfm.operation': safeJourneyName(span.data['gbfm.operation']),
-    'gbfm.outcome': safeOutcome(span.data['gbfm.outcome']),
-    ...safeHttpStatus(span.data),
-  },
-})
+): T => {
+  const data = span.data ?? {}
+
+  return {
+    ...span,
+    description: safeSpanName(span.description),
+    data: {
+      'gbfm.operation': safeJourneyName(data['gbfm.operation']),
+      'gbfm.outcome': safeOutcome(data['gbfm.outcome']),
+      ...safeHttpStatus(data),
+    },
+  }
+}
 
 export const safeMetric = (metric: Metric): Metric | null => {
   if (!['gbfm.journey.completed', 'gbfm.journey.duration'].includes(metric.name)) return null

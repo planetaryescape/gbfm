@@ -16,7 +16,9 @@ import { AppState, NativeModules, Platform } from 'react-native'
 
 import { decodeNativeTelemetry, nativeTelemetryMatches, telemetryRelease } from './native-readiness'
 
-const nativeTelemetry = decodeNativeTelemetry(NativeModules.GBFMSentryConfiguration)
+const nativeTelemetry = decodeNativeTelemetry(
+  NativeModules.GBFMSentryConfiguration?.getConstants?.() ?? NativeModules.GBFMSentryConfiguration,
+)
 
 const config = telemetryConfig({
   application: 'mobile',

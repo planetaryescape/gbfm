@@ -1,7 +1,7 @@
 import { Option, Schema } from 'effect'
 
 const NativeSettings = Schema.Struct({
-  enabled: Schema.Literal(true),
+  enabled: Schema.Literals([true, 1]),
   dsn: Schema.String,
   release: Schema.String,
   environment: Schema.String,

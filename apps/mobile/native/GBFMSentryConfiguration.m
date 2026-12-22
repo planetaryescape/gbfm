@@ -25,8 +25,9 @@ RCT_EXPORT_MODULE()
     environment = @"production";
 #endif
   }
+  BOOL enabled = [info[@"GBFMSentryEnabled"] boolValue] && SentrySDK.isEnabled;
   return @{
-    @"enabled": @([info[@"GBFMSentryEnabled"] boolValue] && SentrySDK.isEnabled),
+    @"enabled": @(enabled),
     @"dsn": info[@"GBFMSentryDsn"] ?: @"",
     @"release": info[@"GBFMSentryRelease"] ?: @"",
     @"environment": environment,

@@ -36,6 +36,9 @@ const expandedScopeLabels: Record<
   'content:publish': 'Publish or unpublish your authored content',
   'content:delete': 'Delete your authored content',
   'admin:read': 'Read aggregate admin counts, not user details or emails',
+  'newsletter:read': 'Look up newsletter status for one supplied email (admin only)',
+  'newsletter:write':
+    'Add one consenting email to the newsletter without sending email (admin only)',
 }
 
 const scopeLabel = (scope: McpScope) => {

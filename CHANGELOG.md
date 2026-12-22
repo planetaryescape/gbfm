@@ -1,3 +1,17 @@
+# [2.157.0](https://github.com/planetaryescape/gbfm/compare/v2.156.3...v2.157.0) (2026-12-20)
+
+
+### Features
+
+* **mcp:** add admin newsletter lookup and subscription ([#652](https://github.com/planetaryescape/gbfm/issues/652)) ([224009a](https://github.com/planetaryescape/gbfm/commit/224009a096bbe0c1fa0407ac11c625942f6dfbec))
+
+## [2.156.3](https://github.com/planetaryescape/gbfm/compare/v2.156.2...v2.156.3) (2026-12-20)
+
+
+### Bug Fixes
+
+* **email:** align An ode to jazz with the published sessions and group chat ([c0e8522](https://github.com/planetaryescape/gbfm/commit/c0e8522adf2714d75ea419503fc3c768be8070c9))
+
 ## [2.156.2](https://github.com/planetaryescape/gbfm/compare/v2.156.1...v2.156.2) (2026-12-20)
 
 

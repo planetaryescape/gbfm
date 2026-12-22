@@ -1,5 +1,11 @@
 # Newsletter Subscription Feature
 
+## Admin MCP
+
+The admin-only single-email lookup and subscription tools have separate
+`newsletter:read` and `newsletter:write` scopes. They do not send email or alter
+the public signup flow. See the [contract, safety rules and rollout steps](../../apps/server/src/mcp/newsletter/README.md).
+
 ## Signup abuse protection (October 2026)
 
 `POST /api/newsletter/subscribe` requires a Turnstile token. The native Effect UI form loads a

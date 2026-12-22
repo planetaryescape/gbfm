@@ -107,3 +107,30 @@ it('generic upload permission appears only in the explicitly requested scope uni
   expect(html).not.toContain('Publish or unpublish your authored content')
   expect(html).not.toContain('Delete your authored content')
 })
+
+it.each(['newsletter:read', 'newsletter:write'] as const)(
+  'newsletter consent describes only the requested admin permission: %s',
+  (scope) => {
+    const html = consentDocument(
+      ConsentState.cases.Verified.make({
+        continuation: {
+          ...continuation,
+          scopes: Schema.decodeUnknownSync(McpScopes)([scope]),
+        },
+        clientName: 'Fixture app',
+        account: { name: 'Local Admin', email: 'admin@example.test' },
+      }),
+    )
+
+    expect(html.includes('Look up newsletter status for one supplied email (admin only)')).toBe(
+      scope === 'newsletter:read',
+    )
+    expect(
+      html.includes(
+        'Add one consenting email to the newsletter without sending email (admin only)',
+      ),
+    ).toBe(scope === 'newsletter:write')
+    expect(html).toContain('New permissions require fresh consent.')
+    expect(html).not.toContain('Read aggregate admin counts')
+  },
+)

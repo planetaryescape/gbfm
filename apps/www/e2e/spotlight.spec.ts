@@ -349,18 +349,27 @@ for (const action of ['Play', 'Queue', 'Save']) {
       })
     })
     await open(page, '1.2')
-    await page.getByRole('button', { name: action, exact: true }).click()
+    const trigger = page.getByRole('button', { name: action, exact: true })
+    const feedback = page.getByRole('alert').filter({
+      hasText: action === 'Save' ? 'Reconnect Spotify' : 'Check your Premium account and device',
+    })
+    await trigger.click()
+    await expect(feedback).toBeVisible()
+    await expect(feedback).toHaveAttribute('data-spotify-toast', 'failed')
+    await expect(page.locator('.spotlight-actions [role="status"]')).toHaveCount(0)
+    await expect(trigger).toBeEnabled()
+    await expect(trigger).toHaveAttribute('aria-busy', 'false')
 
-    if (action === 'Save') {
-      await expect(page.getByRole('status').filter({ hasText: 'Reconnect Spotify' })).toBeVisible()
-    } else {
-      await expect(
-        page.getByRole('status').filter({ hasText: 'Check your Premium account and device' }),
-      ).toBeVisible()
+    if (action !== 'Save') {
       await expect(
         page.getByText('Reconnect Spotify to allow saving to your library.'),
       ).toHaveCount(0)
     }
+
+    await feedback.getByRole('button', { name: 'Dismiss Spotify notice' }).click()
+    await expect(feedback).toHaveCount(0)
+    await trigger.click()
+    await expect(feedback).toBeVisible()
   })
 }
 
@@ -464,7 +473,7 @@ for (const [label, viewport] of [
   ['desktop', { width: 1280, height: 900 }],
   ['mobile', { width: 390, height: 844 }],
 ] as const) {
-  test(`${label} entry steps keep the reader shell in place and the contents menu returns to the introduction`, async ({
+  test(`${label} entry steps keep the reader shell in place and contents returns to a rail-free introduction`, async ({
     page,
   }) => {
     await page.setViewportSize(viewport)
@@ -531,8 +540,11 @@ for (const [label, viewport] of [
     await expect(page.locator('.spotlight-intro')).toContainText('A synthetic introduction.')
     await expect(page.getByRole('button', { name: 'Start', exact: true })).toBeVisible()
     await expect(start).toBeHidden()
-    await expect(progress).toBeVisible()
-    await expect(progress).toHaveAttribute('aria-valuenow', '1')
+    // The cover deliberately unmounts the reading rail, but retains the stage and its focus.
+    await expect(controls).toHaveCount(0)
+    await expect(progress).toHaveCount(0)
+    await expect(stage).toHaveAttribute('data-shell-identity', 'original')
+    await expect(stage).toBeFocused()
     await expect(page.locator('[aria-label="Loading page"]')).toHaveCount(0)
     await expect
       .poll(() => page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? '{}'), storageKey))
@@ -547,6 +559,13 @@ for (const [label, viewport] of [
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
     ).toBe(true)
+    expect(pageRequests).toEqual([])
+
+    await page.getByRole('button', { name: 'Start', exact: true }).click()
+    await expect(page).toHaveURL(/at=1\.1$/)
+    await expect(controls).toBeVisible()
+    await expect(progress).toHaveAttribute('aria-valuenow', '2')
+    await expect(stage).toHaveAttribute('data-shell-identity', 'original')
     expect(pageRequests).toEqual([])
   })
 }

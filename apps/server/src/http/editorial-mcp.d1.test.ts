@@ -1119,6 +1119,8 @@ test('R3 public reads compose with persisted listener OAuth and legacy drafts wi
           'favorites:write',
           'listening:read',
           'micros:publish',
+          'newsletter:read',
+          'newsletter:write',
           'playlists:publish',
           'playlists:write',
           'posts:read',

@@ -1,3 +1,10 @@
+## [2.161.1](https://github.com/planetaryescape/gbfm/compare/v2.161.0...v2.161.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* **deps:** upgrade parse5 to 8.1.1 for surrogate crash advisory ([f67399e](https://github.com/planetaryescape/gbfm/commit/f67399e4e788d35a026635394518374d2a859510))
+
 # [2.161.0](https://github.com/planetaryescape/gbfm/compare/v2.160.0...v2.161.0) (2026-12-22)
 
 

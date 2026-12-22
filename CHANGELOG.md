@@ -1,3 +1,19 @@
+# [2.160.0](https://github.com/planetaryescape/gbfm/compare/v2.159.0...v2.160.0) (2026-12-22)
+
+
+### Features
+
+* **mobile:** add Editorial section on Home with offline prefetch and Spotlight reader link ([3cddc1f](https://github.com/planetaryescape/gbfm/commit/3cddc1f41369c0c78e02a12fa04ada7b470ecdee))
+* **mobile:** animate GBFM brand mark in StationSpinner and pass production env for OTA ([a8d7e9f](https://github.com/planetaryescape/gbfm/commit/a8d7e9fd5b62464ca42b189f93120cb398c32e0a))
+* **mobile:** configure expo-updates and EAS Update OTA on production channel ([378e423](https://github.com/planetaryescape/gbfm/commit/378e4233fb8de57cbd24cc8f3b60a36e2a09280c))
+* **mobile:** replace default ActivityIndicator with animated pixel vinyl StationSpinner ([f0945be](https://github.com/planetaryescape/gbfm/commit/f0945beb2e4fc0b9bbc7d6e88689927dbaa83c61))
+
+
+### Performance Improvements
+
+* **mobile:** extend progressive CDN images and SWR disk caching to Tweets and Show episodes ([107a354](https://github.com/planetaryescape/gbfm/commit/107a354dca59bf4faaeb685627e11b018be53403))
+* **mobile:** native fonts, SWR disk cache, scoped API clients, and progressive CDN images ([70f4705](https://github.com/planetaryescape/gbfm/commit/70f470567efb354e9c6b73e7b76246bea10df89c))
+
 # [2.159.0](https://github.com/planetaryescape/gbfm/compare/v2.158.0...v2.159.0) (2026-12-22)
 
 

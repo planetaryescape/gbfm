@@ -1,3 +1,17 @@
+# [2.158.0](https://github.com/planetaryescape/gbfm/compare/v2.157.0...v2.158.0) (2026-12-22)
+
+
+### Bug Fixes
+
+* **ci:** bound deploy media smoke check with a byte range ([ec6e814](https://github.com/planetaryescape/gbfm/commit/ec6e8144b4fa82d3ae6fd54d49394f55183d09ed))
+
+
+### Features
+
+* **mobile:** add Spotify device picker, sticky device preference, and direct app handoff ([62a4ed6](https://github.com/planetaryescape/gbfm/commit/62a4ed6871c09811295049022349cea1f526d054))
+* **spotify:** share device targeting, error reason helpers, and preferred device storage ([50bfc0d](https://github.com/planetaryescape/gbfm/commit/50bfc0d94329f104fcf566a74c1c42b2976eed1d))
+* **www:** add Spotify idle device targeting, Web Playback SDK fallback, device picker, and audio coordination ([a78cbd1](https://github.com/planetaryescape/gbfm/commit/a78cbd17448c6735ce0c536bbeb1d4fc4dc0e4c8))
+
 # [2.157.0](https://github.com/planetaryescape/gbfm/compare/v2.156.3...v2.157.0) (2026-12-20)
 
 

@@ -77,6 +77,7 @@ function AppLayout() {
                     }}
                   />
                   <Stack.Screen name='music-reminders' options={{ title: 'Music Reminders' }} />
+                  <Stack.Screen name='editorial/[slug]' options={{ title: 'Editorial' }} />
                   <Stack.Screen
                     name='compose'
                     options={{

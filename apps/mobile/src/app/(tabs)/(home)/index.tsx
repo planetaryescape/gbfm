@@ -2,16 +2,19 @@ import { useAtomRefresh, useAtomValue } from '@effect/atom-react'
 import { AsyncResult } from 'effect/reactivity'
 import { useRouter } from 'expo-router'
 import { useEffect, useRef } from 'react'
-import { ScrollView, Text, View } from 'react-native'
+import { RefreshControl, ScrollView, Text, View } from 'react-native'
 
 import { useNowPlaying } from '@/audio/NowPlayingProvider'
 import { Button } from '@/components/Button'
+import { EditorialSection } from '@/components/Home/EditorialSection'
 import { FeaturedMixCard } from '@/components/Home/FeaturedMixCard'
 import { FeaturedMixSkeleton } from '@/components/Home/FeaturedMixSkeleton'
 import { ShowsSection } from '@/components/Home/ShowsSection'
 import { Screen } from '@/components/Screen'
 import { useOptionalJourneys } from '@/observability/context'
+import { editorialSummariesAtom } from '@/store/atoms/editorials'
 import { featuredMixAtom } from '@/store/atoms/featured-mix'
+import { showsAtom } from '@/store/atoms/shows'
 import { useAuthStore } from '@/store/auth'
 import { useThemeColors } from '@/theme/colors'
 import { fonts } from '@/theme/fonts'
@@ -20,12 +23,20 @@ let appBootTracked = false
 
 export default function Home() {
   const result = useAtomValue(featuredMixAtom)
-  const refresh = useAtomRefresh(featuredMixAtom)
+  const refreshMix = useAtomRefresh(featuredMixAtom)
+  const refreshEditorials = useAtomRefresh(editorialSummariesAtom)
+  const refreshShows = useAtomRefresh(showsAtom)
   const { loadAndPlay, togglePlayback, track, isPlaying, isBuffering, isLoaded } = useNowPlaying()
   const router = useRouter()
   const colors = useThemeColors()
   const user = useAuthStore((state) => state.user)
   const journeys = useOptionalJourneys()
+
+  const refreshAll = () => {
+    refreshMix()
+    refreshEditorials()
+    refreshShows()
+  }
 
   const bootFinishRef = useRef<
     ((outcome: 'succeeded' | 'failed' | 'canceled' | 'empty') => void) | null
@@ -88,7 +99,14 @@ export default function Home() {
     <Screen>
       <ScrollView
         style={{ flex: 1 }}
-        contentContainerStyle={{ padding: 20, paddingTop: 4, gap: 16 }}>
+        contentContainerStyle={{ padding: 20, paddingTop: 4, paddingBottom: 28, gap: 20 }}
+        refreshControl={
+          <RefreshControl
+            refreshing={AsyncResult.isSuccess(result) && AsyncResult.isWaiting(result)}
+            onRefresh={refreshAll}
+            tintColor={colors.accent}
+          />
+        }>
         <Text
           style={{
             color: colors.accent,
@@ -106,7 +124,7 @@ export default function Home() {
             isCurrent={isThisMix}
             isLoading={isThisMixLoading}
             onPressPlay={handlePlay}
-            onRetry={refresh}
+            onRetry={refreshMix}
           />
         ) : AsyncResult.isInitial(result) || AsyncResult.isWaiting(result) ? (
           <FeaturedMixSkeleton />
@@ -117,9 +135,11 @@ export default function Home() {
             isCurrent={false}
             isLoading={false}
             onPressPlay={handlePlay}
-            onRetry={refresh}
+            onRetry={refreshMix}
           />
         )}
+
+        <EditorialSection />
 
         <ShowsSection />
 

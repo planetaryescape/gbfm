@@ -134,17 +134,27 @@ jobs:
           # the deploy window can serve a stale failure from a Worker that is
           # already healthy. Retry rather than fail a good deploy.
           check() {
+            local url="$1"
+            local expected="$2"
+            shift 2
+            local code=""
+            local status=1
             for attempt in 1 2 3 4 5; do
-              code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 "$1" || echo 000)
-              [ "$code" = "$2" ] && break
+              if code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 30 "$@" "$url"); then
+                status=0
+                [ "$code" = "$expected" ] && break
+              else
+                status=$?
+                code="curl-error(${status}:${code:-none})"
+              fi
               sleep 10
             done
-            printf '%-46s %s\n' "$1" "$code"
-            [ "$code" = "$2" ] || fail=1
+            printf '%-46s %s\n' "$url" "$code"
+            [ "$status" -eq 0 ] && [ "$code" = "$expected" ] || fail=1
           }
           check https://api.goosebumps.fm/health 200
           check https://api.goosebumps.fm/api/shows 200
-          check https://cdn.goosebumps.fm/mixes/gb52.mp3 200
+          check https://cdn.goosebumps.fm/mixes/gb52.mp3 206 -H 'Range: bytes=0-1023'
           check https://www.goosebumps.fm/ 200
           check https://goosebumps.fm/rss.xml 301
           exit $fail

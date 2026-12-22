@@ -14,6 +14,11 @@ import {
   AdminReadToolkit,
 } from '@/mcp/admin-read'
 import { McpAuthorizationLive, McpPermission } from '@/mcp/authorization'
+import { CatalogueQualityServiceLayer } from '@/mcp/catalogue-quality/service'
+import {
+  CatalogueQualityHandlersLayer,
+  CatalogueQualityToolkit,
+} from '@/mcp/catalogue-quality/toolkit'
 import { CommandAuthority, makeOAuthCommandAuthority } from '@/mcp/command-authority'
 import { PublicResearchServiceLayer } from '@/mcp/content-read/research-service'
 import {
@@ -21,19 +26,54 @@ import {
   PublicResearchToolkit,
 } from '@/mcp/content-read/research-toolkit'
 import { ContentReadServiceLayer } from '@/mcp/content-read/service'
+import {
+  PublicThreadHandlersLayer,
+  PublicThreadServiceLayer,
+  PublicThreadToolkit,
+} from '@/mcp/content-read/thread'
 import { ContentReadHandlersLayer, ContentReadToolkit } from '@/mcp/content-read/toolkit'
 import { EditorialToolError, McpToolError } from '@/mcp/contracts'
 import { PublishingToolkit, PublishingToolHandlersLayer } from '@/mcp/creator/toolkit'
 import { DraftArtworkHandlersLive, DraftArtworkToolkit } from '@/mcp/draft-artwork/toolkit'
+import { DraftMusicReferencesServiceLayer } from '@/mcp/draft-music-references/service'
+import {
+  DraftMusicReferencesToolkit,
+  DraftMusicReferencesToolHandlersLayer,
+} from '@/mcp/draft-music-references/toolkit'
 import { EditorialDraftServiceLayer } from '@/mcp/drafts'
 import { EditorialActor, EditorialMcpConfig, EditorialReadServiceLayer } from '@/mcp/editorial'
+import { EditorialMusicServiceLayer } from '@/mcp/editorial-music/service'
+import {
+  EditorialMusicToolkit,
+  EditorialMusicToolHandlersLayer,
+} from '@/mcp/editorial-music/toolkit'
+import { EditorialResearchServiceLayer } from '@/mcp/editorial-research/service'
+import {
+  EditorialResearchHandlersLayer,
+  EditorialResearchToolkit,
+} from '@/mcp/editorial-research/toolkit'
 import { FavoritesMcpServiceLayer } from '@/mcp/favorites/service'
 import { FavoritesToolkit, FavoritesToolHandlersLayer } from '@/mcp/favorites/toolkit'
-import { LinkEditHandlersLayer, MusicLinkAttachmentToolkit } from '@/mcp/link-edit/toolkit'
+import { LinkEditHandlersLayer, LinkEditToolkit } from '@/mcp/link-edit/toolkit'
+import { LinkHealthUnavailable } from '@/mcp/link-read/health'
+import { LinkReadServiceLayer } from '@/mcp/link-read/service'
+import { LinkReadHandlersLayer, LinkReadToolkit } from '@/mcp/link-read/toolkit'
+import {
+  ListeningCommandToolkit,
+  ListeningCommandToolHandlersLayer,
+} from '@/mcp/listening/command-tools'
+import { ListeningCommandServiceLive } from '@/mcp/listening/commands'
 import { ListeningReadServiceLive } from '@/mcp/listening/reads'
 import { ListeningToolkit, ListeningToolHandlersLayer } from '@/mcp/listening/tools'
 import { MixUploadHandlersLive, MixUploadToolkit } from '@/mcp/mix-upload/toolkit'
 import { EditorialMcpSettings } from '@/mcp/model'
+import { MusicFactsServiceLive } from '@/mcp/music-credits/service'
+import { MusicFactsHandlersLayer, MusicFactsToolkit } from '@/mcp/music-credits/toolkit'
+import {
+  MusicEditPreviewHandlers,
+  MusicEditPreviewLive,
+  MusicEditPreviewToolkit,
+} from '@/mcp/music-edit/preview'
 import { MusicImportLiveGrant } from '@/mcp/music-import/execution-authority'
 import { MusicImportHandlersLive, MusicImportToolkit } from '@/mcp/music-import/toolkit'
 import { AppleLookupHandlers, AppleLookupToolkit } from '@/mcp/music-read/apple'
@@ -43,6 +83,13 @@ import { NewsletterMcpServiceLayer } from '@/mcp/newsletter/service'
 import { NewsletterToolkit, NewsletterToolHandlersLayer } from '@/mcp/newsletter/toolkit'
 import { McpArtworkStoreLayer } from '@/mcp/operations/staged-store'
 import { PlaylistEditHandlersLayer, PlaylistEditToolkit } from '@/mcp/playlist-edit/toolkit'
+import { PlaylistReadServiceLayer } from '@/mcp/playlist-read/service'
+import { PlaylistReadHandlersLayer, PlaylistReadToolkit } from '@/mcp/playlist-read/toolkit'
+import { MusicRecommendationServiceLayer } from '@/mcp/recommendations/service'
+import {
+  MusicRecommendationHandlersLayer,
+  MusicRecommendationToolkit,
+} from '@/mcp/recommendations/toolkit'
 import {
   ReminderCommandToolkit,
   ReminderCommandToolHandlersLayer,
@@ -116,6 +163,12 @@ const boundMcpBody = Effect.fn('EditorialMcp.boundBody')(function* <E>(
 })
 
 const MAX_MCP_JSON_BYTES = MAX_MCP_RESPONSE_BYTES
+
+const MAX_MCP_TOOL_LIST_BYTES = 1024 * 1024
+
+const ToolListRequest = Schema.Struct({
+  method: Schema.Literal('tools/list'),
+})
 
 const ToolCallRequest = Schema.Struct({
   id: Schema.optional(Schema.Unknown),
@@ -246,9 +299,17 @@ export const makeMcpRoutes = <Tools extends Record<string, Tool.Any>, ROut, E, R
                             .map((tool) => tool.name),
                         )
 
+                        const requestText = new TextDecoder().decode(bounded.value)
+
+                        const isToolList = Option.isSome(
+                          Schema.decodeUnknownOption(Schema.fromJsonString(ToolListRequest))(
+                            requestText,
+                          ),
+                        )
+
                         const call = Schema.decodeUnknownOption(
                           Schema.fromJsonString(ToolCallRequest),
-                        )(new TextDecoder().decode(bounded.value))
+                        )(requestText)
 
                         const responseId = Option.flatMap(call, (value) =>
                           Schema.decodeUnknownOption(McpSchema.RequestId)(value.id),
@@ -343,7 +404,7 @@ export const makeMcpRoutes = <Tools extends Record<string, Tool.Any>, ROut, E, R
                             evaluate: () => responseBody,
                             onError: () => new EditorialOAuthUnavailable(),
                           }),
-                          MAX_MCP_JSON_BYTES,
+                          isToolList ? MAX_MCP_TOOL_LIST_BYTES : MAX_MCP_JSON_BYTES,
                         )
 
                         if (Option.isNone(body))
@@ -423,24 +484,30 @@ export const makeMcpRoutes = <Tools extends Record<string, Tool.Any>, ROut, E, R
 
       const protectedMetadata = () =>
         Effect.gen(function* () {
-          // The provider seeds resource policy during async Auth initialization.
-          yield* Effect.tryPromise({
-            try: () => auth.$context,
-            catch: () => new EditorialOAuthUnavailable(),
-          })
+          const readResource = () =>
+            Effect.tryPromise({
+              try: () =>
+                db
+                  .select({
+                    disabled: oauthResource.disabled,
+                    allowedScopes: oauthResource.allowedScopes,
+                  })
+                  .from(oauthResource)
+                  .where(eq(oauthResource.identifier, settings.resourceUrl))
+                  .limit(1),
+              catch: () => new EditorialOAuthUnavailable(),
+            })
 
-          const [resource] = yield* Effect.tryPromise({
-            try: () =>
-              db
-                .select({
-                  disabled: oauthResource.disabled,
-                  allowedScopes: oauthResource.allowedScopes,
-                })
-                .from(oauthResource)
-                .where(eq(oauthResource.identifier, settings.resourceUrl))
-                .limit(1),
-            catch: () => new EditorialOAuthUnavailable(),
-          })
+          let [resource] = yield* readResource()
+
+          // Only initialize Better Auth (which seeds the resource row) when no policy row exists yet.
+          if (resource === undefined) {
+            yield* Effect.tryPromise({
+              try: () => auth.$context,
+              catch: () => new EditorialOAuthUnavailable(),
+            })
+            ;[resource] = yield* readResource()
+          }
 
           const policy = yield* Schema.decodeUnknownEffect(
             Schema.Struct({
@@ -514,6 +581,7 @@ export const makeMcpRoutes = <Tools extends Record<string, Tool.Any>, ROut, E, R
           Layer.provide(EditorialToolHandlersLayer),
           Layer.provide(EditorialDraftServiceLayer),
           Layer.provide(EditorialReadServiceLayer),
+          Layer.provide(McpAuthorizationLive),
           Layer.provide(endpointConfig),
         ),
       )
@@ -523,24 +591,37 @@ export const makeMcpRoutes = <Tools extends Record<string, Tool.Any>, ROut, E, R
 export const EditorialMcpRoutesLive = makeMcpRoutes(
   composeMcpToolkits(
     EditorialToolkit,
+    EditorialMusicToolkit,
+    DraftMusicReferencesToolkit,
     PublishingToolkit,
     DraftArtworkToolkit,
     MixUploadToolkit,
     ContentReadToolkit,
     PublicResearchToolkit,
+    PublicThreadToolkit,
+    EditorialResearchToolkit,
     ListeningToolkit,
+    ListeningCommandToolkit,
     FavoritesToolkit,
     ReminderToolkit,
     ReminderCommandToolkit,
     AdminReadToolkit,
     NewsletterToolkit,
+    CatalogueQualityToolkit,
     MusicImportToolkit,
-    MusicLinkAttachmentToolkit,
+    LinkEditToolkit,
+    LinkReadToolkit,
+    MusicFactsToolkit,
+    MusicEditPreviewToolkit,
     MusicReadToolkit,
     AppleLookupToolkit,
+    PlaylistReadToolkit,
     PlaylistEditToolkit,
+    MusicRecommendationToolkit,
   ),
   Layer.mergeAll(
+    EditorialMusicToolHandlersLayer.pipe(Layer.provide(EditorialMusicServiceLayer)),
+    DraftMusicReferencesToolHandlersLayer.pipe(Layer.provide(DraftMusicReferencesServiceLayer)),
     DraftArtworkHandlersLive,
     MixUploadHandlersLive,
     PublishingToolHandlersLayer.pipe(
@@ -549,7 +630,10 @@ export const EditorialMcpRoutesLive = makeMcpRoutes(
     ),
     ContentReadHandlersLayer.pipe(Layer.provide(ContentReadServiceLayer)),
     PublicResearchHandlersLayer.pipe(Layer.provide(PublicResearchServiceLayer)),
+    PublicThreadHandlersLayer.pipe(Layer.provide(PublicThreadServiceLayer)),
+    EditorialResearchHandlersLayer.pipe(Layer.provide(EditorialResearchServiceLayer)),
     ListeningToolHandlersLayer.pipe(Layer.provide(ListeningReadServiceLive)),
+    ListeningCommandToolHandlersLayer.pipe(Layer.provide(ListeningCommandServiceLive)),
     FavoritesToolHandlersLayer.pipe(
       Layer.provide(FavoritesMcpServiceLayer),
       Layer.provide(McpAuthorizationLive),
@@ -557,9 +641,22 @@ export const EditorialMcpRoutesLive = makeMcpRoutes(
     ReminderToolHandlersLayer.pipe(Layer.provide(ReminderReadServiceLayer)),
     ReminderCommandToolHandlersLayer,
     LinkEditHandlersLayer,
+    LinkReadHandlersLayer.pipe(
+      Layer.provide(LinkReadServiceLayer),
+      Layer.provide(MusicReadServiceLayer),
+      Layer.provide(LinkHealthUnavailable),
+    ),
+    CatalogueQualityHandlersLayer.pipe(Layer.provide(CatalogueQualityServiceLayer)),
+    MusicFactsHandlersLayer.pipe(
+      Layer.provide(MusicFactsServiceLive),
+      Layer.provide(McpAuthorizationLive),
+    ),
+    MusicEditPreviewHandlers.pipe(Layer.provide(MusicEditPreviewLive)),
     MusicReadHandlersLayer.pipe(Layer.provide(MusicReadServiceLayer)),
     AppleLookupHandlers,
+    PlaylistReadHandlersLayer.pipe(Layer.provide(PlaylistReadServiceLayer)),
     PlaylistEditHandlersLayer,
+    MusicRecommendationHandlersLayer.pipe(Layer.provide(MusicRecommendationServiceLayer)),
     AdminReadToolHandlersLayer.pipe(Layer.provide(AdminReadServiceLayer)),
     NewsletterToolHandlersLayer.pipe(Layer.provide(NewsletterMcpServiceLayer)),
     MusicImportHandlersLive.pipe(

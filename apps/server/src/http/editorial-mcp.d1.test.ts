@@ -527,6 +527,8 @@ test('composed HTTP MCP scopes tokens, drafts, connections and disconnection to 
     expect(Schema.decodeUnknownSync(ToolList)(await listed.json()).result.tools).toEqual([
       { name: 'list_drafts' },
       { name: 'get_post' },
+      { name: 'find_music_mentions' },
+      { name: 'preview_editorial' },
     ])
 
     const read = await rpc('tools/call', tokens.access_token, 'list_drafts')
@@ -884,6 +886,7 @@ test('R3 public reads compose with persisted listener OAuth and legacy drafts wi
     'get_mix',
     'get_public_profile',
     'get_public_collection',
+    'read_micro_thread',
   ]
 
   const newCalls = [
@@ -898,6 +901,9 @@ test('R3 public reads compose with persisted listener OAuth and legacy drafts wi
     'update_draft',
     'list_drafts',
     'get_post',
+    'set_draft_tags',
+    'find_music_mentions',
+    'preview_editorial',
     'prepare_draft_image_upload',
     'attach_draft_artwork',
   ]
@@ -1108,6 +1114,7 @@ test('R3 public reads compose with persisted listener OAuth and legacy drafts wi
           'admin:read',
           'assets:upload',
           'catalogue:import',
+          'catalogue:inspect',
           'catalogue:read',
           'catalogue:write',
           'content:publish',
@@ -1118,6 +1125,7 @@ test('R3 public reads compose with persisted listener OAuth and legacy drafts wi
           'favorites:read',
           'favorites:write',
           'listening:read',
+          'listening:write',
           'micros:publish',
           'newsletter:read',
           'newsletter:write',

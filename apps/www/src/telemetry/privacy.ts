@@ -34,7 +34,60 @@ export function routeTemplate(routeId: string | null | undefined, pathname: stri
 
   if (first === 'dashboard') return second ? '/dashboard/:section' : '/dashboard'
 
-  if (first === 'auth') return '/auth/:action'
+  if (first === 'connect') {
+    if (second === 'gbfm') {
+      if (!third) return '/connect/gbfm'
+
+      if (['consent', 'sign-in', 'account', 'cancel'].includes(third))
+        return `/connect/gbfm/${third}`
+
+      const fourth = pathname.split('/').filter(Boolean)[3]
+
+      if (third === 'listening' && (fourth === 'code' || fourth === 'verify'))
+        return `/connect/gbfm/listening/${fourth}`
+
+      return '/connect/gbfm/:action'
+    }
+
+    return '/connect/:action'
+  }
+
+  if (first === 'auth') {
+    if (second === 'oauth2') {
+      if (
+        third &&
+        [
+          'authorize',
+          'consent',
+          'continue',
+          'token',
+          'register',
+          'revoke',
+          'introspect',
+          'public-client-prelogin',
+        ].includes(third)
+      )
+        return `/auth/oauth2/${third}`
+
+      return '/auth/oauth2/:action'
+    }
+
+    return '/auth/:action'
+  }
+
+  if (first === '.well-known') {
+    if (second === 'oauth-protected-resource')
+      return third === 'mcp'
+        ? '/.well-known/oauth-protected-resource/mcp'
+        : '/.well-known/oauth-protected-resource'
+
+    if (second === 'oauth-authorization-server')
+      return third === 'auth'
+        ? '/.well-known/oauth-authorization-server/auth'
+        : '/.well-known/oauth-authorization-server'
+
+    return '/.well-known/:resource'
+  }
 
   if (first === 'new') return '/new/:kind'
 

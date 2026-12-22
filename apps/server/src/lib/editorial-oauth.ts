@@ -74,14 +74,30 @@ export const editorialOAuthPlugins = (config: ConfigService, db: DatabaseClient)
   )
 
   const authorizeAccount = async (userId: UserId, scopes: McpScopes = ['posts:read']) => {
-    const [resource] = await db
-      .select({ disabled: oauthResource.disabled, allowedScopes: oauthResource.allowedScopes })
-      .from(oauthResource)
-      .where(eq(oauthResource.identifier, mcp.resourceUrl))
-      .limit(1)
-      .catch(() => {
-        throw new APIError('SERVICE_UNAVAILABLE', { message: 'MCP resource unavailable' })
-      })
+    const [[resource], [row]] = await Promise.all([
+      db
+        .select({ disabled: oauthResource.disabled, allowedScopes: oauthResource.allowedScopes })
+        .from(oauthResource)
+        .where(eq(oauthResource.identifier, mcp.resourceUrl))
+        .limit(1)
+        .catch(() => {
+          throw new APIError('SERVICE_UNAVAILABLE', { message: 'MCP resource unavailable' })
+        }),
+      db
+        .select({ role: userTable.role, banned: userTable.banned })
+        .from(userTable)
+        .where(eq(userTable.id, userId))
+        .limit(1)
+        .catch(async () => {
+          await Effect.runPromise(
+            Effect.logError('editorial.authorization.unavailable', {
+              operation: 'account.lookup',
+              dependency: 'database',
+            }),
+          )
+          throw new APIError('SERVICE_UNAVAILABLE', { message: 'Editorial account unavailable' })
+        }),
+    ])
 
     const policy = Schema.decodeUnknownOption(
       Schema.Struct({
@@ -102,21 +118,6 @@ export const editorialOAuthPlugins = (config: ConfigService, db: DatabaseClient)
         error: 'invalid_scope',
         error_description:
           'Requested permissions are not enabled for this GBFM environment. An operator must enable them before you reconnect; signing in again cannot enable them.',
-      })
-
-    const [row] = await db
-      .select({ role: userTable.role, banned: userTable.banned })
-      .from(userTable)
-      .where(eq(userTable.id, userId))
-      .limit(1)
-      .catch(async () => {
-        await Effect.runPromise(
-          Effect.logError('editorial.authorization.unavailable', {
-            operation: 'account.lookup',
-            dependency: 'database',
-          }),
-        )
-        throw new APIError('SERVICE_UNAVAILABLE', { message: 'Editorial account unavailable' })
       })
 
     const account = Schema.decodeUnknownOption(EditorialAccount)(row).pipe(
@@ -481,23 +482,36 @@ export const editorialOAuthPlugins = (config: ConfigService, db: DatabaseClient)
         )
 
         if (grantSession.impersonatedBy) throw forbidden()
-        await authorizeAccount(parseUserId(user.id), parsedScopes)
+        const userId = parseUserId(user.id)
+
+        const [, [existingEpoch]] = await Promise.all([
+          authorizeAccount(userId, parsedScopes),
+          db
+            .select()
+            .from(editorialOAuthEpoch)
+            .where(eq(editorialOAuthEpoch.userId, user.id))
+            .limit(1),
+        ])
 
         if (listeningAuthRequest.getStore()?.listeningOAuth) {
           if (!matchesListeningScopes(parsedScopes)) throw forbidden()
           await ensureListeningAccountReady(db, user.id)
         }
 
-        await db
-          .insert(editorialOAuthEpoch)
-          .values({ userId: user.id, generation: crypto.randomUUID() })
-          .onConflictDoNothing()
+        let epoch = existingEpoch
 
-        const [epoch] = await db
-          .select()
-          .from(editorialOAuthEpoch)
-          .where(eq(editorialOAuthEpoch.userId, user.id))
-          .limit(1)
+        if (!epoch) {
+          await db
+            .insert(editorialOAuthEpoch)
+            .values({ userId: user.id, generation: crypto.randomUUID() })
+            .onConflictDoNothing()
+
+          ;[epoch] = await db
+            .select()
+            .from(editorialOAuthEpoch)
+            .where(eq(editorialOAuthEpoch.userId, user.id))
+            .limit(1)
+        }
 
         if (!epoch)
           throw new APIError('INTERNAL_SERVER_ERROR', { message: 'Editorial grant unavailable' })

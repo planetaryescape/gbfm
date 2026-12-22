@@ -57,6 +57,20 @@ describe('privacy boundary', () => {
     )
     expect(routeTemplate(undefined, '/someone-private')).toBe('/:slug')
     expect(routeTemplate(undefined, '/auth/reset-password')).toBe('/auth/:action')
+    expect(routeTemplate(undefined, '/connect/gbfm')).toBe('/connect/gbfm')
+    expect(routeTemplate(undefined, '/connect/gbfm/consent')).toBe('/connect/gbfm/consent')
+    expect(routeTemplate(undefined, '/connect/gbfm/listening/verify')).toBe(
+      '/connect/gbfm/listening/verify',
+    )
+    expect(routeTemplate(undefined, '/connect/gbfm/unknown-secret')).toBe('/connect/gbfm/:action')
+    expect(routeTemplate(undefined, '/auth/oauth2/authorize')).toBe('/auth/oauth2/authorize')
+    expect(routeTemplate(undefined, '/auth/oauth2/public-client-prelogin')).toBe(
+      '/auth/oauth2/public-client-prelogin',
+    )
+    expect(routeTemplate(undefined, '/auth/oauth2/secret-id')).toBe('/auth/oauth2/:action')
+    expect(routeTemplate(undefined, '/.well-known/oauth-protected-resource/mcp')).toBe(
+      '/.well-known/oauth-protected-resource/mcp',
+    )
   })
 
   test('rotates the random anonymous session at 24 hours', () => {

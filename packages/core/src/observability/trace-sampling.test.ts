@@ -10,10 +10,13 @@ test('reduces crawler noise, preserves business traces, and otherwise uses the b
   ).toEqual([0.01, 0.01, 0.01])
 
   expect(
-    ['/api/profile/guidefari', '/api/music/track/123', '/auth/get-session'].map((url) =>
-      traceSampleRate({ name: `GET ${url}`, url }),
-    ),
-  ).toEqual([0.5, 0.5, 0.5])
+    [
+      '/api/profile/guidefari',
+      '/api/music/track/123',
+      '/auth/get-session',
+      '/connect/gbfm/consent',
+    ].map((url) => traceSampleRate({ name: `GET ${url}`, url })),
+  ).toEqual([0.5, 0.5, 0.5, 0.5])
 
   expect(traceSampleRate({ name: 'POST /api/music/resolve', url: '/api/music/resolve' })).toBe(1)
   expect(traceSampleRate({ name: 'pageload', url: '/about' })).toBe(0.2)

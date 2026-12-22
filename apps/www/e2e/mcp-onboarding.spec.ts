@@ -358,7 +358,9 @@ test('signed-out users see connection context, recover from a bad password and a
 
   await page.getByRole('button', { name: 'Allow connection', exact: true }).click()
   await expect(
-    page.getByText('Connected to local GBFM. Available tools: list_drafts, get_post.'),
+    page.getByText(
+      'Connected to local GBFM. Available tools: list_drafts, get_post, find_music_mentions, preview_editorial.',
+    ),
   ).toBeVisible()
 })
 
@@ -400,7 +402,7 @@ test('draft-write consent accurately limits editing to owned unpublished drafts'
   await page.getByRole('button', { name: 'Allow connection', exact: true }).click()
   await expect(
     page.getByText(
-      'Connected to local GBFM. Available tools: create_draft, update_draft, list_drafts, get_post, prepare_draft_image_upload, attach_draft_artwork.',
+      'Connected to local GBFM. Available tools: create_draft, update_draft, list_drafts, get_post, set_draft_tags, find_music_mentions, preview_editorial, prepare_draft_image_upload, attach_draft_artwork.',
       { exact: true },
     ),
   ).toBeVisible()

@@ -108,7 +108,11 @@ export const traceApiRequest = (
     {
       name: 'www.api',
       op: 'http.client',
-      attributes: { 'http.request.method': request.method, 'service.name': 'www' },
+      attributes: {
+        'http.request.method': request.method,
+        'http.route': routeTemplate(undefined, new URL(request.url).pathname),
+        'service.name': 'www',
+      },
     },
     async (span) => {
       const headers = new Headers(request.headers)

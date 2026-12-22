@@ -2,7 +2,8 @@ const NOISE_PATH_PATTERN = /(?:^|\/)(?:health|robots\.txt|sitemap\.xml)(?:$|[/?#
 
 const MUSIC_RESOLVE_PATH_PATTERN = /\/api\/music\/resolve(?:\/|$|[?#])/i
 
-const BUSINESS_PATH_PATTERN = /\/(?:api\/(?:profile|music|audio|shows?|content)|auth)(?:\/|$|[?#])/i
+const BUSINESS_PATH_PATTERN =
+  /\/(?:api\/(?:profile|music|audio|shows?|content)|auth|connect)(?:\/|$|[?#])/i
 
 export type TraceSamplingInput = {
   readonly name: string

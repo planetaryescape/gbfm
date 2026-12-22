@@ -214,9 +214,17 @@ test('central owned reads and membership commands isolate grants and owners unde
       [
         'list_drafts',
         'get_post',
+        'find_music_mentions',
+        'preview_editorial',
         ...privateNames,
         ...membershipCommands,
         ...reminderCommands,
+        'save_mix',
+        'update_listening_notes',
+        'set_listening_status',
+        'create_collection',
+        'update_collection',
+        'set_collection_membership',
         'get_admin_overview',
       ].toSorted(),
     )

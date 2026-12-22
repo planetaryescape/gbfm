@@ -1,3 +1,15 @@
+# [2.162.0](https://github.com/planetaryescape/gbfm/compare/v2.161.3...v2.162.0) (2026-12-22)
+
+
+### Bug Fixes
+
+* **mcp:** preserve attach-only link toolkit and update import OAuth tool list ([d7bd14b](https://github.com/planetaryescape/gbfm/commit/d7bd14b066e3dd89cec5c3a4d0d60ea95501f130))
+
+
+### Features
+
+* **mcp,oauth:** wire [#512](https://github.com/planetaryescape/gbfm/issues/512) toolkits, fix OAuth telemetry routes, and cut D1 hops ([a2e61eb](https://github.com/planetaryescape/gbfm/commit/a2e61ebb563bab6e895530457b429b205a8a346d))
+
 ## [2.161.3](https://github.com/planetaryescape/gbfm/compare/v2.161.2...v2.161.3) (2026-12-22)
 
 

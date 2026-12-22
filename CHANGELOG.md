@@ -1,3 +1,15 @@
+# [2.161.0](https://github.com/planetaryescape/gbfm/compare/v2.160.0...v2.161.0) (2026-12-22)
+
+
+### Bug Fixes
+
+* **mobile:** keep telemetry enabled in local installs and over-the-air updates ([fe706a5](https://github.com/planetaryescape/gbfm/commit/fe706a511160f5723b8a89f009de9e183eedbfa4))
+
+
+### Features
+
+* **mobile:** show and apply over-the-air updates in About ([415724f](https://github.com/planetaryescape/gbfm/commit/415724f28edf581ac3528d45f700489232b80b5e))
+
 # [2.160.0](https://github.com/planetaryescape/gbfm/compare/v2.159.0...v2.160.0) (2026-12-22)
 
 

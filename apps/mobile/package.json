@@ -15,7 +15,7 @@
     "device:install": "eas build:run --platform ios --latest",
     "device": "bun run device:build && bun run device:install",
     "device:local": "expo run:ios --device --port 8091",
-    "ota": "bunx eas-cli update --channel production --environment production --auto"
+    "ota": "bunx eas-cli update --channel production --environment production --platform ios --auto"
   },
   "dependencies": {
     "@effect/atom-react": "4.1.6",

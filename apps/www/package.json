@@ -41,7 +41,7 @@
     "@radix-ui/colors": "3.0.0",
     "@sentry/browser": "10.77.1",
     "@sentry/cloudflare": "10.77.1",
-    "better-auth": "1.7.12",
+    "better-auth": "1.7.16",
     "clsx": "2.1.1",
     "effect": "4.1.6",
     "jwt-decode": "4.0.0",

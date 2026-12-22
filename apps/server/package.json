@@ -16,7 +16,7 @@
     "mcp:policy": "bun run scripts/mcp-resource-policy.ts"
   },
   "dependencies": {
-    "@better-auth/oauth-provider": "1.7.12",
+    "@better-auth/oauth-provider": "1.7.16",
     "@effect/opentelemetry": "4.1.6",
     "@effect/platform-bun": "4.1.6",
     "@gbfm/api": "workspace:*",
@@ -39,7 +39,7 @@
     "@sentry/core": "10.76.2",
     "@sentry/opentelemetry": "10.76.2",
     "@planetaryescape/opensound": "npm:@jsr/planetaryescape__opensound@0.11.0",
-    "better-auth": "1.7.12",
+    "better-auth": "1.7.16",
     "dotenv": "18.0.9",
     "drizzle-orm": "0.45.4",
     "effect": "4.1.6",

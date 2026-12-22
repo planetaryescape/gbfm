@@ -5,15 +5,13 @@ import { Pressable, ScrollView, Text, View } from 'react-native'
 import type { Show } from '@/api/shows'
 import { SHOW_CARD_HEIGHT, SHOW_CARD_WIDTH, ShowCard } from '@/components/Home/ShowCard'
 import { showsAtom } from '@/store/atoms/shows'
-import { useThemeColors } from '@/theme/colors'
+import { useThemeColors, withAlpha } from '@/theme/colors'
 import { fonts } from '@/theme/fonts'
-
-const placeholder = 'hsla(198, 45%, 52%, 0.25)'
-
-const placeholderSoft = 'hsla(198, 45%, 52%, 0.12)'
 
 function ShowCardSkeleton() {
   const colors = useThemeColors()
+  const placeholder = withAlpha(colors.accent, 0.22)
+  const placeholderSoft = withAlpha(colors.accent, 0.1)
 
   return (
     <View style={{ width: SHOW_CARD_WIDTH, gap: 8 }}>
@@ -22,8 +20,8 @@ function ShowCardSkeleton() {
           width: SHOW_CARD_WIDTH,
           height: 150,
           borderRadius: 4,
-          borderWidth: 2,
-          borderColor: colors.muted,
+          borderWidth: 1,
+          borderColor: withAlpha(colors.muted, 0.35),
           backgroundColor: placeholderSoft,
         }}
       />
@@ -44,12 +42,13 @@ export function ShowsSection() {
     <View style={{ gap: 12 }}>
       <Text
         style={{
-          color: colors.text,
+          color: colors.muted,
           fontFamily: fonts.monoSemiBold,
-          fontSize: 18,
-          lineHeight: 22,
+          fontSize: 12,
+          letterSpacing: 1.5,
+          textTransform: 'uppercase',
         }}>
-        radio shows
+        Radio shows
       </Text>
       {AsyncResult.isSuccess(result) && result.value.length > 0 ? (
         <ScrollView

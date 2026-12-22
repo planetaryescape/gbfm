@@ -2,7 +2,7 @@ import { radii } from '@gbfm/theme'
 import type { PropsWithChildren } from 'react'
 import { View, type StyleProp, type ViewStyle } from 'react-native'
 
-import { useThemeColors } from '@/theme/colors'
+import { useThemeColors, withAlpha } from '@/theme/colors'
 
 type Props = PropsWithChildren<{
   readonly highlighted?: boolean
@@ -18,8 +18,8 @@ export function Panel({ highlighted = false, style, children }: Props) {
         {
           borderWidth: 1,
           borderRadius: radii.surface,
-          borderColor: highlighted ? colors.accentSurface : `${colors.muted}40`,
-          backgroundColor: highlighted ? `${colors.accentSurface}14` : colors.surface,
+          borderColor: highlighted ? colors.accentSurface : withAlpha(colors.muted, 0.3),
+          backgroundColor: highlighted ? withAlpha(colors.accentSurface, 0.1) : colors.surface,
         },
         style,
       ]}>

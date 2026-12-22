@@ -18,7 +18,7 @@ import { Screen } from '@/components/Screen'
 import { useSetAuth } from '@/store/auth'
 import { LoginSubmission } from '@/store/loginSubmission'
 import { useLoginSubmission } from '@/store/useLoginSubmission'
-import { useThemeColors } from '@/theme/colors'
+import { useThemeColors, withAlpha } from '@/theme/colors'
 import { fonts } from '@/theme/fonts'
 
 export default function Login({ onSignedIn }: { readonly onSignedIn?: () => void }) {
@@ -96,7 +96,7 @@ export default function Login({ onSignedIn }: { readonly onSignedIn?: () => void
                 gap: 20,
                 padding: 20,
                 backgroundColor: colors.surface,
-                borderColor: `${colors.muted}55`,
+                borderColor: withAlpha(colors.muted, 0.35),
                 borderWidth: 1,
                 borderRadius: 4,
               }}>
@@ -115,7 +115,7 @@ export default function Login({ onSignedIn }: { readonly onSignedIn?: () => void
                   onSubmitEditing={() => passwordInput.current?.focus()}
                   submitBehavior='submit'
                   placeholder='you@example.com'
-                  placeholderTextColor={`${colors.text}99`}
+                  placeholderTextColor={withAlpha(colors.text, 0.6)}
                   returnKeyType='next'
                   textContentType='emailAddress'
                   value={email}
@@ -123,7 +123,7 @@ export default function Login({ onSignedIn }: { readonly onSignedIn?: () => void
                     minHeight: 52,
                     paddingHorizontal: 16,
                     color: colors.text,
-                    borderColor: `${colors.muted}66`,
+                    borderColor: withAlpha(colors.muted, 0.45),
                     borderWidth: 1,
                     borderRadius: 4,
                     fontSize: 16,
@@ -146,7 +146,7 @@ export default function Login({ onSignedIn }: { readonly onSignedIn?: () => void
                     onChangeText={setPassword}
                     onSubmitEditing={handleLogin}
                     placeholder='Your password'
-                    placeholderTextColor={`${colors.text}99`}
+                    placeholderTextColor={withAlpha(colors.text, 0.6)}
                     returnKeyType='go'
                     secureTextEntry={!showPassword}
                     textContentType='password'
@@ -156,7 +156,7 @@ export default function Login({ onSignedIn }: { readonly onSignedIn?: () => void
                       paddingLeft: 16,
                       paddingRight: 72,
                       color: colors.text,
-                      borderColor: `${colors.muted}66`,
+                      borderColor: withAlpha(colors.muted, 0.45),
                       borderWidth: 1,
                       borderRadius: 4,
                       fontSize: 16,
@@ -193,7 +193,7 @@ export default function Login({ onSignedIn }: { readonly onSignedIn?: () => void
                   alignItems: 'center',
                   justifyContent: 'center',
                   borderRadius: 4,
-                  backgroundColor: canSubmit ? colors.accent : `${colors.muted}66`,
+                  backgroundColor: canSubmit ? colors.accent : withAlpha(colors.muted, 0.4),
                   opacity: pressed ? 0.8 : 1,
                 })}>
                 {isSubmitting ? (
@@ -209,7 +209,7 @@ export default function Login({ onSignedIn }: { readonly onSignedIn?: () => void
 
             <Text
               style={{
-                color: `${colors.text}CC`,
+                color: withAlpha(colors.text, 0.8),
                 fontFamily: fonts.mono,
                 textAlign: 'center',
                 fontSize: 12,

@@ -3,7 +3,7 @@ import { Pressable, Text, View } from 'react-native'
 
 import type { Show } from '@/api/shows'
 import { CachedImage } from '@/components/CachedImage'
-import { useThemeColors } from '@/theme/colors'
+import { useThemeColors, withAlpha } from '@/theme/colors'
 import { fonts } from '@/theme/fonts'
 
 // Fixed geometry, mirrored by the skeleton in ShowsSection, so that
@@ -32,8 +32,8 @@ export function ShowCard({ show }: { show: Show }) {
             width: SHOW_CARD_WIDTH,
             height: 150,
             borderRadius: 4,
-            borderWidth: 2,
-            borderColor: colors.muted,
+            borderWidth: 1,
+            borderColor: withAlpha(colors.muted, 0.35),
           }}
           resizeMode='cover'
         />
@@ -43,8 +43,8 @@ export function ShowCard({ show }: { show: Show }) {
             width: SHOW_CARD_WIDTH,
             height: 150,
             borderRadius: 4,
-            borderWidth: 2,
-            borderColor: colors.muted,
+            borderWidth: 1,
+            borderColor: withAlpha(colors.muted, 0.35),
             backgroundColor: colors.surface,
           }}
         />

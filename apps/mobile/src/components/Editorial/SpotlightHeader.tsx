@@ -2,7 +2,7 @@ import { radii } from '@gbfm/theme'
 import { Pressable, Text, View } from 'react-native'
 
 import { Glyph } from '@/icons/Glyph'
-import { useThemeColors } from '@/theme/colors'
+import { useThemeColors, withAlpha } from '@/theme/colors'
 import { fonts } from '@/theme/fonts'
 
 type Props = {
@@ -41,7 +41,7 @@ function StepButton({
         alignItems: 'center',
         justifyContent: 'center',
         borderRadius: radii.control,
-        backgroundColor: pressed ? `${colors.muted}26` : 'transparent',
+        backgroundColor: pressed ? withAlpha(colors.muted, 0.16) : 'transparent',
         opacity: disabled ? 0.35 : 1,
       })}>
       <Glyph name={glyph} size={20} color={colors.strong} />
@@ -69,7 +69,7 @@ export function SpotlightHeader({
         paddingHorizontal: 8,
         paddingVertical: 4,
         borderBottomWidth: 1,
-        borderColor: `${colors.muted}26`,
+        borderColor: withAlpha(colors.muted, 0.2),
         backgroundColor: colors.background,
       }}>
       <View

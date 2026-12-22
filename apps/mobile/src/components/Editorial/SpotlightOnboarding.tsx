@@ -7,7 +7,7 @@ import {
   useSpotifyConnection,
 } from '@/spotify/connection'
 import { SpotifyIcon } from '@/spotify/SpotifyIcon'
-import { useThemeColors } from '@/theme/colors'
+import { useThemeColors, withAlpha } from '@/theme/colors'
 import { fonts } from '@/theme/fonts'
 
 import { Panel } from './Panel'
@@ -46,8 +46,8 @@ export function SpotlightOnboarding() {
               paddingVertical: 10,
               borderWidth: 1,
               borderRadius: radii.control,
-              borderColor: `${colors.muted}60`,
-              backgroundColor: pressed ? `${colors.muted}20` : colors.surface,
+              borderColor: withAlpha(colors.muted, 0.4),
+              backgroundColor: pressed ? withAlpha(colors.muted, 0.14) : colors.surface,
               opacity: connecting ? 0.6 : 1,
             })}>
             <SpotifyIcon size={14} />

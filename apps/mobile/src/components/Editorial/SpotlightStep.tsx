@@ -8,7 +8,7 @@ import type { ReactNode } from 'react'
 import { Pressable, Text, View } from 'react-native'
 
 import { Glyph } from '@/icons/Glyph'
-import { useThemeColors } from '@/theme/colors'
+import { useThemeColors, withAlpha } from '@/theme/colors'
 import { fonts } from '@/theme/fonts'
 
 import { SpotlightBlocks } from './SpotlightBlocks'
@@ -75,7 +75,7 @@ function ChapterEntries({
   const colors = useThemeColors()
 
   return (
-    <View style={{ borderTopWidth: 1, borderColor: `${colors.muted}30` }}>
+    <View style={{ borderTopWidth: 1, borderColor: withAlpha(colors.muted, 0.25) }}>
       {chapter.moments.map((moment, position) => (
         <Pressable
           key={`${index + 1}.${position + 1}`}
@@ -87,8 +87,8 @@ function ChapterEntries({
             gap: 12,
             paddingVertical: 14,
             borderBottomWidth: 1,
-            borderColor: `${colors.muted}30`,
-            backgroundColor: pressed ? `${colors.muted}14` : 'transparent',
+            borderColor: withAlpha(colors.muted, 0.25),
+            backgroundColor: pressed ? withAlpha(colors.muted, 0.1) : 'transparent',
           })}>
           <Text style={{ color: colors.muted, fontFamily: fonts.mono, fontSize: 13 }}>
             {String(position + 1).padStart(2, '0')}

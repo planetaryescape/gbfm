@@ -6,7 +6,7 @@ import { WebView } from 'react-native-webview'
 import { useTweetLink } from '@/components/Tweets/TweetLink'
 import { PLAYER_ORIGIN, videoNavigationAllowed, videoWatchUrl } from '@/editorial/videoNavigation'
 import { Glyph } from '@/icons/Glyph'
-import { useThemeColors } from '@/theme/colors'
+import { useThemeColors, withAlpha } from '@/theme/colors'
 import { fonts } from '@/theme/fonts'
 
 const playerHtml = (id: string) => `<!doctype html>
@@ -60,7 +60,9 @@ export function VideoSheet({ id, title, canonicalUrl, visible, onClose }: Props)
               alignItems: 'center',
               justifyContent: 'center',
               borderRadius: radii.round,
-              backgroundColor: pressed ? `${colors.muted}30` : `${colors.muted}18`,
+              backgroundColor: pressed
+                ? withAlpha(colors.muted, 0.2)
+                : withAlpha(colors.muted, 0.12),
             })}>
             <Glyph name='close' size={18} color={colors.strong} />
           </Pressable>

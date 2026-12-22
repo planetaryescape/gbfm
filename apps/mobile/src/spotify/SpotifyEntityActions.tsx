@@ -2,7 +2,7 @@ import { SPOTIFY_ENTITY_KIND, spotifyEntityFromUrl, type SpotifyEntityRef } from
 import { type ReactNode, useLayoutEffect, useState } from 'react'
 import { Linking, Text, TouchableOpacity, View } from 'react-native'
 
-import { useThemeColors } from '@/theme/colors'
+import { useThemeColors, withAlpha } from '@/theme/colors'
 
 import { SpotifyConnectionState, useSpotifyConnection } from './connection'
 import { spotifyEntityLifetime, runSpotifyEntityAction } from './entityLifetime'
@@ -154,7 +154,7 @@ function ActionBar({ controls, pending, run }: SpotifyEntityControls) {
         alignItems: 'center',
         borderRadius: 4,
         borderWidth: 1,
-        borderColor: `${colors.muted}40`,
+        borderColor: withAlpha(colors.muted, 0.3),
         overflow: 'hidden',
       }}>
       {controls.map((control, index) => {
@@ -164,7 +164,11 @@ function ActionBar({ controls, pending, run }: SpotifyEntityControls) {
           <View key={control.action} style={{ flexDirection: 'row', alignSelf: 'stretch' }}>
             {index > 0 ? (
               <View
-                style={{ width: 1, alignSelf: 'stretch', backgroundColor: `${colors.muted}40` }}
+                style={{
+                  width: 1,
+                  alignSelf: 'stretch',
+                  backgroundColor: withAlpha(colors.muted, 0.3),
+                }}
               />
             ) : null}
             <TouchableOpacity

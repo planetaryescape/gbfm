@@ -1,15 +1,13 @@
 import { View } from 'react-native'
 
-import { useThemeColors } from '@/theme/colors'
+import { useThemeColors, withAlpha } from '@/theme/colors'
 
 import { FEATURED_CARD_BUTTON_HEIGHT, FEATURED_CARD_INFO_HEIGHT } from './FeaturedMixCard'
 
-const placeholder = 'hsla(198, 45%, 52%, 0.25)'
-
-const placeholderSoft = 'hsla(198, 45%, 52%, 0.12)'
-
 export function FeaturedMixSkeleton() {
   const colors = useThemeColors()
+  const placeholder = withAlpha(colors.accent, 0.22)
+  const placeholderSoft = withAlpha(colors.accent, 0.1)
 
   return (
     <View

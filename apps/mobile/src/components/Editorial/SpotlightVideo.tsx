@@ -4,7 +4,7 @@ import { ImageBackground, Pressable, Text, View } from 'react-native'
 import { useNowPlaying } from '@/audio/NowPlayingProvider'
 import { useVideoSession } from '@/editorial/useVideoSession'
 import { Glyph } from '@/icons/Glyph'
-import { useThemeColors } from '@/theme/colors'
+import { useThemeColors, withAlpha } from '@/theme/colors'
 import { fonts } from '@/theme/fonts'
 
 import { VideoSheet } from './VideoSheet'
@@ -30,7 +30,7 @@ export function SpotlightVideo({ id, title, canonicalUrl }: Props) {
           overflow: 'hidden',
           borderWidth: 1,
           borderRadius: radii.surface,
-          borderColor: `${colors.muted}40`,
+          borderColor: withAlpha(colors.muted, 0.3),
           backgroundColor: '#000',
         }}>
         <ImageBackground

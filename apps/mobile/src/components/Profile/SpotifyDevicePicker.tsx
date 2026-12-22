@@ -8,7 +8,7 @@ import { Text, TouchableOpacity, View } from 'react-native'
 
 import { spotifyLifecycle } from '@/spotify/runtime'
 import { getPreferredSpotifyDeviceId, setPreferredSpotifyDeviceId } from '@/spotify/storage'
-import { useThemeColors } from '@/theme/colors'
+import { useThemeColors, withAlpha } from '@/theme/colors'
 import { fonts } from '@/theme/fonts'
 
 type Props = {
@@ -66,7 +66,7 @@ export function SpotifyDevicePicker({ onNotice }: Props) {
       style={{
         gap: 10,
         borderTopWidth: 1,
-        borderTopColor: `${colors.muted}33`,
+        borderTopColor: withAlpha(colors.muted, 0.25),
         paddingTop: 12,
       }}>
       <View
@@ -87,7 +87,7 @@ export function SpotifyDevicePicker({ onNotice }: Props) {
           disabled={loading}
           onPress={() => void refreshDevices()}
           style={{
-            borderColor: `${colors.muted}66`,
+            borderColor: withAlpha(colors.muted, 0.45),
             borderWidth: 1,
             borderRadius: 4,
             paddingHorizontal: 10,
@@ -113,7 +113,7 @@ export function SpotifyDevicePicker({ onNotice }: Props) {
             accessibilityLabel='Automatic Spotify playback target'
             onPress={() => void chooseDevice(null)}
             style={{
-              borderColor: selectedId === null ? colors.strong : `${colors.muted}40`,
+              borderColor: selectedId === null ? colors.strong : withAlpha(colors.muted, 0.3),
               borderWidth: 1,
               borderRadius: 4,
               paddingHorizontal: 12,
@@ -140,7 +140,7 @@ export function SpotifyDevicePicker({ onNotice }: Props) {
                   accessibilityLabel={`Select ${device.name} for Spotify playback`}
                   onPress={() => void chooseDevice(device)}
                   style={{
-                    borderColor: selected ? colors.strong : `${colors.muted}40`,
+                    borderColor: selected ? colors.strong : withAlpha(colors.muted, 0.3),
                     borderWidth: 1,
                     borderRadius: 4,
                     paddingHorizontal: 12,

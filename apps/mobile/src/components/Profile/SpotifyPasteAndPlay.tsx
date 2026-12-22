@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { Text, TextInput, View } from 'react-native'
 
 import { SpotifyEntityActions } from '@/spotify/SpotifyEntityActions'
-import { useThemeColors } from '@/theme/colors'
+import { useThemeColors, withAlpha } from '@/theme/colors'
 import { fonts } from '@/theme/fonts'
 
 type Props = {
@@ -30,7 +30,7 @@ export function SpotifyPasteAndPlay({ onNotice }: Props) {
         keyboardType='url'
         onChangeText={setUrl}
         placeholder='https://open.spotify.com/track/...'
-        placeholderTextColor={`${colors.text}99`}
+        placeholderTextColor={withAlpha(colors.text, 0.6)}
         returnKeyType='done'
         value={url}
         style={{
@@ -38,7 +38,7 @@ export function SpotifyPasteAndPlay({ onNotice }: Props) {
           paddingHorizontal: 12,
           color: colors.text,
           fontFamily: fonts.mono,
-          borderColor: `${colors.muted}66`,
+          borderColor: withAlpha(colors.muted, 0.45),
           borderWidth: 1,
           borderRadius: 4,
           fontSize: 14,

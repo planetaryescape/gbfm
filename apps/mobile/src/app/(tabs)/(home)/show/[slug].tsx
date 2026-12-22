@@ -1,12 +1,13 @@
 import { useAtomRefresh, useAtomValue } from '@effect/atom-react'
 import { AsyncResult } from 'effect/reactivity'
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
-import { ActivityIndicator, FlatList, Image, Pressable, Text, View } from 'react-native'
+import { ActivityIndicator, FlatList, Pressable, Text, View } from 'react-native'
 
 import type { ShowEpisode } from '@/api/shows'
 import { useNowPlaying } from '@/audio/NowPlayingProvider'
+import { CachedImage } from '@/components/CachedImage'
 import { episodesFamily } from '@/store/atoms/episodes'
-import { useThemeColors } from '@/theme/colors'
+import { useThemeColors, withAlpha } from '@/theme/colors'
 import { fonts } from '@/theme/fonts'
 
 function EpisodeRow({ episode, onEnqueue }: { episode: ShowEpisode; onEnqueue: () => void }) {
@@ -46,8 +47,9 @@ function EpisodeRow({ episode, onEnqueue }: { episode: ShowEpisode; onEnqueue: (
           opacity: pressed ? 0.8 : 1,
         })}>
         {episode.thumbnailUrl ? (
-          <Image
-            source={{ uri: episode.thumbnailUrl }}
+          <CachedImage
+            uri={episode.thumbnailUrl}
+            targetWidth={160}
             style={{ width: 56, height: 56, borderRadius: 4 }}
             resizeMode='cover'
           />
@@ -85,7 +87,7 @@ function EpisodeRow({ episode, onEnqueue }: { episode: ShowEpisode; onEnqueue: (
           justifyContent: 'center',
           borderRadius: 4,
           borderWidth: 1,
-          borderColor: `${colors.muted}55`,
+          borderColor: withAlpha(colors.muted, 0.35),
           opacity: pressed ? 0.6 : 1,
         })}>
         <Text style={{ color: colors.accent, fontFamily: fonts.monoSemiBold, fontSize: 16 }}>

@@ -1,3 +1,10 @@
+# [2.159.0](https://github.com/planetaryescape/gbfm/compare/v2.158.0...v2.159.0) (2026-12-22)
+
+
+### Features
+
+* **observability:** add mobile startup, home load, editorial, and Spotify journeys ([b68aec0](https://github.com/planetaryescape/gbfm/commit/b68aec05c3e837b8042219f6e8ec3cd76a3d76e0))
+
 # [2.158.0](https://github.com/planetaryescape/gbfm/compare/v2.157.0...v2.158.0) (2026-12-22)
 
 

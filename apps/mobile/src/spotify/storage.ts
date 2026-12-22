@@ -4,6 +4,8 @@ import { spotifyTokenStorage } from './tokenStorage'
 
 const SECURE_STORE_KEY = 'gbfm_spotify_tokens'
 
+const PREFERRED_DEVICE_STORE_KEY = 'gbfm_spotify_preferred_device'
+
 const makeMemoryStorage = (): Storage => {
   const store = new Map<string, string>()
 
@@ -31,11 +33,45 @@ const tokens = spotifyTokenStorage({
   remove: () => SecureStore.deleteItemAsync(SECURE_STORE_KEY),
 })
 
-export const hydrateSpotifyTokensFromSecureStore = tokens.hydrate
+let preferredDeviceId: string | null = null
+
+export const getPreferredSpotifyDeviceId = (): string | null => preferredDeviceId
+
+export const setPreferredSpotifyDeviceId = async (deviceId: string | null): Promise<void> => {
+  const normalized = deviceId?.trim() || null
+  preferredDeviceId = normalized
+
+  try {
+    if (normalized) {
+      await SecureStore.setItemAsync(PREFERRED_DEVICE_STORE_KEY, normalized)
+    } else {
+      await SecureStore.deleteItemAsync(PREFERRED_DEVICE_STORE_KEY)
+    }
+  } catch {
+    /* keep in-memory preference if SecureStore is unavailable */
+  }
+}
+
+export const hydrateSpotifyTokensFromSecureStore = async (): Promise<void> => {
+  await Promise.all([
+    tokens.hydrate(),
+    SecureStore.getItemAsync(PREFERRED_DEVICE_STORE_KEY)
+      .then((stored) => {
+        preferredDeviceId = stored?.trim() || null
+      })
+      .catch(() => {
+        preferredDeviceId = null
+      }),
+  ])
+}
 
 export const guardSpotifyTokenWrites = tokens.guardWrites
 
-export const invalidateSpotifyTokens = tokens.invalidate
+export const invalidateSpotifyTokens = () => {
+  preferredDeviceId = null
+  void SecureStore.deleteItemAsync(PREFERRED_DEVICE_STORE_KEY).catch(() => {})
+  tokens.invalidate()
+}
 
 export const spotifyLocalStorage = tokens.storage
 

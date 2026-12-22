@@ -372,3 +372,75 @@ test('play explains that Premium is required when Spotify refuses control', asyn
     await f.dispose()
   }
 })
+
+test('play honors an explicitly chosen preferred device even when another device is active', async () => {
+  const notices: Array<string> = []
+  const played: Array<PlayOptions | undefined> = []
+
+  const f = await spotifyFixture((service) => ({
+    ...service,
+    player: {
+      ...service.player,
+      getMyDevices: () => Effect.succeed([device, idle]),
+      play: (options) =>
+        Effect.sync(() => {
+          played.push(options)
+        }),
+    },
+  }))
+
+  try {
+    await f.run(
+      spotifyEntityOperation(
+        entity,
+        'play',
+        (message) => notices.push(message),
+        () => {},
+        'phone',
+      ),
+    )
+    expect(played).toEqual([{ device_id: 'phone', uris: ['spotify:track:fixture'] }])
+    expect(notices).toEqual(['Playing track on iPhone'])
+  } finally {
+    await f.dispose()
+  }
+})
+
+test('play opens Spotify when Spotify reports NO_ACTIVE_DEVICE reason', async () => {
+  const notices: Array<string> = []
+  let opened = 0
+
+  const f = await spotifyFixture((service) => ({
+    ...service,
+    player: {
+      ...service.player,
+      getMyDevices: () => Effect.succeed([device]),
+      play: () =>
+        Effect.fail(
+          new SpotifyHttpError({
+            status: 404,
+            method: 'PUT',
+            url: 'https://api.spotify.com/v1/me/player/play',
+            reason: 'NO_ACTIVE_DEVICE',
+          }),
+        ),
+    },
+  }))
+
+  try {
+    await f.run(
+      spotifyEntityOperation(
+        entity,
+        'play',
+        (message) => notices.push(message),
+        () => {
+          opened += 1
+        },
+      ),
+    )
+    expect(notices).toEqual([SPOTIFY_NOTICES.opening])
+    expect(opened).toBe(1)
+  } finally {
+    await f.dispose()
+  }
+})

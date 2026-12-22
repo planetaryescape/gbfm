@@ -12,6 +12,7 @@ import { useThemeColors } from '@/theme/colors'
 import { fonts } from '@/theme/fonts'
 
 import { SettingsSection } from './SettingsSection'
+import { SpotifyDevicePicker } from './SpotifyDevicePicker'
 import { SpotifyPasteAndPlay } from './SpotifyPasteAndPlay'
 
 export function SpotifySection() {
@@ -69,6 +70,8 @@ export function SpotifySection() {
                   Disconnect
                 </Text>
               </TouchableOpacity>
+
+              <SpotifyDevicePicker onNotice={notify} />
 
               <SpotifyPasteAndPlay onNotice={notify} />
             </View>

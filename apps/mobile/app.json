@@ -60,7 +60,8 @@
       "bundleIdentifier": "fm.goosebumps.gbfm",
       "appleTeamId": "78328YPS5M",
       "infoPlist": {
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "LSApplicationQueriesSchemes": ["spotify"]
       }
     },
     "android": {

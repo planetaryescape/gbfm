@@ -85,6 +85,22 @@ export function SpotifyEntityController({
   )
 }
 
+const openSpotifyEntity = async (entity: SpotifyEntityRef, fallbackUrl: string) => {
+  try {
+    const canOpenNative = await Linking.canOpenURL(entity.uri)
+
+    if (canOpenNative) {
+      await Linking.openURL(entity.uri)
+
+      return
+    }
+  } catch {
+    /* fall through to web/universal link */
+  }
+
+  await Linking.openURL(fallbackUrl).catch(() => {})
+}
+
 function EntityController({
   url,
   onNotice,
@@ -114,7 +130,7 @@ function EntityController({
       action,
       setPending,
       notice: onNotice,
-      open: () => void Linking.openURL(url),
+      open: () => void openSpotifyEntity(entity, url),
     })
 
   return children({ controls: entityControls(entity), pending, run })

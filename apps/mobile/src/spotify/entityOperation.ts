@@ -1,5 +1,7 @@
 import {
   isSpotifyForbidden,
+  isSpotifyNoActiveDevice,
+  isSpotifyPremiumRequired,
   playSpotifyEntityEffect,
   queueSpotifyEntityEffect,
   saveSpotifyEntityEffect,
@@ -8,8 +10,9 @@ import {
   type SpotifyEntityRef,
   type SpotifyRequestError,
 } from '@gbfm/spotify'
-import { SpotifyHttpError } from '@planetaryescape/opensound'
 import { Effect } from 'effect'
+
+import { getPreferredSpotifyDeviceId } from './storage'
 
 export type SpotifyEntityAction = 'play' | 'queue' | 'save'
 
@@ -18,6 +21,15 @@ export const SPOTIFY_NOTICES = {
   nothingPlaying: 'Nothing is playing on Spotify. Tap Play to start.',
   premium: 'Spotify Premium is needed to control playback',
 } as const
+
+const targetOptions = (preferredDeviceId?: string | null) => {
+  const chosen = preferredDeviceId === undefined ? getPreferredSpotifyDeviceId() : preferredDeviceId
+
+  return {
+    ...(chosen ? { preferredDeviceId: chosen } : null),
+    preferredTypes: ['Smartphone', 'Computer'] as const,
+  }
+}
 
 const saveOperation = (entity: SpotifyEntityRef, notice: (message: string) => void) =>
   saveSpotifyEntityEffect(entity).pipe(
@@ -39,8 +51,9 @@ const playOperation = (
   entity: SpotifyEntityRef,
   notice: (message: string) => void,
   open: () => void,
+  preferredDeviceId?: string | null,
 ) =>
-  spotifyPlaybackTargetEffect().pipe(
+  spotifyPlaybackTargetEffect(targetOptions(preferredDeviceId)).pipe(
     Effect.flatMap((target) => {
       if (!target)
         return Effect.sync(() => {
@@ -58,20 +71,26 @@ const playOperation = (
     }),
     Effect.catch((error: SpotifyRequestError) =>
       Effect.sync(() => {
-        if (error instanceof SpotifyHttpError && error.status === 404) {
+        if (isSpotifyNoActiveDevice(error)) {
           notice(SPOTIFY_NOTICES.opening)
           open()
 
           return
         }
 
-        notice(isSpotifyForbidden(error) ? SPOTIFY_NOTICES.premium : spotifyErrorMessage(error))
+        notice(
+          isSpotifyPremiumRequired(error) ? SPOTIFY_NOTICES.premium : spotifyErrorMessage(error),
+        )
       }),
     ),
   )
 
-const queueOperation = (entity: SpotifyEntityRef, notice: (message: string) => void) =>
-  spotifyPlaybackTargetEffect().pipe(
+const queueOperation = (
+  entity: SpotifyEntityRef,
+  notice: (message: string) => void,
+  preferredDeviceId?: string | null,
+) =>
+  spotifyPlaybackTargetEffect(targetOptions(preferredDeviceId)).pipe(
     Effect.flatMap((target) => {
       if (!target?.active) return Effect.sync(() => notice(SPOTIFY_NOTICES.nothingPlaying))
 
@@ -84,9 +103,9 @@ const queueOperation = (entity: SpotifyEntityRef, notice: (message: string) => v
     Effect.catch((error: SpotifyRequestError) =>
       Effect.sync(() =>
         notice(
-          error instanceof SpotifyHttpError && error.status === 404
+          isSpotifyNoActiveDevice(error)
             ? SPOTIFY_NOTICES.nothingPlaying
-            : isSpotifyForbidden(error)
+            : isSpotifyPremiumRequired(error)
               ? SPOTIFY_NOTICES.premium
               : spotifyErrorMessage(error),
         ),
@@ -99,9 +118,10 @@ export const spotifyEntityOperation = (
   action: SpotifyEntityAction,
   notice: (message: string) => void,
   open: () => void,
+  preferredDeviceId?: string | null,
 ) =>
   ({
     save: () => saveOperation(entity, notice),
-    play: () => playOperation(entity, notice, open),
-    queue: () => queueOperation(entity, notice),
+    play: () => playOperation(entity, notice, open, preferredDeviceId),
+    queue: () => queueOperation(entity, notice, preferredDeviceId),
   })[action]()

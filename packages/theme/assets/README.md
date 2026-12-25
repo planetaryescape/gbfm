@@ -8,6 +8,11 @@ Four standalone vector marks extracted from JB's GBFM logo sheet (`Logos From JB
 - `branding/jb-gb-goose-monogram.svg`: Rounded-square `GB` monogram with negative-space goose silhouette
 - `branding/jb-gb-gold-monogram.svg`: Minimalist geometric `GB` rounded-square monogram
 - `branding/jb-vinyl-portrait-seal.svg`: Circular `GOOSEBUMPS` vinyl portrait seal stamp with goose turntable badge
+- `branding/jb-goose-lines.svg`: Reusable 67-line engraved groove artwork forming JB's goose with gold beak (text-free, layered fills for color/series reuse)
+
+## Mix Covers (`covers/`)
+
+- `covers/gb67-sixty-seven-lines.svg`: Pure-vector `gb#67` cover derived from `branding/jb-goose-lines.svg` with the run-out `gb#67` etching
 
 ## Inspiration Only (`inspiration/`)
 

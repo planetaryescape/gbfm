@@ -1,3 +1,15 @@
+## [2.165.3](https://github.com/planetaryescape/gbfm/compare/v2.165.2...v2.165.3) (2026-12-25)
+
+
+### Bug Fixes
+
+* **server:** initialize cached worker handler inside request scope ([0ba4703](https://github.com/planetaryescape/gbfm/commit/0ba47037d210f518b4bdee2144311abd461af7d2))
+
+
+### Performance Improvements
+
+* **www:** deduplicate inline brand SVG in OAuth connect pages ([92bdc42](https://github.com/planetaryescape/gbfm/commit/92bdc421b129876163517610a7bc68d16635317a))
+
 ## [2.165.2](https://github.com/planetaryescape/gbfm/compare/v2.165.1...v2.165.2) (2026-12-25)
 
 

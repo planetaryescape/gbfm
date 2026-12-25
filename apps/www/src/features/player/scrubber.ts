@@ -63,6 +63,20 @@ const scrubberChapters = (
   })
 }
 
+const chapterCuts = (
+  chapters: ReadonlyArray<ScrubberChapter>,
+  project: (ratio: number) => number = (ratio) => ratio,
+) => {
+  const stops = chapters.flatMap(({ ratio }) => {
+    if (ratio <= 0.002) return []
+    const x = `${(project(ratio) * 100).toFixed(3)}%`
+
+    return [`#000 calc(${x} - 1px), #0000 calc(${x} - 1px) calc(${x} + 1px), #000 calc(${x} + 1px)`]
+  })
+
+  return stops.length > 0 ? `linear-gradient(to right, ${stops.join(', ')})` : 'none'
+}
+
 const chapterAtTime = (
   tracklist: ReadonlyArray<QueueTracklistEntryType> | undefined,
   seconds: number,
@@ -86,6 +100,7 @@ const DesktopScrubberMessage = Schema.Union([ScrubberHoverMessage, DesktopSeekMe
 
 const DesktopScrubberModel = Schema.Struct({
   hover: Schema.NullOr(Schema.Struct({ ratio: Schema.Number, seconds: Schema.Number })),
+  hovering: Schema.Boolean,
 })
 
 const DesktopScrubber = Html.component({
@@ -99,7 +114,7 @@ const DesktopScrubber = Html.component({
   message: DesktopScrubberMessage,
   restore: false,
 }).make({
-  init: () => ({ hover: null }),
+  init: () => ({ hover: null, hovering: false }),
   update: ($, message) => {
     if (Predicate.isTagged(message, 'RequestedDesktopSeek'))
       return $.send(
@@ -108,8 +123,9 @@ const DesktopScrubber = Html.component({
       )
 
     return ScrubberHoverMessage.match(message, {
-      HoveredScrubber: ({ ratio, seconds }) => $.evolve({ hover: { ratio, seconds } }),
-      ClearedScrubberHover: () => $.evolve({ hover: null }),
+      HoveredScrubber: ({ ratio, seconds }) =>
+        $.evolve({ hover: { ratio, seconds }, hovering: true }),
+      ClearedScrubberHover: () => $.evolve({ hovering: false }),
     })
   },
   view: (h, model) => {
@@ -125,23 +141,23 @@ const DesktopScrubber = Html.component({
         ? chapters.find((chapter) => chapter.index === hoverChapter.index)
         : undefined
 
-    const activeSegment =
-      chapters.length > 0
-        ? chapters.find(
-            (chapter) => chapter.index === activeTracklistIndex(tracklist ?? [], currentTime),
-          )
-        : undefined
-
     const currentChapter = chapterAtTime(tracklist, currentTime)
 
     const valueText = currentChapter
       ? `${formatScrubberTime(currentTime, duration)} of ${formatScrubberTime(duration, duration)} - ${currentChapter.title}${currentChapter.artist ? ` by ${currentChapter.artist}` : ''}`
       : `${formatScrubberTime(currentTime, duration)} of ${formatScrubberTime(duration, duration)}`
 
+    const hovering = model.hovering && hover ? '' : undefined
+
     const container = h.div
       .class('player-scrubber-desktop')
       .attr('data-disabled', String(!enabled))
-      .attr('data-has-chapters', chapters.length > 0 ? 'true' : undefined)
+      .attr('data-hovering', hovering)
+      .style({
+        '--position': String(position),
+        '--hover': String(hover?.ratio ?? 0),
+        '--chapter-cuts': chapterCuts(chapters),
+      })
 
     const mounted = enabled ? container.onMount(TrackScrubberHover({ duration })) : container
 
@@ -150,21 +166,11 @@ const DesktopScrubber = Html.component({
         h.div
           .class('player-scrubber-tooltip')
           .attr('aria-hidden', 'true')
-          .style({ '--hover-x': `${hover.ratio * 100}%` })
+          .attr('data-chapter', hoverChapter ? '' : undefined)
           .children(
-            h.div
-              .class('player-scrubber-tooltip-head')
-              .children(
-                hoverChapter &&
-                  h.span
-                    .class('player-scrubber-tooltip-index')
-                    .children(String(hoverChapter.index + 1).padStart(2, '0')),
-                h.span
-                  .class('player-scrubber-tooltip-time')
-                  .children(formatScrubberTime(hover.seconds, duration)),
-              ),
             hoverChapter &&
               h.span.class('player-scrubber-tooltip-title').children(hoverChapter.title),
+            h.span.class('player-scrubber-tooltip-time').children(time(hover.seconds)),
             hoverChapter?.artist &&
               h.span.class('player-scrubber-tooltip-artist').children(hoverChapter.artist),
           ),
@@ -172,31 +178,15 @@ const DesktopScrubber = Html.component({
         .class('player-scrubber-rail')
         .attr('aria-hidden', 'true')
         .children(
-          h.div.class('player-scrubber-track').children(
-            activeSegment &&
-              !hoveredSegment &&
-              h.div.class('player-scrubber-chapter-active').style({
-                left: `${activeSegment.ratio * 100}%`,
-                width: `${Math.max(0, activeSegment.endRatio - activeSegment.ratio) * 100}%`,
-              }),
-            hoveredSegment &&
-              h.div.class('player-scrubber-chapter-hover').style({
-                left: `${hoveredSegment.ratio * 100}%`,
-                width: `${Math.max(0, hoveredSegment.endRatio - hoveredSegment.ratio) * 100}%`,
-              }),
-            h.div.class('player-scrubber-played').style({ width: `${position * 100}%` }),
-            hover && h.div.class('player-scrubber-cursor').style({ left: `${hover.ratio * 100}%` }),
-            chapters.map((chapter) =>
-              chapter.ratio > 0.002
-                ? h.span
-                    .key(String(chapter.index))
-                    .class('player-scrubber-chapter-mark')
-                    .style({ left: `${chapter.ratio * 100}%` })
-                : null,
-            ),
-          ),
-          h.div.class('player-scrubber-thumb').style({ left: `${position * 100}%` }),
+          hoveredSegment &&
+            h.div.class('player-scrubber-hovered').style({
+              '--start': String(hoveredSegment.ratio),
+              '--span': String(Math.max(0, hoveredSegment.endRatio - hoveredSegment.ratio)),
+            }),
+          h.div.class('player-scrubber-played'),
+          hover && h.div.class('player-scrubber-cursor'),
         ),
+      h.div.class('player-scrubber-needle').attr('aria-hidden', 'true').children(h.span()),
       h.input
         .attr('type', 'range')
         .attr('min', '0')
@@ -252,11 +242,15 @@ const ScrubberControl = Html.component({
       .key(`${trackId}:${String(isOpen)}`)
       .class('hill-scrubber sm:hidden')
       .attr('data-disabled', String(!enabled))
-      .style({ '--scrub-x': `${(preview?.pointerRatio ?? curve.x / 320) * 100}%` })
+      .style({
+        '--scrub-x': `${(preview?.pointerRatio ?? curve.x / 320) * 100}%`,
+        '--playhead-x': `${(curve.x / 320) * 100}%`,
+        '--chapter-cuts': chapterCuts(chapters, (ratio) => (56 + ratio * 208) / 320),
+      })
 
     const mounted = isOpen ? hill.onMount(TrackScrubberGesture({ trackId })) : hill
 
-    return h.div.class('mb-4 shrink-0 sm:mb-8').children(
+    return h.div.class('player-scrubber').children(
       mounted.children(
         preview &&
           h.div
@@ -267,9 +261,7 @@ const ScrubberControl = Html.component({
                 h.span.class('hill-scrubber-preview-track').children(previewChapter.title),
               previewChapter?.artist &&
                 h.span.class('hill-scrubber-preview-artist').children(previewChapter.artist),
-              h.span
-                .class('hill-scrubber-preview-time')
-                .children(formatScrubberTime(preview.seconds, duration)),
+              h.span.class('hill-scrubber-preview-time').children(time(preview.seconds)),
               h.span
                 .class('hill-scrubber-preview-delta')
                 .children(formatScrubberDelta(preview.seconds, preview.referenceSeconds, duration)),
@@ -286,29 +278,8 @@ const ScrubberControl = Html.component({
           .children(
             path(curve.track, 'hill-scrubber-track'),
             path(curve.played, 'hill-scrubber-played'),
-            ...chapters.flatMap((chapter) => {
-              if (chapter.ratio <= 0.002) return []
-              const cx = 56 + chapter.ratio * 208
-
-              return [
-                h
-                  .el('line')
-                  .key(`ch-${chapter.index}`)
-                  .attr('x1', String(cx))
-                  .attr('x2', String(cx))
-                  .attr('y1', '38')
-                  .attr('y2', '50')
-                  .attr('class', 'hill-scrubber-chapter'),
-              ]
-            }),
-            h
-              .el('rect')
-              .attr('x', String(curve.x - 6))
-              .attr('y', '38')
-              .attr('width', '12')
-              .attr('height', '12')
-              .attr('class', 'hill-scrubber-thumb'),
           ),
+        h.div.class('hill-scrubber-thumb').attr('aria-hidden', 'true'),
         h.input
           .attr('type', 'range')
           .attr('min', '0')
@@ -329,9 +300,6 @@ const ScrubberControl = Html.component({
       DesktopScrubber(h, {
         props: tracklist ? { currentTime, duration, tracklist } : { currentTime, duration },
       }),
-      h.div
-        .class('mt-2 flex justify-between text-xs tabular-nums text-muted-foreground')
-        .children(h.span(time(currentTime)), h.span(`-${time(duration - currentTime)}`)),
     )
   },
 })

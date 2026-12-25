@@ -1,0 +1,1132 @@
+/* The fullscreen player is one column: artwork, titles, rail, transport and footer share its edges.
+   Opening the tracklist moves that column, it never resizes it. Glyphs are drawn on a 24px grid,
+   so they only appear at 24, 36 or 48px. */
+
+.player-canvas {
+  --player-surface: color-mix(in oklab, var(--background) 38%, var(--card));
+  --player-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --player-accent: color-mix(in oklab, var(--highlight) 65%, var(--foreground));
+  --player-gutter: 1.5rem;
+  --player-panel-width: 24rem;
+  --player-panel-gap: 4rem;
+  position: absolute;
+  inset: 0;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--player-surface);
+  color: var(--foreground);
+}
+
+.player-ambient {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.player-ambient::after {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 75% 70% at 50% 32%, transparent, var(--player-surface)),
+    linear-gradient(to bottom, transparent 30%, var(--player-surface) 88%);
+  content: '';
+}
+
+.artwork.player-ambient-artwork {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.5;
+  filter: blur(64px) saturate(1.4);
+  transform: scale(1.4);
+  transition: opacity 900ms ease-out;
+}
+
+.player-ambient[data-paused] .player-ambient-artwork,
+.player-canvas:has(.player-deck[data-tracklist-open]) .player-ambient-artwork {
+  opacity: 0.24;
+}
+
+/* Browsers with classic scrollbars keep the page's gutter visible beside the dialog.
+   The document's inline critical styles are unlayered, so only !important can reach the root. */
+:root:has(.player-dialog:popover-open) {
+  background-color: color-mix(in oklab, var(--background) 38%, var(--card)) !important;
+}
+
+.player-drag-header {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  padding-top: max(0.25rem, env(safe-area-inset-top));
+}
+
+.player-drag-grip {
+  display: block;
+  width: 2.5rem;
+  height: 0.25rem;
+  background: var(--foreground);
+  opacity: 0.35;
+  transition:
+    opacity 160ms ease-out,
+    transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.btn.player-drag-handle:hover:not(:disabled) {
+  border-color: transparent;
+  background: transparent;
+}
+
+.player-drag-handle:hover .player-drag-grip,
+.player-drag-handle:focus-visible .player-drag-grip {
+  opacity: 0.8;
+  transform: scaleX(1.2);
+}
+
+.player-viewport {
+  display: flex;
+  min-height: 0;
+  flex: 1 1 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0.5rem var(--player-gutter) max(1rem, env(safe-area-inset-bottom));
+}
+
+.player-deck {
+  position: relative;
+  display: grid;
+  width: 100%;
+  min-height: 100%;
+  margin: auto;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(8rem, 1fr) repeat(5, auto);
+  transition: transform 520ms var(--player-ease);
+}
+
+/* A size container lets the artwork hug its own aspect ratio, so the shadow frames the art itself. */
+.player-art-stage {
+  display: flex;
+  grid-area: 1 / 1;
+  align-items: center;
+  justify-content: center;
+  container-type: size;
+  transition:
+    opacity 360ms ease-out,
+    transform 520ms var(--player-ease);
+}
+
+.artwork.player-artwork {
+  display: block;
+  width: auto;
+  height: auto;
+  min-width: 0;
+  min-height: 0;
+  max-width: 100cqw;
+  max-height: 100cqh;
+  aspect-ratio: auto;
+  object-fit: contain;
+  border-radius: var(--radius-artwork);
+  box-shadow: 0 24px 48px -16px rgb(0 0 0 / 0.55);
+  transition:
+    transform 560ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 560ms ease-out;
+}
+
+.artwork.player-artwork[data-paused] {
+  box-shadow: 0 10px 24px -12px rgb(0 0 0 / 0.5);
+  transform: scale(0.96);
+}
+
+.player-details {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 1.5rem;
+}
+
+.player-title {
+  display: block;
+  overflow: hidden;
+  color: var(--foreground);
+  font-size: 1.375rem;
+  font-weight: 600;
+  line-height: 1.75rem;
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+a.player-title:hover,
+.player-creators a:hover {
+  color: var(--foreground);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.player-creators {
+  overflow: hidden;
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: 0.875rem;
+  line-height: 1.5rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.player-creators a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.btn.player-control {
+  border-color: transparent;
+  background: transparent;
+  transition:
+    background-color 160ms ease-out,
+    color 160ms ease-out,
+    transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.btn.player-control:hover:not(:disabled, [aria-disabled='true']) {
+  border-color: transparent;
+  background: transparent;
+}
+
+@media (hover: hover) {
+  .btn.player-control:hover:not(:disabled, [aria-disabled='true']) {
+    background: color-mix(in srgb, var(--foreground) 10%, transparent);
+  }
+}
+
+.btn.player-control:active:not(:disabled, [aria-disabled='true']) {
+  background: color-mix(in srgb, var(--foreground) 16%, transparent);
+  transform: scale(0.94);
+  transition-duration: 80ms;
+}
+
+.btn.player-control:is([aria-expanded='true'], [aria-pressed='true']):not(:disabled) {
+  color: var(--player-accent);
+}
+
+/* Outer glyphs line up with the column edge, not with the edge of their invisible hit area. */
+.btn.player-favorite {
+  margin-right: -0.75rem;
+}
+
+.player-favorite path {
+  transition: fill 200ms ease-out;
+}
+
+.player-favorite-notice {
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  z-index: 10;
+  display: flex;
+  width: 16rem;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+  padding-left: 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-surface);
+  background: var(--popover);
+  box-shadow: 0 10px 28px rgb(0 0 0 / 0.4);
+  color: var(--popover-foreground);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+
+.player-scrubber {
+  position: relative;
+  z-index: 2;
+  margin-top: 0.75rem;
+}
+
+.player-scrubber-desktop {
+  position: relative;
+  display: none;
+  height: 1.5rem;
+  user-select: none;
+  transition: opacity 320ms ease-out;
+}
+
+.player-scrubber-desktop[data-disabled='true'] {
+  opacity: 0.45;
+}
+
+.player-scrubber-rail {
+  position: absolute;
+  inset: 8px 0;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--foreground) 24%, transparent);
+  pointer-events: none;
+  transform: scaleY(0.5);
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  -webkit-mask-image: var(--chapter-cuts);
+  mask-image: var(--chapter-cuts);
+}
+
+.player-scrubber-desktop[data-hovering] .player-scrubber-rail,
+.player-scrubber-desktop:has(input:active, input:focus-visible) .player-scrubber-rail {
+  transform: none;
+}
+
+.player-scrubber-played,
+.player-scrubber-hovered {
+  position: absolute;
+  inset: 0;
+  transform-origin: left;
+}
+
+.player-scrubber-played {
+  background: var(--primary);
+  transform: scaleX(var(--position));
+  transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.player-scrubber-hovered {
+  background: color-mix(in srgb, var(--foreground) 34%, transparent);
+  opacity: 0;
+  transform: translateX(calc(var(--start) * 100%)) scaleX(var(--span));
+  transition:
+    opacity 160ms ease-out,
+    transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.player-scrubber-cursor {
+  position: absolute;
+  inset-block: 0;
+  left: calc(var(--hover) * 100%);
+  width: 2px;
+  background: var(--foreground);
+  opacity: 0;
+  transform: translateX(-50%);
+  transition: opacity 160ms ease-out;
+}
+
+.player-scrubber-desktop[data-hovering] :is(.player-scrubber-hovered, .player-scrubber-cursor) {
+  opacity: 1;
+}
+
+.player-scrubber-needle {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  transform: translateX(calc(var(--position) * 100%));
+  transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.player-scrubber-needle span {
+  position: absolute;
+  inset-block: 2px;
+  left: -2px;
+  width: 4px;
+  background: var(--primary);
+  box-shadow: 0 0 0 2px var(--player-surface, var(--background));
+  transform: scaleY(0.7);
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.player-scrubber-desktop[data-hovering] .player-scrubber-needle span,
+.player-scrubber-desktop:has(input:active, input:focus-visible) .player-scrubber-needle span {
+  transform: none;
+}
+
+.player-scrubber-desktop:has(input:active) :is(.player-scrubber-played, .player-scrubber-needle) {
+  transition: none;
+}
+
+.player-scrubber-desktop:has(input:focus-visible) {
+  outline: 2px solid var(--ring);
+  outline-offset: 4px;
+}
+
+/* A 1px native thumb keeps the browser's pointer mapping aligned with the drawn rail. */
+.player-scrubber-native {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  appearance: none;
+  cursor: pointer;
+  opacity: 0;
+}
+
+.player-scrubber-native::-webkit-slider-thumb {
+  width: 1px;
+  height: 1.5rem;
+  appearance: none;
+}
+
+.player-scrubber-native::-moz-range-thumb {
+  width: 1px;
+  height: 1.5rem;
+  border: 0;
+}
+
+.player-scrubber-native:disabled {
+  cursor: default;
+}
+
+/* A fixed width per tooltip shape stops it changing size as the pointer crosses chapters. */
+.player-scrubber-tooltip {
+  --tooltip-width: 5rem;
+  position: absolute;
+  bottom: calc(100% + 0.5rem);
+  left: clamp(
+    calc(var(--tooltip-width) / 2),
+    calc(var(--hover) * 100%),
+    calc(100% - var(--tooltip-width) / 2)
+  );
+  z-index: 4;
+  display: grid;
+  width: var(--tooltip-width);
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-surface);
+  background: var(--popover);
+  box-shadow: 0 12px 28px -8px rgb(0 0 0 / 0.5);
+  color: var(--popover-foreground);
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, 4px);
+  transition:
+    opacity 140ms ease-out,
+    transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.player-scrubber-tooltip[data-chapter] {
+  --tooltip-width: 19rem;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 1rem;
+}
+
+.player-scrubber-desktop[data-hovering] .player-scrubber-tooltip {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+@starting-style {
+  .player-scrubber-desktop[data-hovering] .player-scrubber-tooltip {
+    opacity: 0;
+    transform: translate(-50%, 4px);
+  }
+
+  .player-scrubber-desktop[data-hovering] :is(.player-scrubber-hovered, .player-scrubber-cursor) {
+    opacity: 0;
+  }
+}
+
+.player-scrubber-tooltip-title,
+.player-scrubber-tooltip-artist {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.player-scrubber-tooltip-title {
+  font-weight: 600;
+}
+
+.player-scrubber-tooltip-artist {
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+}
+
+.player-scrubber-tooltip-time {
+  color: var(--player-accent);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+/* The drawing starts 9 units into its 320-unit viewBox; the bleed brings its ends to the column edge. */
+.hill-scrubber {
+  position: relative;
+  height: 64px;
+  margin-inline: -2.98%;
+  isolation: isolate;
+  cursor: grab;
+  touch-action: none;
+}
+
+.hill-scrubber[data-pressed] {
+  cursor: grabbing;
+}
+
+.hill-scrubber[data-disabled='true'] {
+  opacity: 0.4;
+}
+
+.hill-scrubber:has(input:focus-visible) {
+  outline: 2px solid var(--ring);
+  outline-offset: 3px;
+}
+
+.hill-scrubber-art {
+  width: 100%;
+  height: 64px;
+  overflow: visible;
+  pointer-events: none;
+  -webkit-mask-image: var(--chapter-cuts);
+  mask-image: var(--chapter-cuts);
+}
+
+.hill-scrubber-track,
+.hill-scrubber-played {
+  stroke-width: 6;
+  transition: stroke-width 200ms ease-out;
+}
+
+.hill-scrubber[data-pressed] :is(.hill-scrubber-track, .hill-scrubber-played) {
+  stroke-width: 9;
+}
+
+.hill-scrubber-track {
+  stroke: var(--foreground);
+  stroke-opacity: 0.24;
+}
+
+.hill-scrubber-played {
+  stroke: var(--primary);
+}
+
+.hill-scrubber-thumb {
+  position: absolute;
+  top: 34px;
+  left: var(--playhead-x);
+  width: 4px;
+  height: 20px;
+  margin-left: -2px;
+  background: var(--primary);
+  pointer-events: none;
+  transform: scaleY(0.7);
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.hill-scrubber[data-pressed] .hill-scrubber-thumb {
+  transform: none;
+}
+
+.hill-scrubber-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 64px;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+  touch-action: none;
+}
+
+.hill-scrubber-input::-webkit-slider-thumb {
+  width: 24px;
+}
+
+.hill-scrubber-input::-moz-range-thumb {
+  width: 24px;
+}
+
+.hill-scrubber-preview {
+  position: absolute;
+  bottom: calc(100% + 0.75rem);
+  left: clamp(min(50%, 6.5rem), var(--scrub-x), max(50%, calc(100% - 6.5rem)));
+  z-index: 3;
+  display: flex;
+  width: min(13rem, 100%);
+  flex-direction: column;
+  align-items: center;
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-surface);
+  background: var(--popover);
+  box-shadow: 0 12px 28px -8px rgb(0 0 0 / 0.5);
+  color: var(--popover-foreground);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.125rem;
+  pointer-events: none;
+  text-align: center;
+  transform: translateX(-50%);
+  transition:
+    opacity 160ms ease-out,
+    transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@starting-style {
+  .hill-scrubber-preview {
+    opacity: 0;
+    transform: translate(-50%, 6px);
+  }
+}
+
+.hill-scrubber-preview-track,
+.hill-scrubber-preview-artist {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hill-scrubber-preview-track {
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.hill-scrubber-preview-artist,
+.hill-scrubber-preview-delta {
+  color: var(--muted-foreground);
+}
+
+.hill-scrubber-preview-time {
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.75rem;
+}
+
+.hill-scrubber-preview-mode {
+  color: var(--player-accent);
+}
+
+.player-readout {
+  display: grid;
+  align-items: start;
+  column-gap: 1rem;
+  margin-top: 0.25rem;
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  grid-template-columns: minmax(max-content, 1fr) minmax(0, max-content) minmax(max-content, 1fr);
+  line-height: 1.25rem;
+}
+
+.player-readout[data-has-chapters] {
+  min-height: 2.75rem;
+}
+
+.player-readout-remaining {
+  grid-column: 3;
+  text-align: right;
+}
+
+.player-readout-chapter {
+  display: flex;
+  min-width: 0;
+  min-height: 2.75rem;
+  align-items: flex-start;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: center;
+}
+
+.player-readout-copy {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  transition:
+    opacity 280ms ease-out,
+    transform 360ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@starting-style {
+  .player-readout-copy {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+.player-readout-title,
+.player-readout-artist {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.player-readout-title {
+  color: var(--foreground);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  transition: color 160ms ease-out;
+}
+
+.player-readout-chapter:hover .player-readout-title {
+  color: var(--player-accent);
+}
+
+.player-transport {
+  margin-top: 1rem;
+}
+
+.btn.player-skip {
+  width: 3rem;
+  height: 3rem;
+  padding: 0;
+}
+
+.btn.player-primary-control {
+  width: 4rem;
+  height: 4rem;
+  padding: 0;
+  transition:
+    background-color 160ms ease-out,
+    border-color 160ms ease-out,
+    transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.btn.player-primary-control:active:not(:disabled) {
+  transform: scale(0.94);
+  transition-duration: 80ms;
+}
+
+.player-primary-glyph {
+  display: block;
+  transition:
+    opacity 140ms ease-out,
+    transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@starting-style {
+  .player-primary-glyph {
+    opacity: 0;
+    transform: scale(0.75);
+  }
+}
+
+.player-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem;
+  margin: 1rem -0.5rem 0 -0.6875rem;
+}
+
+.btn.player-counted {
+  padding: 0 0.5rem;
+}
+
+.player-queue-toggle {
+  margin-left: auto;
+}
+
+.player-count {
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+}
+
+.player-counted .player-count {
+  color: inherit;
+}
+
+.player-volume {
+  display: none;
+  min-width: 0;
+  flex: 1 1 0;
+  align-items: center;
+  gap: 0.25rem;
+  margin-right: 1rem;
+}
+
+.player-volume-range {
+  height: 1.5rem;
+  min-width: 0;
+  flex: 1 1 0;
+  margin: 0;
+  appearance: none;
+  background: linear-gradient(
+      to right,
+      color-mix(in srgb, var(--foreground) 75%, transparent) var(--level),
+      color-mix(in srgb, var(--foreground) 24%, transparent) var(--level)
+    )
+    center / 100% 4px no-repeat;
+  cursor: pointer;
+}
+
+.player-volume-range::-webkit-slider-thumb {
+  width: 4px;
+  height: 1rem;
+  border: 0;
+  border-radius: 0;
+  appearance: none;
+  background: var(--foreground);
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.player-volume-range::-moz-range-thumb {
+  width: 4px;
+  height: 1rem;
+  border: 0;
+  border-radius: 0;
+  background: var(--foreground);
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.player-volume-range:hover::-webkit-slider-thumb {
+  transform: scaleY(1.25);
+}
+
+.player-volume-range:hover::-moz-range-thumb {
+  transform: scaleY(1.25);
+}
+
+/* Below 64rem the tracklist takes the artwork's place; from 64rem it sits beside the column. */
+.player-tracklist {
+  z-index: 1;
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+  grid-area: 1 / 1;
+  margin-inline: -0.75rem;
+  opacity: 0;
+  transform: translateY(1rem);
+  transition:
+    opacity 160ms ease-out,
+    transform 360ms var(--player-ease),
+    visibility 0s 360ms;
+  visibility: hidden;
+}
+
+.player-deck[data-tracklist-open] .player-tracklist {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 320ms ease-out 100ms,
+    transform 520ms var(--player-ease) 40ms,
+    visibility 0s;
+  visibility: visible;
+}
+
+.player-deck[data-tracklist-open] .player-art-stage {
+  opacity: 0;
+  pointer-events: none;
+  transform: scale(0.96);
+  transition-duration: 200ms, 520ms;
+}
+
+.player-tracklist-header {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.75rem;
+  padding-left: 0.75rem;
+}
+
+.player-tracklist-heading {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.5rem;
+}
+
+.btn.player-tracklist-close {
+  margin-left: auto;
+}
+
+.player-tracklist-items {
+  --row-height: 3.25rem;
+  --fade: 1rem;
+  position: relative;
+  min-height: 0;
+  flex: 1 1 0;
+  margin: 0;
+  padding: 0.5rem 0 var(--fade);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+  scrollbar-color: color-mix(in srgb, var(--foreground) 24%, transparent) transparent;
+  scrollbar-width: thin;
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent,
+    #000 0.5rem calc(100% - 2.5rem),
+    transparent
+  );
+  mask-image: linear-gradient(to bottom, transparent, #000 0.5rem calc(100% - 2.5rem), transparent);
+}
+
+/* One marker travels between equal-height rows instead of each row lighting up on its own. */
+.player-tracklist-items::before {
+  position: absolute;
+  inset: 0.5rem 0 auto;
+  height: var(--row-height);
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--foreground) 12%, transparent);
+  content: '';
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(calc(var(--active-row) * 100%));
+  transition:
+    opacity 200ms ease-out,
+    transform 420ms var(--player-ease);
+}
+
+.player-tracklist-items[data-has-active]::before {
+  opacity: 1;
+}
+
+.player-tracklist-row {
+  position: relative;
+  height: var(--row-height);
+  margin: 0;
+  list-style: none;
+}
+
+.player-tracklist-entry {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  align-items: center;
+  padding: 0 0.75rem;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: inherit;
+  column-gap: 0.75rem;
+  font: inherit;
+  grid-template-columns: 1.25rem minmax(0, 1fr) auto;
+  text-align: left;
+  transition: background-color 160ms ease-out;
+}
+
+button.player-tracklist-entry:hover {
+  background: color-mix(in srgb, var(--foreground) 7%, transparent);
+}
+
+button.player-tracklist-entry:active {
+  background: color-mix(in srgb, var(--foreground) 14%, transparent);
+  transition-duration: 0s;
+}
+
+button.player-tracklist-entry:focus-visible {
+  outline-offset: -2px;
+}
+
+.player-tracklist-number,
+.player-tracklist-time {
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25rem;
+  transition: color 200ms ease-out;
+}
+
+.player-tracklist-row[data-active] :is(.player-tracklist-number, .player-tracklist-time) {
+  color: var(--player-accent);
+}
+
+.player-tracklist-copy {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.player-tracklist-title,
+.player-tracklist-artist {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.player-tracklist-title {
+  color: var(--foreground);
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.25rem;
+}
+
+.player-tracklist-artist {
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+  line-height: 1.125rem;
+}
+
+.player-level {
+  display: flex;
+  height: 12px;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.player-level span {
+  width: 3px;
+  height: 100%;
+  animation: player-level 960ms steps(4) infinite alternate;
+  background: currentColor;
+  transform: scaleY(0.33);
+  transform-origin: bottom;
+}
+
+.player-level span:nth-child(2) {
+  animation-delay: -640ms;
+  transform: scaleY(1);
+}
+
+.player-level span:nth-child(3) {
+  animation-delay: -320ms;
+  transform: scaleY(0.66);
+}
+
+@keyframes player-level {
+  from {
+    transform: scaleY(0.25);
+  }
+
+  to {
+    transform: scaleY(1);
+  }
+}
+
+.player-queue-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgb(0 0 0 / 0.6);
+  transition: opacity 280ms ease-out;
+}
+
+.player-queue-panel {
+  position: fixed;
+  inset: 0 0 0 auto;
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  gap: 1rem;
+  overflow: hidden;
+  padding: max(1rem, env(safe-area-inset-top)) 1.5rem max(1.5rem, env(safe-area-inset-bottom));
+  border-left: 1px solid var(--border);
+  background: color-mix(in oklab, var(--background) 38%, var(--card));
+  box-shadow: 0 0 48px rgb(0 0 0 / 0.4);
+  transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+:is(.player-queue-backdrop, .player-queue-panel)[data-ending-style] {
+  transition-duration: 220ms;
+}
+
+.player-queue-backdrop:is([data-starting-style], [data-ending-style]) {
+  opacity: 0;
+}
+
+.player-queue-panel:is([data-starting-style], [data-ending-style]) {
+  transform: translateX(100%);
+}
+
+.player-queue-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0.5rem;
+  border-radius: var(--radius-control);
+  list-style: none;
+  transition: background-color 160ms ease-out;
+}
+
+.player-queue-row:hover {
+  background: color-mix(in srgb, var(--foreground) 7%, transparent);
+}
+
+@media (pointer: fine) {
+  .btn.player-queue-action {
+    width: 2rem;
+    min-width: 2rem;
+    min-height: 2rem;
+  }
+}
+
+@media (min-width: 40rem) {
+  .player-canvas {
+    --player-column: min(34rem, 100dvh - 26rem);
+  }
+
+  .player-viewport {
+    padding-block: 0.5rem 1.5rem;
+  }
+
+  .player-deck {
+    width: min(100%, max(22rem, var(--player-column)));
+    min-height: 0;
+    grid-template-rows: max(8rem, var(--player-column)) repeat(5, auto);
+  }
+
+  .player-title {
+    font-size: 1.5rem;
+    line-height: 2rem;
+  }
+
+  .player-scrubber-desktop {
+    display: block;
+  }
+
+  .player-volume {
+    display: flex;
+  }
+
+  .player-queue-toggle {
+    margin-left: 0;
+  }
+
+  .player-queue-panel {
+    width: 26rem;
+  }
+}
+
+@media (min-width: 64rem) {
+  .player-canvas {
+    --player-column: min(
+      34rem,
+      100dvh - 26rem,
+      100vw - var(--player-panel-width) - var(--player-panel-gap) - 2 * var(--player-gutter)
+    );
+  }
+
+  .player-deck[data-tracklist-open] {
+    transform: translateX(calc((var(--player-panel-width) + var(--player-panel-gap)) / -2));
+  }
+
+  .player-deck[data-tracklist-open] .player-art-stage {
+    opacity: 1;
+    pointer-events: auto;
+    transform: none;
+  }
+
+  .player-tracklist {
+    position: absolute;
+    inset-block: 0;
+    left: calc(100% + var(--player-panel-gap));
+    width: var(--player-panel-width);
+    margin-inline: 0;
+    grid-area: 1 / 1 / -1 / -1;
+    transform: translateX(-2rem);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .player-canvas,
+  .player-canvas *,
+  .player-canvas *::before,
+  .player-queue-panel {
+    transition-property: opacity, color, background-color, visibility;
+  }
+
+  .artwork.player-artwork[data-paused],
+  .player-tracklist,
+  .player-deck[data-tracklist-open] .player-art-stage {
+    transform: none;
+  }
+
+  .player-level span {
+    animation: none;
+  }
+}

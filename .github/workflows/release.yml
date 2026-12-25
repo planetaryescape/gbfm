@@ -27,7 +27,7 @@ jobs:
 
   lint:
     if: ${{ !inputs.benchmark_cache }}
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.CI_LINUX_RUNNER || 'ubuntu-24.04' }}
 
     steps:
       - name: Checkout code
@@ -42,7 +42,7 @@ jobs:
 
   typecheck:
     if: ${{ !inputs.benchmark_cache }}
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.CI_LINUX_RUNNER || 'ubuntu-24.04' }}
 
     steps:
       - name: Checkout code
@@ -57,7 +57,7 @@ jobs:
 
   test-packages:
     if: ${{ !inputs.benchmark_cache }}
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.CI_LINUX_RUNNER || 'ubuntu-24.04' }}
 
     steps:
       - name: Checkout code
@@ -74,7 +74,7 @@ jobs:
 
   test-www:
     if: ${{ !inputs.benchmark_cache }}
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.CI_LINUX_RUNNER || 'ubuntu-24.04' }}
     strategy:
       fail-fast: false
       matrix:
@@ -95,7 +95,7 @@ jobs:
 
   tests-d1:
     if: ${{ !inputs.benchmark_cache }}
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.CI_LINUX_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 15
     strategy:
       fail-fast: false
@@ -117,7 +117,7 @@ jobs:
 
   build-www:
     if: ${{ !inputs.benchmark_cache }}
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.CI_LINUX_RUNNER || 'ubuntu-24.04' }}
 
     steps:
       - name: Checkout code
@@ -139,7 +139,7 @@ jobs:
 
   observability-browser:
     if: ${{ !inputs.benchmark_cache }}
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.CI_LINUX_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 10
     steps:
       - name: Checkout code
@@ -160,7 +160,7 @@ jobs:
         run: bun run e2e:observability
 
   release:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.CI_LINUX_RUNNER || 'ubuntu-24.04' }}
     needs: [lint, typecheck, test-packages, test-www, tests-d1, build-www, observability-browser]
     if: github.event_name == 'push' && github.ref == 'refs/heads/prod'
     permissions:

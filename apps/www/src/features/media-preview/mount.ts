@@ -8,6 +8,7 @@ import {
   previewDeniedEvent,
   type PreviewSession,
 } from '../../media-preview/session'
+import { glyph } from '../../ui/icons'
 import { PlayerMessage, PlayerProvider } from '../player/provider'
 
 export const MediaPreviewMessage = UiSchema.TaggedEnum({ DeniedPreview: {}, DismissedNotice: {} })
@@ -129,23 +130,30 @@ export const MediaPreviewBoundary = Html.component({
     DismissedNotice: ($) => $.evolve({ denied: false }),
   },
   view: (h, model) =>
-    h.div
-      .onMount(ObservePrivateMedia())
-      .children(
-        model.denied &&
+    h.div.onMount(ObservePrivateMedia()).children(
+      model.denied &&
+        h.div.class('media-preview-toast-host').children(
           h.div
             .attr('role', 'alert')
-            .class('notice notice-error')
+            .class('media-preview-toast')
             .children(
-              h.p(
-                'Private media preview is unavailable. Check your sign-in and permission, then try again.',
-              ),
+              h.span
+                .class('media-preview-toast-icon')
+                .attr('aria-hidden', 'true')
+                .children(glyph(h, 'warning', 'size-4')),
+              h.p
+                .class('media-preview-toast-text')
+                .children(
+                  'Private media preview is unavailable. Check your sign-in and permission, then try again.',
+                ),
               h.button
                 .attr('type', 'button')
-                .class('btn')
+                .attr('aria-label', 'Dismiss')
+                .class('btn btn-quiet btn-icon rounded-sm')
                 .on('click', MediaPreviewMessage.DismissedNotice())
-                .children('Dismiss'),
+                .children(glyph(h, 'close', 'size-4')),
             ),
-        h.slots.content,
-      ),
+        ),
+      h.slots.content,
+    ),
 })

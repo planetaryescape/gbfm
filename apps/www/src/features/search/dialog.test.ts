@@ -195,4 +195,5 @@ it('Cmd/Ctrl+K toggles an open palette closed', () =>
     s.fireDocument('keydown', { key: 'k', meta: true, editable: true })
       .expectDefaultPrevented()
       .emitted(SearchDialogEvents.RequestedClose())
+    expect(s.defaultPrevented).toBe(true)
   }).pipe(Effect.scoped, Effect.runPromise))

@@ -1,5 +1,7 @@
+import { UiSchema } from '@effect/ui'
 import { makeAutocompleteFilter } from '@effect/ui-kit'
 import { canCreatePosts } from '@gbfm/core/roles'
+import { Match, Schema } from 'effect'
 
 import type { Principal } from '../../domain/principal'
 import { signInHref } from '../../page/auth/links'
@@ -7,10 +9,13 @@ import type { Theme } from '../../theme'
 import type { GlyphName } from '../../ui/icons'
 import { navigationPathname } from '../navigation/links'
 
-export type PaletteCommandAction =
-  | { readonly _tag: 'Navigate'; readonly href: string }
-  | { readonly _tag: 'SignOut' }
-  | { readonly _tag: 'CycleTheme' }
+export const PaletteCommandAction = UiSchema.TaggedEnum({
+  Navigate: { href: Schema.String },
+  SignOut: {},
+  CycleTheme: {},
+})
+
+export type PaletteCommandAction = typeof PaletteCommandAction.Type
 
 export type PaletteCommandGroup = 'Account' | 'Create' | 'Navigate' | 'Preferences'
 
@@ -24,12 +29,14 @@ export type PaletteCommand = {
   readonly action: PaletteCommandAction
 }
 
-const nextThemeLabel = (theme: Theme | null): string => {
-  if (theme === 'system') return 'light'
-  if (theme === 'light') return 'dark'
-  if (theme === 'dark') return 'system'
-  return 'Light / Dark / System'
-}
+const nextThemeLabel = (theme: Theme | null): string =>
+  Match.value(theme).pipe(
+    Match.when('system', () => 'light'),
+    Match.when('light', () => 'dark'),
+    Match.when('dark', () => 'system'),
+    Match.when(null, () => 'Light / Dark / System'),
+    Match.exhaustive,
+  )
 
 export const buildPaletteCommands = ({
   principal,
@@ -55,7 +62,7 @@ export const buildPaletteCommands = ({
           detail: principal.username ? `@${principal.username}` : (principal.name ?? undefined),
           icon: 'dashboard',
           keywords: 'account dashboard studio profile settings',
-          action: { _tag: 'Navigate', href: '/dashboard' },
+          action: PaletteCommandAction.Navigate({ href: '/dashboard' }),
         },
         {
           id: 'account:listening',
@@ -63,7 +70,7 @@ export const buildPaletteCommands = ({
           label: 'Listening pile',
           icon: 'music',
           keywords: 'listening pile saved queue music',
-          action: { _tag: 'Navigate', href: '/listening' },
+          action: PaletteCommandAction.Navigate({ href: '/listening' }),
         },
         {
           id: 'account:profile',
@@ -71,7 +78,7 @@ export const buildPaletteCommands = ({
           label: 'Edit profile',
           icon: 'user',
           keywords: 'account edit profile bio avatar',
-          action: { _tag: 'Navigate', href: '/dashboard/profile' },
+          action: PaletteCommandAction.Navigate({ href: '/dashboard/profile' }),
         },
         {
           id: 'account:sign-out',
@@ -79,7 +86,7 @@ export const buildPaletteCommands = ({
           label: 'Sign out',
           icon: 'logOut',
           keywords: 'logout log out sign out auth session',
-          action: { _tag: 'SignOut' },
+          action: PaletteCommandAction.SignOut(),
         },
       )
 
@@ -91,7 +98,7 @@ export const buildPaletteCommands = ({
             label: 'New post',
             icon: 'compose',
             keywords: 'create compose publish tweet editorial mix',
-            action: { _tag: 'Navigate', href: '/new' },
+            action: PaletteCommandAction.Navigate({ href: '/new' }),
           },
           {
             id: 'create:my-content',
@@ -99,7 +106,7 @@ export const buildPaletteCommands = ({
             label: 'My content',
             icon: 'list',
             keywords: 'drafts posts mixes studio content',
-            action: { _tag: 'Navigate', href: '/dashboard/content' },
+            action: PaletteCommandAction.Navigate({ href: '/dashboard/content' }),
           },
         )
       }
@@ -112,7 +119,7 @@ export const buildPaletteCommands = ({
           detail: 'Sign in to your account',
           icon: 'logIn',
           keywords: 'login log in sign in auth account session',
-          action: { _tag: 'Navigate', href: signInHref(pathname) },
+          action: PaletteCommandAction.Navigate({ href: signInHref(pathname) }),
         },
         {
           id: 'account:sign-up',
@@ -121,7 +128,7 @@ export const buildPaletteCommands = ({
           detail: 'Create an account',
           icon: 'user',
           keywords: 'signup sign up register create account auth',
-          action: { _tag: 'Navigate', href: '/auth/sign-up' },
+          action: PaletteCommandAction.Navigate({ href: '/auth/sign-up' }),
         },
       )
     }
@@ -134,7 +141,7 @@ export const buildPaletteCommands = ({
       label: 'Home',
       icon: 'home',
       keywords: 'home start index',
-      action: { _tag: 'Navigate', href: '/' },
+      action: PaletteCommandAction.Navigate({ href: '/' }),
     },
     {
       id: 'nav:shows',
@@ -142,7 +149,7 @@ export const buildPaletteCommands = ({
       label: 'Radio Shows',
       icon: 'radio',
       keywords: 'radio shows episodes',
-      action: { _tag: 'Navigate', href: '/shows' },
+      action: PaletteCommandAction.Navigate({ href: '/shows' }),
     },
     {
       id: 'nav:mixes',
@@ -150,7 +157,7 @@ export const buildPaletteCommands = ({
       label: 'Mixes',
       icon: 'disc',
       keywords: 'mixes audio dj sets archive',
-      action: { _tag: 'Navigate', href: '/mixes' },
+      action: PaletteCommandAction.Navigate({ href: '/mixes' }),
     },
   )
 
@@ -161,7 +168,7 @@ export const buildPaletteCommands = ({
       label: 'Collections',
       icon: 'listPlus',
       keywords: 'collections admin curated',
-      action: { _tag: 'Navigate', href: '/collections' },
+      action: PaletteCommandAction.Navigate({ href: '/collections' }),
     })
   }
 
@@ -172,7 +179,7 @@ export const buildPaletteCommands = ({
       label: 'Editorial',
       icon: 'editorial',
       keywords: 'editorial articles writing stories blog',
-      action: { _tag: 'Navigate', href: '/editorial' },
+      action: PaletteCommandAction.Navigate({ href: '/editorial' }),
     },
     {
       id: 'nav:tweets',
@@ -180,7 +187,7 @@ export const buildPaletteCommands = ({
       label: 'Tweets',
       icon: 'message',
       keywords: 'tweets micro posts feed',
-      action: { _tag: 'Navigate', href: '/tweets' },
+      action: PaletteCommandAction.Navigate({ href: '/tweets' }),
     },
     {
       id: 'nav:labels',
@@ -188,7 +195,7 @@ export const buildPaletteCommands = ({
       label: 'Record Labels',
       icon: 'album',
       keywords: 'record labels releases catalog',
-      action: { _tag: 'Navigate', href: '/labels' },
+      action: PaletteCommandAction.Navigate({ href: '/labels' }),
     },
     {
       id: 'nav:subscribe',
@@ -196,7 +203,7 @@ export const buildPaletteCommands = ({
       label: 'Subscribe',
       icon: 'mail',
       keywords: 'subscribe newsletter email',
-      action: { _tag: 'Navigate', href: '/subscribe' },
+      action: PaletteCommandAction.Navigate({ href: '/subscribe' }),
     },
     {
       id: 'nav:about',
@@ -204,7 +211,7 @@ export const buildPaletteCommands = ({
       label: 'About',
       icon: 'info',
       keywords: 'about info station',
-      action: { _tag: 'Navigate', href: '/about' },
+      action: PaletteCommandAction.Navigate({ href: '/about' }),
     },
     {
       id: 'pref:theme',
@@ -213,7 +220,7 @@ export const buildPaletteCommands = ({
       detail: theme ? `Switch to ${nextThemeLabel(theme)}` : nextThemeLabel(theme),
       icon: 'monitor',
       keywords: 'theme appearance dark light system mode color',
-      action: { _tag: 'CycleTheme' },
+      action: PaletteCommandAction.CycleTheme(),
     },
   )
 
@@ -225,6 +232,7 @@ export const filterPaletteCommands = (
   rawQuery: string,
 ): ReadonlyArray<PaletteCommand> => {
   const query = rawQuery.trim()
+
   if (!query) return commands
 
   const filter = makeAutocompleteFilter()

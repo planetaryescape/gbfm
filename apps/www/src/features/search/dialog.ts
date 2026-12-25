@@ -2,7 +2,7 @@ import { Command, Component, Query, Router, Subscription, UiSchema } from '@effe
 import { Dialog, ListNavigation } from '@effect/ui-kit'
 import { Html, HtmlSubscription } from '@effect/ui/html'
 import { SearchResults, type SearchResultItem } from '@gbfm/api/search'
-import { Effect, Layer, Predicate, Schema, Stream } from 'effect'
+import { Data, Effect, Layer, Match, Predicate, Schema, Stream } from 'effect'
 
 import { isPageUrl } from '../../app/route'
 import { Principal } from '../../domain/principal'
@@ -121,7 +121,9 @@ export class NavigateSearch extends Command.Service<NavigateSearch>()('NavigateS
 
 const nextTheme = (theme: Theme): Theme => {
   if (theme === 'system') return 'light'
+
   if (theme === 'light') return 'dark'
+
   return 'system'
 }
 
@@ -129,6 +131,7 @@ export const CycleSearchTheme = Command.make('search/CycleTheme', { args: {} }, 
   Effect.sync(() => {
     const theme = nextTheme(readTheme())
     saveTheme(theme)
+
     return SearchMessage.LoadedSearchTheme({ theme })
   }),
 )
@@ -166,15 +169,28 @@ export class SignOutFromSearch extends Command.Service<SignOutFromSearch>()(
   )
 }
 
-type FlatPaletteItem =
-  | { readonly _tag: 'Result'; readonly href: string }
-  | { readonly _tag: 'Command'; readonly command: PaletteCommand }
+type FlatPaletteItem = Data.TaggedEnum<{
+  Result: { readonly href: string }
+  Command: { readonly command: PaletteCommand }
+}>
 
-const resultGroupHeading = (group: keyof SearchResults): string => {
-  if (group === 'audio') return 'Mixes'
-  if (group === 'shows') return 'Shows'
-  return 'Posts'
-}
+const FlatPaletteItem = Data.taggedEnum<FlatPaletteItem>()
+
+const resultGroupHeading = (group: keyof SearchResults): string =>
+  Match.value(group).pipe(
+    Match.when('audio', () => 'Mixes'),
+    Match.when('shows', () => 'Shows'),
+    Match.when('posts', () => 'Posts'),
+    Match.exhaustive,
+  )
+
+const resultGroupGlyph = (group: keyof SearchResults) =>
+  Match.value(group).pipe(
+    Match.when('shows', () => 'radio' as const),
+    Match.when('audio', () => 'disc' as const),
+    Match.when('posts', () => 'editorial' as const),
+    Match.exhaustive,
+  )
 
 const commandGroupOrder: ReadonlyArray<PaletteCommandGroup> = [
   'Account',
@@ -187,6 +203,7 @@ const catalogResultHrefs = (results: typeof SearchResults.Type): ReadonlyArray<s
   (['shows', 'audio', 'posts'] satisfies ReadonlyArray<keyof SearchResults>).flatMap((group) =>
     results[group].flatMap((item) => {
       const href = resultHref(item)
+
       return href ? [href] : []
     }),
   )
@@ -202,13 +219,12 @@ const collectPaletteItems = ({
 }): ReadonlyArray<FlatPaletteItem> => {
   const catalogItems: Array<FlatPaletteItem> =
     query.trim() && results
-      ? catalogResultHrefs(results).map((href) => ({ _tag: 'Result', href }))
+      ? catalogResultHrefs(results).map((href) => FlatPaletteItem.Result({ href }))
       : []
 
-  const commandItems: Array<FlatPaletteItem> = commands.map((command) => ({
-    _tag: 'Command',
-    command,
-  }))
+  const commandItems: Array<FlatPaletteItem> = commands.map((command) =>
+    FlatPaletteItem.Command({ command }),
+  )
 
   return [...catalogItems, ...commandItems]
 }
@@ -314,6 +330,7 @@ export const SearchDialogNoDeps = Html.component({
       if (!$.props.open) return $.model
       const scoped = $.model.scopeKey === searchScopeKey($.props.queryScope)
       const query = scoped ? $.model.query : ''
+
       const commands = filterPaletteCommands(
         buildPaletteCommands({
           principal: $.props.principal ?? null,
@@ -323,6 +340,7 @@ export const SearchDialogNoDeps = Html.component({
         }),
         query,
       )
+
       const results =
         scoped &&
         $.props.queryScope.known &&
@@ -332,6 +350,7 @@ export const SearchDialogNoDeps = Html.component({
           : null
 
       const items = collectPaletteItems({ query, commands, results })
+
       if (items.length === 0) return $.model
 
       const nextIndex = ListNavigation.target(key, {
@@ -345,26 +364,32 @@ export const SearchDialogNoDeps = Html.component({
     },
     ClickedCommand: ($, { id }) => {
       if (!$.props.open) return $.model
+
       const commands = buildPaletteCommands({
         principal: $.props.principal ?? null,
         principalKnown: $.props.queryScope.known,
         currentPath: $.props.currentPath ?? '/',
         theme: $.model.theme,
       })
+
       const command = commands.find((item) => item.id === id)
+
       if (!command) return $.model
 
-      if (command.action._tag === 'CycleTheme') return $.run(CycleSearchTheme.make({}))
-
-      if (command.action._tag === 'SignOut') {
-        return $.evolve({ query: '', generation: $.model.generation + 1, activeIndex: -1 })
-          .emit(SearchDialogEvents.RequestedClose())
-          .run(SignOutFromSearch.make({ origin: $.props.queryScope.origin }))
-      }
-
-      return $.evolve({ query: '', generation: $.model.generation + 1, activeIndex: -1 })
-        .emit(SearchDialogEvents.RequestedClose())
-        .run(NavigateSearch.make({ href: command.action.href, origin: $.props.queryScope.origin }))
+      return Match.value(command.action).pipe(
+        Match.tag('CycleTheme', () => $.run(CycleSearchTheme.make({}))),
+        Match.tag('SignOut', () =>
+          $.evolve({ query: '', generation: $.model.generation + 1, activeIndex: -1 })
+            .emit(SearchDialogEvents.RequestedClose())
+            .run(SignOutFromSearch.make({ origin: $.props.queryScope.origin })),
+        ),
+        Match.tag('Navigate', ({ href }) =>
+          $.evolve({ query: '', generation: $.model.generation + 1, activeIndex: -1 })
+            .emit(SearchDialogEvents.RequestedClose())
+            .run(NavigateSearch.make({ href, origin: $.props.queryScope.origin })),
+        ),
+        Match.exhaustive,
+      )
     },
     ClickedSearchResult: ($, { href }) => {
       if (
@@ -392,6 +417,7 @@ export const SearchDialogNoDeps = Html.component({
 
       const scoped = $.model.scopeKey === searchScopeKey($.props.queryScope)
       const query = scoped ? $.model.query : ''
+
       const commands = filterPaletteCommands(
         buildPaletteCommands({
           principal: $.props.principal ?? null,
@@ -401,6 +427,7 @@ export const SearchDialogNoDeps = Html.component({
         }),
         query,
       )
+
       const results =
         scoped &&
         $.props.queryScope.known &&
@@ -413,28 +440,30 @@ export const SearchDialogNoDeps = Html.component({
       const active = $.model.activeIndex >= 0 ? items[$.model.activeIndex] : undefined
 
       if (active) {
-        if (active._tag === 'Result') {
-          return $.evolve({ query: '', generation: $.model.generation + 1, activeIndex: -1 })
-            .emit(SearchDialogEvents.RequestedClose())
-            .run(NavigateSearch.make({ href: active.href, origin: $.props.queryScope.origin }))
-        }
-
-        if (active.command.action._tag === 'CycleTheme') return $.run(CycleSearchTheme.make({}))
-
-        if (active.command.action._tag === 'SignOut') {
-          return $.evolve({ query: '', generation: $.model.generation + 1, activeIndex: -1 })
-            .emit(SearchDialogEvents.RequestedClose())
-            .run(SignOutFromSearch.make({ origin: $.props.queryScope.origin }))
-        }
-
-        return $.evolve({ query: '', generation: $.model.generation + 1, activeIndex: -1 })
-          .emit(SearchDialogEvents.RequestedClose())
-          .run(
-            NavigateSearch.make({
-              href: active.command.action.href,
-              origin: $.props.queryScope.origin,
-            }),
-          )
+        return Match.value(active).pipe(
+          Match.tag('Result', ({ href }) =>
+            $.evolve({ query: '', generation: $.model.generation + 1, activeIndex: -1 })
+              .emit(SearchDialogEvents.RequestedClose())
+              .run(NavigateSearch.make({ href, origin: $.props.queryScope.origin })),
+          ),
+          Match.tag('Command', ({ command }) =>
+            Match.value(command.action).pipe(
+              Match.tag('CycleTheme', () => $.run(CycleSearchTheme.make({}))),
+              Match.tag('SignOut', () =>
+                $.evolve({ query: '', generation: $.model.generation + 1, activeIndex: -1 })
+                  .emit(SearchDialogEvents.RequestedClose())
+                  .run(SignOutFromSearch.make({ origin: $.props.queryScope.origin })),
+              ),
+              Match.tag('Navigate', ({ href }) =>
+                $.evolve({ query: '', generation: $.model.generation + 1, activeIndex: -1 })
+                  .emit(SearchDialogEvents.RequestedClose())
+                  .run(NavigateSearch.make({ href, origin: $.props.queryScope.origin })),
+              ),
+              Match.exhaustive,
+            ),
+          ),
+          Match.exhaustive,
+        )
       }
 
       if (!scoped || !$.props.queryScope.known || !query.trim()) return $.model
@@ -450,24 +479,23 @@ export const SearchDialogNoDeps = Html.component({
       }
 
       const firstCommand = commands[0]
+
       if (!firstCommand) return $.model
 
-      if (firstCommand.action._tag === 'CycleTheme') return $.run(CycleSearchTheme.make({}))
-
-      if (firstCommand.action._tag === 'SignOut') {
-        return $.evolve({ query: '', generation: $.model.generation + 1, activeIndex: -1 })
-          .emit(SearchDialogEvents.RequestedClose())
-          .run(SignOutFromSearch.make({ origin: $.props.queryScope.origin }))
-      }
-
-      return $.evolve({ query: '', generation: $.model.generation + 1, activeIndex: -1 })
-        .emit(SearchDialogEvents.RequestedClose())
-        .run(
-          NavigateSearch.make({
-            href: firstCommand.action.href,
-            origin: $.props.queryScope.origin,
-          }),
-        )
+      return Match.value(firstCommand.action).pipe(
+        Match.tag('CycleTheme', () => $.run(CycleSearchTheme.make({}))),
+        Match.tag('SignOut', () =>
+          $.evolve({ query: '', generation: $.model.generation + 1, activeIndex: -1 })
+            .emit(SearchDialogEvents.RequestedClose())
+            .run(SignOutFromSearch.make({ origin: $.props.queryScope.origin })),
+        ),
+        Match.tag('Navigate', ({ href }) =>
+          $.evolve({ query: '', generation: $.model.generation + 1, activeIndex: -1 })
+            .emit(SearchDialogEvents.RequestedClose())
+            .run(NavigateSearch.make({ href, origin: $.props.queryScope.origin })),
+        ),
+        Match.exhaustive,
+      )
     },
   },
   view: (h, model) => {
@@ -475,12 +503,14 @@ export const SearchDialogNoDeps = Html.component({
     const query = scoped ? model.query : ''
     const trimmed = query.trim()
     const principal = h.props.principal ?? null
+
     const allCommands = buildPaletteCommands({
       principal,
       principalKnown: h.props.queryScope.known,
       currentPath: h.props.currentPath ?? '/',
       theme: model.theme,
     })
+
     const commands = filterPaletteCommands(allCommands, query)
 
     const results =
@@ -497,8 +527,10 @@ export const SearchDialogNoDeps = Html.component({
           (group) => {
             const entries = results[group].flatMap((item) => {
               const href = resultHref(item)
+
               return href ? [{ item, href }] : []
             })
+
             return entries.length > 0 ? [{ group, entries }] : []
           },
         )
@@ -506,6 +538,7 @@ export const SearchDialogNoDeps = Html.component({
 
     const commandGroups = commandGroupOrder.flatMap((group) => {
       const entries = commands.filter((command) => command.group === group)
+
       return entries.length > 0 ? [{ group, entries }] : []
     })
 
@@ -550,6 +583,7 @@ export const SearchDialogNoDeps = Html.component({
 
       const identity =
         principal.name ?? (principal.username ? `@${principal.username}` : 'Signed in')
+
       const handle = principal.name && principal.username ? ` @${principal.username}` : ''
 
       return h.span
@@ -676,17 +710,7 @@ export const SearchDialogNoDeps = Html.component({
                               : h.span
                                   .class('search-palette-icon-box')
                                   .attr('aria-hidden', 'true')
-                                  .children(
-                                    glyph(
-                                      h,
-                                      group === 'shows'
-                                        ? 'radio'
-                                        : group === 'audio'
-                                          ? 'disc'
-                                          : 'editorial',
-                                      'size-4',
-                                    ),
-                                  ),
+                                  .children(glyph(h, resultGroupGlyph(group), 'size-4')),
                             h.span.class('search-palette-label').children(item.title || item.slug),
                           )
                       }),
@@ -699,7 +723,7 @@ export const SearchDialogNoDeps = Html.component({
                         const index = flatCursor++
                         const highlighted = model.activeIndex === index
 
-                        if (command.action._tag === 'Navigate') {
+                        if (Predicate.isTagged(command.action, 'Navigate')) {
                           const { href } = command.action
 
                           return h.a

@@ -1,7 +1,7 @@
 import { Mount } from '@effect/ui'
 import { Effect, Stream } from 'effect'
 
-const INLINE_PLAYER = 'data-inline-player'
+import { INLINE_PLAYER } from '../player/inline-playback'
 
 export const ClaimPlayback = Mount.makeStream(
   'ClaimPlayback',

@@ -71,6 +71,7 @@ export const PlayerProviderModel = Schema.Struct({
   seekSequence: Schema.Number,
   pendingSeek: Schema.NullOr(Schema.Struct({ sequence: Schema.Number, seconds: Schema.Number })),
   hasHadTrack: Schema.Boolean,
+  inlinePlayback: Schema.Boolean,
 })
 
 export type PlayerProviderModel = typeof PlayerProviderModel.Type
@@ -87,6 +88,7 @@ export const initialModel: PlayerProviderModel = {
   seekSequence: 0,
   pendingSeek: null,
   hasHadTrack: false,
+  inlinePlayback: false,
 }
 
 export const PlayerProviderMessage = UiSchema.TaggedEnum({
@@ -111,6 +113,7 @@ export const PlayerProviderMessage = UiSchema.TaggedEnum({
   RequestedRemove: { index: Schema.Number },
   RequestedReorder: { from: Schema.Number, to: Schema.Number },
   RequestedClear: {},
+  ChangedInlinePlayback: { visible: Schema.Boolean },
   RequestedToggleQueue: {},
   RequestedCloseQueue: {},
   RequestedToggleFullscreen: {},
@@ -216,3 +219,6 @@ export const safeReturnTo = (path: string) => {
 
   return url.origin === 'https://gbfm.invalid' ? `${url.pathname}${url.search}${url.hash}` : '/'
 }
+
+export const playbackUnseen = (model: PlayerProviderModel) =>
+  model.inlinePlayback || (model.fullscreenOpen && model.fullscreenSettled)

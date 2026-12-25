@@ -40,7 +40,8 @@ export const FullscreenPlayer = Html.component({
     const tracklist = current?.tracklist ?? []
     const hasTracklist = tracklist.length > 0
     const tracklistOpen = hasTracklist && local.tracklistOpen
-    const activeTime = seekPreview?.seconds ?? transport.currentTime
+    const dormant = !fullscreenOpen && h.reads.provider.fullscreenSettled
+    const activeTime = dormant ? 0 : (seekPreview?.seconds ?? transport.currentTime)
     const activeIndex = hasTracklist ? activeTracklistIndex(tracklist, activeTime) : null
     const activeEntry = activeIndex !== null ? tracklist[activeIndex] : undefined
     const paused = transport.isPlaying ? undefined : ''

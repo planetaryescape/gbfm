@@ -2,7 +2,7 @@ import { Html } from '@effect/ui/html'
 import { Schema } from 'effect'
 
 import { glyph } from '../../ui/icons'
-import { PlayerControlMessage, PlayerProviderMessage } from '../player/domain'
+import { playbackUnseen, PlayerControlMessage, PlayerProviderMessage } from '../player/domain'
 import { PlayerProvider } from '../player/provider'
 
 export const DesktopNowPlaying = Html.component({
@@ -15,6 +15,7 @@ export const DesktopNowPlaying = Html.component({
   update: ($, message) => $.send(PlayerProvider, message),
   view: (h) => {
     const { snapshot } = h.reads.player
+    const unseen = playbackUnseen(h.reads.player)
     const current = snapshot.queue.current
 
     if (!current) return h.text('')
@@ -33,11 +34,12 @@ export const DesktopNowPlaying = Html.component({
         .class('dock-now absolute inset-x-0 top-0 h-[3px] bg-border/60')
         .attr('aria-hidden', 'true')
         .children(
-          h.div
-            .class(
-              'h-full bg-highlight shadow-[0_0_6px_var(--highlight)] transition-[width] duration-300 ease-linear',
-            )
-            .style({ width: `${progress}%` }),
+          !unseen &&
+            h.div
+              .class(
+                'h-full bg-highlight shadow-[0_0_6px_var(--highlight)] transition-[width] duration-300 ease-linear',
+              )
+              .style({ width: `${progress}%` }),
         ),
       h.div
         .class(

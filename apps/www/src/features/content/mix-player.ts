@@ -32,7 +32,9 @@ export const MixProgress = Html.component({
 
     if (!snapshot || snapshot.queue.current?.id !== track.id) return h.text('')
 
-    const { currentTime, duration } = snapshot.transport
+    const { duration } = snapshot.transport
+    const covered = h.reads.provider?.fullscreenOpen && h.reads.provider.fullscreenSettled
+    const currentTime = covered ? 0 : snapshot.transport.currentTime
     const tracklist = track.tracklist ?? []
     const index = activeTracklistIndex(tracklist, currentTime)
     const entry = index === null ? undefined : tracklist[index]

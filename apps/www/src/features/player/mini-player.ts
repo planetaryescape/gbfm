@@ -2,7 +2,7 @@ import { Html } from '@effect/ui/html'
 import { Schema } from 'effect'
 
 import { glyph } from '../../ui/icons'
-import { PlayerControlMessage, PlayerProviderMessage } from './domain'
+import { playbackUnseen, PlayerControlMessage, PlayerProviderMessage } from './domain'
 import { Artwork } from './presentation'
 import { PlayerProvider } from './provider'
 
@@ -16,6 +16,7 @@ export const MiniPlayer = Html.component({
   update: ($, message) => $.send(PlayerProvider, message),
   view: (h) => {
     const { snapshot } = h.reads.provider
+    const unseen = playbackUnseen(h.reads.provider)
     const current = snapshot.queue.current
 
     if (!current && snapshot.transport.isInitialized) return h.text('')
@@ -73,6 +74,7 @@ export const MiniPlayer = Html.component({
           .class('btn btn-quiet btn-icon shrink-0 rounded-sm text-foreground')
           .children(glyph(h, playing ? 'pause' : 'play', 'size-6')),
         current &&
+          !unseen &&
           h.div
             .attr('aria-hidden', 'true')
             .class('absolute inset-x-4 bottom-0 h-0.5 bg-foreground/10')

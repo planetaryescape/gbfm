@@ -200,6 +200,7 @@ describe('native PlayerProvider', () => {
           expect(s.subscriptions).toEqual([
             'playerPrincipal:true,"listener",false',
             'playerShortcuts',
+            'inlinePlayback',
             'playerSnapshots',
           ])
           s.send(PlayerProviderMessage.RequestedToggleQueue())
@@ -337,6 +338,7 @@ describe('native PlayerProvider', () => {
           expect(s.subscriptions).toEqual([
             'playerPrincipal:true,"another-listener",false',
             'playerShortcuts',
+            'inlinePlayback',
             'playerSnapshots',
           ])
           expect(PlayerProvider.definition.restore).toBe(false)

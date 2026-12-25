@@ -4,6 +4,7 @@ import { Context, Effect, Layer, Queue, Stream } from 'effect'
 import { PlayerClient } from '../../player/runtime'
 import type { PrivatePlaybackSnapshot } from '../../player/runtime'
 import { PlayerProviderMessage, type PlayerSnapshot, type PlayerProviderProps } from './domain'
+import { inlinePlayback } from './inline-playback'
 import { playerShortcuts } from './shortcuts'
 
 export class PlayerSnapshotSource extends Context.Service<
@@ -47,6 +48,10 @@ export const subscriptions = ({ props }: { readonly props: PlayerProviderProps }
     () => Stream.succeed(PlayerProviderMessage.ChangedPrincipal()),
   ),
   Subscription.make('playerShortcuts', playerShortcuts),
+  Subscription.make(
+    'inlinePlayback',
+    inlinePlayback((visible) => PlayerProviderMessage.ChangedInlinePlayback({ visible })),
+  ),
   Subscription.make(
     'playerSnapshots',
     Stream.unwrap(

@@ -10,6 +10,7 @@ import { betterAuth } from 'better-auth'
 import { drizzleAdapter } from 'better-auth/adapters/drizzle'
 import { APIError } from 'better-auth/api'
 import { admin, bearer, username } from 'better-auth/plugins'
+import { sql } from 'drizzle-orm'
 import { Clock, Context, Effect, Layer } from 'effect'
 
 import * as authSchema from '@/db/auth.schema'
@@ -40,6 +41,45 @@ import {
   listeningOtpPlugin,
   listeningOtpSignIn,
 } from './listening-room-onboarding'
+import { createOAuthRequestCache } from './oauth-request-cache'
+
+const makeAtomicDatabaseRateLimitStorage = (database: DatabaseClient) => ({
+  consume: async (key: string, rule: { readonly window: number; readonly max: number }) => {
+    const now = Date.now()
+    const windowMs = rule.window * 1000
+    const windowStart = now - windowMs
+
+    const [row] = await database
+      .insert(oauthSchema.rateLimit)
+      .values({ id: crypto.randomUUID(), key, count: 1, lastRequest: now })
+      .onConflictDoUpdate({
+        target: oauthSchema.rateLimit.key,
+        set: {
+          count: sql<number>`case
+            when ${oauthSchema.rateLimit.lastRequest} <= ${windowStart} then 1
+            when ${oauthSchema.rateLimit.count} <= ${rule.max} then ${oauthSchema.rateLimit.count} + 1
+            else ${oauthSchema.rateLimit.count}
+          end`,
+          lastRequest: sql<number>`case
+            when ${oauthSchema.rateLimit.lastRequest} <= ${windowStart} then ${now}
+            when ${oauthSchema.rateLimit.count} < ${rule.max} then ${now}
+            else ${oauthSchema.rateLimit.lastRequest}
+          end`,
+        },
+      })
+      .returning({
+        count: oauthSchema.rateLimit.count,
+        lastRequest: oauthSchema.rateLimit.lastRequest,
+      })
+
+    if (!row || row.count <= rule.max) return { allowed: true, retryAfter: null }
+
+    return {
+      allowed: false,
+      retryAfter: Math.max(1, Math.ceil((row.lastRequest + windowMs - now) / 1000)),
+    }
+  },
+})
 
 const deliverBuiltEmail = (
   message: Effect.Effect<RenderedEmail, EmailRenderError>,
@@ -194,7 +234,20 @@ const makeAuth = (
     secret: config.auth.betterAuthSecret,
     baseURL: config.mcp?.issuer ?? config.auth.betterAuthUrl,
     basePath: '/auth',
-    rateLimit: config.mcp ? { enabled: true, storage: 'database' } : undefined,
+    rateLimit: config.mcp
+      ? {
+          enabled: true,
+          storage: 'database',
+          customStorage: makeAtomicDatabaseRateLimitStorage(database),
+          // Skip D1 rate-limit writes on read-only session/client lookups and HMAC-signed OAuth continuations.
+          customRules: {
+            '/get-session': false,
+            '/oauth2/public-client-prelogin': false,
+            '/oauth2/continue': false,
+            '/oauth2/consent': false,
+          },
+        }
+      : undefined,
     plugins: [
       bearer(),
       username({
@@ -226,7 +279,8 @@ const makeAuth = (
 
   return {
     ...auth,
-    handler: (request: Request) => listeningAuthRequest.run({}, () => auth.handler(request)),
+    handler: (request: Request) =>
+      listeningAuthRequest.run({ cache: createOAuthRequestCache() }, () => auth.handler(request)),
   }
 }
 

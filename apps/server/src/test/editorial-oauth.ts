@@ -9,6 +9,8 @@ import * as schema from '@/db/exports'
 import { Database, makeDatabaseClient } from '@/db/layer'
 import { editorialOAuthPlugins } from '@/lib/editorial-oauth'
 import { editorialOAuthAdapter } from '@/lib/editorial-oauth-adapter'
+import { listeningAuthRequest } from '@/lib/listening-room-onboarding'
+import { createOAuthRequestCache } from '@/lib/oauth-request-cache'
 import { ConfigService, createConfig } from '@/services/config.service'
 import { EditorialOAuth, EditorialOAuthLive } from '@/services/editorial-oauth.service'
 import { withTestLayer } from '@/test/effect'
@@ -116,7 +118,9 @@ export const createEditorialOAuthFixture = async () => {
         : JSON.stringify(body)
     }
 
-    return auth.handler(new Request(`https://editorial-test.localhost/auth${path}`, options))
+    return listeningAuthRequest.run({ cache: createOAuthRequestCache() }, () =>
+      auth.handler(new Request(`https://editorial-test.localhost/auth${path}`, options)),
+    )
   }
 
   const register = async (scope?: string) => {

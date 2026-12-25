@@ -52,6 +52,9 @@ const PersistedGrant = Schema.Struct({
   clientReference: Schema.NullOr(Schema.String),
   userBanned: Schema.NullOr(Schema.Boolean),
   role: Role,
+  resourceDisabled: Schema.NullOr(Schema.Boolean),
+  resourceAllowedScopes: Schema.NullOr(Schema.fromJsonString(Schema.Array(McpScope))),
+  resourceIdentifier: Schema.String,
 })
 
 const PersistedConnection = Schema.Struct({
@@ -92,11 +95,15 @@ const makeEditorialOAuth = Effect.gen(function* () {
           clientReference: oauthClient.referenceId,
           userBanned: user.banned,
           role: user.role,
+          resourceDisabled: oauthResource.disabled,
+          resourceAllowedScopes: oauthResource.allowedScopes,
+          resourceIdentifier: oauthResource.identifier,
         })
         .from(oauthAccessToken)
         .innerJoin(oauthClient, eq(oauthClient.clientId, oauthAccessToken.clientId))
         .innerJoin(user, eq(user.id, oauthAccessToken.userId))
         .leftJoin(session, eq(session.id, oauthAccessToken.sessionId))
+        .leftJoin(oauthResource, eq(oauthResource.identifier, mcp.resourceUrl))
         .where(
           and(
             eq(oauthAccessToken.token, hash),
@@ -131,28 +138,10 @@ const makeEditorialOAuth = Effect.gen(function* () {
       grant.confirmation ||
       (grant.sessionId && (!grant.sessionExpiresAt || grant.sessionExpiresAt <= now)) ||
       grant.resources.length !== 1 ||
-      grant.resources[0] !== mcp.resourceUrl
-    )
-      return yield* Effect.fail(new EditorialOAuthInvalidToken())
-
-    const [resource] = yield* storage(() =>
-      db
-        .select({ disabled: oauthResource.disabled, allowedScopes: oauthResource.allowedScopes })
-        .from(oauthResource)
-        .where(eq(oauthResource.identifier, mcp.resourceUrl))
-        .limit(1),
-    )
-
-    const policy = yield* Schema.decodeUnknownEffect(
-      Schema.Struct({
-        disabled: Schema.NullOr(Schema.Boolean),
-        allowedScopes: Schema.NullOr(Schema.fromJsonString(Schema.Array(McpScope))),
-      }),
-    )(resource).pipe(Effect.mapError(() => new EditorialOAuthInvalidToken()))
-
-    if (
-      policy.disabled ||
-      (policy.allowedScopes && grant.scopes.some((scope) => !policy.allowedScopes?.includes(scope)))
+      grant.resources[0] !== mcp.resourceUrl ||
+      grant.resourceDisabled ||
+      (grant.resourceAllowedScopes &&
+        grant.scopes.some((scope) => !grant.resourceAllowedScopes?.includes(scope)))
     )
       return yield* Effect.fail(new EditorialOAuthInvalidToken())
 

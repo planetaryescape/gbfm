@@ -18,6 +18,7 @@ import {
   listeningRoomCallback,
   listeningRoomScopes,
 } from './listening-room-client'
+import type { OAuthRequestCache } from './oauth-request-cache'
 
 const expiresIn = 300
 
@@ -34,6 +35,7 @@ export const listeningAuthRequest = new AsyncLocalStorage<{
   }
   listeningOAuth?: boolean
   manage?: 'create' | 'rotate' | 'read'
+  cache?: OAuthRequestCache
 }>()
 
 const Email = Schema.String.check(

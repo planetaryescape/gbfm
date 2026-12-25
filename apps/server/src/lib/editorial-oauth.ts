@@ -14,14 +14,9 @@ import { generateRandomString } from 'better-auth/crypto'
 import { and, eq } from 'drizzle-orm'
 import { Effect, Match, Option, Redacted, Schema } from 'effect'
 
-import { user as userTable, verification } from '@/db/auth.schema'
+import { user as userTable } from '@/db/auth.schema'
 import type { DatabaseClient } from '@/db/layer'
-import {
-  editorialOAuthEpoch,
-  editorialOAuthRevokedGrant,
-  oauthRefreshToken,
-  oauthResource,
-} from '@/db/oauth.schema'
+import { editorialOAuthEpoch, editorialOAuthRevokedGrant, oauthResource } from '@/db/oauth.schema'
 import {
   BoundedOAuthRegistrationPayload,
   EditorialTokenExchange,
@@ -73,42 +68,118 @@ export const editorialOAuthPlugins = (config: ConfigService, db: DatabaseClient)
     Schema.Union([Schema.String, Schema.Array(Schema.String)]),
   )
 
-  const authorizeAccount = async (userId: UserId, scopes: McpScopes = ['posts:read']) => {
-    const [[resource], [row]] = await Promise.all([
-      db
-        .select({ disabled: oauthResource.disabled, allowedScopes: oauthResource.allowedScopes })
-        .from(oauthResource)
-        .where(eq(oauthResource.identifier, mcp.resourceUrl))
-        .limit(1)
-        .catch(() => {
-          throw new APIError('SERVICE_UNAVAILABLE', { message: 'MCP resource unavailable' })
-        }),
-      db
-        .select({ role: userTable.role, banned: userTable.banned })
-        .from(userTable)
-        .where(eq(userTable.id, userId))
-        .limit(1)
-        .catch(async () => {
-          await Effect.runPromise(
-            Effect.logError('editorial.authorization.unavailable', {
-              operation: 'account.lookup',
-              dependency: 'database',
-            }),
-          )
-          throw new APIError('SERVICE_UNAVAILABLE', { message: 'Editorial account unavailable' })
-        }),
-    ])
-
-    const policy = Schema.decodeUnknownOption(
-      Schema.Struct({
-        disabled: Schema.NullOr(Schema.Boolean),
-        allowedScopes: Schema.NullOr(Schema.fromJsonString(Schema.Array(McpScope))),
-      }),
-    )(resource).pipe(
-      Option.getOrThrowWith(
-        () => new APIError('SERVICE_UNAVAILABLE', { message: 'MCP resource unavailable' }),
+  const ResourcePolicy = Schema.Struct({
+    disabled: Schema.optional(Schema.NullOr(Schema.Boolean)),
+    allowedScopes: Schema.optional(
+      Schema.NullOr(
+        Schema.Union([Schema.Array(McpScope), Schema.fromJsonString(Schema.Array(McpScope))]),
       ),
-    )
+    ),
+  })
+
+  const OAuthClientReference = Schema.Struct({
+    referenceId: Schema.optional(Schema.NullOr(Schema.String)),
+  })
+
+  const RefreshTokenRow = Schema.Struct({
+    userId: Schema.String,
+    clientId: Schema.String,
+    scopes: Schema.Union([McpScopes, Schema.fromJsonString(McpScopes)]),
+  })
+
+  const cacheResourcePolicy = <A>(raw: A) => {
+    const parsed = Schema.decodeUnknownOption(ResourcePolicy)(raw)
+
+    if (Option.isSome(parsed)) {
+      const policy = {
+        disabled: parsed.value.disabled ?? null,
+        allowedScopes: parsed.value.allowedScopes ?? null,
+      }
+
+      listeningAuthRequest.getStore()?.cache?.resources.set(mcp.resourceUrl, policy)
+
+      return policy
+    }
+
+    return undefined
+  }
+
+  const cacheAccountRow = <A>(userId: string, raw: A) => {
+    const row = Schema.decodeUnknownOption(
+      Schema.Struct({
+        role: Schema.optional(Schema.Unknown),
+        banned: Schema.optional(Schema.Unknown),
+      }),
+    )(raw)
+
+    if (Option.isSome(row)) {
+      const account = { role: row.value.role ?? null, banned: row.value.banned ?? null }
+      listeningAuthRequest.getStore()?.cache?.accounts.set(userId, account)
+
+      return account
+    }
+
+    return undefined
+  }
+
+  const authorizeAccount = async (userId: UserId, scopes: McpScopes = ['posts:read']) => {
+    const cache = listeningAuthRequest.getStore()?.cache
+    const authKey = `${userId}:${[...scopes].sort().join(' ')}`
+
+    if (cache?.authorizedKeys.has(authKey)) return
+
+    let policy = cache?.resources.get(mcp.resourceUrl)
+    let accountRow = cache?.accounts.get(userId)
+
+    if (!policy || !accountRow) {
+      const [resourceResult, userResult] = await Promise.all([
+        policy
+          ? Promise.resolve(undefined)
+          : db
+              .select({
+                disabled: oauthResource.disabled,
+                allowedScopes: oauthResource.allowedScopes,
+              })
+              .from(oauthResource)
+              .where(eq(oauthResource.identifier, mcp.resourceUrl))
+              .limit(1)
+              .catch(() => {
+                throw new APIError('SERVICE_UNAVAILABLE', { message: 'MCP resource unavailable' })
+              }),
+        accountRow
+          ? Promise.resolve(undefined)
+          : db
+              .select({ role: userTable.role, banned: userTable.banned })
+              .from(userTable)
+              .where(eq(userTable.id, userId))
+              .limit(1)
+              .catch(async () => {
+                await Effect.runPromise(
+                  Effect.logError('editorial.authorization.unavailable', {
+                    operation: 'account.lookup',
+                    dependency: 'database',
+                  }),
+                )
+                throw new APIError('SERVICE_UNAVAILABLE', {
+                  message: 'Editorial account unavailable',
+                })
+              }),
+      ])
+
+      if (!policy) {
+        const fetched = cacheResourcePolicy(resourceResult?.[0])
+
+        if (!fetched)
+          throw new APIError('SERVICE_UNAVAILABLE', { message: 'MCP resource unavailable' })
+        policy = fetched
+      }
+
+      if (!accountRow) {
+        accountRow = userResult?.[0]
+
+        if (accountRow) cache?.accounts.set(userId, accountRow)
+      }
+    }
 
     if (
       policy.disabled ||
@@ -120,11 +191,12 @@ export const editorialOAuthPlugins = (config: ConfigService, db: DatabaseClient)
           'Requested permissions are not enabled for this GBFM environment. An operator must enable them before you reconnect; signing in again cannot enable them.',
       })
 
-    const account = Schema.decodeUnknownOption(EditorialAccount)(row).pipe(
+    const account = Schema.decodeUnknownOption(EditorialAccount)(accountRow).pipe(
       Option.getOrThrowWith(forbidden),
     )
 
     if (!canAuthorizeMcp(account, scopes)) throw forbidden()
+    cache?.authorizedKeys.add(authKey)
   }
 
   const assertListeningClient = async () => {
@@ -132,11 +204,33 @@ export const editorialOAuthPlugins = (config: ConfigService, db: DatabaseClient)
       throw new APIError('SERVICE_UNAVAILABLE', { message: 'Listening Room client unavailable' })
   }
 
-  const assertListeningAccount = async (clientId: string, userId: string) => {
+  interface ClientLookupAdapter {
+    readonly findOne: <T>(input: {
+      readonly model: string
+      readonly where: Array<{ readonly field: string; readonly value: string }>
+    }) => Promise<T | null>
+  }
+
+  const wasProvisionedViaAdapter = async (adapter: ClientLookupAdapter, clientId: string) => {
+    const client = await adapter.findOne({
+      model: 'oauthClient',
+      where: [{ field: 'clientId', value: clientId }],
+    })
+
+    const parsed = Schema.decodeUnknownOption(OAuthClientReference)(client)
+
+    return Option.isSome(parsed) && parsed.value.referenceId === listeningClientReference
+  }
+
+  const assertListeningAccount = async (
+    adapter: ClientLookupAdapter,
+    clientId: string,
+    userId: string,
+  ) => {
     if (isListeningRoomClient(clientId)) {
       await assertListeningClient()
       await ensureListeningAccountReady(db, userId)
-    } else if (await wasProvisionedForListeningRoom(db, clientId)) {
+    } else if (await wasProvisionedViaAdapter(adapter, clientId)) {
       throw new APIError('SERVICE_UNAVAILABLE', { message: 'Listening Room client unavailable' })
     }
   }
@@ -221,13 +315,39 @@ export const editorialOAuthPlugins = (config: ConfigService, db: DatabaseClient)
                 } else {
                   const requestedClient = query.get('client_id')
 
-                  if (
-                    requestedClient &&
-                    (await wasProvisionedForListeningRoom(db, requestedClient))
-                  )
-                    throw new APIError('SERVICE_UNAVAILABLE', {
-                      message: 'Listening Room client unavailable',
-                    })
+                  if (requestedClient) {
+                    // Prefetch client, resource, client-resource links, and session in one D1 roundtrip.
+                    const [client, resource] = await Promise.all([
+                      ctx.context.adapter.findOne({
+                        model: 'oauthClient',
+                        where: [{ field: 'clientId', value: requestedClient }],
+                      }),
+                      ctx.context.adapter
+                        .findOne({
+                          model: 'oauthResource',
+                          where: [{ field: 'identifier', value: mcp.resourceUrl }],
+                        })
+                        .catch(() => null),
+                      ctx.context.adapter
+                        .findMany({
+                          model: 'oauthClientResource',
+                          where: [{ field: 'clientId', value: requestedClient }],
+                        })
+                        .catch(() => []),
+                      getSessionFromCtx(ctx),
+                    ])
+
+                    cacheResourcePolicy(resource)
+                    const parsedClient = Schema.decodeUnknownOption(OAuthClientReference)(client)
+
+                    if (
+                      Option.isSome(parsedClient) &&
+                      parsedClient.value.referenceId === listeningClientReference
+                    )
+                      throw new APIError('SERVICE_UNAVAILABLE', {
+                        message: 'Listening Room client unavailable',
+                      })
+                  }
                 }
               }
 
@@ -242,13 +362,39 @@ export const editorialOAuthPlugins = (config: ConfigService, db: DatabaseClient)
                 } else {
                   const [requestedClient] = continuationIds
 
-                  if (
-                    requestedClient &&
-                    (await wasProvisionedForListeningRoom(db, requestedClient))
-                  )
-                    throw new APIError('SERVICE_UNAVAILABLE', {
-                      message: 'Listening Room client unavailable',
-                    })
+                  if (requestedClient) {
+                    // Prefetch client, resource, client-resource links, and session in one D1 roundtrip.
+                    const [client, resource] = await Promise.all([
+                      ctx.context.adapter.findOne({
+                        model: 'oauthClient',
+                        where: [{ field: 'clientId', value: requestedClient }],
+                      }),
+                      ctx.context.adapter
+                        .findOne({
+                          model: 'oauthResource',
+                          where: [{ field: 'identifier', value: mcp.resourceUrl }],
+                        })
+                        .catch(() => null),
+                      ctx.context.adapter
+                        .findMany({
+                          model: 'oauthClientResource',
+                          where: [{ field: 'clientId', value: requestedClient }],
+                        })
+                        .catch(() => []),
+                      getSessionFromCtx(ctx),
+                    ])
+
+                    cacheResourcePolicy(resource)
+                    const parsedClient = Schema.decodeUnknownOption(OAuthClientReference)(client)
+
+                    if (
+                      Option.isSome(parsedClient) &&
+                      parsedClient.value.referenceId === listeningClientReference
+                    )
+                      throw new APIError('SERVICE_UNAVAILABLE', {
+                        message: 'Listening Room client unavailable',
+                      })
+                  }
                 }
               }
 
@@ -256,6 +402,8 @@ export const editorialOAuthPlugins = (config: ConfigService, db: DatabaseClient)
                 const session = await getSessionFromCtx(ctx)
 
                 if (session) {
+                  cacheAccountRow(session.user.id, session.user)
+
                   const grantSession = Schema.decodeUnknownOption(GrantSession)(
                     session.session,
                   ).pipe(Option.getOrThrowWith(forbidden))
@@ -300,17 +448,23 @@ export const editorialOAuthPlugins = (config: ConfigService, db: DatabaseClient)
                     Match.discriminator('grant_type')('authorization_code', async (body) => {
                       const hash = await hashEditorialOAuthToken(Redacted.value(body.code))
 
-                      const [code] = await db
-                        .select()
-                        .from(verification)
-                        .where(eq(verification.identifier, hash))
-                        .limit(1)
+                      const [rawCode] = await ctx.context.adapter.findMany({
+                        model: 'verification',
+                        where: [{ field: 'identifier', value: hash }],
+                        sortBy: { field: 'createdAt', direction: 'desc' },
+                        limit: 1,
+                      })
+
+                      const code = Schema.decodeUnknownOption(
+                        Schema.Struct({ value: Schema.String }),
+                      )(rawCode).pipe(Option.getOrUndefined)
 
                       if (code) {
                         const payload = Schema.decodeUnknownOption(
                           Schema.fromJsonString(
                             Schema.Struct({
                               userId: UserId,
+                              sessionId: Schema.optional(Schema.NullOr(Schema.String)),
                               referenceId: Schema.optional(OAuthGrantId),
                               query: Schema.optional(
                                 Schema.Struct({
@@ -337,26 +491,70 @@ export const editorialOAuthPlugins = (config: ConfigService, db: DatabaseClient)
                                 payload.query.scope.split(/\s+/),
                               ).pipe(Option.getOrThrowWith(forbidden))
 
-                        await authorizeAccount(payload.userId, scopes)
-
-                        if (!payload.referenceId || !payload.query)
+                        if (!payload.referenceId || !payload.query) {
+                          await authorizeAccount(payload.userId, scopes)
                           throw new APIError('BAD_REQUEST', {
                             error: 'invalid_grant',
                             error_description: 'Invalid editorial grant',
                           })
+                        }
 
-                        await assertListeningAccount(payload.query.client_id, payload.userId)
+                        const tokenClientId = payload.query.client_id
 
-                        const [revoked] = await db
-                          .select({ id: editorialOAuthRevokedGrant.id })
-                          .from(editorialOAuthRevokedGrant)
-                          .where(
-                            and(
-                              eq(editorialOAuthRevokedGrant.referenceId, payload.referenceId),
-                              eq(editorialOAuthRevokedGrant.clientId, payload.query.client_id),
-                            ),
-                          )
-                          .limit(1)
+                        // Prefetch policy, account, client, client resources, session, and revocation state in one D1 roundtrip.
+                        const [resource, accountRow, , , , [revoked]] = await Promise.all([
+                          ctx.context.adapter
+                            .findOne({
+                              model: 'oauthResource',
+                              where: [{ field: 'identifier', value: mcp.resourceUrl }],
+                            })
+                            .catch(() => null),
+                          ctx.context.adapter
+                            .findOne({
+                              model: 'user',
+                              where: [{ field: 'id', value: payload.userId }],
+                            })
+                            .catch(() => null),
+                          ctx.context.adapter
+                            .findOne({
+                              model: 'oauthClient',
+                              where: [{ field: 'clientId', value: tokenClientId }],
+                            })
+                            .catch(() => null),
+                          ctx.context.adapter
+                            .findMany({
+                              model: 'oauthClientResource',
+                              where: [{ field: 'clientId', value: tokenClientId }],
+                            })
+                            .catch(() => []),
+                          payload.sessionId
+                            ? ctx.context.adapter
+                                .findOne({
+                                  model: 'session',
+                                  where: [{ field: 'id', value: payload.sessionId }],
+                                })
+                                .catch(() => null)
+                            : Promise.resolve(null),
+                          db
+                            .select({ id: editorialOAuthRevokedGrant.id })
+                            .from(editorialOAuthRevokedGrant)
+                            .where(
+                              and(
+                                eq(editorialOAuthRevokedGrant.referenceId, payload.referenceId),
+                                eq(editorialOAuthRevokedGrant.clientId, tokenClientId),
+                              ),
+                            )
+                            .limit(1),
+                        ])
+
+                        cacheResourcePolicy(resource)
+                        cacheAccountRow(payload.userId, accountRow)
+                        await authorizeAccount(payload.userId, scopes)
+                        await assertListeningAccount(
+                          ctx.context.adapter,
+                          tokenClientId,
+                          payload.userId,
+                        )
 
                         if (revoked)
                           throw new APIError('BAD_REQUEST', {
@@ -368,21 +566,53 @@ export const editorialOAuthPlugins = (config: ConfigService, db: DatabaseClient)
                     Match.discriminator('grant_type')('refresh_token', async (body) => {
                       const hash = await hashEditorialOAuthToken(Redacted.value(body.refresh_token))
 
-                      const [refresh] = await db
-                        .select()
-                        .from(oauthRefreshToken)
-                        .where(eq(oauthRefreshToken.token, hash))
-                        .limit(1)
+                      const rawRefresh = await ctx.context.adapter.findOne({
+                        model: 'oauthRefreshToken',
+                        where: [{ field: 'token', value: hash }],
+                      })
+
+                      const refresh = Schema.decodeUnknownOption(RefreshTokenRow)(rawRefresh).pipe(
+                        Option.getOrUndefined,
+                      )
 
                       if (refresh) {
-                        await authorizeAccount(
-                          parseUserId(refresh.userId),
-                          Schema.decodeUnknownOption(Schema.fromJsonString(McpScopes))(
-                            refresh.scopes,
-                          ).pipe(Option.getOrThrowWith(forbidden)),
-                        )
+                        const userId = parseUserId(refresh.userId)
 
-                        await assertListeningAccount(refresh.clientId, refresh.userId)
+                        const [resource, accountRow] = await Promise.all([
+                          ctx.context.adapter
+                            .findOne({
+                              model: 'oauthResource',
+                              where: [{ field: 'identifier', value: mcp.resourceUrl }],
+                            })
+                            .catch(() => null),
+                          ctx.context.adapter
+                            .findOne({
+                              model: 'user',
+                              where: [{ field: 'id', value: refresh.userId }],
+                            })
+                            .catch(() => null),
+                          ctx.context.adapter
+                            .findOne({
+                              model: 'oauthClient',
+                              where: [{ field: 'clientId', value: refresh.clientId }],
+                            })
+                            .catch(() => null),
+                          ctx.context.adapter
+                            .findMany({
+                              model: 'oauthClientResource',
+                              where: [{ field: 'clientId', value: refresh.clientId }],
+                            })
+                            .catch(() => []),
+                        ])
+
+                        cacheResourcePolicy(resource)
+                        cacheAccountRow(refresh.userId, accountRow)
+                        await authorizeAccount(userId, refresh.scopes)
+                        await assertListeningAccount(
+                          ctx.context.adapter,
+                          refresh.clientId,
+                          refresh.userId,
+                        )
                       }
                     }),
                     Match.exhaustive,
@@ -483,14 +713,19 @@ export const editorialOAuthPlugins = (config: ConfigService, db: DatabaseClient)
 
         if (grantSession.impersonatedBy) throw forbidden()
         const userId = parseUserId(user.id)
+        cacheAccountRow(user.id, user)
+        const cache = listeningAuthRequest.getStore()?.cache
+        const cachedGeneration = cache?.epochs.get(user.id)
 
         const [, [existingEpoch]] = await Promise.all([
           authorizeAccount(userId, parsedScopes),
-          db
-            .select()
-            .from(editorialOAuthEpoch)
-            .where(eq(editorialOAuthEpoch.userId, user.id))
-            .limit(1),
+          cachedGeneration !== undefined
+            ? Promise.resolve([{ userId: user.id, generation: cachedGeneration }])
+            : db
+                .select()
+                .from(editorialOAuthEpoch)
+                .where(eq(editorialOAuthEpoch.userId, user.id))
+                .limit(1),
         ])
 
         if (listeningAuthRequest.getStore()?.listeningOAuth) {
@@ -515,6 +750,8 @@ export const editorialOAuthPlugins = (config: ConfigService, db: DatabaseClient)
 
         if (!epoch)
           throw new APIError('INTERNAL_SERVER_ERROR', { message: 'Editorial grant unavailable' })
+
+        cache?.epochs.set(user.id, epoch.generation)
 
         return Schema.decodeUnknownSync(OAuthGrantId)(epoch.generation)
       },

@@ -179,7 +179,7 @@ test('AuthLive uses the explicit MCP issuer, durable rate limits and only truste
 
   expect(auth.options.baseURL).toBe('https://editorial-test.localhost/auth')
   expect(auth.options.basePath).toBe('/auth')
-  expect(auth.options.rateLimit).toEqual({ enabled: true, storage: 'database' })
+  expect(auth.options.rateLimit).toMatchObject({ enabled: true, storage: 'database' })
   expect(auth.options.advanced?.ipAddress).toEqual({ ipAddressHeaders: ['cf-connecting-ip'] })
 
   const registration = await auth.handler(

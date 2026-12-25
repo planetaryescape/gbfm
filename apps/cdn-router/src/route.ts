@@ -1,3 +1,5 @@
+export type BucketName = 'user-content' | 'mixes'
+
 /** Resolves a public CDN path to one of the two R2 bucket bindings. */
 export function matchRoute<TBucket>(
   pathname: string,
@@ -5,13 +7,15 @@ export function matchRoute<TBucket>(
     readonly USER_CONTENT: TBucket
     readonly MIXES: TBucket
   },
-): { readonly bucket: TBucket; readonly key: string } | null {
+): { readonly bucketName: BucketName; readonly bucket: TBucket; readonly key: string } | null {
   const userContentPrefix = '/user-content/'
 
   if (pathname.startsWith(userContentPrefix)) {
     const key = pathname.slice(userContentPrefix.length)
 
-    return key.length === 0 ? null : { bucket: buckets.USER_CONTENT, key }
+    return key.length === 0
+      ? null
+      : { bucketName: 'user-content', bucket: buckets.USER_CONTENT, key }
   }
 
   const mixesPrefix = '/mixes/'
@@ -19,7 +23,7 @@ export function matchRoute<TBucket>(
   if (pathname.startsWith(mixesPrefix)) {
     const key = pathname.slice(mixesPrefix.length)
 
-    return key.length === 0 ? null : { bucket: buckets.MIXES, key }
+    return key.length === 0 ? null : { bucketName: 'mixes', bucket: buckets.MIXES, key }
   }
 
   return null

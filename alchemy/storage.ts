@@ -17,7 +17,13 @@ export const storage = (config: StageConfig) =>
         'PlaylistEnrichmentFailures',
       )
 
-      return { ...store, reminders, playlistEnrichment, playlistEnrichmentFailures }
+      return {
+        ...store,
+        imageVariants: undefined,
+        reminders,
+        playlistEnrichment,
+        playlistEnrichmentFailures,
+      }
     }
 
     const db = yield* Cloudflare.D1.Database(
@@ -45,6 +51,7 @@ export const storage = (config: StageConfig) =>
     })
 
     const mixes = yield* Cloudflare.R2.Bucket('Mixes')
+    const imageVariants = yield* Cloudflare.R2.Bucket('ImageVariants')
     const socialCards = yield* Cloudflare.R2.Bucket('SocialCards')
     const sitemap = yield* Cloudflare.KV.Namespace('Sitemap')
     const reminders = yield* Cloudflare.Queues.Queue('Reminders')
@@ -55,6 +62,7 @@ export const storage = (config: StageConfig) =>
       db,
       userContent,
       mixes,
+      imageVariants,
       socialCards,
       sitemap,
       reminders,

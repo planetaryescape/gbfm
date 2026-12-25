@@ -11,9 +11,7 @@ describe('spotlight banner delivery', () => {
   it('keeps every responsive candidate inside the existing CDN width contract', () => {
     expect(spotlightBannerUrl(source)).toBe(`${source}?w=2048&q=80&f=webp`)
     expect(spotlightBannerSrcset(source)).toBe(
-      [480, 768, 1024, 1280, 1536, 2048]
-        .map((width) => `${source}?w=${width}&q=80&f=webp ${width}w`)
-        .join(', '),
+      [640, 1280, 2048].map((width) => `${source}?w=${width}&q=80&f=webp ${width}w`).join(', '),
     )
   })
 

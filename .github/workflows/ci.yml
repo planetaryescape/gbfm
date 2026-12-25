@@ -11,6 +11,33 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  changes:
+    runs-on: ${{ vars.CI_LINUX_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 5
+    outputs:
+      test_packages: ${{ steps.detect.outputs.test_packages }}
+      test_www: ${{ steps.detect.outputs.test_www }}
+      tests_d1: ${{ steps.detect.outputs.tests_d1 }}
+      build_www: ${{ steps.detect.outputs.build_www }}
+      observability_browser: ${{ steps.detect.outputs.observability_browser }}
+      effect_ui_browser: ${{ steps.detect.outputs.effect_ui_browser }}
+    steps:
+      - name: Checkout manifests
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 2
+          sparse-checkout: |
+            /package.json
+            /.github/scripts/ci-changes.mjs
+            /.github/actions/ci-changes/
+            /apps/*/package.json
+            /packages/*/package.json
+          sparse-checkout-cone-mode: false
+
+      - name: Detect affected jobs
+        id: detect
+        uses: ./.github/actions/ci-changes
+
   lint:
     runs-on: ${{ vars.CI_LINUX_RUNNER || 'ubuntu-24.04' }}
 
@@ -40,6 +67,8 @@ jobs:
         run: bun run typecheck
 
   test-packages:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.test_packages != 'false' }}
     runs-on: ${{ vars.CI_LINUX_RUNNER || 'ubuntu-24.04' }}
 
     steps:
@@ -56,6 +85,8 @@ jobs:
         run: bun run test:packages
 
   test-www:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.test_www != 'false' }}
     runs-on: ${{ vars.CI_LINUX_RUNNER || 'ubuntu-24.04' }}
     strategy:
       fail-fast: false
@@ -76,6 +107,8 @@ jobs:
         run: bun run unit -- --shard=${{ matrix.shard }}/${{ strategy.job-total }}
 
   tests-d1:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.tests_d1 != 'false' }}
     runs-on: ${{ vars.CI_LINUX_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 15
     strategy:
@@ -97,6 +130,8 @@ jobs:
         run: bun run test:d1 --shard=${{ matrix.shard }}/${{ strategy.job-total }}
 
   build-www:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.build_www != 'false' }}
     runs-on: ${{ vars.CI_LINUX_RUNNER || 'ubuntu-24.04' }}
 
     steps:
@@ -111,6 +146,8 @@ jobs:
         run: cd apps/www && bun run build
 
   observability-browser:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.observability_browser != 'false' }}
     runs-on: ${{ vars.CI_LINUX_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 10
     steps:
@@ -132,6 +169,8 @@ jobs:
         run: bun run e2e:observability
 
   effect-ui-browser:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.effect_ui_browser != 'false' }}
     runs-on: ${{ vars.CI_LINUX_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 15
     strategy:

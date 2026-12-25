@@ -8,7 +8,13 @@ on:
   pull_request:
     paths:
       - 'apps/mobile/**'
-      - 'packages/**'
+      - 'packages/api/**'
+      - 'packages/core/**'
+      - 'packages/observability/**'
+      - 'packages/player/**'
+      - 'packages/rich-content/**'
+      - 'packages/spotify/**'
+      - 'packages/theme/**'
       - 'bun.lock'
       - 'package.json'
       - 'patches/**'
@@ -18,7 +24,13 @@ on:
     branches: [prod]
     paths:
       - 'apps/mobile/**'
-      - 'packages/**'
+      - 'packages/api/**'
+      - 'packages/core/**'
+      - 'packages/observability/**'
+      - 'packages/player/**'
+      - 'packages/rich-content/**'
+      - 'packages/spotify/**'
+      - 'packages/theme/**'
       - 'bun.lock'
       - 'package.json'
       - 'patches/**'
@@ -30,7 +42,7 @@ permissions:
 
 concurrency:
   group: mobile-ios-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   archive:
@@ -61,6 +73,16 @@ jobs:
           bun run --cwd apps/mobile typecheck
           bun run --cwd apps/mobile test
 
+      - name: Restore CocoaPods and Xcode DerivedData caches
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/Library/Caches/CocoaPods
+            ${{ runner.temp }}/DerivedData
+          key: ios-xcode-v1-${{ runner.os }}-${{ hashFiles('apps/mobile/package.json', 'apps/mobile/app.json', 'apps/mobile/app.config.*', 'bun.lock') }}
+          restore-keys: |
+            ios-xcode-v1-${{ runner.os }}-
+
       - name: Generate native project with disabled prebuild configuration
         working-directory: apps/mobile
         env:
@@ -70,7 +92,7 @@ jobs:
         run: |
           bunx expo prebuild --platform ios --no-install
           cd ios
-          pod install
+          pod install --deployment || pod install
 
       - name: Verify native payload privacy through Cocoa transport
         run: bun run --cwd apps/mobile test:native-privacy
@@ -93,6 +115,7 @@ jobs:
             -scheme gbfm \
             -configuration Release \
             -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
             -archivePath "$RUNNER_TEMP/gbfm.xcarchive" \
             CODE_SIGNING_ALLOWED=NO \
             DEBUG_INFORMATION_FORMAT=dwarf-with-dsym

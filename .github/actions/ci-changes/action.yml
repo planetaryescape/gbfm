@@ -1,0 +1,55 @@
+name: Detect affected CI jobs
+description: Map changed files to workspace dependency cones (fails open on uncertainty)
+outputs:
+  test_packages:
+    description: Whether package and server unit tests should run
+    value: ${{ steps.detect.outputs.test_packages }}
+  test_www:
+    description: Whether @gbfm/www unit tests should run
+    value: ${{ steps.detect.outputs.test_www }}
+  tests_d1:
+    description: Whether @gbfm/server D1 integration tests should run
+    value: ${{ steps.detect.outputs.tests_d1 }}
+  build_www:
+    description: Whether @gbfm/www build should run
+    value: ${{ steps.detect.outputs.build_www }}
+  observability_browser:
+    description: Whether browser observability tests should run
+    value: ${{ steps.detect.outputs.observability_browser }}
+  effect_ui_browser:
+    description: Whether Effect UI browser tests should run
+    value: ${{ steps.detect.outputs.effect_ui_browser }}
+runs:
+  using: composite
+  steps:
+    - id: detect
+      shell: bash
+      env:
+        EVENT_NAME: ${{ github.event_name }}
+        BEFORE_SHA: ${{ github.event.before }}
+      run: |
+        set -uo pipefail
+
+        decide() {
+          node .github/scripts/ci-changes.mjs "$@" | tee -a "$GITHUB_OUTPUT"
+          exit "${PIPESTATUS[0]}"
+        }
+
+        fail_open() {
+          echo "$* Running every job."
+          decide --full
+        }
+
+        if [[ "$EVENT_NAME" == pull_request ]]; then
+          base=HEAD^1
+          mode=()
+        else
+          base=$BEFORE_SHA
+          git fetch --quiet --no-tags --depth=1 --filter=blob:none origin "$base" \
+            || fail_open "Could not fetch ${base}."
+          mode=(--full)
+        fi
+
+        git diff --name-only --no-renames -z "$base" HEAD > "$RUNNER_TEMP/changed-paths" \
+          || fail_open "Could not diff against ${base}."
+        decide --paths "$RUNNER_TEMP/changed-paths" "${mode[@]}"

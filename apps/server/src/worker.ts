@@ -1,3 +1,5 @@
+import { AsyncLocalStorage } from 'node:async_hooks'
+
 import type {
   AnalyticsEngineDataset,
   D1Database,
@@ -149,6 +151,195 @@ const spotifyImportResolverLive = (env: ApiEnv) =>
       }),
   })
 
+interface WorkerRequestScope {
+  readonly env: ApiEnv
+  readonly ctx: ExecutionContext
+  readonly origin: string
+}
+
+const workerRequestScope = new AsyncLocalStorage<WorkerRequestScope>()
+
+const currentRequestScope = (): WorkerRequestScope => {
+  const scope = workerRequestScope.getStore()
+
+  if (!scope) throw new Error('Worker request scope is unavailable outside fetch')
+
+  return scope
+}
+
+const scopedD1Database = (resolve: () => D1Database): D1Database => ({
+  prepare: (query) => resolve().prepare(query),
+  batch: (statements) => resolve().batch(statements),
+  exec: (query) => resolve().exec(query),
+  withSession: (constraintOrBookmark) => resolve().withSession(constraintOrBookmark),
+  dump: () => resolve().dump(),
+})
+
+const scopedR2Bucket = (resolve: () => R2Bucket) => ({
+  put: (
+    key: string,
+    body: Uint8Array | string,
+    options: { readonly httpMetadata: { readonly contentType: string } },
+  ) => resolve().put(key, body, options),
+  head: (key: string) => resolve().head(key),
+  delete: (key: string) => resolve().delete(key),
+  list: (options?: { readonly prefix?: string; readonly cursor?: string }) =>
+    resolve().list(options),
+  createMultipartUpload: (
+    key: string,
+    options: {
+      readonly httpMetadata: { readonly contentType: string }
+      readonly customMetadata: Readonly<Record<string, string>>
+    },
+  ) => resolve().createMultipartUpload(key, options),
+  resumeMultipartUpload: (key: string, uploadId: string) =>
+    resolve().resumeMultipartUpload(key, uploadId),
+})
+
+const SECRETS_CACHE_TTL_MS = 5 * 60 * 1000
+
+let cachedSecrets:
+  | { readonly value: Partial<WorkerConfigBindings>; readonly expiresAt: number }
+  | undefined
+
+const resolveIsolateSecrets = (env: ApiEnv): Effect.Effect<Partial<WorkerConfigBindings>> =>
+  Effect.suspend(() => {
+    const now = Date.now()
+
+    if (cachedSecrets && now < cachedSecrets.expiresAt) return Effect.succeed(cachedSecrets.value)
+
+    // Resolve using the active request's bindings without sharing an in-flight I/O promise across requests.
+    return resolveSecretBindings(env).pipe(
+      Effect.tap((secrets) =>
+        Effect.sync(() => {
+          cachedSecrets = { value: secrets, expiresAt: Date.now() + SECRETS_CACHE_TTL_MS }
+        }),
+      ),
+      Effect.orDie,
+    )
+  })
+
+type CachedWebHandler = ReturnType<typeof createWebHandler>
+
+let cachedWebHandler:
+  | { readonly release: string; readonly stage: string; readonly webHandler: CachedWebHandler }
+  | undefined
+
+const makeIsolateWebHandler = async (env: ApiEnv): Promise<CachedWebHandler> => {
+  const secrets = await Effect.runPromise(resolveIsolateSecrets(env))
+
+  const configLive = WorkerConfigServiceLayerEffect(Effect.succeed({ ...env, ...secrets }))
+
+  const objectStoreLive = R2ObjectStoreClientLayer({
+    userContent: scopedR2Bucket(() => currentRequestScope().env.USER_CONTENT),
+    mixes: scopedR2Bucket(() => currentRequestScope().env.MIXES),
+  }).pipe(Layer.provide(configLive))
+
+  const analyticsConfigLive = Layer.effect(
+    AnalyticsEngineConfig,
+    Effect.map(ConfigService, (config) => ({
+      accountId: config.analytics.accountId,
+      apiToken: config.analytics.apiToken,
+      dataset: config.analytics.browserDataset,
+    })),
+  ).pipe(Layer.provide(configLive))
+
+  const adminTelemetryLive = AdminTelemetryServiceLive.pipe(
+    Layer.provide(analyticsConfigLive),
+    Layer.provide(FetchHttpClient.layer),
+  )
+
+  const db = scopedD1Database(() => currentRequestScope().env.DB)
+
+  return createWebHandler({
+    appServicesLive: AppLayer({
+      editorialListCache: EditorialListCacheLayer(caches.default, {
+        get origin() {
+          return currentRequestScope().origin
+        },
+        release: env.APP_RELEASE,
+      }),
+      database: DatabaseLayer(db),
+      operationStore: McpOperationStoreLayer(db),
+      sitemapCache: SitemapCacheLayer({
+        get: (key, type) => currentRequestScope().env.SITEMAP.get(key, type),
+        put: (key, value) => currentRequestScope().env.SITEMAP.put(key, value),
+      }),
+      spotifyImportResolver: Layer.succeed(SpotifyImportResolver, {
+        resolveTrack: (track) =>
+          Effect.tryPromise({
+            try: async () => {
+              const resolver = currentRequestScope().env.SPOTIFY_IMPORT_RESOLVER
+              const canonicalName = canonicalSpotifyImportResolverName('track', track.trackUrl)
+              const stub = resolver.get(resolver.idFromName(canonicalName))
+
+              return await stub.resolveTrack(track)
+            },
+            catch: (error) => spotifyImportResolverError('resolve track', error),
+          }),
+        resolvePlaylist: (playlist, coverImageUrl, curatorId) =>
+          Effect.tryPromise({
+            try: async () => {
+              const resolver = currentRequestScope().env.SPOTIFY_IMPORT_RESOLVER
+
+              const canonicalName = canonicalSpotifyImportResolverName(
+                'playlist',
+                playlist.playlistUrl,
+              )
+
+              const stub = resolver.get(resolver.idFromName(canonicalName))
+
+              return await stub.resolvePlaylist(playlist, coverImageUrl, curatorId)
+            },
+            catch: (error) => spotifyImportResolverError('resolve playlist', error),
+          }),
+      }),
+      playlistEnrichmentQueue: PlaylistEnrichmentQueueLayer({
+        send: (message) => currentRequestScope().env.PLAYLIST_ENRICHMENT.send(message),
+      }),
+      sentry: workerSentryServiceLive(env),
+      tracing: WorkerTracingLive,
+      config: configLive,
+      objectStore: objectStoreLive,
+      qrCode: QRCodeServiceLayer({
+        fetch: (request) => currentRequestScope().env.QR_PDF.fetch(request),
+      }),
+      requestTelemetry: RequestTelemetryLive({
+        release: env.APP_RELEASE,
+        stage: env.APP_STAGE,
+        writer: {
+          writeDataPoint: (point) =>
+            currentRequestScope().env.REQUEST_TELEMETRY.writeDataPoint(point),
+        },
+        localLogs: false,
+        waitUntil: (delivery) => currentRequestScope().ctx.waitUntil(delivery),
+      }),
+      adminTelemetry: adminTelemetryLive,
+      signupProtection: SignupProtectionLayer({
+        secret: Redacted.make(env.TURNSTILE_SECRET_KEY),
+        hostnames: env.TURNSTILE_HOSTNAMES,
+        limit: async (key) =>
+          (await currentRequestScope().env.SIGNUP_RATE_LIMIT.limit({ key })).success,
+      }).pipe(Layer.provide(FetchHttpClient.layer)),
+      emailTransport:
+        env.EMAIL !== undefined
+          ? CloudflareEmailTransportLayer({
+              send: (message) => {
+                const email = currentRequestScope().env.EMAIL
+
+                if (!email) throw new Error('Email binding unavailable on request')
+
+                return email.send(message)
+              },
+            })
+          : env.EMAIL_TRANSPORT_MODE === 'recording'
+            ? RecordingEmailTransportLayer
+            : UnconfiguredEmailTransportLayer,
+    }),
+    localTracing: false,
+  })
+}
+
 const appServicesLive = (
   env: ApiEnv,
   tracing: Layer.Layer<never> = WorkerTracingLive,
@@ -156,11 +347,13 @@ const appServicesLive = (
   editorialOrigin?: string,
 ) => {
   const configLive = WorkerConfigServiceLayerEffect(
-    resolveSecretBindings(env).pipe(
-      Effect.map((secrets) => ({ ...env, ...secrets })),
+    (env.LOCAL_DEV === 'true'
+      ? resolveSecretBindings(env).pipe(Effect.orDie)
+      : resolveIsolateSecrets(env)
+    ).pipe(
       // An unreadable secret cannot degrade to blank config: that would boot a
       // Worker with no database password and surface as confusing auth errors.
-      Effect.orDie,
+      Effect.map((secrets) => ({ ...env, ...secrets })),
     ),
   )
 
@@ -355,7 +548,37 @@ const instrumentedWorker = Sentry.withSentry<ApiEnv, ApiQueueJob>(workerSentryOp
       }
 
       const local = env.LOCAL_DEV === 'true'
-      const tracing = local ? Layer.succeed(Tracer.Tracer, await localTracer()) : WorkerTracingLive
+
+      if (!local) {
+        const cached =
+          cachedWebHandler &&
+          cachedWebHandler.release === env.APP_RELEASE &&
+          cachedWebHandler.stage === env.APP_STAGE
+            ? cachedWebHandler.webHandler
+            : undefined
+
+        const webHandler = cached ?? (await makeIsolateWebHandler(env))
+
+        try {
+          const response = await workerRequestScope.run({ env, ctx, origin: url.origin }, () =>
+            webHandler.handler(correlatedRequest),
+          )
+
+          if (!cached && !cachedWebHandler)
+            cachedWebHandler = { release: env.APP_RELEASE, stage: env.APP_STAGE, webHandler }
+          else if (!cached) ctx.waitUntil(webHandler.dispose())
+
+          const output = new Response(response.body, response)
+          output.headers.set('x-request-id', requestId)
+
+          return output
+        } catch (error) {
+          if (!cached) ctx.waitUntil(webHandler.dispose())
+          throw error
+        }
+      }
+
+      const tracing = Layer.succeed(Tracer.Tracer, await localTracer())
 
       const webHandler = createWebHandler({
         appServicesLive: appServicesLive(
@@ -364,16 +587,14 @@ const instrumentedWorker = Sentry.withSentry<ApiEnv, ApiQueueJob>(workerSentryOp
           (delivery) => ctx.waitUntil(delivery),
           url.origin,
         ),
-        localTracing: local,
+        localTracing: true,
       })
 
       try {
-        const response = await (local
-          ? traceLocalRequest(
-              () => webHandler.handler(correlatedRequest),
-              (promise) => ctx.waitUntil(promise),
-            )
-          : webHandler.handler(correlatedRequest))
+        const response = await traceLocalRequest(
+          () => webHandler.handler(correlatedRequest),
+          (promise) => ctx.waitUntil(promise),
+        )
 
         const output = new Response(response.body, response)
         output.headers.set('x-request-id', requestId)

@@ -82,9 +82,17 @@ test('fetch, scheduled and queue retain lifecycle inputs with resolved bindings'
     retryAll: () => {},
   }
 
+  let reads = 0
+
   const env: Env = {
     application,
-    SENTRY_DSN: { get: async () => 'resolved-dsn' },
+    SENTRY_DSN: {
+      get: async () => {
+        reads += 1
+
+        return 'resolved-dsn'
+      },
+    },
   }
 
   const worker = withResolvedWorkerSentryBindings<Env, unknown>({
@@ -114,6 +122,7 @@ test('fetch, scheduled and queue retain lifecycle inputs with resolved bindings'
   await worker.queue?.(batch, env, context)
   await Promise.all(pending)
   expect(received).toEqual(['resolved-dsn', 'resolved-dsn', 'resolved-dsn'])
+  expect(reads).toBe(1)
   expect(pending).toHaveLength(1)
   expect(withResolvedWorkerSentryBindings<Env, unknown>({})).toEqual({})
 })

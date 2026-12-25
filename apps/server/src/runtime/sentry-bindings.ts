@@ -36,37 +36,52 @@ export const resolveWorkerSentryBindings = <Env extends SentryBindings>(
   )
 }
 
+const SENTRY_DSN_CACHE_TTL_MS = 5 * 60 * 1000
+
 export const withResolvedWorkerSentryBindings = <Env extends SentryBindings, Message>(
   worker: Worker<Resolved<Env>, Message>,
 ): Worker<Env, Message> => {
   const resolved: Worker<Env, Message> = {}
+  let cachedDsn: { readonly value: string; readonly expiresAt: number } | undefined
+
+  const resolveEnv = async (env: Env): Promise<Resolved<Env>> => {
+    const binding = env.SENTRY_DSN
+
+    if (binding === undefined || Predicate.isString(binding))
+      return Effect.runPromise(resolveWorkerSentryBindings(env))
+
+    const now = Date.now()
+
+    if (cachedDsn && now < cachedDsn.expiresAt) return { ...env, SENTRY_DSN: cachedDsn.value }
+
+    // Resolve using the active request's binding without sharing an in-flight I/O promise across requests.
+    const next = await Effect.runPromise(resolveWorkerSentryBindings(env))
+
+    if (next.SENTRY_DSN !== undefined)
+      cachedDsn = {
+        value: next.SENTRY_DSN,
+        expiresAt: Date.now() + SENTRY_DSN_CACHE_TTL_MS,
+      }
+
+    return next
+  }
 
   if (worker.fetch) {
     const fetch = worker.fetch
     resolved.fetch = async (request, env, context) =>
-      fetch.call(
-        worker,
-        request,
-        await Effect.runPromise(resolveWorkerSentryBindings(env)),
-        context,
-      )
+      fetch.call(worker, request, await resolveEnv(env), context)
   }
 
   if (worker.scheduled) {
     const scheduled = worker.scheduled
     resolved.scheduled = async (controller, env, context) =>
-      scheduled.call(
-        worker,
-        controller,
-        await Effect.runPromise(resolveWorkerSentryBindings(env)),
-        context,
-      )
+      scheduled.call(worker, controller, await resolveEnv(env), context)
   }
 
   if (worker.queue) {
     const queue = worker.queue
     resolved.queue = async (batch, env, context) =>
-      queue.call(worker, batch, await Effect.runPromise(resolveWorkerSentryBindings(env)), context)
+      queue.call(worker, batch, await resolveEnv(env), context)
   }
 
   return resolved

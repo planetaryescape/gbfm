@@ -7,9 +7,7 @@ import { artworkUrl, imageSource, spotlightBannerUrl } from './artwork'
 export const spotlightBannerSrcset = (src: string) =>
   artworkUrl(src, 64) === src
     ? undefined
-    : [480, 768, 1024, 1280, 1536, 2048]
-        .map((width) => `${artworkUrl(src, width)} ${width}w`)
-        .join(', ')
+    : [640, 1280, 2048].map((width) => `${artworkUrl(src, width)} ${width}w`).join(', ')
 
 const RevealSpotlightBanner = Mount.make(
   'RevealSpotlightBanner',

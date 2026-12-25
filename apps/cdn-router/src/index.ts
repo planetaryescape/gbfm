@@ -1,8 +1,10 @@
-import { parseImageOptions, toContentType } from './image-options'
+import { type ImageOptions, parseImageOptions, toContentType } from './image-options'
 import { approvedPreviewOrigin, hasPreviewCookie, previewSession, privateResponse } from './preview'
-import { matchRoute } from './route'
+import { type BucketName, matchRoute } from './route'
 
 const imageCacheControl = 'public, max-age=31536000, immutable'
+
+const edgeCacheName = 'cdn-router-img-v1'
 
 const corsHeaders = {
   'access-control-allow-origin': '*',
@@ -47,11 +49,56 @@ const writeObjectHeaders = (object: R2Object, headers: Headers) => {
   }
 }
 
+const variantCacheKey = (
+  bucketName: BucketName,
+  key: string,
+  etag: string,
+  options: ImageOptions,
+) =>
+  `${bucketName}/${key}@${etag.replaceAll('"', '')}/${options.width}x${options.quality}.${options.format}`
+
+const variantHttpEtag = (etag: string, options: ImageOptions) =>
+  `"${etag.replaceAll('"', '')}-${options.width}-${options.quality}-${options.format}"`
+
+const edgeVariantRequest = (url: URL, etag: string, options: ImageOptions) =>
+  new Request(
+    `${url.origin}${url.pathname}?v=${encodeURIComponent(etag.replaceAll('"', ''))}&w=${options.width}&q=${options.quality}&f=${options.format}`,
+  )
+
+const etagMatches = (request: Request, etag: string | null) => {
+  if (!etag) return false
+  const header = request.headers.get('if-none-match')
+
+  if (!header) return false
+  const target = etag.replace(/^W\//, '')
+
+  return header
+    .split(',')
+    .map((value) => value.trim().replace(/^W\//, ''))
+    .some((value) => value === '*' || value === target)
+}
+
+const openImageCache = async (): Promise<Cache | null> => {
+  try {
+    return typeof caches === 'undefined' ? null : await caches.open(edgeCacheName)
+  } catch {
+    return null
+  }
+}
+
+const schedule = async (ctx: ExecutionContext | undefined, task: Promise<unknown>) => {
+  if (ctx) {
+    ctx.waitUntil(task)
+  } else {
+    await task
+  }
+}
+
 const transformImage = async (
   object: R2ObjectBody,
   images: ImagesBinding,
-  options: NonNullable<ReturnType<typeof parseImageOptions>>,
-) => {
+  options: ImageOptions,
+): Promise<{ readonly response: Response; readonly transformed: boolean }> => {
   const [input, fallback] = object.body.tee()
 
   try {
@@ -64,14 +111,20 @@ const transformImage = async (
     await fallback.cancel()
     const headers = new Headers(response.headers)
     headers.set('cache-control', imageCacheControl)
-    headers.set('etag', `${object.httpEtag}-${options.width}-${options.quality}-${options.format}`)
+    headers.set('etag', variantHttpEtag(object.etag, options))
 
-    return new Response(response.body, { status: response.status, headers })
+    return {
+      response: new Response(response.body, { status: response.status, headers }),
+      transformed: response.ok,
+    }
   } catch {
     const headers = new Headers()
     writeObjectHeaders(object, headers)
 
-    return new Response(fallback, { headers })
+    return {
+      response: new Response(fallback, { headers }),
+      transformed: false,
+    }
   }
 }
 
@@ -93,13 +146,74 @@ const resolveRange = (range: R2Range, objectSize: number) => {
 const failedPreconditionStatus = (headers: Headers) =>
   headers.has('if-none-match') || headers.has('if-modified-since') ? 304 : 412
 
+interface FetchObjectTarget {
+  readonly bucketName: BucketName
+  readonly bucket: R2Bucket
+  readonly key: string
+  readonly isPrivate: boolean
+}
+
 const fetchObject = async (
   request: Request,
-  bucket: R2Bucket,
-  key: string,
-  images: ImagesBinding,
+  target: FetchObjectTarget,
+  env: Env,
+  ctx?: ExecutionContext,
 ) => {
-  const object = await bucket.get(key, {
+  const url = new URL(request.url)
+  const imageOptions = parseImageOptions(url)
+  const cacheableTransform = !target.isPrivate && request.method === 'GET' && imageOptions !== null
+
+  if (cacheableTransform) {
+    const head = await target.bucket.head(target.key)
+
+    if (head === null) return withCors(notFound())
+
+    if (head.httpMetadata?.contentType?.startsWith('image/')) {
+      const etag = variantHttpEtag(head.etag, imageOptions)
+
+      if (etagMatches(request, etag)) {
+        return withCors(
+          new Response(null, {
+            status: 304,
+            headers: { 'cache-control': imageCacheControl, etag },
+          }),
+        )
+      }
+
+      const edgeCache = await openImageCache()
+      const edgeKey = edgeVariantRequest(url, head.etag, imageOptions)
+      const edgeHit = await edgeCache?.match(edgeKey).catch(() => undefined)
+
+      if (edgeHit) return withCors(new Response(edgeHit.body, edgeHit))
+
+      if (env.IMAGE_VARIANTS) {
+        const r2Key = variantCacheKey(target.bucketName, target.key, head.etag, imageOptions)
+        const cachedVariant = await env.IMAGE_VARIANTS.get(r2Key).catch(() => null)
+
+        if (cachedVariant) {
+          const headers = new Headers({
+            'content-type':
+              cachedVariant.httpMetadata?.contentType ?? toContentType(imageOptions.format),
+            'cache-control': imageCacheControl,
+            etag,
+          })
+
+          const hitResponse = withCors(new Response(cachedVariant.body, { status: 200, headers }))
+
+          if (edgeCache) {
+            await schedule(
+              ctx,
+              edgeCache.put(edgeKey, hitResponse.clone()).catch(() => undefined),
+            )
+          }
+
+          return hitResponse
+        }
+      }
+    }
+  }
+
+  const object = await target.bucket.get(target.key, {
     onlyIf: request.headers,
     range: request.headers,
   })
@@ -118,14 +232,47 @@ const fetchObject = async (
     )
   }
 
-  const imageOptions = parseImageOptions(new URL(request.url))
-
   if (
     request.method === 'GET' &&
     imageOptions !== null &&
     object.httpMetadata?.contentType?.startsWith('image/')
   ) {
-    return withCors(await transformImage(object, images, imageOptions))
+    const { response, transformed } = await transformImage(object, env.IMAGES, imageOptions)
+
+    if (!cacheableTransform || !transformed) return withCors(response)
+
+    const bytes = await response.arrayBuffer()
+    const contentType = response.headers.get('content-type') ?? toContentType(imageOptions.format)
+    const outHeaders = new Headers(response.headers)
+    outHeaders.set('content-type', contentType)
+    outHeaders.set('cache-control', imageCacheControl)
+    outHeaders.set('etag', variantHttpEtag(object.etag, imageOptions))
+
+    const finalResponse = withCors(
+      new Response(bytes, { status: response.status, headers: outHeaders }),
+    )
+
+    const cacheWrites: Array<Promise<unknown>> = []
+
+    if (env.IMAGE_VARIANTS) {
+      const r2Key = variantCacheKey(target.bucketName, target.key, object.etag, imageOptions)
+      cacheWrites.push(
+        env.IMAGE_VARIANTS.put(r2Key, bytes, {
+          httpMetadata: { contentType, cacheControl: imageCacheControl },
+        }).catch(() => undefined),
+      )
+    }
+
+    const edgeCache = await openImageCache()
+
+    if (edgeCache) {
+      const edgeKey = edgeVariantRequest(url, object.etag, imageOptions)
+      cacheWrites.push(edgeCache.put(edgeKey, finalResponse.clone()).catch(() => undefined))
+    }
+
+    if (cacheWrites.length > 0) await schedule(ctx, Promise.all(cacheWrites))
+
+    return finalResponse
   }
 
   let status = 200
@@ -152,7 +299,7 @@ const fetchObject = async (
 }
 
 export default {
-  async fetch(request, env): Promise<Response> {
+  async fetch(request, env, ctx?: ExecutionContext): Promise<Response> {
     const url = new URL(request.url)
 
     if (url.pathname === '/preview-session') return previewSession(request, env)
@@ -199,7 +346,7 @@ export default {
       if (request.method !== 'GET' && request.method !== 'HEAD') return reply(methodNotAllowed())
 
       try {
-        return reply(await fetchObject(request, route.bucket, route.key, env.IMAGES))
+        return reply(await fetchObject(request, { ...route, isPrivate: true }, env, ctx))
       } catch {
         return reply(new Response(null, { status: 500 }))
       }
@@ -207,6 +354,6 @@ export default {
 
     if (request.method !== 'GET' && request.method !== 'HEAD') return withCors(methodNotAllowed())
 
-    return fetchObject(request, route.bucket, route.key, env.IMAGES)
+    return fetchObject(request, { ...route, isPrivate: false }, env, ctx)
   },
 } satisfies ExportedHandler<Env>

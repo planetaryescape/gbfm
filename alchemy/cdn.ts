@@ -28,6 +28,7 @@ export const cdnRouter = (
           : 'https://gbfm.localhost,https://gbfm.local.pxp.sh',
         USER_CONTENT: store.userContent,
         MIXES: store.mixes,
+        ...(store.imageVariants ? { IMAGE_VARIANTS: store.imageVariants } : undefined),
         IMAGES: Cloudflare.Images.Images('IMAGES'),
       },
     })

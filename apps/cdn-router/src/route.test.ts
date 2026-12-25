@@ -10,10 +10,12 @@ const buckets = {
 describe('matchRoute', () => {
   test('routes user-content paths and strips only the leading prefix', () => {
     expect(matchRoute('/user-content/a/b.jpg', buckets)).toEqual({
+      bucketName: 'user-content',
       bucket: 'user-content-bucket',
       key: 'a/b.jpg',
     })
     expect(matchRoute('/user-content/a/mixes/b.jpg', buckets)).toEqual({
+      bucketName: 'user-content',
       bucket: 'user-content-bucket',
       key: 'a/mixes/b.jpg',
     })
@@ -21,6 +23,7 @@ describe('matchRoute', () => {
 
   test('routes mixes paths', () => {
     expect(matchRoute('/mixes/x.mp3', buckets)).toEqual({
+      bucketName: 'mixes',
       bucket: 'mixes-bucket',
       key: 'x.mp3',
     })

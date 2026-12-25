@@ -132,7 +132,7 @@ describe('native private artwork delivery', () => {
       ),
     )
 
-    const candidates = [160, 320, 640, 960, 1280]
+    const candidates = [160, 320, 640, 1280]
       .map((width) => `${publicUrl}?w=${width}&q=80&f=webp ${width}w`)
       .join(', ')
 

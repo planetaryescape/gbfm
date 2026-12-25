@@ -32,9 +32,7 @@ export const artworkUrl = (src: string, width: number): string => {
 export const artworkSrcset = (original: string) =>
   artworkUrl(original, 640) === original
     ? undefined
-    : [160, 320, 640, 960, 1280]
-        .map((width) => `${artworkUrl(original, width)} ${width}w`)
-        .join(', ')
+    : [160, 320, 640, 1280].map((width) => `${artworkUrl(original, width)} ${width}w`).join(', ')
 
 /** Fetches and decodes the exact candidate an `artwork` with the same sizes will pick, so it paints without a gap. */
 export const preloadArtwork = (src: string | null | undefined, sizes: string) => {

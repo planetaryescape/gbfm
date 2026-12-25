@@ -85,6 +85,7 @@ test.each(['interruption', 'timeout'] as const)(
       secret: Redacted.make('test-secret'),
       hostnames: ['goosebumps.fm'],
       limit: async () => true,
+      verifyTimeout: '50 millis',
     }).pipe(
       Layer.provide(
         FetchHttpClient.layer.pipe(Layer.provide(Layer.succeed(FetchHttpClient.Fetch, transport))),

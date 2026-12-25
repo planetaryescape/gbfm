@@ -139,7 +139,7 @@ const DesktopScrubber = Html.component({
       : `${formatScrubberTime(currentTime, duration)} of ${formatScrubberTime(duration, duration)}`
 
     const container = h.div
-      .class('player-scrubber-desktop hidden sm:block')
+      .class('player-scrubber-desktop')
       .attr('data-disabled', String(!enabled))
       .attr('data-has-chapters', chapters.length > 0 ? 'true' : undefined)
 

@@ -4238,9 +4238,15 @@
 .player-scrubber-desktop {
   position: relative;
   height: 24px;
-  display: flex;
+  display: none;
   align-items: center;
   user-select: none;
+}
+
+@media (min-width: 40rem) {
+  .player-scrubber-desktop {
+    display: flex;
+  }
 }
 
 .player-scrubber-desktop[data-disabled='true'] {
@@ -4415,6 +4421,43 @@
   border-color: var(--highlight);
   background: color-mix(in srgb, var(--popover) 92%, transparent);
   outline: none;
+}
+
+.player-fullscreen-grid-split {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  gap: 1.25rem;
+}
+
+.player-art-stage-split {
+  display: none;
+}
+
+.player-fullscreen-tracklist {
+  order: -1;
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+@media (min-width: 64rem) {
+  .player-fullscreen-grid-split {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(20rem, 24rem);
+    align-items: stretch;
+    gap: 2.5rem;
+    max-height: min(82dvh, 46rem);
+  }
+
+  .player-art-stage-split {
+    display: flex;
+  }
+
+  .player-fullscreen-tracklist {
+    order: 0;
+    height: 100%;
+    min-height: 0;
+  }
 }
 
 .player-tracklist-panel {

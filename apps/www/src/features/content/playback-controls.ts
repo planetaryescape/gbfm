@@ -108,7 +108,7 @@ export const PlaybackControls = Html.component({
       label = `${playing ? 'Pause' : 'Play'} episode ${episodeNumber}: ${track.title}`
 
     let className =
-      'inline-flex h-12 w-12 items-center justify-center rounded-sm border-0 bg-highlight p-0 text-highlight-foreground shadow-lg disabled:opacity-50'
+      'inline-flex h-12 w-12 items-center justify-center rounded-sm border-0 bg-highlight p-0 text-highlight-foreground shadow-lg transition-opacity duration-500 disabled:opacity-50'
 
     if (compact)
       className =
@@ -174,7 +174,7 @@ export const PlaybackControls = Html.component({
           .attr('title', 'Add to queue')
           .disabled(!snapshot?.transport.isInitialized)
           .class(
-            `inline-flex ${compact ? 'h-11 w-11' : 'h-12 w-12'} items-center justify-center rounded-sm border-0 bg-transparent p-0 text-muted-foreground hover:bg-muted disabled:opacity-50`,
+            `inline-flex ${compact ? 'h-11 w-11' : 'h-12 w-12'} items-center justify-center rounded-sm border-0 bg-transparent p-0 text-muted-foreground transition-opacity duration-500 hover:bg-muted disabled:opacity-50`,
           )
           .on('click', PlaybackControlsMessage.ClickedEnqueue())
           .children(glyph(h, 'listPlus', compact ? 'size-5' : 'size-6')),

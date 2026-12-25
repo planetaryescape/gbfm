@@ -1153,15 +1153,61 @@ button.player-tracklist-entry:focus-visible {
 
 .mix-progress {
   margin-top: 1.5rem;
-  transition:
-    opacity 320ms ease-out,
-    transform 420ms var(--player-ease);
 }
 
-@starting-style {
-  .mix-progress {
+.mix-progress .btn:disabled {
+  visibility: hidden;
+}
+
+.mix-progress .player-scrubber-rail {
+  animation: mix-rail-in 700ms var(--player-ease) backwards;
+}
+
+.mix-progress-readout,
+.mix-progress .player-scrubber-needle {
+  animation: mix-fade-in 500ms ease-out backwards;
+}
+
+.mix-tracklist .player-tracklist-row {
+  animation: mix-row-in 420ms var(--player-ease) backwards;
+}
+
+.mix-tracklist .player-tracklist-row:nth-child(n + 4) {
+  animation-delay: 60ms;
+}
+
+.mix-tracklist .player-tracklist-row:nth-child(n + 7) {
+  animation-delay: 120ms;
+}
+
+.mix-tracklist .player-tracklist-row:nth-child(n + 10) {
+  animation-delay: 180ms;
+}
+
+.mix-tracklist .player-level {
+  animation: mix-fade-in 300ms ease-out;
+}
+
+@keyframes mix-fade-in {
+  from {
     opacity: 0;
-    transform: translateY(0.5rem);
+  }
+}
+
+@keyframes mix-rail-in {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+
+  to {
+    clip-path: inset(0);
+  }
+}
+
+@keyframes mix-row-in {
+  from {
+    opacity: 0;
+    translate: 0 0.375rem;
   }
 }
 
@@ -1203,6 +1249,11 @@ button.player-tracklist-entry:focus-visible {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .mix-progress .player-scrubber-rail,
+  .mix-tracklist .player-tracklist-row {
+    animation: none;
+  }
+
   .mix-progress,
   .dock-now,
   .mobile-dock .dock-player {

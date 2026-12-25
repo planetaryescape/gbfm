@@ -29,41 +29,41 @@ export const MixProgress = Html.component({
   view: (h) => {
     const { track } = h.props
     const snapshot = h.reads.provider?.snapshot
-
-    if (!snapshot || snapshot.queue.current?.id !== track.id) return h.text('')
-
-    const { duration } = snapshot.transport
+    const live = snapshot?.queue.current?.id === track.id
+    const duration = live ? snapshot.transport.duration : 0
     const covered = h.reads.provider?.fullscreenOpen && h.reads.provider.fullscreenSettled
-    const currentTime = covered ? 0 : snapshot.transport.currentTime
+    const currentTime = live && !covered ? snapshot.transport.currentTime : 0
     const tracklist = track.tracklist ?? []
-    const index = activeTracklistIndex(tracklist, currentTime)
+    const index = live ? activeTracklistIndex(tracklist, currentTime) : null
     const entry = index === null ? undefined : tracklist[index]
     const chapter = entry ? tracklistDisplayParts(entry) : null
 
-    return h.div
-      .class('mix-progress')
-      .onMount(ClaimPlayback())
-      .children(
-        h.div.class('mix-progress-rail').children(
-          DesktopScrubber(h, { props: { currentTime, duration, tracklist } }),
-          h.button
-            .attr('type', 'button')
-            .attr('aria-label', 'Open full player')
-            .attr('title', 'Open full player')
-            .class('btn btn-quiet btn-icon player-control rounded-sm')
-            .on('click', MixProgressMessage.ClickedExpand())
-            .children(glyph(h, 'expand', 'size-6')),
+    const middle = live
+      ? [chapter?.title, chapter?.artist].filter(Boolean).join(' · ')
+      : `${tracklist.length} ${tracklist.length === 1 ? 'track' : 'tracks'}`
+
+    const container = h.div.key(live ? 'live' : 'idle').class('mix-progress')
+
+    return (live ? container.onMount(ClaimPlayback()) : container).children(
+      h.div.class('mix-progress-rail').children(
+        DesktopScrubber(h, { props: { currentTime, duration, tracklist } }),
+        h.button
+          .attr('type', 'button')
+          .attr('aria-label', 'Open full player')
+          .attr('title', 'Open full player')
+          .disabled(!live)
+          .class('btn btn-quiet btn-icon player-control rounded-sm')
+          .on('click', MixProgressMessage.ClickedExpand())
+          .children(glyph(h, 'expand', 'size-6')),
+      ),
+      h.div
+        .class('mix-progress-readout')
+        .children(
+          h.span(live ? time(currentTime) : '--:--'),
+          h.span.class('mix-progress-chapter').children(middle),
+          h.span(live ? `-${time(duration - currentTime)}` : '--:--'),
         ),
-        h.div
-          .class('mix-progress-readout')
-          .children(
-            h.span(time(currentTime)),
-            h.span
-              .class('mix-progress-chapter')
-              .children(chapter ? [chapter.title, chapter.artist].filter(Boolean).join(' · ') : ''),
-            h.span(`-${time(duration - currentTime)}`),
-          ),
-      )
+    )
   },
 })
 

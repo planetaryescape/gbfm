@@ -4,7 +4,9 @@ import { type BucketName, matchRoute } from './route'
 
 const imageCacheControl = 'public, max-age=31536000, immutable'
 
-const edgeCacheName = 'cdn-router-img-v1'
+const variantVersion = 'v1'
+
+const edgeCacheName = `cdn-router-img-${variantVersion}`
 
 const corsHeaders = {
   'access-control-allow-origin': '*',
@@ -49,20 +51,27 @@ const writeObjectHeaders = (object: R2Object, headers: Headers) => {
   }
 }
 
+const isTransformableImage = (contentType: string | undefined) => {
+  if (!contentType) return false
+  const mime = contentType.split(';')[0]?.trim().toLowerCase() ?? ''
+
+  return mime.startsWith('image/') && mime !== 'image/svg+xml'
+}
+
 const variantCacheKey = (
   bucketName: BucketName,
   key: string,
   etag: string,
   options: ImageOptions,
 ) =>
-  `${bucketName}/${key}@${etag.replaceAll('"', '')}/${options.width}x${options.quality}.${options.format}`
+  `${variantVersion}/${bucketName}/${key}@${etag.replaceAll('"', '')}/${options.width}x${options.quality}.${options.format}`
 
 const variantHttpEtag = (etag: string, options: ImageOptions) =>
-  `"${etag.replaceAll('"', '')}-${options.width}-${options.quality}-${options.format}"`
+  `"${variantVersion}-${etag.replaceAll('"', '')}-${options.width}-${options.quality}-${options.format}"`
 
 const edgeVariantRequest = (url: URL, etag: string, options: ImageOptions) =>
   new Request(
-    `${url.origin}${url.pathname}?v=${encodeURIComponent(etag.replaceAll('"', ''))}&w=${options.width}&q=${options.quality}&f=${options.format}`,
+    `${url.origin}${url.pathname}?v=${variantVersion}:${encodeURIComponent(etag.replaceAll('"', ''))}&w=${options.width}&q=${options.quality}&f=${options.format}`,
   )
 
 const etagMatches = (request: Request, etag: string | null) => {
@@ -168,7 +177,7 @@ const fetchObject = async (
 
     if (head === null) return withCors(notFound())
 
-    if (head.httpMetadata?.contentType?.startsWith('image/')) {
+    if (isTransformableImage(head.httpMetadata?.contentType)) {
       const etag = variantHttpEtag(head.etag, imageOptions)
 
       if (etagMatches(request, etag)) {
@@ -194,6 +203,7 @@ const fetchObject = async (
           const headers = new Headers({
             'content-type':
               cachedVariant.httpMetadata?.contentType ?? toContentType(imageOptions.format),
+            'content-length': String(cachedVariant.size),
             'cache-control': imageCacheControl,
             etag,
           })
@@ -213,10 +223,14 @@ const fetchObject = async (
     }
   }
 
-  const object = await target.bucket.get(target.key, {
-    onlyIf: request.headers,
-    range: request.headers,
-  })
+  // Transform requests require the full source image; ignore client Range headers so
+  // partial byte slices never enter env.IMAGES or poison the shared variant cache.
+  const getOptions: R2GetOptions =
+    request.method === 'GET' && imageOptions !== null
+      ? { onlyIf: request.headers }
+      : { onlyIf: request.headers, range: request.headers }
+
+  const object = await target.bucket.get(target.key, getOptions)
 
   if (object === null) return withCors(notFound())
 
@@ -235,7 +249,7 @@ const fetchObject = async (
   if (
     request.method === 'GET' &&
     imageOptions !== null &&
-    object.httpMetadata?.contentType?.startsWith('image/')
+    isTransformableImage(object.httpMetadata?.contentType)
   ) {
     const { response, transformed } = await transformImage(object, env.IMAGES, imageOptions)
 
@@ -245,6 +259,7 @@ const fetchObject = async (
     const contentType = response.headers.get('content-type') ?? toContentType(imageOptions.format)
     const outHeaders = new Headers(response.headers)
     outHeaders.set('content-type', contentType)
+    outHeaders.set('content-length', String(bytes.byteLength))
     outHeaders.set('cache-control', imageCacheControl)
     outHeaders.set('etag', variantHttpEtag(object.etag, imageOptions))
 

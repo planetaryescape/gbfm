@@ -18,6 +18,10 @@ describe('parseImageOptions', () => {
     ],
     ['https://cdn.example/image.jpg?w=480&f=jpeg', { width: 640, quality: 80, format: 'jpeg' }],
     [
+      'https://cdn.example/image.jpg?w=720&q=80&f=webp',
+      { width: 768, quality: 80, format: 'webp' },
+    ],
+    [
       'https://cdn.example/image.jpg?w=960&q=90&f=webp',
       { width: 1280, quality: 80, format: 'webp' },
     ],

@@ -1140,3 +1140,91 @@ button.player-tracklist-entry:focus-visible {
     animation: none;
   }
 }
+
+.mix-progress,
+.mix-tracklist {
+  --player-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --player-accent: color-mix(in oklab, var(--highlight) 65%, var(--foreground));
+}
+
+.mix-main {
+  min-width: 0;
+}
+
+.mix-progress {
+  margin-top: 1.5rem;
+}
+
+.mix-progress .player-scrubber-desktop {
+  display: block;
+}
+
+.mix-progress-readout {
+  display: flex;
+  gap: 1rem;
+  margin-top: 0.25rem;
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.mix-progress-chapter {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  color: var(--foreground);
+  font-weight: 600;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mix-tracklist {
+  margin-top: 2.5rem;
+}
+
+.mix-tracklist-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 0 0.75rem;
+}
+
+.mix-tracklist .player-tracklist-items {
+  flex: 0 1 auto;
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+
+@media (min-width: 64rem) {
+  .mix-detail {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 22rem;
+    align-items: start;
+    column-gap: 3rem;
+  }
+
+  .mix-tracklist {
+    position: sticky;
+    top: 1.5rem;
+    display: flex;
+    max-height: calc(100dvh - 8rem);
+    flex-direction: column;
+    margin-top: 2rem;
+  }
+}
+
+@media (max-width: 63.999rem) {
+  .mix-detail {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .mix-detail > .mix-main {
+    display: contents;
+  }
+
+  .mix-detail > .mix-main > :last-child {
+    order: 1;
+  }
+}

@@ -103,7 +103,7 @@ const DesktopScrubberModel = Schema.Struct({
   hovering: Schema.Boolean,
 })
 
-const DesktopScrubber = Html.component({
+export const DesktopScrubber = Html.component({
   name: 'DesktopScrubber',
   props: Schema.Struct({
     currentTime: Schema.Number,
@@ -112,6 +112,7 @@ const DesktopScrubber = Html.component({
   }),
   model: DesktopScrubberModel,
   message: DesktopScrubberMessage,
+  reads: { provider: { owner: PlayerProvider, optional: true } },
   restore: false,
 }).make({
   init: () => ({ hover: null, hovering: false }),

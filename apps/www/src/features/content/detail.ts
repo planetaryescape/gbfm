@@ -19,6 +19,8 @@ import { richContentView } from '../../ui/rich-content/render'
 import { spotlightStart, spotlightView } from '../../ui/rich-content/spotlight'
 import { Video } from '../../video'
 import { contentTrack } from './cards'
+import { liftTracklist } from './mix-document'
+import { MixProgress, MixTracklist } from './mix-player'
 import { PlaybackControls } from './playback-controls'
 import { ContentMasthead, ContentMeta, DraftNotice, EmailUpdatesInvite } from './presentation'
 import { SpotlightSpotify } from './spotify'
@@ -289,10 +291,15 @@ export const ContentDetailPageNoDeps = Html.component({
     const presentation = spotlight ? spotlightPresentation(spotlight.blocks) : null
     const track = contentTrack(item)
 
+    const lifted =
+      kind === 'mixes' && track && !spotlight && item.richContent
+        ? liftTracklist(item.richContent)
+        : null
+
     const body = item.richContent
       ? richContentView(
           h,
-          item.richContent,
+          lifted ?? item.richContent,
           track
             ? {
                 tracklist: (block) =>
@@ -306,81 +313,87 @@ export const ContentDetailPageNoDeps = Html.component({
       .class(
         spotlight
           ? 'content-detail spotlight-detail mx-auto px-4 pb-32 pt-6'
-          : 'content-detail mx-auto max-w-5xl px-4 pb-32 pt-6',
+          : lifted
+            ? 'content-detail mix-detail mx-auto max-w-6xl px-4 pb-32 pt-6'
+            : 'content-detail mx-auto max-w-5xl px-4 pb-32 pt-6',
       )
       .children(
-        kind === 'editorial' && item.draft && DraftNotice(h, item.slug),
-        showMasthead &&
-          ContentMasthead(
-            h,
-            item,
-            kind,
-            presentation?.banner ?? null,
-            spotlight
-              ? spotlightStart(h, spotlight, {
-                  onStep: (at) => ContentDetailPageMessage.SteppedSpotlight({ at }),
-                  onboarding: SpotlightSpotify(h, {
-                    key: `${h.props.principalId ?? 'anonymous'}:onboarding`,
-                    props: {
-                      url: 'spotify:onboarding',
-                      identity: h.props.principalId ?? 'anonymous',
-                      onboarding: true,
-                    },
-                  }),
-                })
-              : undefined,
-          ),
-        showMasthead &&
-          (track !== null || h.props.hasActions) &&
-          h.div
-            .class('mt-8 flex items-center gap-2')
-            .children(
-              track && PlaybackControls(h, { props: { track, enqueue: true } }),
-              h.slots.actions,
+        h.div.class(lifted ? 'mix-main' : 'contents').children(
+          kind === 'editorial' && item.draft && DraftNotice(h, item.slug),
+          showMasthead &&
+            ContentMasthead(
+              h,
+              item,
+              kind,
+              presentation?.banner ?? null,
+              spotlight
+                ? spotlightStart(h, spotlight, {
+                    onStep: (at) => ContentDetailPageMessage.SteppedSpotlight({ at }),
+                    onboarding: SpotlightSpotify(h, {
+                      key: `${h.props.principalId ?? 'anonymous'}:onboarding`,
+                      props: {
+                        url: 'spotify:onboarding',
+                        identity: h.props.principalId ?? 'anonymous',
+                        onboarding: true,
+                      },
+                    }),
+                  })
+                : undefined,
             ),
-        showMasthead &&
-          !spotlight &&
-          item.description &&
-          h.p
-            .class('mt-6 max-w-prose text-base leading-relaxed text-foreground/80')
-            .children(item.description),
-        showMasthead && !spotlight && ContentMeta(h, item),
-        h.div
-          .key('content-body')
-          .class(spotlight ? 'spotlight-body mt-4' : 'mt-10 max-w-prose')
-          .children(
-            spotlight
-              ? spotlightView(h, spotlight, {
-                  at: model.at,
-                  seen: model.seen,
-                  cover: item.imageUrl,
-                  direction: model.direction,
-                  onStep: (at) => ContentDetailPageMessage.SteppedSpotlight({ at }),
-                  onVideo: (video) => ContentDetailPageMessage.OpenedVideo({ video }),
-                  musicActions: (music) => {
-                    const spotify = music.links.find((link) => link.platform === 'spotify')
+          showMasthead &&
+            (track !== null || h.props.hasActions) &&
+            h.div
+              .class('mt-8 flex items-center gap-2')
+              .children(
+                track && PlaybackControls(h, { props: { track, enqueue: true } }),
+                h.slots.actions,
+              ),
+          lifted && track && MixProgress(h, { props: { track } }),
+          showMasthead &&
+            !spotlight &&
+            item.description &&
+            h.p
+              .class('mt-6 max-w-prose text-base leading-relaxed text-foreground/80')
+              .children(item.description),
+          showMasthead && !spotlight && ContentMeta(h, item),
+          h.div
+            .key('content-body')
+            .class(spotlight ? 'spotlight-body mt-4' : 'mt-10 max-w-prose')
+            .children(
+              spotlight
+                ? spotlightView(h, spotlight, {
+                    at: model.at,
+                    seen: model.seen,
+                    cover: item.imageUrl,
+                    direction: model.direction,
+                    onStep: (at) => ContentDetailPageMessage.SteppedSpotlight({ at }),
+                    onVideo: (video) => ContentDetailPageMessage.OpenedVideo({ video }),
+                    musicActions: (music) => {
+                      const spotify = music.links.find((link) => link.platform === 'spotify')
 
-                    return spotify
-                      ? SpotlightSpotify(h, {
-                          key: `${h.props.principalId ?? 'anonymous'}:${music.canonicalUrl}`,
-                          props: {
-                            url: spotify.url,
-                            identity: h.props.principalId ?? 'anonymous',
-                            onboarding: false,
-                          },
-                        })
-                      : h.text('')
-                  },
-                })
-              : body,
-            spotlight && h.el('noscript').children(richContentView(h, spotlight)),
-          ),
-        spotlight &&
-          model.at === 'end' &&
-          h.div.class('spotlight-filed').children(ContentMeta(h, item)),
-        (!spotlight || model.at === 'end') &&
-          (kind === 'mixes' || kind === 'editorial') &&
-          EmailUpdatesInvite(h),
+                      return spotify
+                        ? SpotlightSpotify(h, {
+                            key: `${h.props.principalId ?? 'anonymous'}:${music.canonicalUrl}`,
+                            props: {
+                              url: spotify.url,
+                              identity: h.props.principalId ?? 'anonymous',
+                              onboarding: false,
+                            },
+                          })
+                        : h.text('')
+                    },
+                  })
+                : body,
+              spotlight && h.el('noscript').children(richContentView(h, spotlight)),
+            ),
+          spotlight &&
+            model.at === 'end' &&
+            h.div.class('spotlight-filed').children(ContentMeta(h, item)),
+          (!spotlight || model.at === 'end') &&
+            (kind === 'mixes' || kind === 'editorial') &&
+            EmailUpdatesInvite(h),
+        ),
+        lifted && track && MixTracklist(h, { props: { track } }),
         VideoDialog(h, model.video, () => ContentDetailPageMessage.RequestedCloseVideoDialog()),
       )
   },

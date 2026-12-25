@@ -19,8 +19,8 @@ const mixTrack: QueueTrackType = {
 const basePlayer = { ...initialModel, principalId: null, principalKnown: true, returnTo: '/' }
 
 const tracks = [
-  { title: 'Halftribe\tIntro', timestamp: 0 },
-  { title: 'Purelink\tKite Scene', timestamp: 121 },
+  { artist: 'Halftribe', title: 'Intro', timestamp: 0 },
+  { artist: 'Purelink', title: 'Kite Scene', timestamp: 121 },
   { title: 'Plain untimestamped track' },
   { title: 'Dario Zenker\tThe Tease', timestamp: 3622 },
 ]
@@ -48,11 +48,17 @@ it('sends RequestedPlayTrackAt when clicking a timestamped track and highlights 
         const scene = yield* HtmlScene.make(TracklistPlayer, { track: mixTrack, tracks })
         scene.given({}, {}, [[PlayerProvider, player]])
 
-        const second = scene.get(HtmlLocator.role('button', { name: /Purelink.*02:01/ }))
+        const second = scene.get(
+          HtmlLocator.role('button', { name: /Kite Scene by Purelink.*02:01/ }),
+        )
+
         expect(second.attrs?.['aria-current']).toBe('true')
         expect(second.attrs?.disabled).toBeUndefined()
 
-        const lastLocator = HtmlLocator.role('button', { name: /Dario Zenker.*1:00:22/ })
+        const lastLocator = HtmlLocator.role('button', {
+          name: /The Tease by Dario Zenker.*1:00:22/,
+        })
+
         const last = scene.get(lastLocator)
         expect(last.attrs?.['aria-current']).toBeUndefined()
 
@@ -76,7 +82,7 @@ it('disables timestamp jump buttons before the player runtime initializes', () =
         const scene = yield* HtmlScene.make(TracklistPlayer, { track: mixTrack, tracks })
         scene.given({}, {}, [[PlayerProvider, basePlayer]])
 
-        const firstLocator = HtmlLocator.role('button', { name: /Halftribe.*00:00/ })
+        const firstLocator = HtmlLocator.role('button', { name: /Intro by Halftribe.*00:00/ })
         const first = scene.get(firstLocator)
         expect(first.attrs?.disabled).toBeDefined()
         expect(() => scene.click(firstLocator)).toThrow(/disabled/)

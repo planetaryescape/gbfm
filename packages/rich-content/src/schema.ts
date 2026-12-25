@@ -151,6 +151,7 @@ export type RichContentBlock =
       readonly _tag: 'Tracklist'
       readonly tracks: ReadonlyArray<{
         readonly title: string
+        readonly artist?: string
         readonly timestamp?: number
       }>
     }
@@ -202,6 +203,7 @@ export const Block: Schema.Codec<RichContentBlock> = Schema.suspend(() =>
       tracks: Schema.Array(
         Schema.Struct({
           title: Schema.String,
+          artist: Schema.optionalKey(Schema.String),
           timestamp: Schema.optionalKey(Schema.Number),
         }),
       ),

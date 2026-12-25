@@ -8,7 +8,7 @@ import {
   type MediaProvider,
 } from '@gbfm/rich-content/media'
 import type { RichContentBlock, RichContentDocument } from '@gbfm/rich-content/schema'
-import { formatTracklistTimestamp } from '@gbfm/rich-content/tracklist'
+import { formatTracklistTimestamp, tracklistDisplayParts } from '@gbfm/rich-content/tracklist'
 
 import { musicEntityLabels, musicPlatformLabel } from '../../domain/content/music-platform'
 import { artwork, imageSource } from '../artwork'
@@ -516,13 +516,22 @@ export const blockView = <Message, R = never>(
         .attr('role', 'list')
         .attr('aria-label', 'Tracklist')
         .children(
-          block.tracks.map((track, index) =>
-            h.li.children([
+          block.tracks.map((track, index) => {
+            const parts = tracklistDisplayParts(track)
+
+            return h.li.children([
               h.span
                 .class('rich-content-track-number')
                 .attr('aria-hidden', String(true))
                 .children([String(index + 1)]),
-              h.span.class('rich-content-track-title').children([track.title]),
+              parts.artist
+                ? h.span
+                    .class('rich-content-track-main')
+                    .children([
+                      h.span.class('rich-content-track-title').children([parts.title]),
+                      h.span.class('rich-content-track-artist').children([parts.artist]),
+                    ])
+                : h.span.class('rich-content-track-title').children([parts.title]),
               ...(track.timestamp === undefined
                 ? []
                 : [
@@ -530,8 +539,8 @@ export const blockView = <Message, R = never>(
                       .class('rich-content-track-timestamp')
                       .children([formatTracklistTimestamp(track.timestamp)]),
                   ]),
-            ]),
-          ),
+            ])
+          }),
         )
     case 'CardGroup':
       return h.div

@@ -1,5 +1,9 @@
-export interface TracklistEntryValue {
+export interface TracklistCredit {
   readonly title: string
+  readonly artist?: string
+}
+
+export interface TracklistEntryValue extends TracklistCredit {
   readonly timestamp?: number
 }
 
@@ -9,7 +13,44 @@ const HMS_PREFIX = /^\[?(\d{1,2}):([0-5]\d):([0-5]\d)\]?(?:\s*[-–—|]\s*|\s+)
 
 const MS_PREFIX = /^\[?(\d{1,3}):([0-5]\d)\]?(?:\s*[-–—|]\s*|\s+)(.+)$/
 
-/** Parses an optional leading timestamp (`MM:SS`, `H:MM:SS`, optional brackets) from a tracklist line. */
+const TAB_CREDIT = /^([^\t]+?)\t+(.+)$/
+
+const DASH_CREDIT = /^(.+?)\s+[-–—]\s+(.+)$/
+
+/** Splits `<Artist>\t<Title>` (Rekordbox) or `<Artist> - <Title>` into distinct artist and title fields. */
+export const splitTracklistCredit = (raw: string): TracklistCredit => {
+  const trimmed = raw.trim()
+  const tabbed = TAB_CREDIT.exec(trimmed)
+
+  if (tabbed) {
+    const artist = (tabbed[1] ?? '').trim()
+    const title = (tabbed[2] ?? '').trim()
+
+    if (artist.length > 0 && title.length > 0) return { artist, title }
+  }
+
+  const dashed = DASH_CREDIT.exec(trimmed)
+
+  if (dashed) {
+    const artist = (dashed[1] ?? '').trim()
+    const title = (dashed[2] ?? '').trim()
+
+    if (artist.length > 0 && title.length > 0) return { artist, title }
+  }
+
+  return { title: trimmed }
+}
+
+/** Resolves displayable title and optional artist, supporting both split entries and older combined strings. */
+export const tracklistDisplayParts = (entry: TracklistCredit): TracklistCredit => {
+  const artist = entry.artist?.trim()
+
+  if (artist && artist.length > 0) return { artist, title: entry.title.trim() }
+
+  return splitTracklistCredit(entry.title)
+}
+
+/** Parses an optional leading timestamp (`MM:SS`, `H:MM:SS`, optional brackets) and artist/title split from a tracklist line. */
 export const parseTracklistEntry = (raw: string): TracklistEntryValue => {
   const trimmed = raw.trim()
 
@@ -19,11 +60,11 @@ export const parseTracklistEntry = (raw: string): TracklistEntryValue => {
     const hours = Number(hms[1])
     const minutes = Number(hms[2])
     const seconds = Number(hms[3])
-    const title = (hms[4] ?? '').trim()
+    const remainder = (hms[4] ?? '').trim()
     const total = hours * 3600 + minutes * 60 + seconds
 
-    if (title.length > 0 && total >= 0 && total <= MAX_TRACKLIST_TIMESTAMP_SECONDS)
-      return { title, timestamp: total }
+    if (remainder.length > 0 && total >= 0 && total <= MAX_TRACKLIST_TIMESTAMP_SECONDS)
+      return { ...splitTracklistCredit(remainder), timestamp: total }
   }
 
   const ms = MS_PREFIX.exec(trimmed)
@@ -31,14 +72,14 @@ export const parseTracklistEntry = (raw: string): TracklistEntryValue => {
   if (ms) {
     const minutes = Number(ms[1])
     const seconds = Number(ms[2])
-    const title = (ms[3] ?? '').trim()
+    const remainder = (ms[3] ?? '').trim()
     const total = minutes * 60 + seconds
 
-    if (title.length > 0 && total >= 0 && total <= MAX_TRACKLIST_TIMESTAMP_SECONDS)
-      return { title, timestamp: total }
+    if (remainder.length > 0 && total >= 0 && total <= MAX_TRACKLIST_TIMESTAMP_SECONDS)
+      return { ...splitTracklistCredit(remainder), timestamp: total }
   }
 
-  return { title: trimmed }
+  return splitTracklistCredit(trimmed)
 }
 
 /** Formats non-negative seconds as `MM:SS` or `H:MM:SS`. */

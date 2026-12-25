@@ -2,24 +2,33 @@
 import { describe, expect, test } from 'vitest'
 
 import { parseRichContent } from './source'
-import { activeTracklistIndex, formatTracklistTimestamp, parseTracklistEntry } from './tracklist'
+import {
+  activeTracklistIndex,
+  formatTracklistTimestamp,
+  parseTracklistEntry,
+  tracklistDisplayParts,
+} from './tracklist'
 
 describe('tracklist timestamps', () => {
-  test('parses MM:SS, H:MM:SS, bracketed, and dash-separated prefixes', () => {
+  test('parses MM:SS, H:MM:SS, bracketed, and dash-separated prefixes with artist/title splits', () => {
     expect(parseTracklistEntry('00:00 Halftribe\tIntro')).toEqual({
-      title: 'Halftribe\tIntro',
+      artist: 'Halftribe',
+      title: 'Intro',
       timestamp: 0,
     })
     expect(parseTracklistEntry('[04:32] Space Afrika\tkitty')).toEqual({
-      title: 'Space Afrika\tkitty',
+      artist: 'Space Afrika',
+      title: 'kitty',
       timestamp: 272,
     })
     expect(parseTracklistEntry('12:05 - Purelink - Maintain The Bliss')).toEqual({
-      title: 'Purelink - Maintain The Bliss',
+      artist: 'Purelink',
+      title: 'Maintain The Bliss',
       timestamp: 725,
     })
     expect(parseTracklistEntry('1:02:15 Dario Zenker\tThe Tease')).toEqual({
-      title: 'Dario Zenker\tThe Tease',
+      artist: 'Dario Zenker',
+      title: 'The Tease',
       timestamp: 3735,
     })
     expect(parseTracklistEntry('64:00 Closing')).toEqual({
@@ -29,12 +38,27 @@ describe('tracklist timestamps', () => {
   })
 
   test('preserves untimestamped titles and numeric artist names without false positives', () => {
-    expect(parseTracklistEntry('500\t21 insecurities')).toEqual({ title: '500\t21 insecurities' })
+    expect(parseTracklistEntry('500\t21 insecurities')).toEqual({
+      artist: '500',
+      title: '21 insecurities',
+    })
     expect(parseTracklistEntry('05. DING DONG DOMBOLO')).toEqual({ title: '05. DING DONG DOMBOLO' })
     expect(parseTracklistEntry('12:51')).toEqual({ title: '12:51' })
     expect(parseTracklistEntry('12:99 Invalid Seconds')).toEqual({
       title: '12:99 Invalid Seconds',
     })
+  })
+
+  test('resolves display parts for both split and legacy combined tracklist entries', () => {
+    expect(tracklistDisplayParts({ title: 'Halftribe\tIntro' })).toEqual({
+      artist: 'Halftribe',
+      title: 'Intro',
+    })
+    expect(tracklistDisplayParts({ artist: 'Purelink', title: 'Kite Scene' })).toEqual({
+      artist: 'Purelink',
+      title: 'Kite Scene',
+    })
+    expect(tracklistDisplayParts({ title: 'Plain Entry' })).toEqual({ title: 'Plain Entry' })
   })
 
   test('parses timestamped :::tracklist directives cleanly', () => {
@@ -47,8 +71,8 @@ describe('tracklist timestamps', () => {
       {
         _tag: 'Tracklist',
         tracks: [
-          { title: 'Halftribe\tIntro', timestamp: 0 },
-          { title: 'Purelink\tKite Scene', timestamp: 225 },
+          { artist: 'Halftribe', title: 'Intro', timestamp: 0 },
+          { artist: 'Purelink', title: 'Kite Scene', timestamp: 225 },
           { title: 'Plain Entry' },
         ],
       },

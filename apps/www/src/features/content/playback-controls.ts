@@ -108,7 +108,7 @@ export const PlaybackControls = Html.component({
       label = `${playing ? 'Pause' : 'Play'} episode ${episodeNumber}: ${track.title}`
 
     let className =
-      'inline-flex h-14 w-14 items-center justify-center rounded-sm border-0 bg-highlight p-0 text-highlight-foreground shadow-lg disabled:opacity-50'
+      'inline-flex h-12 w-12 items-center justify-center rounded-sm border-0 bg-highlight p-0 text-highlight-foreground shadow-lg disabled:opacity-50'
 
     if (compact)
       className =
@@ -128,7 +128,8 @@ export const PlaybackControls = Html.component({
         .class(className)
         .on('click', PlaybackControlsMessage.ClickedPlay())
         .children(
-          episodeNumber === undefined && glyph(h, playing ? 'pause' : 'play', 'size-5'),
+          episodeNumber === undefined &&
+            glyph(h, playing ? 'pause' : 'play', compact ? 'size-5' : 'size-6'),
           episodeNumber === undefined && compact && h.span.children(label),
           episodeNumber !== undefined &&
             h.span
@@ -173,10 +174,10 @@ export const PlaybackControls = Html.component({
           .attr('title', 'Add to queue')
           .disabled(!snapshot?.transport.isInitialized)
           .class(
-            `inline-flex ${compact ? 'h-11 w-11' : 'h-14 w-14'} items-center justify-center rounded-sm border-0 bg-transparent p-0 text-muted-foreground hover:bg-muted disabled:opacity-50`,
+            `inline-flex ${compact ? 'h-11 w-11' : 'h-12 w-12'} items-center justify-center rounded-sm border-0 bg-transparent p-0 text-muted-foreground hover:bg-muted disabled:opacity-50`,
           )
           .on('click', PlaybackControlsMessage.ClickedEnqueue())
-          .children(glyph(h, 'listPlus', 'size-5')),
+          .children(glyph(h, 'listPlus', compact ? 'size-5' : 'size-6')),
     )
   },
 })
@@ -207,17 +208,22 @@ export const PlaylistControls = Html.component({
         $.send(PlayerProvider, PlayerMessage.RequestedEnqueueAll({ tracks: $.props.tracks })),
     })
   },
-  view: (h) =>
-    h.div.class('flex flex-wrap gap-2').children(
+  view: (h) => {
+    const disabled = !h.props.tracks.length || !h.reads.provider?.snapshot.transport.isInitialized
+
+    return h.div.class('flex flex-wrap gap-2').children(
       h.button
         .attr('type', 'button')
-        .disabled(!h.props.tracks.length || !h.reads.provider?.snapshot.transport.isInitialized)
+        .class('btn btn-quiet rounded-sm')
+        .disabled(disabled)
         .on('click', PlaylistControlsMessage.ClickedPlayAll())
-        .children('Play all'),
+        .children(glyph(h, 'play', 'size-6'), 'Play all'),
       h.button
         .attr('type', 'button')
-        .disabled(!h.props.tracks.length || !h.reads.provider?.snapshot.transport.isInitialized)
+        .class('btn btn-quiet rounded-sm')
+        .disabled(disabled)
         .on('click', PlaylistControlsMessage.ClickedQueueAll())
-        .children('Queue all'),
-    ),
+        .children(glyph(h, 'listPlus', 'size-6'), 'Queue all'),
+    )
+  },
 })

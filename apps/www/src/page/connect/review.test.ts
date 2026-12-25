@@ -238,6 +238,82 @@ it('starts session lookup while prelogin verification is still pending', async (
   )
 })
 
+it('runs continuation in parallel when a session cookie is present and renders consent directly', async () => {
+  const continueStarted = Promise.withResolvers<void>()
+  const refreshedQuery = new URLSearchParams(query)
+  refreshedQuery.set('sig', 'refreshed-consent-signature')
+
+  await withApi(
+    async (path) => {
+      if (path === '/auth/oauth2/continue') {
+        continueStarted.resolve()
+
+        return withCookies(
+          Response.json({
+            redirect: true,
+            url: `https://www.test/connect/gbfm/consent?${refreshedQuery}`,
+          }),
+          ['provider_flow=renewed; HttpOnly'],
+        )
+      }
+
+      await continueStarted.promise
+
+      if (path === '/auth/oauth2/public-client-prelogin')
+        return withCookies(client(), ['provider_check=refreshed; HttpOnly'])
+
+      return withCookies(signedIn(), ['session_token=refreshed; HttpOnly'])
+    },
+    async (calls) => {
+      const result = await handleConnection(
+        new Request(`https://www.test/connect/gbfm?${query}`, {
+          headers: { cookie: 'better-auth.session_token=signed-in' },
+        }),
+      )
+
+      expect(result.response.status).toBe(200)
+      expect(result.response.headers.get('location')).toBeNull()
+      expect(result.response.headers.getSetCookie()).toEqual([
+        'provider_check=refreshed; HttpOnly',
+        'session_token=refreshed; HttpOnly',
+        'provider_flow=renewed; HttpOnly',
+      ])
+      const html = await result.response.text()
+      expect(html).toContain('Connect Review app?')
+      expect(html).toContain('refreshed-consent-signature')
+      expect(html).toContain('Allow connection')
+      expect(calls.map(({ path }) => path).toSorted()).toEqual([
+        '/auth/get-session',
+        '/auth/oauth2/continue',
+        '/auth/oauth2/public-client-prelogin',
+      ])
+    },
+  )
+})
+
+it('applies the synced gbfm-theme cookie to standalone connection documents', async () => {
+  await withApi(
+    (path) => (path === '/auth/get-session' ? signedOut() : client()),
+    async () => {
+      const darkPage = await handleConnection(
+        new Request(`https://www.test/connect/gbfm?${query}`, {
+          headers: { cookie: 'gbfm-theme=dark' },
+        }),
+      )
+
+      expect(await darkPage.response.text()).toContain('<html lang="en" data-theme="dark">')
+
+      const lightPage = await handleConnection(
+        new Request(`https://www.test/connect/gbfm?${query}`, {
+          headers: { cookie: 'gbfm-theme=light' },
+        }),
+      )
+
+      expect(await lightPage.response.text()).toContain('<html lang="en" data-theme="light">')
+    },
+  )
+})
+
 it('preserves a successful sign-in session when the provider does not return a continuation', async () => {
   await withApi(
     (path) => {

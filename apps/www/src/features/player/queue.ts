@@ -5,7 +5,7 @@ import { Exit, Predicate, Schema } from 'effect'
 
 import { glyph } from '../../ui/icons'
 import { PlayerControlMessage, PlayerProviderMessage } from './domain'
-import { Artwork, ghostButton } from './presentation'
+import { Artwork, playerControl } from './presentation'
 import { PlayerProvider } from './provider'
 
 const QueueDropMessage = UiSchema.TaggedEnum({
@@ -58,13 +58,9 @@ export const QueuePlayer = Html.component({
       },
       view: (dialog) =>
         dialog.portal(h.dialog.class('native-player-dialog'))?.children(
-          dialog.backdrop(h.div.class('fixed inset-0 bg-black/80')),
+          dialog.backdrop(h.div.class('player-queue-backdrop')),
           dialog
-            .popup(
-              h.div.class(
-                'fixed inset-y-0 right-0 flex w-full flex-col gap-4 overflow-hidden border-l border-border bg-background p-6 shadow-lg sm:w-80',
-              ),
-            )
+            .popup(h.div.class('player-queue-panel'))
             .attr('aria-label', 'Playback queue')
             .children(
               h.header
@@ -78,16 +74,14 @@ export const QueuePlayer = Html.component({
                       h.button
                         .attr('type', 'button')
                         .attr('aria-label', 'Close queue')
-                        .class(
-                          `${ghostButton} h-8 w-8 rounded-sm text-muted-foreground hover:bg-muted hover:text-foreground`,
-                        ),
+                        .class(`${playerControl} btn-icon -mr-3`),
                     )
-                    .children(glyph(h, 'close', 'h-4 w-4')),
+                    .children(glyph(h, 'close', 'size-6')),
                 ),
-              h.div.class('min-h-0 flex-1 overflow-y-auto px-2').children(
+              h.div.class('-mx-2 min-h-0 flex-1 overflow-y-auto').children(
                 current &&
                   h.div
-                    .class('mb-4 border-b border-border p-3')
+                    .class('mx-2 mb-4 border-b border-border pb-4')
                     .children(
                       h.h3
                         .class('m-0 mb-2 text-xs font-medium text-muted-foreground')
@@ -117,7 +111,7 @@ export const QueuePlayer = Html.component({
                 tracks.length > 0 &&
                   h.div.children(
                     h.h3
-                      .class('m-0 mb-3 text-base font-medium text-muted-foreground')
+                      .class('m-0 mb-1 px-2 text-xs font-medium text-muted-foreground')
                       .children(`Up next (${tracks.length})`),
                     h.ol.class('m-0 list-none space-y-1 p-0').children(
                       tracks.map((track, index) =>
@@ -132,7 +126,7 @@ export const QueuePlayer = Html.component({
                             }),
                           )
                           .class(
-                            `group m-0 flex list-none items-center gap-2 rounded-sm p-2 transition-colors hover:bg-muted ${index === currentIndex ? 'bg-muted/60 text-highlight' : ''}`,
+                            `player-queue-row ${index === currentIndex ? 'bg-foreground/10 text-highlight' : ''}`,
                           )
                           .children(
                             Artwork(
@@ -161,7 +155,7 @@ export const QueuePlayer = Html.component({
                               .attr('type', 'button')
                               .attr('aria-label', `Move ${track.title} up`)
                               .disabled(index === 0)
-                              .class(`${ghostButton} h-7 w-7 rounded-sm`)
+                              .class(`${playerControl} btn-icon player-queue-action`)
                               .on(
                                 'click',
                                 PlayerProviderMessage.RequestedReorder({
@@ -169,12 +163,12 @@ export const QueuePlayer = Html.component({
                                   to: index - 1,
                                 }),
                               )
-                              .children(glyph(h, 'chevronUp', 'h-3.5 w-3.5')),
+                              .children(glyph(h, 'chevronUp', 'size-6')),
                             h.button
                               .attr('type', 'button')
                               .attr('aria-label', `Move ${track.title} down`)
                               .disabled(index === tracks.length - 1)
-                              .class(`${ghostButton} h-7 w-7 rounded-sm`)
+                              .class(`${playerControl} btn-icon player-queue-action`)
                               .on(
                                 'click',
                                 PlayerProviderMessage.RequestedReorder({
@@ -182,13 +176,13 @@ export const QueuePlayer = Html.component({
                                   to: index + 1,
                                 }),
                               )
-                              .children(glyph(h, 'chevronDown', 'h-3.5 w-3.5')),
+                              .children(glyph(h, 'chevronDown', 'size-6')),
                             h.button
                               .attr('type', 'button')
                               .attr('aria-label', `Remove ${track.title}`)
-                              .class(`${ghostButton} h-7 w-7 rounded-sm`)
+                              .class(`${playerControl} btn-icon player-queue-action`)
                               .on('click', PlayerProviderMessage.RequestedRemove({ index }))
-                              .children(glyph(h, 'close', 'h-3.5 w-3.5')),
+                              .children(glyph(h, 'close', 'size-6')),
                           ),
                       ),
                     ),

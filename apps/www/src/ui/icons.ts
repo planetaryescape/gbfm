@@ -69,6 +69,10 @@ export const glyphs = {
     fill: 'M3 5H5V7H3V5Z M3 11H5V13H3V11Z M3 17H5V19H3V17Z',
     stroke: 'M8 6H21 M8 12H21 M8 18H21',
   },
+  queue: {
+    fill: 'M15 11H17V13H19V15H21V17H19V19H17V21H15V11Z',
+    stroke: 'M4 6H20 M4 12H11 M4 18H11',
+  },
   volumeOff: { fill: 'M2 8H6L11 4V20L6 16H2V8Z', stroke: 'M16 9L22 15 M22 9L16 15' },
   volume: { fill: 'M2 8H6L11 4V20L6 16H2V8Z', stroke: 'M16 9V15 M19 7V17' },
   radio: {

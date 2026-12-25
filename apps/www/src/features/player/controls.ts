@@ -4,6 +4,7 @@ import { Schema } from 'effect'
 
 import { glyph } from '../../ui/icons'
 import { PlayerControlMessage, PlayerProviderMessage } from './domain'
+import { playerControl } from './presentation'
 import { PlayerProvider } from './provider'
 
 export const PlaybackControlsProps = Schema.Struct({
@@ -63,28 +64,33 @@ export const PlaybackControls = Html.component({
           .children(glyph(h, 'listPlus', 'size-5'), 'Add all to queue'),
       )
 
-    return h.div.class('flex items-center justify-center gap-8').children(
+    return h.div.class('flex items-center justify-center gap-6').children(
       !h.props.compact &&
         h.button
           .attr('type', 'button')
-          .class('btn btn-quiet btn-icon rounded-sm text-foreground')
+          .class(`${playerControl} player-skip text-foreground`)
           .attr('aria-label', 'Previous track')
           .disabled(!current)
           .on('click', PlayerProviderMessage.RequestedPrevious())
-          .children(glyph(h, 'skipBack', 'size-6')),
+          .children(glyph(h, 'skipBack', 'size-9')),
       button
         .class('btn btn-primary player-primary-control')
         .disabled(!current)
         .on('click', play)
-        .children(glyph(h, playing ? 'pause' : 'play', 'size-[30px]')),
+        .children(
+          h.span
+            .key(playing ? 'pause' : 'play')
+            .class('player-primary-glyph')
+            .children(glyph(h, playing ? 'pause' : 'play', 'size-12')),
+        ),
       !h.props.compact &&
         h.button
           .attr('type', 'button')
-          .class('btn btn-quiet btn-icon rounded-sm text-foreground')
+          .class(`${playerControl} player-skip text-foreground`)
           .attr('aria-label', 'Next track')
           .disabled(!current)
           .on('click', PlayerProviderMessage.RequestedNext())
-          .children(glyph(h, 'skipForward', 'size-6')),
+          .children(glyph(h, 'skipForward', 'size-9')),
       track &&
         h.button
           .attr('type', 'button')

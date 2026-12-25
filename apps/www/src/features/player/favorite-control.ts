@@ -6,6 +6,7 @@ import type { MembershipEntry } from '../../domain/membership'
 import { glyph } from '../../ui/icons'
 import { MembershipMessage, MembershipProvider, membershipKey } from '../public-actions/provider'
 import { safeReturnTo } from './domain'
+import { playerControl } from './presentation'
 import { PlayerProvider } from './provider'
 
 const favoriteNotice = (entry: MembershipEntry | undefined) => {
@@ -37,8 +38,7 @@ export const WaitBeforeFavoriteNoticeDismissal = Command.make(
     Effect.sleep('4 seconds').pipe(Effect.as(PlayerFavoriteMessage.DismissedNotice({ key }))),
 )
 
-const heartButton =
-  'inline-flex size-11 shrink-0 items-center justify-center rounded-sm border-0 bg-transparent p-0 text-muted-foreground no-underline transition-[transform,background-color,color] hover:bg-foreground/10 hover:text-foreground active:scale-90 aria-pressed:text-highlight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50'
+const heartButton = `${playerControl} btn-icon player-favorite`
 
 export const PlayerFavorite = Html.component({
   name: 'PlayerFavorite',
@@ -188,17 +188,15 @@ export const PlayerFavorite = Html.component({
           .attr('role', 'status')
           .attr('aria-live', 'polite')
           .attr('aria-atomic', 'true')
-          .class(
-            'absolute bottom-full right-0 z-10 mb-3 flex w-64 items-center gap-2 rounded border border-highlight/40 bg-background pl-4 text-sm text-foreground shadow-lg',
-          )
+          .class('player-favorite-notice')
           .children(
             h.span.class('min-w-0 flex-1 py-3').children(notice ?? ''),
             h.button
               .attr('type', 'button')
               .attr('aria-label', 'Dismiss favorite notice')
-              .class('btn btn-quiet btn-icon rounded-sm')
+              .class(`${playerControl} btn-icon`)
               .on('click', PlayerFavoriteMessage.DismissedNotice({ key: model.noticeKey ?? '' }))
-              .children(glyph(h, 'close', 'size-4')),
+              .children(glyph(h, 'close', 'size-6')),
           ),
     )
   },

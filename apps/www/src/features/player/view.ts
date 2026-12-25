@@ -32,13 +32,13 @@ const PendingQueue = Html.component({
           .attr('type', 'button')
           .class('btn btn-quiet rounded-sm')
           .on('click', PlayerProviderMessage.RequestedPlayIndex({ index: 0 }))
-          .children(glyph(h, 'play', 'h-3 w-3'), 'Play queue'),
+          .children(glyph(h, 'play', 'size-6'), 'Play queue'),
         h.button
           .attr('type', 'button')
           .class('btn btn-quiet rounded-sm')
           .attr('aria-label', 'Open queue')
           .on('click', PlayerProviderMessage.RequestedToggleQueue())
-          .children(glyph(h, 'list', 'h-3.5 w-3.5')),
+          .children(glyph(h, 'queue', 'size-6')),
       )
   },
 })

@@ -1,5 +1,10 @@
 name: Setup Bun Workspace
-description: Setup Node, Bun, and install dependencies
+description: Setup Node, Bun, restore isolated dependency cache, and install dependencies
+inputs:
+  save-cache:
+    description: Set to "false" on concurrent matrix shards so only one shard writes the Bun cache
+    required: false
+    default: 'true'
 runs:
   using: composite
   steps:
@@ -9,10 +14,32 @@ runs:
         node-version-file: '.nvmrc'
 
     - name: Setup Bun
+      id: bun
       uses: oven-sh/setup-bun@v2
       with:
         bun-version-file: 'package.json'
 
+    - name: Restore Bun install cache
+      id: bun_cache
+      uses: actions/cache/restore@v5
+      with:
+        path: ${{ runner.temp }}/bun-install-cache
+        key: bun-install-v3-${{ runner.os }}-${{ runner.arch }}-${{ steps.bun.outputs.bun-version }}-${{ hashFiles('bun.lock') }}
+        restore-keys: |
+          bun-install-v3-${{ runner.os }}-${{ runner.arch }}-${{ steps.bun.outputs.bun-version }}-
+
     - name: Install dependencies
       shell: bash
       run: bun install --frozen-lockfile --cache-dir "${{ runner.temp }}/bun-install-cache"
+
+    # Only non-PR runs (e.g. pushes to prod) write the cache so ephemeral PR branches
+    # do not churn or evict the shared repository cache entries.
+    - name: Save Bun install cache
+      if: >-
+        github.event_name != 'pull_request' &&
+        inputs.save-cache == 'true' &&
+        steps.bun_cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v5
+      with:
+        path: ${{ runner.temp }}/bun-install-cache
+        key: bun-install-v3-${{ runner.os }}-${{ runner.arch }}-${{ steps.bun.outputs.bun-version }}-${{ hashFiles('bun.lock') }}

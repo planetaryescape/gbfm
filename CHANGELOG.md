@@ -1,3 +1,23 @@
+# [2.167.0](https://github.com/planetaryescape/gbfm/compare/v2.166.1...v2.167.0) (2026-12-25)
+
+
+### Bug Fixes
+
+* **ci:** bound run-parallel concurrency, flush stdout, and relax mosaic WASM timeout ([#665](https://github.com/planetaryescape/gbfm/issues/665)) ([63e2fdb](https://github.com/planetaryescape/gbfm/commit/63e2fdbfa849d883e335776d4ca677828702d36a))
+
+
+### Features
+
+* **www:** harmonize player icon sizing, queue glyph, and queue drawer slide transition ([fca5e03](https://github.com/planetaryescape/gbfm/commit/fca5e039875133ff2bf6dfe0fdc633668ed08f4b))
+* **www:** redesign fullscreen player layout, chapter scrubber, and tracklist transitions ([da3b70a](https://github.com/planetaryescape/gbfm/commit/da3b70a80cb1c9f249c8f920d88387444fc87824))
+
+
+### Performance Improvements
+
+* **dx:** parallelize precommit, typecheck, and oxc:ci with changed-files fast path ([#656](https://github.com/planetaryescape/gbfm/issues/656)) ([3415301](https://github.com/planetaryescape/gbfm/commit/34153011bdc55a3d8a149be7b15d3f10467d3afe))
+* **server:** scale local D1 workers, lazy-cache D1 template, and run import.oauth.d1 tests concurrently ([#661](https://github.com/planetaryescape/gbfm/issues/661)) ([33419af](https://github.com/planetaryescape/gbfm/commit/33419aff2fe6fe294e37239cbf17cbece48c43a1))
+* **tests:** parallelize test:packages, wire D1 template in server unit tests, and speed up Turnstile/changelog ([#655](https://github.com/planetaryescape/gbfm/issues/655)) ([5ca719c](https://github.com/planetaryescape/gbfm/commit/5ca719c77c321cf561338e834411e6eb98c14be3))
+
 ## [2.166.1](https://github.com/planetaryescape/gbfm/compare/v2.166.0...v2.166.1) (2026-12-25)
 
 

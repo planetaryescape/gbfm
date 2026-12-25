@@ -63,7 +63,7 @@ export const MembershipButton = Html.component({
     )
 
     const buttonClass = h.props.iconOnly
-      ? 'inline-flex h-11 w-11 items-center justify-center rounded-sm text-muted-foreground hover:bg-muted aria-pressed:text-highlight disabled:opacity-50'
+      ? 'inline-flex h-14 w-14 items-center justify-center rounded-sm p-0 text-muted-foreground hover:bg-muted aria-pressed:text-highlight disabled:opacity-50'
       : 'inline-flex h-10 items-center gap-2 rounded-sm border border-border px-4 text-sm font-semibold disabled:opacity-50'
 
     let label = active ? 'Remove from favorites' : 'Add to favorites'

@@ -550,32 +550,32 @@ const instrumentedWorker = Sentry.withSentry<ApiEnv, ApiQueueJob>(workerSentryOp
       const local = env.LOCAL_DEV === 'true'
 
       if (!local) {
-        const cached =
-          cachedWebHandler &&
-          cachedWebHandler.release === env.APP_RELEASE &&
-          cachedWebHandler.stage === env.APP_STAGE
-            ? cachedWebHandler.webHandler
-            : undefined
+        return workerRequestScope.run({ env, ctx, origin: url.origin }, async () => {
+          const cached =
+            cachedWebHandler &&
+            cachedWebHandler.release === env.APP_RELEASE &&
+            cachedWebHandler.stage === env.APP_STAGE
+              ? cachedWebHandler.webHandler
+              : undefined
 
-        const webHandler = cached ?? (await makeIsolateWebHandler(env))
+          const webHandler = cached ?? (await makeIsolateWebHandler(env))
 
-        try {
-          const response = await workerRequestScope.run({ env, ctx, origin: url.origin }, () =>
-            webHandler.handler(correlatedRequest),
-          )
+          try {
+            const response = await webHandler.handler(correlatedRequest)
 
-          if (!cached && !cachedWebHandler)
-            cachedWebHandler = { release: env.APP_RELEASE, stage: env.APP_STAGE, webHandler }
-          else if (!cached) ctx.waitUntil(webHandler.dispose())
+            if (!cached && !cachedWebHandler)
+              cachedWebHandler = { release: env.APP_RELEASE, stage: env.APP_STAGE, webHandler }
+            else if (!cached) ctx.waitUntil(webHandler.dispose())
 
-          const output = new Response(response.body, response)
-          output.headers.set('x-request-id', requestId)
+            const output = new Response(response.body, response)
+            output.headers.set('x-request-id', requestId)
 
-          return output
-        } catch (error) {
-          if (!cached) ctx.waitUntil(webHandler.dispose())
-          throw error
-        }
+            return output
+          } catch (error) {
+            if (!cached) ctx.waitUntil(webHandler.dispose())
+            throw error
+          }
+        })
       }
 
       const tracing = Layer.succeed(Tracer.Tracer, await localTracer())

@@ -200,6 +200,7 @@ describe('native PlayerProvider', () => {
           expect(s.subscriptions).toEqual([
             'playerPrincipal:true,"listener",false',
             'playerShortcuts',
+            'viewport',
             'inlinePlayback',
             'playerSnapshots',
           ])
@@ -338,6 +339,7 @@ describe('native PlayerProvider', () => {
           expect(s.subscriptions).toEqual([
             'playerPrincipal:true,"another-listener",false',
             'playerShortcuts',
+            'viewport',
             'inlinePlayback',
             'playerSnapshots',
           ])

@@ -1,6 +1,6 @@
-import { Command, UiSchema } from '@effect/ui'
+import { Command, Subscription, UiSchema } from '@effect/ui'
 import { Html } from '@effect/ui/html'
-import { Effect, Predicate, Schema } from 'effect'
+import { Effect, Predicate, Schema, Stream } from 'effect'
 
 import type { MembershipEntry } from '../../domain/membership'
 import { glyph } from '../../ui/icons'
@@ -25,10 +25,6 @@ export const PlayerFavoriteMessage = UiSchema.TaggedEnum({
   DismissedNotice: { key: Schema.String },
 })
 
-export const ObserveFavoriteContext = Command.make('ObserveFavoriteContext', { args: {} }, () =>
-  Effect.succeed(PlayerFavoriteMessage.ChangedContext()),
-)
-
 export const WaitBeforeFavoriteNoticeDismissal = Command.make(
   'WaitBeforeFavoriteNoticeDismissal',
   {
@@ -40,8 +36,14 @@ export const WaitBeforeFavoriteNoticeDismissal = Command.make(
 
 const heartButton = `${playerControl} btn-icon player-favorite`
 
-export const PlayerFavorite = Html.component({
-  name: 'PlayerFavorite',
+export const FavoriteControl = Html.component({
+  name: 'FavoriteControl',
+  props: Schema.Struct({
+    trackId: Schema.NullOr(Schema.String),
+    principalId: Schema.NullOr(Schema.String),
+    principalKnown: Schema.Boolean,
+    returnTo: Schema.String,
+  }),
   model: Schema.Struct({
     contextKey: Schema.NullOr(Schema.String),
     noticeKey: Schema.NullOr(Schema.String),
@@ -50,37 +52,38 @@ export const PlayerFavorite = Html.component({
   message: PlayerFavoriteMessage,
   restore: false,
   reads: {
-    player: { owner: PlayerProvider, onChange: () => PlayerFavoriteMessage.ChangedContext() },
     membership: {
       owner: MembershipProvider,
       onChange: () => PlayerFavoriteMessage.ChangedContext(),
     },
   },
 }).make({
-  init: ($) =>
-    $.set({ contextKey: null, noticeKey: null, dismissedNoticeKey: null }).run(
-      ObserveFavoriteContext.make(),
+  init: () => ({ contextKey: null, noticeKey: null, dismissedNoticeKey: null }),
+  subscriptions: ({ props }) => [
+    Subscription.make(
+      'favoriteTarget',
+      [props.trackId ?? '', props.principalId ?? '', props.principalKnown],
+      () => Stream.succeed(PlayerFavoriteMessage.ChangedContext()),
     ),
+  ],
   update: ($, message) => {
     if (Predicate.isTagged(message, 'DismissedNotice'))
       return message.key === $.model.noticeKey
         ? $.evolve({ dismissedNoticeKey: message.key })
         : $.model
-    const player = $.reads.player
+    const { trackId, principalId, principalKnown } = $.props
     const membership = $.reads.membership
-    const current = player.snapshot.queue.current
 
     if (
-      !current ||
-      !current.slug ||
-      membership.principalId !== player.principalId ||
-      membership.principalKnown !== player.principalKnown
+      !trackId ||
+      membership.principalId !== principalId ||
+      membership.principalKnown !== principalKnown
     )
       return $.model
 
     const target = {
       kind: 'audio',
-      id: current.id,
+      id: trackId,
     } satisfies (typeof MembershipMessage.cases.RequestedMembership.Type)['target']
 
     const entry = membership.entries[membershipKey(target)]
@@ -99,7 +102,7 @@ export const PlayerFavorite = Html.component({
 
     if (Predicate.isTagged(message, 'RequestedRetryFavorite'))
       return $.send(MembershipProvider, MembershipMessage.RequestedRetryMembership({ target }))
-    const key = `${membership.generation}:${membership.principalKnown}:${membership.principalId}:${current.id}`
+    const key = `${membership.generation}:${membership.principalKnown}:${membership.principalId}:${trackId}`
 
     if (key !== $.model.contextKey)
       return $.evolve({
@@ -120,18 +123,16 @@ export const PlayerFavorite = Html.component({
     )
   },
   view: (h, model) => {
-    const player = h.reads.player
+    const { trackId, principalId, principalKnown, returnTo } = h.props
     const membership = h.reads.membership
-    const current = player.snapshot.queue.current
 
-    if (!current?.slug) return h.text('')
+    if (!trackId) return h.text('')
 
     const matching =
-      membership.principalId === player.principalId &&
-      membership.principalKnown === player.principalKnown
+      membership.principalId === principalId && membership.principalKnown === principalKnown
 
     const entry = matching
-      ? membership.entries[membershipKey({ kind: 'audio', id: current.id })]
+      ? membership.entries[membershipKey({ kind: 'audio', id: trackId })]
       : undefined
 
     const active = entry?.status === 'active'
@@ -145,10 +146,7 @@ export const PlayerFavorite = Html.component({
       if (membership.signInRequired || entry?.status === 'anonymous')
         return h.a
           .class(heartButton)
-          .attr(
-            'href',
-            `/auth/sign-in?returnTo=${encodeURIComponent(safeReturnTo(player.returnTo))}`,
-          )
+          .attr('href', `/auth/sign-in?returnTo=${encodeURIComponent(safeReturnTo(returnTo))}`)
           .attr('aria-label', 'Sign in to favorite')
           .attr('title', 'Sign in to favorite')
           .children(heart)
@@ -199,5 +197,28 @@ export const PlayerFavorite = Html.component({
               .children(glyph(h, 'close', 'size-6')),
           ),
     )
+  },
+})
+
+export const PlayerFavorite = Html.component({
+  name: 'PlayerFavorite',
+  model: Schema.Null,
+  message: Schema.Never,
+  reads: { player: PlayerProvider },
+}).make({
+  init: () => null,
+  update: ($) => $.model,
+  view: (h) => {
+    const { snapshot, principalId, principalKnown, returnTo } = h.reads.player
+    const current = snapshot.queue.current
+
+    return FavoriteControl(h, {
+      props: {
+        trackId: current?.slug ? current.id : null,
+        principalId,
+        principalKnown,
+        returnTo,
+      },
+    })
   },
 })

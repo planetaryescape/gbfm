@@ -8,11 +8,10 @@ import { MembershipEntry } from '../../domain/membership'
 import { MembershipMessage, MembershipProvider } from '../public-actions/provider'
 import { initialModel } from './domain'
 import {
-  PlayerFavorite,
+  FavoriteControl,
   PlayerFavoriteMessage,
   WaitBeforeFavoriteNoticeDismissal,
 } from './favorite-control'
-import { PlayerProvider } from './provider'
 
 const track: QueueTrackType = {
   id: 'favorite-fixture',
@@ -47,10 +46,16 @@ const scene = Effect.fnUntraced(function* (entry: MembershipEntry) {
     entries: { [`audio:${track.id}`]: entry },
   }
 
-  const story = yield* Story.make(PlayerFavorite, {})
+  const props = {
+    trackId: track.id,
+    principalId: player.principalId,
+    principalKnown: player.principalKnown,
+    returnTo: player.returnTo,
+  }
+
+  const story = yield* Story.make(FavoriteControl, props)
   story
     .given({ contextKey, noticeKey: null, dismissedNoticeKey: null }, {}, [
-      [PlayerProvider, player],
       [MembershipProvider, membership],
     ])
     .send(PlayerFavoriteMessage.ChangedContext())
@@ -60,11 +65,8 @@ const scene = Effect.fnUntraced(function* (entry: MembershipEntry) {
   story
     .expectExact(WaitBeforeFavoriteNoticeDismissal.make({ key }))
     .keepPending(WaitBeforeFavoriteNoticeDismissal.make({ key }))
-  const s = yield* HtmlScene.make(PlayerFavorite, {})
-  s.given(story.model, {}, [
-    [PlayerProvider, player],
-    [MembershipProvider, membership],
-  ])
+  const s = yield* HtmlScene.make(FavoriteControl, props)
+  s.given(story.model, {}, [[MembershipProvider, membership]])
 
   return { s, key, story }
 })

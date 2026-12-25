@@ -118,6 +118,7 @@ export const FullscreenPlayer = Html.component({
                                 preview: seekPreview,
                                 isOpen: fullscreenOpen,
                                 tracklist,
+                                wide: h.reads.provider.viewport?.sm ?? null,
                               }),
                               FullscreenReadout(h, {
                                 currentTime: activeTime,

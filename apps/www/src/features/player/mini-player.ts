@@ -16,7 +16,7 @@ export const MiniPlayer = Html.component({
   update: ($, message) => $.send(PlayerProvider, message),
   view: (h) => {
     const { snapshot } = h.reads.provider
-    const unseen = playbackUnseen(h.reads.provider)
+    const unseen = playbackUnseen(h.reads.provider) || h.reads.provider.viewport?.lg === true
     const current = snapshot.queue.current
 
     if (!current && snapshot.transport.isInitialized) return h.text('')

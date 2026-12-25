@@ -72,6 +72,7 @@ export const PlayerProviderModel = Schema.Struct({
   pendingSeek: Schema.NullOr(Schema.Struct({ sequence: Schema.Number, seconds: Schema.Number })),
   hasHadTrack: Schema.Boolean,
   inlinePlayback: Schema.Boolean,
+  viewport: Schema.NullOr(Schema.Struct({ sm: Schema.Boolean, lg: Schema.Boolean })),
 })
 
 export type PlayerProviderModel = typeof PlayerProviderModel.Type
@@ -89,6 +90,7 @@ export const initialModel: PlayerProviderModel = {
   pendingSeek: null,
   hasHadTrack: false,
   inlinePlayback: false,
+  viewport: null,
 }
 
 export const PlayerProviderMessage = UiSchema.TaggedEnum({
@@ -114,6 +116,7 @@ export const PlayerProviderMessage = UiSchema.TaggedEnum({
   RequestedReorder: { from: Schema.Number, to: Schema.Number },
   RequestedClear: {},
   ChangedInlinePlayback: { visible: Schema.Boolean },
+  ChangedViewport: { sm: Schema.Boolean, lg: Schema.Boolean },
   RequestedToggleQueue: {},
   RequestedCloseQueue: {},
   RequestedToggleFullscreen: {},

@@ -15,7 +15,7 @@ export const DesktopNowPlaying = Html.component({
   update: ($, message) => $.send(PlayerProvider, message),
   view: (h) => {
     const { snapshot } = h.reads.player
-    const unseen = playbackUnseen(h.reads.player)
+    const unseen = playbackUnseen(h.reads.player) || h.reads.player.viewport?.lg === false
     const current = snapshot.queue.current
 
     if (!current) return h.text('')

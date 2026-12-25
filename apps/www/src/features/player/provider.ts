@@ -228,6 +228,7 @@ export const updatePlayerProvider = PlayerProviderDef.update({
   RequestedClear: ($) =>
     $.set(closeOverlays($.model)).run(PerformPlayer.make({ operation: PlayerOperation.Clear() })),
   ChangedInlinePlayback: ($, { visible }) => $.evolve({ inlinePlayback: visible }),
+  ChangedViewport: ($, { sm, lg }) => $.evolve({ viewport: { sm, lg } }),
   RequestedToggleQueue: ($) => $.evolve({ queueOpen: !$.model.queueOpen }),
   RequestedCloseQueue: ($) => $.evolve({ queueOpen: false }),
   RequestedToggleFullscreen: ($) =>

@@ -212,6 +212,7 @@ const ScrubberProps = Schema.Struct({
   preview: Schema.NullOr(SeekPreview),
   isOpen: Schema.Boolean,
   tracklist: Schema.optional(Schema.Array(QueueTracklistEntry)),
+  wide: Schema.optional(Schema.NullOr(Schema.Boolean)),
 })
 
 const ScrubberControl = Html.component({
@@ -224,9 +225,10 @@ const ScrubberControl = Html.component({
   init: () => null,
   update: ($, message) => $.send(PlayerProvider, message),
   view: (h) => {
-    const { currentTime, duration, trackId, preview, isOpen, tracklist } = h.props
+    const { currentTime, duration, trackId, preview, isOpen, tracklist, wide } = h.props
     const enabled = Number.isFinite(duration) && duration > 0
-    const position = scrubberProgress(currentTime, duration)
+    const position = scrubberProgress(wide === true ? 0 : currentTime, duration)
+    const desktopTime = wide === false ? 0 : currentTime
     const curve = scrubberCurve(position)
     const chapters = scrubberChapters(tracklist, duration)
     const previewChapter = preview ? chapterAtTime(tracklist, preview.seconds) : null
@@ -294,12 +296,14 @@ const ScrubberControl = Html.component({
           .attr('aria-label', 'Playback position')
           .attr(
             'aria-valuetext',
-            `${formatScrubberTime(currentTime, duration)} of ${formatScrubberTime(duration, duration)}`,
+            `${formatScrubberTime(wide === true ? 0 : currentTime, duration)} of ${formatScrubberTime(duration, duration)}`,
           )
           .class('hill-scrubber-input'),
       ),
       DesktopScrubber(h, {
-        props: tracklist ? { currentTime, duration, tracklist } : { currentTime, duration },
+        props: tracklist
+          ? { currentTime: desktopTime, duration, tracklist }
+          : { currentTime: desktopTime, duration },
       }),
     )
   },

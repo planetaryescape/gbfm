@@ -971,4 +971,27 @@ describe('native rich-content SSR security and semantic boundaries', () => {
       )
     },
   )
+
+  it('renders formatted tracklist timestamps statically when no interactive renderer is supplied', async () => {
+    const source = Schema.decodeUnknownSync(RichContentDocument)({
+      version: 1,
+      blocks: [
+        Block.Tracklist({
+          tracks: [
+            { title: 'Halftribe\tIntro', timestamp: 0 },
+            { title: 'Purelink\tKite Scene', timestamp: 121 },
+            { title: 'No Timestamp' },
+          ],
+        }),
+      ],
+    })
+
+    const view = element(await renderRichContent(source))
+
+    const timestamps = findAll(view, '.rich-content-track-timestamp').map((node) =>
+      textContent(node),
+    )
+
+    expect(timestamps).toEqual(['00:00', '02:01'])
+  })
 })

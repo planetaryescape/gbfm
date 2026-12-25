@@ -11,7 +11,8 @@
     "./limits": "./src/limits.ts",
     "./legacy-mdx": "./src/legacy-mdx.ts",
     "./normalize": "./src/normalize.ts",
-    "./spotlight": "./src/spotlight.ts"
+    "./spotlight": "./src/spotlight.ts",
+    "./tracklist": "./src/tracklist.ts"
   },
   "scripts": {
     "test": "vitest run",

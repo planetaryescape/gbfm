@@ -8,6 +8,7 @@ import {
   type MediaProvider,
 } from '@gbfm/rich-content/media'
 import type { RichContentBlock, RichContentDocument } from '@gbfm/rich-content/schema'
+import { formatTracklistTimestamp } from '@gbfm/rich-content/tracklist'
 
 import { musicEntityLabels, musicPlatformLabel } from '../../domain/content/music-platform'
 import { artwork, imageSource } from '../artwork'
@@ -20,16 +21,20 @@ type RichContentInline = Extract<
   { readonly _tag: 'Paragraph' }
 >['children'][number]
 
-/** Lets a page add its own controls to music cards without changing how cards render elsewhere. */
+/** Lets a page add its own controls to music cards and tracklists without changing how they render elsewhere. */
 export interface BlockViewExtras<Message, R = never> {
   readonly musicActions?: (music: MusicEmbedBlock['music']) => View.Content<Message, R>
+  readonly tracklist?: (block: TracklistBlock) => View.Content<Message, R>
 }
 
 type MusicEmbedBlock = Extract<RichContentBlock, { readonly _tag: 'MusicEmbed' }>
 
+type TracklistBlock = Extract<RichContentBlock, { readonly _tag: 'Tracklist' }>
+
 /** Presentation options for a rendered rich-content document. */
-export interface RichContentViewOptions {
+export interface RichContentViewOptions<Message = never, R = never> {
   readonly className?: string
+  readonly tracklist?: (block: TracklistBlock) => View.Content<Message, R>
 }
 
 const unreachable = (value: never): never => {
@@ -504,6 +509,8 @@ export const blockView = <Message, R = never>(
     case 'ExternalMediaEmbed':
       return mediaView(h, block)
     case 'Tracklist':
+      if (extras.tracklist) return extras.tracklist(block)
+
       return h.ol
         .class('rich-content-tracklist rich-content-track-list not-prose')
         .attr('role', 'list')
@@ -516,6 +523,13 @@ export const blockView = <Message, R = never>(
                 .attr('aria-hidden', String(true))
                 .children([String(index + 1)]),
               h.span.class('rich-content-track-title').children([track.title]),
+              ...(track.timestamp === undefined
+                ? []
+                : [
+                    h.span
+                      .class('rich-content-track-timestamp')
+                      .children([formatTracklistTimestamp(track.timestamp)]),
+                  ]),
             ]),
           ),
         )
@@ -549,12 +563,16 @@ export const blockView = <Message, R = never>(
   }
 }
 
-/** Maps a decoded rich-content document to inert Foldkit HTML without parsing source. */
-export const richContentView = <Message>(
+/** Maps a decoded rich-content document to inert HTML without parsing source. */
+export const richContentView = <Message, R = never>(
   h: Html.H<Message>,
   document: RichContentDocument,
-  options: RichContentViewOptions = {},
-): View.Content<Message> =>
+  options: RichContentViewOptions<Message, R> = {},
+): View.Content<Message, R> =>
   h.div
     .class(['rich-content', options.className].filter((value) => value !== undefined).join(' '))
-    .children(document.blocks.map((block) => blockView(h, block)))
+    .children(
+      document.blocks.map((block) =>
+        blockView(h, block, options.tracklist ? { tracklist: options.tracklist } : {}),
+      ),
+    )

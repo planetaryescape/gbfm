@@ -33,6 +33,7 @@ const PlayerProviderDef = Html.component({
     }),
     receives: [
       'RequestedPlayTrack',
+      'RequestedPlayTrackAt',
       'RequestedPlayAll',
       'RequestedEnqueue',
       'RequestedEnqueueAll',
@@ -99,6 +100,43 @@ export const updatePlayerProvider = PlayerProviderDef.update({
       playerOffset: 0,
       playerDrag: null,
     }).run(PerformPlayer.make({ operation: PlayerOperation.PlayTrack({ track }) })),
+  RequestedPlayTrackAt: ($, { track, seconds }) => {
+    const targetSeconds = Number.isFinite(seconds) ? Math.max(0, seconds) : 0
+    const sameTrack = $.model.snapshot.queue.current?.id === track.id
+
+    const available =
+      sameTrack &&
+      Number.isFinite($.model.snapshot.transport.duration) &&
+      $.model.snapshot.transport.duration > 0
+
+    const clamped = available
+      ? Math.min(targetSeconds, $.model.snapshot.transport.duration)
+      : targetSeconds
+
+    const sequence = available ? $.model.seekSequence + 1 : $.model.seekSequence
+
+    return $.evolve({
+      seekPreview: null,
+      seekSequence: sequence,
+      pendingSeek: available ? { sequence, seconds: clamped } : null,
+      snapshot: available
+        ? {
+            ...$.model.snapshot,
+            transport: { ...$.model.snapshot.transport, currentTime: clamped },
+          }
+        : $.model.snapshot,
+    }).run(
+      PerformPlayer.make({
+        operation: PlayerOperation.PlayTrackAt({ track, seconds: clamped }),
+      }).pipe(
+        Command.map(() =>
+          available
+            ? PlayerProviderMessage.CompletedSeek({ sequence, trackId: track.id })
+            : Component.noop,
+        ),
+      ),
+    )
+  },
   RequestedPlayAll: ($, { tracks }) =>
     $.evolve({
       fullscreenOpen: true,

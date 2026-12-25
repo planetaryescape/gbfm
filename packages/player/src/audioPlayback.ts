@@ -163,6 +163,7 @@ export interface AudioPlaybackController {
   readonly setVolume: (volume: number) => Effect.Effect<void>
   readonly toggleMute: Effect.Effect<void>
   readonly playTrack: (track: QueueTrackType) => Effect.Effect<void>
+  readonly playTrackAt: (track: QueueTrackType, seconds: number) => Effect.Effect<void>
   readonly playAll: (tracks: ReadonlyArray<QueueTrackType>) => Effect.Effect<void>
   readonly enqueue: (track: QueueTrackType) => Effect.Effect<void>
   readonly enqueueAll: (tracks: ReadonlyArray<QueueTrackType>) => Effect.Effect<void>
@@ -262,7 +263,7 @@ export const makeAudioPlayback = (
         yield* engine.setMuted(next.isMuted)
       })
 
-    const syncCurrentTrack = (autoplay: boolean) =>
+    const syncCurrentTrack = (autoplay: boolean, startPosition?: number) =>
       Effect.gen(function* () {
         const current = currentTrack(queueState)
 
@@ -278,7 +279,7 @@ export const makeAudioPlayback = (
         }
 
         yield* core.detachCurrentSource
-        yield* core.setSource(current)
+        yield* core.setSource(current, startPosition === undefined ? undefined : { startPosition })
       })
 
     const playCurrent = Effect.gen(function* () {
@@ -619,6 +620,36 @@ export const makeAudioPlayback = (
         yield* core.setSource(track)
       })
 
+    const playTrackAt = (track: QueueTrackType, seconds: number) =>
+      Effect.gen(function* () {
+        const targetSeconds = Number.isFinite(seconds) ? Math.max(0, seconds) : 0
+        const current = currentTrack(queueState)
+        const currentId = yield* core.currentTrackId
+
+        if (current?.id === track.id) {
+          if (currentId === track.id) {
+            yield* seekCurrent(targetSeconds, 'scrub')
+            yield* core.play(track.id)
+
+            return
+          }
+
+          yield* syncCurrentTrack(true, targetSeconds)
+
+          return
+        }
+
+        const action = QueueAction.playNow({ track })
+        const next = reduceQueue(queueState, action)
+        yield* core.requestPlayOnReady(track.id)
+        yield* core.detachCurrentSource
+        updateQueue(next)
+
+        if (QueueHydration.$is('Hydrating')(queueHydration)) queueHydration.pending.push(action)
+        else persistQueue(next)
+        yield* core.setSource(track, { startPosition: targetSeconds })
+      })
+
     const playAll = (tracks: ReadonlyArray<QueueTrackType>) =>
       Effect.gen(function* () {
         const uniqueTracks = playAllUnique(tracks)
@@ -802,6 +833,7 @@ export const makeAudioPlayback = (
       setVolume,
       toggleMute,
       playTrack,
+      playTrackAt,
       playAll,
       enqueue,
       enqueueAll,

@@ -94,6 +94,7 @@ export const PlayerProviderMessage = UiSchema.TaggedEnum({
   ChangedPrivateAccess: { access: PrivatePlaybackSnapshot },
   ChangedSnapshot: { snapshot: PlayerSnapshot },
   RequestedPlayTrack: { track: QueueTrack },
+  RequestedPlayTrackAt: { track: QueueTrack, seconds: Schema.Number },
   RequestedPlayAll: { tracks: Schema.Array(QueueTrack) },
   RequestedEnqueue: { track: QueueTrack },
   RequestedEnqueueAll: { tracks: Schema.Array(QueueTrack) },
@@ -140,6 +141,7 @@ export const PlayerProviderEvents = Schema.Never
 
 export const PlayerControlMessage = Schema.Union([
   PlayerProviderMessage.cases.RequestedPlayTrack,
+  PlayerProviderMessage.cases.RequestedPlayTrackAt,
   PlayerProviderMessage.cases.RequestedPlayAll,
   PlayerProviderMessage.cases.RequestedEnqueue,
   PlayerProviderMessage.cases.RequestedEnqueueAll,
@@ -178,6 +180,7 @@ export const PlayerOperation = UiSchema.TaggedEnum({
     authorizationSuspended: Schema.optional(Schema.Boolean),
   },
   PlayTrack: { track: QueueTrack },
+  PlayTrackAt: { track: QueueTrack, seconds: Schema.Number },
   PlayAll: { tracks: Schema.Array(QueueTrack) },
   Enqueue: { track: QueueTrack },
   EnqueueAll: { tracks: Schema.Array(QueueTrack) },

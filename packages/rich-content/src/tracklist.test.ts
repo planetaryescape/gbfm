@@ -1,0 +1,80 @@
+/* oxlint-disable anti-slop-effect/no-manual-tagged-construction -- Structural expectations intentionally describe the public tagged result. */
+import { describe, expect, test } from 'vitest'
+
+import { parseRichContent } from './source'
+import { activeTracklistIndex, formatTracklistTimestamp, parseTracklistEntry } from './tracklist'
+
+describe('tracklist timestamps', () => {
+  test('parses MM:SS, H:MM:SS, bracketed, and dash-separated prefixes', () => {
+    expect(parseTracklistEntry('00:00 Halftribe\tIntro')).toEqual({
+      title: 'Halftribe\tIntro',
+      timestamp: 0,
+    })
+    expect(parseTracklistEntry('[04:32] Space Afrika\tkitty')).toEqual({
+      title: 'Space Afrika\tkitty',
+      timestamp: 272,
+    })
+    expect(parseTracklistEntry('12:05 - Purelink - Maintain The Bliss')).toEqual({
+      title: 'Purelink - Maintain The Bliss',
+      timestamp: 725,
+    })
+    expect(parseTracklistEntry('1:02:15 Dario Zenker\tThe Tease')).toEqual({
+      title: 'Dario Zenker\tThe Tease',
+      timestamp: 3735,
+    })
+    expect(parseTracklistEntry('64:00 Closing')).toEqual({
+      title: 'Closing',
+      timestamp: 3840,
+    })
+  })
+
+  test('preserves untimestamped titles and numeric artist names without false positives', () => {
+    expect(parseTracklistEntry('500\t21 insecurities')).toEqual({ title: '500\t21 insecurities' })
+    expect(parseTracklistEntry('05. DING DONG DOMBOLO')).toEqual({ title: '05. DING DONG DOMBOLO' })
+    expect(parseTracklistEntry('12:51')).toEqual({ title: '12:51' })
+    expect(parseTracklistEntry('12:99 Invalid Seconds')).toEqual({
+      title: '12:99 Invalid Seconds',
+    })
+  })
+
+  test('parses timestamped :::tracklist directives cleanly', () => {
+    const parsed = parseRichContent(
+      ':::tracklist\n- 00:00 Halftribe\tIntro\n- 03:45 Purelink\tKite Scene\n- Plain Entry\n:::',
+    )
+
+    expect(parsed.diagnostics).toEqual([])
+    expect(parsed.document.blocks).toEqual([
+      {
+        _tag: 'Tracklist',
+        tracks: [
+          { title: 'Halftribe\tIntro', timestamp: 0 },
+          { title: 'Purelink\tKite Scene', timestamp: 225 },
+          { title: 'Plain Entry' },
+        ],
+      },
+    ])
+  })
+
+  test('formats timestamps consistently', () => {
+    expect(formatTracklistTimestamp(0)).toBe('00:00')
+    expect(formatTracklistTimestamp(65)).toBe('01:05')
+    expect(formatTracklistTimestamp(3661)).toBe('1:01:01')
+    expect(formatTracklistTimestamp(-5)).toBe('00:00')
+  })
+
+  test('resolves active tracklist index for playback position', () => {
+    const tracks = [
+      { title: 'One', timestamp: 0 },
+      { title: 'Two', timestamp: 120 },
+      { title: 'Untimestamped' },
+      { title: 'Three', timestamp: 300 },
+    ]
+
+    expect(activeTracklistIndex(tracks, 0)).toBe(0)
+    expect(activeTracklistIndex(tracks, 119.9)).toBe(0)
+    expect(activeTracklistIndex(tracks, 120)).toBe(1)
+    expect(activeTracklistIndex(tracks, 299)).toBe(1)
+    expect(activeTracklistIndex(tracks, 300)).toBe(3)
+    expect(activeTracklistIndex([{ timestamp: 60 }], 10)).toBeNull()
+  })
+})

@@ -147,7 +147,13 @@ export type RichContentBlock =
       readonly title: string
       readonly aspectRatio: number
     }
-  | { readonly _tag: 'Tracklist'; readonly tracks: ReadonlyArray<{ readonly title: string }> }
+  | {
+      readonly _tag: 'Tracklist'
+      readonly tracks: ReadonlyArray<{
+        readonly title: string
+        readonly timestamp?: number
+      }>
+    }
   | { readonly _tag: 'CardGroup'; readonly children: ReadonlyArray<RichContentBlock> }
   | {
       readonly _tag: 'UnavailableEmbed'
@@ -192,7 +198,14 @@ export const Block: Schema.Codec<RichContentBlock> = Schema.suspend(() =>
       title: Schema.String,
       aspectRatio: Schema.Number,
     },
-    Tracklist: { tracks: Schema.Array(Schema.Struct({ title: Schema.String })) },
+    Tracklist: {
+      tracks: Schema.Array(
+        Schema.Struct({
+          title: Schema.String,
+          timestamp: Schema.optionalKey(Schema.Number),
+        }),
+      ),
+    },
     CardGroup: { children: Schema.Array(Block) },
     UnavailableEmbed: {
       kind: Schema.Literals(['music', 'media', 'tracklist', 'cards']),

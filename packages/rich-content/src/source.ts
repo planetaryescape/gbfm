@@ -16,6 +16,7 @@ import {
   type RichContentInline,
   type RichContentLayout,
 } from './schema.ts'
+import { parseTracklistEntry } from './tracklist.ts'
 
 export type UrlPurpose = 'link' | 'image' | 'media'
 
@@ -440,7 +441,7 @@ const directive = (
     const list = node.children[0]
 
     const tracks = (list.children ?? [])
-      .map((item) => ({ title: plainText(item).trim() }))
+      .map((item) => parseTracklistEntry(plainText(item)))
       .filter((item) => item.title.length > 0)
 
     if (tracks.length > RICH_CONTENT_LIMITS.tracklistEntries)

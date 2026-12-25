@@ -152,6 +152,7 @@ type SourceSession = {
   preparation: SourcePreparation
   completion: SourceCompletion
   checkpoint: number | null
+  explicitCheckpoint: boolean
   started: boolean
 }
 
@@ -174,7 +175,10 @@ export interface PlayerCoreController {
     original: QueueTrackType,
     repaired: QueueTrackType,
   ) => Effect.Effect<void>
-  readonly setSource: (track: QueueTrackType | null) => Effect.Effect<void>
+  readonly setSource: (
+    track: QueueTrackType | null,
+    options?: { readonly startPosition?: number },
+  ) => Effect.Effect<void>
   readonly play: (trackId: string) => Effect.Effect<void>
   readonly pause: Effect.Effect<void>
   readonly isDesiredPlaying: Effect.Effect<boolean>
@@ -269,20 +273,28 @@ export const playerCore = (
 
         const checkpoint = active.checkpoint
 
-        const shouldSeek =
-          checkpoint !== null &&
-          checkpoint > 1 &&
-          active.preparation.duration > 0 &&
-          checkpoint < active.preparation.duration - 5
+        const seekTarget =
+          active.explicitCheckpoint && checkpoint !== null && Number.isFinite(checkpoint)
+            ? active.preparation.duration > 0
+              ? Math.max(0, Math.min(checkpoint, active.preparation.duration))
+              : Math.max(0, checkpoint)
+            : checkpoint
 
-        if (!shouldSeek) {
+        const shouldSeek = active.explicitCheckpoint
+          ? seekTarget !== null && seekTarget > 0
+          : seekTarget !== null &&
+            seekTarget > 1 &&
+            active.preparation.duration > 0 &&
+            seekTarget < active.preparation.duration - 5
+
+        if (!shouldSeek || seekTarget === null) {
           yield* startSource(active)
 
           return
         }
 
         yield* engine
-          .seekTo(checkpoint)
+          .seekTo(seekTarget)
           .pipe(
             Effect.catchCause((cause) =>
               Effect.sync(() =>
@@ -394,7 +406,7 @@ export const playerCore = (
           session.track = repaired
           yield* engine.setNowPlaying(buildMetadata(repaired))
         }),
-      setSource: (track: QueueTrackType | null) =>
+      setSource: (track: QueueTrackType | null, options?: { readonly startPosition?: number }) =>
         Effect.gen(function* () {
           const generation = ++generationCounter
 
@@ -409,6 +421,11 @@ export const playerCore = (
             return
           }
 
+          const hasExplicitStart =
+            options?.startPosition !== undefined &&
+            Number.isFinite(options.startPosition) &&
+            options.startPosition >= 0
+
           const active: SourceSession = {
             generation,
             id: track.id,
@@ -422,7 +439,8 @@ export const playerCore = (
               preparing: false,
             },
             completion: { generation, started: false, handled: false, completed: false },
-            checkpoint: null,
+            checkpoint: hasExplicitStart ? options.startPosition : null,
+            explicitCheckpoint: hasExplicitStart,
             started: false,
           }
 
@@ -441,25 +459,30 @@ export const playerCore = (
           yield* engine.setNowPlaying(buildMetadata(track))
           yield* observeStatus(yield* engine.currentStatus)
 
-          const saved = yield* (
-            callbacks.restorePosition?.() === false
-              ? Effect.succeed(null)
-              : storage.loadPosition(track.id)
-          ).pipe(
-            Effect.catchCause((cause) =>
-              Effect.sync(() => {
-                onError(
-                  'Unable to load audio position',
-                  new Error('Unable to load audio position', { cause }),
-                )
+          if (!hasExplicitStart) {
+            const saved = yield* (
+              callbacks.restorePosition?.() === false
+                ? Effect.succeed(null)
+                : storage.loadPosition(track.id)
+            ).pipe(
+              Effect.catchCause((cause) =>
+                Effect.sync(() => {
+                  onError(
+                    'Unable to load audio position',
+                    new Error('Unable to load audio position', { cause }),
+                  )
 
-                return null
-              }),
-            ),
-          )
+                  return null
+                }),
+              ),
+            )
+
+            if (session !== active) return
+
+            if (!active.explicitCheckpoint) active.checkpoint = saved?.position ?? null
+          }
 
           if (session !== active) return
-          active.checkpoint = saved?.position ?? null
           yield* advancePreparation(active, SourcePreparationEvent.checkpointLoaded({ generation }))
           // The source may have finished loading while the checkpoint read was
           // in flight; re-reading status covers events the stream missed.
@@ -516,6 +539,14 @@ export const playerCore = (
       seekTo: (seconds: number) =>
         Effect.gen(function* () {
           const active = session
+
+          if (active && !active.started) {
+            active.checkpoint = Number.isFinite(seconds) ? Math.max(0, seconds) : 0
+            active.explicitCheckpoint = true
+
+            return
+          }
+
           yield* engine.seekTo(seconds).pipe(
             Effect.onExit((exit) =>
               Effect.gen(function* () {

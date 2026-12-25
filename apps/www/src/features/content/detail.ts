@@ -22,6 +22,7 @@ import { contentTrack } from './cards'
 import { PlaybackControls } from './playback-controls'
 import { ContentMasthead, ContentMeta, DraftNotice, EmailUpdatesInvite } from './presentation'
 import { SpotlightSpotify } from './spotify'
+import { TracklistPlayer } from './tracklist-player'
 import { VideoDialog } from './video-dialog'
 
 export const ContentDetailPageProps = Schema.Struct({
@@ -289,7 +290,16 @@ export const ContentDetailPageNoDeps = Html.component({
     const track = contentTrack(item)
 
     const body = item.richContent
-      ? richContentView(h, item.richContent)
+      ? richContentView(
+          h,
+          item.richContent,
+          track
+            ? {
+                tracklist: (block) =>
+                  TracklistPlayer(h, { props: { track, tracks: block.tracks } }),
+              }
+            : {},
+        )
       : richContent(h, item.content)
 
     return h.article

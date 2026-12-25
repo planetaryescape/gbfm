@@ -1422,4 +1422,37 @@ describe('makeAudioPlayback', () => {
       await runtime.dispose()
     }
   })
+
+  it('plays a mix from an explicit timestamp, bypassing saved checkpoints and seeking when already loaded', async () => {
+    const storage = makeRecordingStorage({
+      loadPosition: () => Effect.succeed({ position: 95, updatedAt: 1 }),
+    })
+
+    const { reporter } = makeReporter()
+    const { engine, calls, setStatus } = await Effect.runPromise(makeRecordingEngine())
+    const playReporter = makeRecordingPlayReporter()
+    const runtime = makeRuntime(engine, storage, playReporter)
+
+    try {
+      await runtime.runPromise(
+        Effect.gen(function* () {
+          const playback = yield* makeAudioPlayback(runtime, reporter)
+          yield* setStatus({ isLoaded: true, duration: 3600 })
+          yield* playback.playTrackAt(track('mix-67'), 746)
+          yield* Effect.yieldNow
+
+          expect(calls).toContain('seek:746')
+          expect(calls).not.toContain('seek:95')
+          expect(calls).toContain('play')
+
+          yield* playback.playTrackAt(track('mix-67'), 1501)
+          yield* Effect.yieldNow
+
+          expect(calls).toContain('seek:1501')
+        }).pipe(Effect.scoped),
+      )
+    } finally {
+      await runtime.dispose()
+    }
+  })
 })

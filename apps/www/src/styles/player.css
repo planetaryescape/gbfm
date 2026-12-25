@@ -40,8 +40,7 @@
     header .artwork,
     header h1,
     header :is([aria-label='Play'], [aria-label='Pause']),
-    .mix-progress,
-    .mix-tracklist .player-tracklist-items
+    .mix-progress
   ) {
   visibility: hidden;
 }

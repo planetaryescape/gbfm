@@ -9,7 +9,7 @@ const DURATION = 520
 
 const EASING = 'cubic-bezier(0.22, 1, 0.36, 1)'
 
-type Fit = 'box' | 'width' | 'text' | 'corner' | 'centre'
+type Fit = 'box' | 'width' | 'text' | 'centre'
 
 const SHARED: ReadonlyArray<readonly [source: string, target: string, fit: Fit]> = [
   ['header .artwork', '.player-artwork', 'box'],
@@ -21,7 +21,6 @@ const SHARED: ReadonlyArray<readonly [source: string, target: string, fit: Fit]>
   ],
   ['.mix-progress .player-scrubber-desktop', '.player-deck .player-scrubber-desktop', 'width'],
   ['.mix-progress-readout', '.player-readout', 'centre'],
-  ['.mix-tracklist .player-tracklist-items', '.player-tracklist .player-tracklist-items', 'corner'],
 ]
 
 const CHROME =
@@ -49,9 +48,6 @@ const offsetFrom = (
   const centreX = from.left + from.width / 2 - (to.left + to.width / 2)
 
   if (fit === 'centre') return { translate: `${centreX}px ${centreY}px`, scale: '1' }
-
-  if (fit === 'corner')
-    return { translate: `${from.left - to.left}px ${from.top - to.top}px`, scale: '1' }
 
   if (fit === 'text') {
     const size = (element: HTMLElement) => Number.parseFloat(getComputedStyle(element).fontSize)

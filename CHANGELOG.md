@@ -1,3 +1,17 @@
+## [2.165.2](https://github.com/planetaryescape/gbfm/compare/v2.165.1...v2.165.2) (2026-12-25)
+
+
+### Bug Fixes
+
+* **www:** remove decorative status dot from Cmd+K palette footer ([5f74030](https://github.com/planetaryescape/gbfm/commit/5f740304605805d84ead5b736ebdcac55aba2215))
+
+
+### Performance Improvements
+
+* **oauth:** deduplicate request D1 queries and use atomic rate limiting ([b9bbe50](https://github.com/planetaryescape/gbfm/commit/b9bbe502e391613af1bace562f6f99517e4d822c))
+* **server:** reuse worker handler and cache Secrets Store reads per isolate ([ccdf29f](https://github.com/planetaryescape/gbfm/commit/ccdf29f89eaca1567796579aa78d988aac872498))
+* **www:** parallelize OAuth continuation and render consent directly ([7a3aa9d](https://github.com/planetaryescape/gbfm/commit/7a3aa9d52652444c124bdb7b7458899edd2fef5e))
+
 ## [2.165.1](https://github.com/planetaryescape/gbfm/compare/v2.165.0...v2.165.1) (2026-12-25)
 
 

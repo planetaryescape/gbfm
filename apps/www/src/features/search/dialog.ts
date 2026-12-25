@@ -565,20 +565,14 @@ export const SearchDialogNoDeps = Html.component({
         return h.span
           .class('search-palette-auth')
           .attr('data-auth-state', 'checking')
-          .children(
-            h.span.class('search-palette-auth-dot').attr('aria-hidden', 'true'),
-            h.span.children('Checking account…'),
-          )
+          .children(h.span.children('Checking account…'))
       }
 
       if (!principal) {
         return h.span
           .class('search-palette-auth')
           .attr('data-auth-state', 'anonymous')
-          .children(
-            h.span.class('search-palette-auth-dot').attr('aria-hidden', 'true'),
-            h.span.children('Not signed in'),
-          )
+          .children(h.span.children('Not signed in'))
       }
 
       const identity =
@@ -590,7 +584,6 @@ export const SearchDialogNoDeps = Html.component({
         .class('search-palette-auth')
         .attr('data-auth-state', 'authenticated')
         .children(
-          h.span.class('search-palette-auth-dot').attr('aria-hidden', 'true'),
           h.span.class('truncate').children(`${identity}${handle}`),
           principal.role && principal.role !== 'user'
             ? h.span.class('search-palette-role').children(principal.role)

@@ -73,13 +73,6 @@ export const FullscreenPlayer = Html.component({
                       .class('player-canvas')
                       .children(
                         h.div
-                          .attr('aria-hidden', 'true')
-                          .attr('data-paused', paused)
-                          .class('player-ambient')
-                          .children(
-                            Artwork(h, current.thumbnailUrl, '', 96, 'player-ambient-artwork'),
-                          ),
-                        h.div
                           .onMount(TrackPlayerDrag({ allowControls: false }))
                           .class('player-drag-surface player-drag-header')
                           .children(

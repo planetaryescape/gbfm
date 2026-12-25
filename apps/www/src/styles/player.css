@@ -3,7 +3,7 @@
    so they only appear at 24, 36 or 48px. */
 
 .player-canvas {
-  --player-surface: color-mix(in oklab, var(--background) 38%, var(--card));
+  --player-surface: var(--background);
   --player-ease: cubic-bezier(0.22, 1, 0.36, 1);
   --player-accent: color-mix(in oklab, var(--highlight) 65%, var(--foreground));
   --player-gutter: 1.5rem;

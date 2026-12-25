@@ -16,7 +16,7 @@ import {
   type RichContentInline,
   type RichContentLayout,
 } from './schema.ts'
-import { parseTracklistEntry } from './tracklist.ts'
+import { parseTracklistEntry, streamingPlatform } from './tracklist.ts'
 
 export type UrlPurpose = 'link' | 'image' | 'media'
 
@@ -441,7 +441,7 @@ const directive = (
     const list = node.children[0]
 
     const tracks = (list.children ?? [])
-      .map((item) => parseTracklistEntry(plainText(item)))
+      .map((item) => parseTracklistEntry(tracklistLine(item)))
       .filter((item) => item.title.length > 0)
 
     if (tracks.length > RICH_CONTENT_LIMITS.tracklistEntries)
@@ -466,6 +466,24 @@ const directive = (
 
 const plainText = (node: Node): string =>
   node.value ?? (node.children ?? []).map(plainText).join('')
+
+const tracklistLine = (item: Node): string => {
+  const links: Array<string> = []
+
+  const text = (node: Node): string => {
+    const url = node.type === 'link' ? (node.url ?? '') : ''
+    const platform = streamingPlatform(url)
+    const label = node.value ?? (node.children ?? []).map(text).join('')
+
+    if (!platform) return label
+
+    links.push(url)
+
+    return label === url || label.toLowerCase() === platform.label.toLowerCase() ? '' : label
+  }
+
+  return [text(item).trim(), ...links].join(' ')
+}
 
 const blocks = (
   nodes: Array<Node>,

@@ -4,6 +4,7 @@ export const QueueTracklistEntry = Schema.Struct({
   title: Schema.String,
   artist: Schema.optionalKey(Schema.String),
   timestamp: Schema.optionalKey(Schema.Number),
+  links: Schema.optionalKey(Schema.Array(Schema.String)),
 })
 
 export type QueueTracklistEntryType = (typeof QueueTracklistEntry)['Type']

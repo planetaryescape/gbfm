@@ -5,6 +5,93 @@ export interface TracklistCredit {
 
 export interface TracklistEntryValue extends TracklistCredit {
   readonly timestamp?: number
+  readonly links?: ReadonlyArray<string>
+}
+
+export const STREAMING_PLATFORMS = [
+  {
+    id: 'bandcamp',
+    label: 'Bandcamp',
+    hosts: ['bandcamp.com'],
+    search: (query: string) => `https://bandcamp.com/search?item_type=t&q=${query}`,
+  },
+  {
+    id: 'spotify',
+    label: 'Spotify',
+    hosts: ['open.spotify.com', 'spotify.link'],
+    search: (query: string) => `https://open.spotify.com/search/${query}`,
+  },
+  {
+    id: 'apple_music',
+    label: 'Apple Music',
+    hosts: ['music.apple.com'],
+    search: (query: string) => `https://music.apple.com/search?term=${query}`,
+  },
+  {
+    id: 'youtube',
+    label: 'YouTube',
+    hosts: ['youtube.com', 'youtu.be'],
+    search: (query: string) => `https://www.youtube.com/results?search_query=${query}`,
+  },
+  { id: 'soundcloud', label: 'SoundCloud', hosts: ['soundcloud.com'], search: null },
+  { id: 'tidal', label: 'Tidal', hosts: ['tidal.com'], search: null },
+] as const
+
+export const streamingPlatform = (url: string) => {
+  const host = /^https:\/\/([^/?#@:]+)(?:[/?#]|$)/i.exec(url)?.[1]?.toLowerCase()
+
+  if (!host) return null
+
+  return (
+    STREAMING_PLATFORMS.find((platform) =>
+      platform.hosts.some((known) => host === known || host.endsWith(`.${known}`)),
+    ) ?? null
+  )
+}
+
+const URL_IN_LINE = /https:\/\/[^\s<>()[\]]+/gi
+
+const extractStreamingLinks = (raw: string) => {
+  const links: Array<string> = []
+
+  const text = raw.replace(URL_IN_LINE, (match) => {
+    const url = match.replace(/[.,;]+$/, '')
+
+    if (!streamingPlatform(url)) return match
+
+    if (!links.includes(url)) links.push(url)
+
+    return ''
+  })
+
+  if (links.length === 0) return { text: raw, links }
+
+  return {
+    text: text
+      .replace(/ {2,}/g, ' ')
+      .trim()
+      .replace(/\s+[-–—|]$/, ''),
+    links,
+  }
+}
+
+export const trackStreamingLinks = (entry: TracklistEntryValue) => {
+  const { title, artist } = tracklistDisplayParts(entry)
+  const query = encodeURIComponent([artist, title].filter(Boolean).join(' '))
+
+  const exact = (entry.links ?? []).flatMap((href) => {
+    const platform = streamingPlatform(href)
+
+    return platform ? [{ label: platform.label, href, exact: true }] : []
+  })
+
+  const searches = STREAMING_PLATFORMS.flatMap((platform) =>
+    platform.search && !exact.some((link) => link.label === platform.label)
+      ? [{ label: platform.label, href: platform.search(query), exact: false }]
+      : [],
+  )
+
+  return [...exact, ...searches]
 }
 
 const MAX_TRACKLIST_TIMESTAMP_SECONDS = 86_400
@@ -52,6 +139,13 @@ export const tracklistDisplayParts = (entry: TracklistCredit): TracklistCredit =
 
 /** Parses an optional leading timestamp (`MM:SS`, `H:MM:SS`, optional brackets) and artist/title split from a tracklist line. */
 export const parseTracklistEntry = (raw: string): TracklistEntryValue => {
+  const { text, links } = extractStreamingLinks(raw)
+  const entry = parseTracklistLine(text)
+
+  return links.length > 0 ? { ...entry, links } : entry
+}
+
+const parseTracklistLine = (raw: string): TracklistEntryValue => {
   const trimmed = raw.trim()
 
   const hms = HMS_PREFIX.exec(trimmed)

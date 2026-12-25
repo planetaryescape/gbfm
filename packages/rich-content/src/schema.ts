@@ -153,6 +153,7 @@ export type RichContentBlock =
         readonly title: string
         readonly artist?: string
         readonly timestamp?: number
+        readonly links?: ReadonlyArray<string>
       }>
     }
   | { readonly _tag: 'CardGroup'; readonly children: ReadonlyArray<RichContentBlock> }
@@ -205,6 +206,7 @@ export const Block: Schema.Codec<RichContentBlock> = Schema.suspend(() =>
           title: Schema.String,
           artist: Schema.optionalKey(Schema.String),
           timestamp: Schema.optionalKey(Schema.Number),
+          links: Schema.optionalKey(Schema.Array(Schema.String)),
         }),
       ),
     },

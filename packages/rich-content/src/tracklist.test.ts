@@ -7,6 +7,7 @@ import {
   formatTracklistTimestamp,
   parseTracklistEntry,
   tracklistDisplayParts,
+  trackStreamingLinks,
 } from './tracklist'
 
 describe('tracklist timestamps', () => {
@@ -100,5 +101,39 @@ describe('tracklist timestamps', () => {
     expect(activeTracklistIndex(tracks, 299)).toBe(1)
     expect(activeTracklistIndex(tracks, 300)).toBe(3)
     expect(activeTracklistIndex([{ timestamp: 60 }], 10)).toBeNull()
+  })
+})
+
+describe('tracklist streaming links', () => {
+  test('lifts streaming URLs out of a line and leaves the credit intact', () => {
+    expect(
+      parseTracklistEntry('42:10 [kimetsu.] - taola | https://kimetsu.bandcamp.com/track/taola'),
+    ).toEqual({
+      artist: '[kimetsu.]',
+      title: 'taola',
+      timestamp: 2530,
+      links: ['https://kimetsu.bandcamp.com/track/taola'],
+    })
+  })
+
+  test('keeps URLs from unknown hosts as text', () => {
+    expect(parseTracklistEntry('Demo https://bandcamp.com.example.net/x')).toEqual({
+      title: 'Demo https://bandcamp.com.example.net/x',
+    })
+  })
+
+  test('prefers an exact link over a search on the same platform', () => {
+    const links = trackStreamingLinks({
+      title: 'kitty',
+      artist: 'Space Afrika',
+      links: ['https://open.spotify.com/track/abc'],
+    })
+
+    expect(links.filter((link) => link.label === 'Spotify')).toEqual([
+      { label: 'Spotify', href: 'https://open.spotify.com/track/abc', exact: true },
+    ])
+    expect(links.find((link) => link.label === 'Bandcamp')?.href).toBe(
+      'https://bandcamp.com/search?item_type=t&q=Space%20Afrika%20kitty',
+    )
   })
 })

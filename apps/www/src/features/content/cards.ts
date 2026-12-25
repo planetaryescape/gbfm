@@ -20,17 +20,15 @@ const extractTracklist = (
     if (!Predicate.isTagged(block, 'Tracklist')) continue
 
     for (const entry of block.tracks) {
-      const parts = tracklistDisplayParts(entry)
+      const { title, artist } = tracklistDisplayParts(entry)
+      const { timestamp, links } = entry
 
-      if (parts.artist && entry.timestamp !== undefined) {
-        entries.push({ title: parts.title, artist: parts.artist, timestamp: entry.timestamp })
-      } else if (parts.artist) {
-        entries.push({ title: parts.title, artist: parts.artist })
-      } else if (entry.timestamp !== undefined) {
-        entries.push({ title: parts.title, timestamp: entry.timestamp })
-      } else {
-        entries.push({ title: parts.title })
-      }
+      entries.push({
+        title,
+        ...(artist && { artist }),
+        ...(timestamp !== undefined && { timestamp }),
+        ...(links && { links }),
+      })
     }
   }
 

@@ -230,7 +230,7 @@ test('Spotify rejects playback without a silent external fallback', async ({ pag
   await page.goto('/tweet/e2e-spotify-album')
   await page.getByRole('button', { name: 'Play on Spotify', exact: true }).click()
   await expect(
-    page.getByRole('status').filter({ hasText: 'Check your Premium account and device' }),
+    page.getByRole('alert').filter({ hasText: 'Spotify Premium is required to control playback.' }),
   ).toBeVisible()
   await expect(page.getByRole('button', { name: 'Play on Spotify', exact: true })).toBeEnabled()
   await expect(page).toHaveURL('/tweet/e2e-spotify-album')

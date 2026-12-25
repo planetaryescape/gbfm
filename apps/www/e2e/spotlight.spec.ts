@@ -351,7 +351,10 @@ for (const action of ['Play', 'Queue', 'Save']) {
     await open(page, '1.2')
     const trigger = page.getByRole('button', { name: action, exact: true })
     const feedback = page.getByRole('alert').filter({
-      hasText: action === 'Save' ? 'Reconnect Spotify' : 'Check your Premium account and device',
+      hasText:
+        action === 'Save'
+          ? 'Reconnect Spotify'
+          : 'Spotify Premium is required to control playback.',
     })
     await trigger.click()
     await expect(feedback).toBeVisible()

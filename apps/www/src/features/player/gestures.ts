@@ -1,9 +1,57 @@
-import { Mount } from '@effect/ui'
+import { Mount, UiSchema } from '@effect/ui'
 import { createScrubberGesture } from '@gbfm/player'
 import { Effect, Queue, Schema, Stream } from 'effect'
 
 import { PlayerProviderMessage } from './domain'
 import { acquirePlayerDrag, type PlayerDragMessage } from './drag-events'
+
+export const ScrubberHoverMessage = UiSchema.TaggedEnum({
+  HoveredScrubber: { ratio: Schema.Number, seconds: Schema.Number },
+  ClearedScrubberHover: {},
+})
+
+export type ScrubberHoverMessage = typeof ScrubberHoverMessage.Type
+
+export const TrackScrubberHover = Mount.makeStream(
+  'TrackScrubberHover',
+  {
+    args: { duration: Schema.Number },
+  },
+  (element: HTMLElement, { duration }) =>
+    Stream.callback<ScrubberHoverMessage>((queue) =>
+      Effect.acquireRelease(
+        Effect.sync(() => {
+          const update = (event: PointerEvent) => {
+            if (!Number.isFinite(duration) || duration <= 0) return
+            const bounds = element.getBoundingClientRect()
+
+            if (bounds.width <= 0) return
+            const ratio = Math.max(0, Math.min(1, (event.clientX - bounds.left) / bounds.width))
+
+            Queue.offerUnsafe(
+              queue,
+              ScrubberHoverMessage.HoveredScrubber({ ratio, seconds: ratio * duration }),
+            )
+          }
+
+          const clear = () => {
+            Queue.offerUnsafe(queue, ScrubberHoverMessage.ClearedScrubberHover())
+          }
+
+          element.addEventListener('pointermove', update)
+          element.addEventListener('pointerleave', clear)
+          element.addEventListener('pointercancel', clear)
+
+          return () => {
+            element.removeEventListener('pointermove', update)
+            element.removeEventListener('pointerleave', clear)
+            element.removeEventListener('pointercancel', clear)
+          }
+        }),
+        (cleanup) => Effect.sync(cleanup),
+      ),
+    ),
+)
 
 export const TrackPlayerDrag = Mount.makeStream(
   'TrackPlayerDrag',

@@ -39,7 +39,7 @@ jobs:
       - name: Type check all packages
         run: bun run typecheck
 
-  tests:
+  test-packages:
     runs-on: ubuntu-24.04
 
     steps:
@@ -49,16 +49,14 @@ jobs:
           fetch-depth: 1
 
       - uses: ./.github/actions/setup-bun-workspace
+        with:
+          save-cache: 'false'
 
       - name: Run unit and integration tests
         run: bun run test:packages
 
-      - name: Run WWW unit and integration tests
-        run: bun run test:www
-
-  tests-d1:
+  test-www:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -70,10 +68,33 @@ jobs:
           fetch-depth: 1
 
       - uses: ./.github/actions/setup-bun-workspace
+        with:
+          save-cache: 'false'
+
+      - name: Run WWW unit and integration tests
+        working-directory: apps/www
+        run: bun run unit -- --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+
+  tests-d1:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+
+      - uses: ./.github/actions/setup-bun-workspace
+        with:
+          save-cache: 'false'
 
       - name: Run D1 integration tests
         working-directory: apps/server
-        run: bun run test:d1 --shard=${{ matrix.shard }}/2
+        run: bun run test:d1 --shard=${{ matrix.shard }}/${{ strategy.job-total }}
 
   build-www:
     runs-on: ubuntu-24.04

@@ -121,21 +121,15 @@ jobs:
 
       - uses: ./.github/actions/setup-bun-workspace
 
+      - uses: ./.github/actions/setup-playwright
+        with:
+          browsers: chromium webkit
+
       - name: Verify browser observability transport
-        run: |
-          docker run --rm --init \
-            --user "$(id -u):$(id -g)" \
-            --shm-size=1g \
-            --cap-drop=ALL \
-            --security-opt=no-new-privileges \
-            --env CI=true \
-            --env HOME=/tmp \
-            --volume "$GITHUB_WORKSPACE:$GITHUB_WORKSPACE" \
-            --volume "$(realpath "$(command -v bun)"):/usr/local/bin/bun:ro" \
-            --volume "$(realpath "$(command -v bun)"):/usr/local/bin/bunx:ro" \
-            --workdir "$GITHUB_WORKSPACE/apps/www" \
-            mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f \
-            bun run e2e:observability
+        working-directory: apps/www
+        env:
+          CI: 'true'
+        run: bun run e2e:observability
 
   effect-ui-browser:
     runs-on: ubuntu-24.04
@@ -143,7 +137,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [fixture, app]
+        target: [fixture, app-ssr, app-dashboard]
     steps:
       - name: Checkout code
         uses: actions/checkout@v6
@@ -152,106 +146,78 @@ jobs:
 
       - uses: ./.github/actions/setup-bun-workspace
 
+      - uses: ./.github/actions/setup-playwright
+        with:
+          browsers: chromium
+          save-cache: ${{ matrix.target == 'fixture' && 'true' || 'false' }}
+
       - name: Build native hosting fixture
         if: matrix.target == 'fixture'
         working-directory: apps/www
         run: bun run vite build --config test/effect-ui.fixture.config.ts
 
       - name: Build native application
-        if: matrix.target == 'app'
+        if: matrix.target != 'fixture'
         working-directory: apps/www
         env:
           SENTRY_UPLOAD_SOURCEMAPS: 'false'
         run: bun run build
 
       - name: Verify native production workerd responses
+        if: matrix.target == 'fixture' || matrix.target == 'app-ssr'
         working-directory: apps/www
         run: bun scripts/effect-ui-workerd.ts ${{ matrix.target == 'fixture' && '--fixture' || '' }}
 
-      - name: Verify native SSR and browser adoption
+      - name: Verify native SSR and browser adoption (fixture)
+        if: matrix.target == 'fixture'
+        working-directory: apps/www
         env:
-          GBFM_EFFECT_APP: ${{ matrix.target == 'app' && '1' || '0' }}
+          CI: 'true'
+          GBFM_EFFECT_APP: '0'
+        run: bun run playwright test --config test/playwright.effect-ui.config.ts
+
+      - name: Verify native SSR, hydration, editor, import and touch controls in parallel
+        if: matrix.target == 'app-ssr'
+        working-directory: apps/www
+        env:
+          CI: 'true'
+          GBFM_EFFECT_APP: '1'
         run: |
-          docker run --rm --init \
-            --user "$(id -u):$(id -g)" \
-            --shm-size=1g \
-            --cap-drop=ALL \
-            --security-opt=no-new-privileges \
-            --env CI=true \
-            --env HOME=/tmp \
-            --env GBFM_EFFECT_APP \
-            --volume "$GITHUB_WORKSPACE:$GITHUB_WORKSPACE" \
-            --volume "$(realpath "$(command -v bun)"):/usr/local/bin/bun:ro" \
-            --volume "$(realpath "$(command -v bun)"):/usr/local/bin/bunx:ro" \
-            --workdir "$GITHUB_WORKSPACE/apps/www" \
-            mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f \
+          log_dir=$(mktemp -d)
+          pids=() titles=()
+          start() {
+            titles+=("$1")
+            shift
+            "$@" > "$log_dir/${#pids[@]}" 2>&1 &
+            pids+=($!)
+          }
+
+          start "Native SSR and browser adoption" \
             bun run playwright test --config test/playwright.effect-ui.config.ts
-
-      - name: Verify textarea hydration and pre-hydration edits
-        if: matrix.target == 'app'
-        run: |
-          docker run --rm --init \
-            --user "$(id -u):$(id -g)" \
-            --shm-size=1g \
-            --cap-drop=ALL \
-            --security-opt=no-new-privileges \
-            --env CI=true \
-            --env HOME=/tmp \
-            --volume "$GITHUB_WORKSPACE:$GITHUB_WORKSPACE" \
-            --volume "$(realpath "$(command -v bun)"):/usr/local/bin/bun:ro" \
-            --volume "$(realpath "$(command -v bun)"):/usr/local/bin/bunx:ro" \
-            --workdir "$GITHUB_WORKSPACE/apps/www" \
-            mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f \
+          start "Textarea hydration and pre-hydration edits" \
             bun run playwright test --config test/hydration-textarea.playwright.config.ts
-
-      - name: Verify native editor and import controls
-        if: matrix.target == 'app'
-        run: |
-          docker run --rm --init \
-            --user "$(id -u):$(id -g)" \
-            --shm-size=1g \
-            --cap-drop=ALL \
-            --security-opt=no-new-privileges \
-            --env CI=true \
-            --env HOME=/tmp \
-            --env PLAYWRIGHT_BASE_URL=http://127.0.0.1:4175 \
-            --volume "$GITHUB_WORKSPACE:$GITHUB_WORKSPACE" \
-            --volume "$(realpath "$(command -v bun)"):/usr/local/bin/bun:ro" \
-            --volume "$(realpath "$(command -v bun)"):/usr/local/bin/bunx:ro" \
-            --workdir "$GITHUB_WORKSPACE/apps/www" \
-            mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f \
-            bun run playwright test e2e/creator-editor-dom.spec.ts e2e/listening-import-dom.spec.ts --project="Mobile Chrome" --workers=1 --retries=0
-
-      - name: Verify pending seek ownership
-        if: matrix.target == 'app'
-        run: |
-          docker run --rm --init \
-            --user "$(id -u):$(id -g)" \
-            --shm-size=1g \
-            --cap-drop=ALL \
-            --security-opt=no-new-privileges \
-            --env CI=true \
-            --env HOME=/tmp \
-            --volume "$GITHUB_WORKSPACE:$GITHUB_WORKSPACE" \
-            --volume "$(realpath "$(command -v bun)"):/usr/local/bin/bun:ro" \
-            --volume "$(realpath "$(command -v bun)"):/usr/local/bin/bunx:ro" \
-            --workdir "$GITHUB_WORKSPACE/apps/www" \
-            mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f \
+          start "Native editor and import controls" \
+            env PLAYWRIGHT_BASE_URL=http://127.0.0.1:4175 bun run playwright test e2e/creator-editor-dom.spec.ts e2e/listening-import-dom.spec.ts --project="Mobile Chrome" --workers=1 --retries=0
+          start "Pending seek ownership" \
             bun run playwright test --config test/player-home-touch.playwright.config.ts
 
+          failed=0
+          for i in "${!pids[@]}"; do
+            status=0
+            wait "${pids[$i]}" || status=$?
+            echo "::group::${titles[$i]} (exit $status)"
+            cat "$log_dir/$i"
+            echo "::endgroup::"
+            if [ "$status" -ne 0 ]; then
+              echo "::error::${titles[$i]} failed with exit code $status"
+              failed=1
+            fi
+          done
+          exit "$failed"
+
       - name: Verify native Dashboard query and dialog ownership
-        if: matrix.target == 'app'
-        run: |
-          docker run --rm --init \
-            --user "$(id -u):$(id -g)" \
-            --shm-size=1g \
-            --cap-drop=ALL \
-            --security-opt=no-new-privileges \
-            --env CI=true \
-            --env HOME=/tmp \
-            --volume "$GITHUB_WORKSPACE:$GITHUB_WORKSPACE" \
-            --volume "$(realpath "$(command -v bun)"):/usr/local/bin/bun:ro" \
-            --volume "$(realpath "$(command -v bun)"):/usr/local/bin/bunx:ro" \
-            --workdir "$GITHUB_WORKSPACE/apps/www" \
-            mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f \
-            bun run playwright test --config test/dashboard-retirement.playwright.config.ts
+        if: matrix.target == 'app-dashboard'
+        working-directory: apps/www
+        env:
+          CI: 'true'
+        run: bun run playwright test --config test/dashboard-retirement.playwright.config.ts

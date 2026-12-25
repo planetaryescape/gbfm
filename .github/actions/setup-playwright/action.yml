@@ -1,0 +1,66 @@
+name: Setup Playwright Browsers
+description: Restore or install cached Playwright browser binaries without pulling 2GB Docker images
+inputs:
+  browsers:
+    description: Space-separated Playwright browsers to install (e.g. "chromium" or "chromium webkit")
+    required: false
+    default: 'chromium'
+  save-cache:
+    description: Set to "false" on concurrent jobs so only one job writes the cache
+    required: false
+    default: 'true'
+runs:
+  using: composite
+  steps:
+    - name: Resolve Playwright version
+      id: pw
+      shell: bash
+      run: |
+        version=$(node -p "require('./apps/www/node_modules/@playwright/test/package.json').version")
+        cache_tag=$(printf '%s' "${{ inputs.browsers }}" | tr ' ' '-')
+        echo "version=${version}" >> "$GITHUB_OUTPUT"
+        echo "cache_tag=${cache_tag}" >> "$GITHUB_OUTPUT"
+
+    - name: Restore Playwright browsers
+      id: pw_cache
+      uses: actions/cache/restore@v5
+      with:
+        path: ~/.cache/ms-playwright
+        key: playwright-${{ steps.pw.outputs.cache_tag }}-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.pw.outputs.version }}
+
+    - name: Install Playwright browsers
+      if: steps.pw_cache.outputs.cache-hit != 'true'
+      shell: bash
+      working-directory: apps/www
+      run: |
+        if [ "${{ inputs.browsers }}" = "chromium" ]; then
+          bun run playwright install --only-shell chromium
+        else
+          bun run playwright install ${{ inputs.browsers }}
+        fi
+
+    - name: Install missing browser system dependencies
+      shell: bash
+      working-directory: apps/www
+      run: |
+        missing=0
+        for bin in $(find "$HOME/.cache/ms-playwright" -type f \( -name chrome-headless-shell -o -name chrome -o -name MiniBrowser -o -name WebKitWebProcess \) 2>/dev/null); do
+          if ldd "$bin" 2>/dev/null | grep -q '=> not found'; then
+            missing=1
+            break
+          fi
+        done
+        if [ "$missing" -eq 1 ]; then
+          sudo env "PATH=$PATH" bun run playwright install-deps ${{ inputs.browsers }}
+        fi
+
+    # Only non-PR runs save the browser cache so PR branches do not evict prod's cache.
+    - name: Save Playwright browsers
+      if: >-
+        github.event_name != 'pull_request' &&
+        inputs.save-cache == 'true' &&
+        steps.pw_cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v5
+      with:
+        path: ~/.cache/ms-playwright
+        key: playwright-${{ steps.pw.outputs.cache_tag }}-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.pw.outputs.version }}

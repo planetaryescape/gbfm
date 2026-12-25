@@ -40,9 +40,18 @@
     header .artwork,
     header h1,
     header :is([aria-label='Play'], [aria-label='Pause']),
-    .mix-progress
+    .mix-progress-readout > :first-child,
+    .mix-progress-readout > :last-child,
+    .mix-progress-title,
+    .mix-progress-artist
   ) {
   visibility: hidden;
+}
+
+@media (min-width: 40rem) {
+  :root[data-player-morph] .mix-detail .mix-progress .player-scrubber-desktop {
+    visibility: hidden;
+  }
 }
 
 .player-drag-header {

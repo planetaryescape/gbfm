@@ -1,3 +1,31 @@
+# [2.168.0](https://github.com/planetaryescape/gbfm/compare/v2.167.1...v2.168.0) (2026-12-25)
+
+
+### Bug Fixes
+
+* **www:** give play, queue and favorite buttons the same size ([ac82de8](https://github.com/planetaryescape/gbfm/commit/ac82de87ec64c585a85471dd681a1449dca69fb3))
+* **www:** hide broken image state on mix covers while they load ([4631a1e](https://github.com/planetaryescape/gbfm/commit/4631a1e7c63fc6e395ef1c413845fa3293ac5504))
+* **www:** label player list buttons and count only upcoming tracks ([310ba27](https://github.com/planetaryescape/gbfm/commit/310ba27c70414e71ea839aea83fb335a050dffc5))
+* **www:** size and style playback buttons consistently ([bb8659c](https://github.com/planetaryescape/gbfm/commit/bb8659c537dfda923f32f72b21c6a5848146d0db))
+* **www:** stop the mix page shifting on play and ease its player in ([585a2cc](https://github.com/planetaryescape/gbfm/commit/585a2cceec2afafa6efd086a2facba7a50676e5e))
+* **www:** stop the mix write-up column scrolling sideways ([034e768](https://github.com/planetaryescape/gbfm/commit/034e7686d05923bba64ca93675c1eecb9635f752))
+
+
+### Features
+
+* **www:** add space and arrow shortcuts to the full player ([47958a2](https://github.com/planetaryescape/gbfm/commit/47958a22133247023d56152bbf4695deabf2f86d))
+* **www:** hide dock playback while the mix page scrubber is visible ([ad6d225](https://github.com/planetaryescape/gbfm/commit/ad6d225119c5c18993e4185c37b26d60939932ef))
+* **www:** link the radio show from the mix masthead and tighten it ([01db27d](https://github.com/planetaryescape/gbfm/commit/01db27d5f84fcb67299efeb316e49f1d173f322a))
+* **www:** make transport buttons move within the mix, Shift for queue ([f500707](https://github.com/planetaryescape/gbfm/commit/f500707bd8763b76a291db3ce7bf5498130a7677))
+* **www:** scroll mix page columns independently on desktop ([0659345](https://github.com/planetaryescape/gbfm/commit/0659345b09eb2f5df3a7e7fee9465795918d81ea))
+* **www:** share player scrubber and tracklist with the mix page ([e81c14b](https://github.com/planetaryescape/gbfm/commit/e81c14b4f72f0a20f5a848a4b785a718517fc6b3))
+
+
+### Performance Improvements
+
+* **www:** skip offscreen player variants and narrow the favorite button's updates ([aebded5](https://github.com/planetaryescape/gbfm/commit/aebded5dc8ec0c8fe64b82332799b61a63068070))
+* **www:** stop redrawing playback progress that is hidden ([671b0df](https://github.com/planetaryescape/gbfm/commit/671b0df36989da5c1c1306cfda48da9b6f0e24df))
+
 ## [2.167.1](https://github.com/planetaryescape/gbfm/compare/v2.167.0...v2.167.1) (2026-12-25)
 
 

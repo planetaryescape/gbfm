@@ -1,3 +1,10 @@
+# [2.165.0](https://github.com/planetaryescape/gbfm/compare/v2.164.0...v2.165.0) (2026-12-25)
+
+
+### Features
+
+* **theme:** add reusable 67-lines goose artwork and gb67 cover SVGs ([493d961](https://github.com/planetaryescape/gbfm/commit/493d9614ee19c5774c9aa352bc9ab8311d9881c6))
+
 # [2.164.0](https://github.com/planetaryescape/gbfm/compare/v2.163.0...v2.164.0) (2026-12-25)
 
 

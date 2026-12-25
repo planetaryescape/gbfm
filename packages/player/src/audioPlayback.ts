@@ -151,6 +151,7 @@ export interface AudioPlaybackController {
     original: QueueTrackType,
     creators: NonNullable<QueueTrackType['creators']>,
   ) => Effect.Effect<void>
+  readonly refreshTrack: (track: QueueTrackType) => Effect.Effect<void>
   readonly getSnapshot: () => PlaybackSnapshot
   readonly subscribeSnapshot: (listener: SnapshotListener) => () => void
   readonly play: Effect.Effect<void>
@@ -592,21 +593,37 @@ export const makeAudioPlayback = (
       persistVolume(next)
     })
 
+    const refreshTrack = (track: QueueTrackType) =>
+      Effect.sync(() => {
+        const action = QueueAction.refreshTrack({ track })
+        const next = reduceQueue(queueState, action)
+
+        if (next === queueState) return
+        updateQueue(next)
+
+        if (QueueHydration.$is('Hydrating')(queueHydration)) queueHydration.pending.push(action)
+        else persistQueue(next)
+      })
+
     const playTrack = (track: QueueTrackType) =>
       Effect.gen(function* () {
         const current = currentTrack(queueState)
         const currentId = yield* core.currentTrackId
 
         if (current?.id === track.id) {
-          if (currentId === track.id) {
-            yield* core.play(track.id)
+          yield* refreshTrack(track)
+
+          if (current.url === track.url) {
+            if (currentId === track.id) {
+              yield* core.play(track.id)
+
+              return
+            }
+
+            yield* syncCurrentTrack(true)
 
             return
           }
-
-          yield* syncCurrentTrack(true)
-
-          return
         }
 
         const action = QueueAction.playNow({ track })
@@ -627,16 +644,20 @@ export const makeAudioPlayback = (
         const currentId = yield* core.currentTrackId
 
         if (current?.id === track.id) {
-          if (currentId === track.id) {
-            yield* seekCurrent(targetSeconds, 'scrub')
-            yield* core.play(track.id)
+          yield* refreshTrack(track)
+
+          if (current.url === track.url) {
+            if (currentId === track.id) {
+              yield* seekCurrent(targetSeconds, 'scrub')
+              yield* core.play(track.id)
+
+              return
+            }
+
+            yield* syncCurrentTrack(true, targetSeconds)
 
             return
           }
-
-          yield* syncCurrentTrack(true, targetSeconds)
-
-          return
         }
 
         const action = QueueAction.playNow({ track })
@@ -810,6 +831,7 @@ export const makeAudioPlayback = (
           if (repaired && currentTrack(queueState) === repaired)
             yield* core.repairCreators(original, repaired)
         }),
+      refreshTrack,
       getSnapshot: () => currentSnapshot,
       subscribeSnapshot,
       play: playCurrent,

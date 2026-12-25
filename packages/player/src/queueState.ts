@@ -20,8 +20,37 @@ export type QueueAction =
       readonly track: QueueTrackType
       readonly creators: NonNullable<QueueTrackType['creators']>
     }
+  | {
+      readonly _tag: 'refreshTrack'
+      readonly track: QueueTrackType
+    }
 
 export const QueueAction = Data.taggedEnum<QueueAction>()
+
+const mergeTrackMetadata = (
+  existing: QueueTrackType,
+  incoming: QueueTrackType,
+): QueueTrackType => ({
+  ...existing,
+  ...incoming,
+  creators:
+    incoming.creators !== undefined && incoming.creators.length > 0
+      ? incoming.creators
+      : existing.creators,
+  tracklist:
+    incoming.tracklist !== undefined && incoming.tracklist.length > 0
+      ? incoming.tracklist
+      : existing.tracklist,
+})
+
+const sameTrackMetadata = (a: QueueTrackType, b: QueueTrackType): boolean =>
+  a.title === b.title &&
+  a.slug === b.slug &&
+  a.url === b.url &&
+  a.thumbnailUrl === b.thumbnailUrl &&
+  a.type === b.type &&
+  JSON.stringify(a.creators ?? null) === JSON.stringify(b.creators ?? null) &&
+  JSON.stringify(a.tracklist ?? null) === JSON.stringify(b.tracklist ?? null)
 
 export const initialQueueState: PersistedQueueType = { tracks: [], currentIndex: -1 }
 
@@ -67,9 +96,17 @@ export const reduceQueue = (
     playNow: (action) => {
       const existing = state.tracks.findIndex((track) => track.id === action.track.id)
 
-      return existing === -1
-        ? { tracks: [action.track, ...state.tracks], currentIndex: 0 }
-        : { ...state, currentIndex: existing }
+      if (existing === -1) return { tracks: [action.track, ...state.tracks], currentIndex: 0 }
+
+      const current = state.tracks[existing]
+      const merged = current ? mergeTrackMetadata(current, action.track) : action.track
+
+      const tracks =
+        current && sameTrackMetadata(current, merged)
+          ? state.tracks
+          : state.tracks.map((entry, index) => (index === existing ? merged : entry))
+
+      return { tracks, currentIndex: existing }
     },
 
     playAll: (action) => {
@@ -137,6 +174,22 @@ export const reduceQueue = (
       return {
         ...state,
         tracks: state.tracks.map((entry) => (entry === track ? { ...entry, creators } : entry)),
+      }
+    },
+    refreshTrack: ({ track }) => {
+      const index = state.tracks.findIndex((entry) => entry.id === track.id)
+
+      if (index === -1) return state
+      const existing = state.tracks[index]
+
+      if (!existing) return state
+      const merged = mergeTrackMetadata(existing, track)
+
+      if (sameTrackMetadata(existing, merged)) return state
+
+      return {
+        ...state,
+        tracks: state.tracks.map((entry, idx) => (idx === index ? merged : entry)),
       }
     },
   })

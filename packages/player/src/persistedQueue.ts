@@ -1,5 +1,13 @@
 import { Effect, Schema } from 'effect'
 
+export const QueueTracklistEntry = Schema.Struct({
+  title: Schema.String,
+  artist: Schema.optionalKey(Schema.String),
+  timestamp: Schema.optionalKey(Schema.Number),
+})
+
+export type QueueTracklistEntryType = (typeof QueueTracklistEntry)['Type']
+
 export const QueueTrack = Schema.Struct({
   id: Schema.String,
   title: Schema.String,
@@ -16,6 +24,7 @@ export const QueueTrack = Schema.Struct({
       }),
     ),
   ),
+  tracklist: Schema.optional(Schema.Array(QueueTracklistEntry)),
 })
 
 export const PersistedQueue = Schema.Struct({

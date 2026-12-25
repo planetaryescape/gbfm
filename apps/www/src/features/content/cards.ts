@@ -1,22 +1,69 @@
 import type { Html } from '@effect/ui/html'
-import type { QueueTrackType } from '@gbfm/player'
+import type { QueueTracklistEntryType, QueueTrackType } from '@gbfm/player'
+import { tracklistDisplayParts } from '@gbfm/rich-content/tracklist'
+import { Predicate } from 'effect'
 
 import type { ContentItem } from '../../domain/content-item'
 import { artwork } from '../../ui/artwork'
 import { PlaybackControls } from './playback-controls'
 
-export const contentTrack = (item: ContentItem): QueueTrackType | null =>
-  item.audioUrl
-    ? {
-        id: item.id,
-        title: item.title,
-        url: item.audioUrl,
-        slug: item.slug,
-        thumbnailUrl: item.imageUrl,
-        type: item.audioType ?? 'mix',
-        creators: item.creators,
+const extractTracklist = (
+  item: ContentItem,
+): ReadonlyArray<QueueTracklistEntryType> | undefined => {
+  const blocks = item.richContent?.blocks
+
+  if (!blocks) return undefined
+
+  const entries: Array<QueueTracklistEntryType> = []
+
+  for (const block of blocks) {
+    if (!Predicate.isTagged(block, 'Tracklist')) continue
+
+    for (const entry of block.tracks) {
+      const parts = tracklistDisplayParts(entry)
+
+      if (parts.artist && entry.timestamp !== undefined) {
+        entries.push({ title: parts.title, artist: parts.artist, timestamp: entry.timestamp })
+      } else if (parts.artist) {
+        entries.push({ title: parts.title, artist: parts.artist })
+      } else if (entry.timestamp !== undefined) {
+        entries.push({ title: parts.title, timestamp: entry.timestamp })
+      } else {
+        entries.push({ title: parts.title })
       }
-    : null
+    }
+  }
+
+  return entries.length > 0 ? entries : undefined
+}
+
+export const contentTrack = (item: ContentItem): QueueTrackType | null => {
+  if (!item.audioUrl) return null
+  const tracklist = extractTracklist(item)
+
+  if (!tracklist) {
+    return {
+      id: item.id,
+      title: item.title,
+      url: item.audioUrl,
+      slug: item.slug,
+      thumbnailUrl: item.imageUrl,
+      type: item.audioType ?? 'mix',
+      creators: item.creators,
+    }
+  }
+
+  return {
+    id: item.id,
+    title: item.title,
+    url: item.audioUrl,
+    slug: item.slug,
+    thumbnailUrl: item.imageUrl,
+    type: item.audioType ?? 'mix',
+    creators: item.creators,
+    tracklist,
+  }
+}
 
 export const CreatorLinks = <M>(h: Html.H<M>, item: Pick<ContentItem, 'creators'>) =>
   (item.creators ?? []).flatMap((creator, index) => [

@@ -1,7 +1,7 @@
-import { UiSchema } from '@effect/ui'
+import { Subscription, UiSchema } from '@effect/ui'
 import { Html } from '@effect/ui/html'
-import { QueueTrack } from '@gbfm/player'
-import { Schema } from 'effect'
+import { QueueTrack, type QueueTrackType } from '@gbfm/player'
+import { Schema, Stream } from 'effect'
 
 import { glyph } from '../../ui/icons'
 import { PlayerProvider, PlayerMessage } from '../player/provider'
@@ -19,7 +19,23 @@ export const PlaybackControlsProps = Schema.Struct({
 export const PlaybackControlsMessage = UiSchema.TaggedEnum({
   ClickedPlay: {},
   ClickedEnqueue: {},
+  SyncedTrackMetadata: {},
 })
+
+const needsTrackMetadataSync = (
+  current: QueueTrackType | null | undefined,
+  incoming: QueueTrackType,
+): boolean => {
+  if (!current || current.id !== incoming.id) return false
+
+  if (current.thumbnailUrl !== incoming.thumbnailUrl || current.title !== incoming.title)
+    return true
+
+  const incomingTracklistCount = incoming.tracklist?.length ?? 0
+  const currentTracklistCount = current.tracklist?.length ?? 0
+
+  return incomingTracklistCount > 0 && currentTracklistCount !== incomingTracklistCount
+}
 
 export const PlaybackControls = Html.component({
   name: 'PlaybackControls',
@@ -29,20 +45,52 @@ export const PlaybackControls = Html.component({
   reads: { provider: { owner: PlayerProvider, optional: true } },
 }).make({
   init: () => ({}),
+  subscriptions: ({ props }) =>
+    props.enqueue
+      ? [
+          Subscription.make(
+            'SyncTrackMetadata',
+            [
+              props.track.id,
+              props.track.title,
+              props.track.thumbnailUrl ?? '',
+              props.track.tracklist?.length ?? 0,
+            ],
+            () => Stream.succeed(PlaybackControlsMessage.SyncedTrackMetadata()),
+          ),
+        ]
+      : [],
   update: ($, message) => {
-    if (!$.reads.provider?.snapshot.transport.isInitialized) return $.model
-
     return PlaybackControlsMessage.match(message, {
-      ClickedPlay: () =>
-        $.send(
+      ClickedPlay: () => {
+        if (!$.reads.provider?.snapshot.transport.isInitialized) return $.model
+
+        return $.send(
           PlayerProvider,
           $.props.toggleCurrent !== false &&
-            $.reads.provider?.snapshot.queue.current?.id === $.props.track.id
+            $.reads.provider.snapshot.queue.current?.id === $.props.track.id
             ? PlayerMessage.RequestedTogglePlayPause()
             : PlayerMessage.RequestedPlayTrack({ track: $.props.track }),
-        ),
-      ClickedEnqueue: () =>
-        $.send(PlayerProvider, PlayerMessage.RequestedEnqueue({ track: $.props.track })),
+        )
+      },
+      ClickedEnqueue: () => {
+        if (!$.reads.provider?.snapshot.transport.isInitialized) return $.model
+
+        return $.send(PlayerProvider, PlayerMessage.RequestedEnqueue({ track: $.props.track }))
+      },
+      SyncedTrackMetadata: () => {
+        const provider = $.reads.provider
+
+        if (!provider) return $.model
+
+        if (
+          provider.snapshot.transport.isInitialized &&
+          !needsTrackMetadataSync(provider.snapshot.queue.current, $.props.track)
+        )
+          return $.model
+
+        return $.send(PlayerProvider, PlayerMessage.RequestedRefreshTrack({ track: $.props.track }))
+      },
     })
   },
   view: (h) => {

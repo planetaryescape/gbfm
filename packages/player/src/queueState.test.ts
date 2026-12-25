@@ -67,4 +67,28 @@ describe('audio queue state', () => {
 
     expect(hydrated).toEqual({ tracks: [track('early')], currentIndex: -1 })
   })
+
+  test('refreshes stale thumbnailUrl and tracklist metadata on playNow and refreshTrack', () => {
+    const stale = track('gb67')
+    const initial = { tracks: [stale], currentIndex: 0 }
+
+    const fresh: QueueTrackType = {
+      ...stale,
+      thumbnailUrl: 'https://cdn.goosebumps.fm/private/u/image/1/cover.png',
+      tracklist: [
+        { artist: 'Halftribe', title: 'Intro', timestamp: 0 },
+        { artist: 'Purelink', title: 'Kite Scene', timestamp: 118 },
+      ],
+    }
+
+    const refreshed = reduceQueue(initial, QueueAction.refreshTrack({ track: fresh }))
+    expect(refreshed.currentIndex).toBe(0)
+    expect(refreshed.tracks[0]?.thumbnailUrl).toBe(fresh.thumbnailUrl)
+    expect(refreshed.tracks[0]?.tracklist).toEqual(fresh.tracklist)
+
+    const replayed = reduceQueue(initial, QueueAction.playNow({ track: fresh }))
+    expect(replayed.currentIndex).toBe(0)
+    expect(replayed.tracks[0]?.thumbnailUrl).toBe(fresh.thumbnailUrl)
+    expect(replayed.tracks[0]?.tracklist).toEqual(fresh.tracklist)
+  })
 })

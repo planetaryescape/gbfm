@@ -95,6 +95,7 @@ export const PlayerProviderMessage = UiSchema.TaggedEnum({
   ChangedSnapshot: { snapshot: PlayerSnapshot },
   RequestedPlayTrack: { track: QueueTrack },
   RequestedPlayTrackAt: { track: QueueTrack, seconds: Schema.Number },
+  RequestedRefreshTrack: { track: QueueTrack },
   RequestedPlayAll: { tracks: Schema.Array(QueueTrack) },
   RequestedEnqueue: { track: QueueTrack },
   RequestedEnqueueAll: { tracks: Schema.Array(QueueTrack) },
@@ -142,6 +143,7 @@ export const PlayerProviderEvents = Schema.Never
 export const PlayerControlMessage = Schema.Union([
   PlayerProviderMessage.cases.RequestedPlayTrack,
   PlayerProviderMessage.cases.RequestedPlayTrackAt,
+  PlayerProviderMessage.cases.RequestedRefreshTrack,
   PlayerProviderMessage.cases.RequestedPlayAll,
   PlayerProviderMessage.cases.RequestedEnqueue,
   PlayerProviderMessage.cases.RequestedEnqueueAll,
@@ -181,6 +183,7 @@ export const PlayerOperation = UiSchema.TaggedEnum({
   },
   PlayTrack: { track: QueueTrack },
   PlayTrackAt: { track: QueueTrack, seconds: Schema.Number },
+  RefreshTrack: { track: QueueTrack },
   PlayAll: { tracks: Schema.Array(QueueTrack) },
   Enqueue: { track: QueueTrack },
   EnqueueAll: { tracks: Schema.Array(QueueTrack) },

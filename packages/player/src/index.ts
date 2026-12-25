@@ -16,8 +16,10 @@ export {
   PersistedQueue,
   parsePersistedQueue,
   QueueTrack,
+  QueueTracklistEntry,
   type PersistedQueueType,
   type QueueTrackType,
+  type QueueTracklistEntryType,
 } from './persistedQueue'
 
 export { initialQueueState, mergeHydratedQueue, reduceQueue, type QueueAction } from './queueState'

@@ -34,6 +34,7 @@ const PlayerProviderDef = Html.component({
     receives: [
       'RequestedPlayTrack',
       'RequestedPlayTrackAt',
+      'RequestedRefreshTrack',
       'RequestedPlayAll',
       'RequestedEnqueue',
       'RequestedEnqueueAll',
@@ -137,6 +138,8 @@ export const updatePlayerProvider = PlayerProviderDef.update({
       ),
     )
   },
+  RequestedRefreshTrack: ($, { track }) =>
+    $.run(PerformPlayer.make({ operation: PlayerOperation.RefreshTrack({ track }) })),
   RequestedPlayAll: ($, { tracks }) =>
     $.evolve({
       fullscreenOpen: true,
@@ -302,7 +305,8 @@ export const playerCommandsLayer = Layer.mergeAll(PerformPlayer.layer, playerSna
 export const playerServerLayer = Layer.mergeAll(
   Layer.succeed(PlayerSnapshotSource, { snapshots: Stream.empty }),
   PerformPlayer.toLayer(({ operation }) =>
-    Predicate.isTagged(operation, 'ConfirmPrincipal')
+    Predicate.isTagged(operation, 'ConfirmPrincipal') ||
+    Predicate.isTagged(operation, 'RefreshTrack')
       ? Effect.succeed(Component.noop)
       : Effect.die(new Error('Browser playback commands cannot execute during server rendering.')),
   ),

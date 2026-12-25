@@ -44,6 +44,7 @@ export class PerformPlayer extends Command.Service<PerformPlayer>()('player/Perf
               }),
             PlayTrack: ({ track }) => controller.playTrack(track),
             PlayTrackAt: ({ track, seconds }) => controller.playTrackAt(track, seconds),
+            RefreshTrack: ({ track }) => controller.refreshTrack(track),
             PlayAll: ({ tracks }) => controller.playAll(tracks),
             Enqueue: ({ track }) => controller.enqueue(track),
             EnqueueAll: ({ tracks }) => controller.enqueueAll(tracks),

@@ -35,6 +35,10 @@ export const ObservePrivateMedia = Mount.makeStream(
       Effect.acquireRelease(
         Effect.sync(() => {
           const images = new Map<HTMLImageElement, { url: string; session: PreviewSession }>()
+
+          const root =
+            element.isConnected && element.ownerDocument.body ? element.ownerDocument.body : element
+
           const window = element.ownerDocument.defaultView
           const denied = () => Queue.offerUnsafe(queue, PreviewWork.Denied())
           window?.addEventListener(previewDeniedEvent, denied)
@@ -43,7 +47,7 @@ export const ObservePrivateMedia = Mount.makeStream(
             for (const [image, entry] of images) {
               const src = image.getAttribute('data-private-media-src') ?? image.getAttribute('src')
 
-              if (!element.contains(image) || (src !== null && src !== entry.url)) {
+              if (!root.contains(image) || (src !== null && src !== entry.url)) {
                 entry.session.dispose()
                 images.delete(image)
 
@@ -51,7 +55,7 @@ export const ObservePrivateMedia = Mount.makeStream(
               }
             }
 
-            element.querySelectorAll('img').forEach((image) => {
+            root.querySelectorAll('img').forEach((image) => {
               const url = image.getAttribute('data-private-media-src') ?? image.getAttribute('src')
 
               if (!url || !isPrivateMedia(url) || images.has(image)) return
@@ -66,14 +70,14 @@ export const ObservePrivateMedia = Mount.makeStream(
                   image,
                   url,
                   session,
-                  owns: () => images.get(image)?.session === session && element.contains(image),
+                  owns: () => images.get(image)?.session === session && root.contains(image),
                 }),
               )
             })
           }
 
           const observer = new MutationObserver(scan)
-          observer.observe(element, {
+          observer.observe(root, {
             childList: true,
             subtree: true,
             attributes: true,

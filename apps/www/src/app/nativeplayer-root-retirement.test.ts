@@ -1,6 +1,7 @@
 import { Router } from '@effect/ui'
 import { Locator, TestHost } from '@effect/ui/testing'
 import { Effect, Layer, Predicate, PubSub } from 'effect'
+import { TestClock } from 'effect/testing'
 import { expect, it } from 'vitest'
 
 import type { PlayerSnapshot } from '../features/player/domain'
@@ -143,7 +144,15 @@ it('a failed Root membership observation preserves independently verified A, but
 
   const adapter = membershipAdapter(
     async () => receipt(),
-    async () => (++reads === 1 ? first.promise : retry.promise),
+    async () => {
+      reads += 1
+
+      if (reads === 1) return first.promise
+
+      if (reads <= 3) return new Response(null, { status: 503 })
+
+      return retry.promise
+    },
   )
 
   await runWithLayer(
@@ -152,6 +161,10 @@ it('a failed Root membership observation preserves independently verified A, but
       yield* TestHost.settle
       yield* openRetirementPlayer(root)
       first.resolve(new Response(null, { status: 503 }))
+      yield* TestHost.settle
+      yield* TestClock.adjust('500 millis')
+      yield* TestHost.settle
+      yield* TestClock.adjust('1500 millis')
       yield* TestHost.settle
       expect(retirementPlayerIdentity(root)).toEqual(listener)
       expect(membershipState(root)).toMatchObject({
@@ -176,10 +189,13 @@ it('a failed Root membership observation preserves independently verified A, but
       expect(root.all(Locator.attr('aria-label', 'Sign in to favorite'))).toHaveLength(2)
       expect(root.all(Locator.attr('aria-label', 'Remove from favorites'))).toHaveLength(0)
     }),
-    rootLayer(
-      async () =>
-        Response.json(page('/mixes/audio-a', ++pages === 1 ? listener.principalId : null)),
-      adapter.layer,
+    Layer.merge(
+      TestClock.layer(),
+      rootLayer(
+        async () =>
+          Response.json(page('/mixes/audio-a', ++pages === 1 ? listener.principalId : null)),
+        adapter.layer,
+      ),
     ),
   )
 })

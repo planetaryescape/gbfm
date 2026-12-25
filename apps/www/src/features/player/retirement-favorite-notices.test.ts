@@ -72,8 +72,13 @@ it.each(['retry', 'track', 'account'])(
                 expect(playerNotice(root)).toBe('Favorite could not be saved. Try again.')
                 yield* TestClock.adjust('2 seconds')
 
-                if (change === 'track') yield* PubSub.publish(source, queuedSnapshot(audioB.id))
-                else if (change === 'account') {
+                if (change === 'track') {
+                  yield* PubSub.publish(source, queuedSnapshot(audioB.id))
+                  yield* TestHost.settle
+                  yield* TestClock.adjust('500 millis')
+                  yield* TestHost.settle
+                  yield* TestClock.adjust('1500 millis')
+                } else if (change === 'account') {
                   root.send(
                     IntegrationContextMessage.ChangedContext({
                       context: { ...controlsContext, principalId: 'account-b' },
@@ -120,14 +125,22 @@ it('a failed favorite observation offers retry, clears its old notice while pend
 
   const adapter = membershipAdapter(
     async () => new Response(null, { status: 500 }),
-    async () => (++reads === 1 ? new Response(null, { status: 503 }) : held.promise),
+    async () => (++reads <= 3 ? new Response(null, { status: 503 }) : held.promise),
   )
 
   await runWithLayer(
     Effect.gen(function* () {
       const root = yield* TestHost.mount(MembershipControls, { ...controlsContext, targets: [] })
       yield* TestHost.settle
-      expect(adapter.reads).toEqual([`/api/favorites/audio/${audioA.id}/state`])
+      yield* TestClock.adjust('500 millis')
+      yield* TestHost.settle
+      yield* TestClock.adjust('1500 millis')
+      yield* TestHost.settle
+      expect(adapter.reads).toEqual([
+        `/api/favorites/audio/${audioA.id}/state`,
+        `/api/favorites/audio/${audioA.id}/state`,
+        `/api/favorites/audio/${audioA.id}/state`,
+      ])
       expect(playerNotice(root)).toBe('Favorite status could not be loaded.')
       Locator.fire(root.get(Locator.attr('aria-label', 'Retry loading favorite')), 'click')
       yield* TestHost.settle
@@ -140,12 +153,14 @@ it('a failed favorite observation offers retry, clears its old notice while pend
       expect(adapter.reads).toEqual([
         `/api/favorites/audio/${audioA.id}/state`,
         `/api/favorites/audio/${audioA.id}/state`,
+        `/api/favorites/audio/${audioA.id}/state`,
+        `/api/favorites/audio/${audioA.id}/state`,
       ])
       held.resolve(atomicStateResponse(23, true))
       yield* TestHost.settle
       expect(control(root, 'player').attrs?.['aria-pressed']).toBe('true')
       expect(adapter.writes).toHaveLength(0)
     }),
-    Layer.mergeAll(TestHost.layer(), playerLayer, adapter.layer),
+    Layer.mergeAll(TestHost.layer(), TestClock.layer(), playerLayer, adapter.layer),
   )
 })

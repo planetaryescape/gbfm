@@ -1,3 +1,10 @@
+## [2.167.1](https://github.com/planetaryescape/gbfm/compare/v2.167.0...v2.167.1) (2026-12-25)
+
+
+### Performance Improvements
+
+* **cdn-router:** snap image options and cache transformed variants in R2 ([#664](https://github.com/planetaryescape/gbfm/issues/664)) ([bf5fd30](https://github.com/planetaryescape/gbfm/commit/bf5fd30323e2720c98a5bbdf06a3f84913890022))
+
 # [2.167.0](https://github.com/planetaryescape/gbfm/compare/v2.166.1...v2.167.0) (2026-12-25)
 
 

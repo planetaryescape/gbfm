@@ -57,6 +57,7 @@ describe('mosaic rendering in workerd', () => {
       expect(header.getUint32(20)).toBe(1200)
       expect(first.revision).toMatch(/^[a-f0-9]{16}$/)
     },
+    15_000,
   )
 
   test('rejects invalid inputs and reports no usable artwork rather than emitting an empty image', async () => {

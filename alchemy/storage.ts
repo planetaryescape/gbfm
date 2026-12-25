@@ -34,7 +34,7 @@ export const storage = (config: StageConfig) =>
         {
           id: 'browser-presigned-uploads',
           allowedOrigins: config.isProduction
-            ? ['https://www.goosebumps.fm', 'https://goosebumps.fm']
+            ? ['https://www.goosebumps.fm', 'https://goosebumps.fm', 'https://gbfm.local.pxp.sh']
             : ['*'],
           allowedMethods: ['PUT'],
           allowedHeaders: ['*'],

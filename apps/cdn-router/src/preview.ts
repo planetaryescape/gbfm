@@ -78,13 +78,36 @@ export async function hasPreviewCookie(
   return false
 }
 
+const isCrossSiteOrigin = (origin: string, requestUrl: string): boolean => {
+  try {
+    const a = new URL(origin).hostname.toLowerCase()
+    const b = new URL(requestUrl).hostname.toLowerCase()
+
+    if (a === b) return false
+    const aParts = a.split('.')
+    const bParts = b.split('.')
+
+    if (aParts.length >= 2 && bParts.length >= 2) {
+      if (aParts.slice(-2).join('.') === bParts.slice(-2).join('.')) return false
+
+      if (aParts.length === 2 && bParts.length === 2 && aParts[1] === bParts[1]) return false
+    }
+
+    return true
+  } catch {
+    return false
+  }
+}
+
 /** Exchanges an origin-bound grant for a host-only, exact-path bearer cookie. */
 export async function previewSession(request: Request, env: Env): Promise<Response> {
   const reply = (status: number) => privateResponse(new Response(null, { status }), request, env)
 
   if (!env.MEDIA_PREVIEW_KEY || !env.MEDIA_PREVIEW_ORIGIN) return reply(503)
 
-  if (approvedPreviewOrigin(request, env) === null) return reply(403)
+  const origin = approvedPreviewOrigin(request, env)
+
+  if (origin === null) return reply(403)
 
   if (request.method === 'OPTIONS') return reply(204)
 
@@ -116,10 +139,15 @@ export async function previewSession(request: Request, env: Env): Promise<Respon
   )
 
   if (claims === null) return reply(403)
+
+  const sameSite = isCrossSiteOrigin(origin, request.url)
+    ? 'SameSite=None; Partitioned'
+    : 'SameSite=Strict'
+
   const response = reply(204)
   response.headers.set(
     'set-cookie',
-    `${cookieName}=${session.grant}; Path=${claims.path}; Max-Age=${Math.floor((claims.expiresAt - now) / 1000)}; HttpOnly; Secure; SameSite=Strict`,
+    `${cookieName}=${session.grant}; Path=${claims.path}; Max-Age=${Math.floor((claims.expiresAt - now) / 1000)}; HttpOnly; Secure; ${sameSite}`,
   )
 
   return response

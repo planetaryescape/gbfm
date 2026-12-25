@@ -24,8 +24,8 @@ export const cdnRouter = (
         APP_RELEASE: config.release,
         MEDIA_PREVIEW_KEY: mediaPreviewKey,
         MEDIA_PREVIEW_ORIGIN: config.isProduction
-          ? 'https://goosebumps.fm,https://www.goosebumps.fm'
-          : 'https://gbfm.localhost',
+          ? 'https://goosebumps.fm,https://www.goosebumps.fm,https://gbfm.local.pxp.sh'
+          : 'https://gbfm.localhost,https://gbfm.local.pxp.sh',
         USER_CONTENT: store.userContent,
         MIXES: store.mixes,
         IMAGES: Cloudflare.Images.Images('IMAGES'),

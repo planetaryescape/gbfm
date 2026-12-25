@@ -284,6 +284,26 @@ describe('private CDN access through real R2 bindings', () => {
         approved ? 'true' : null,
       )
     }
+
+    const crossSiteConfig = {
+      ...bindings(),
+      MEDIA_PREVIEW_ORIGIN: 'https://goosebumps.fm,https://gbfm.local.pxp.sh',
+    }
+
+    const crossSite = await fetchWorker(
+      new Request(`${audience}/preview-session`, {
+        method: 'POST',
+        headers: { origin: 'https://gbfm.local.pxp.sh', 'content-type': 'application/json' },
+        body: JSON.stringify({ grant: token }),
+      }),
+      crossSiteConfig,
+    )
+
+    expect(crossSite.status).toBe(204)
+    expect(crossSite.headers.get('access-control-allow-origin')).toBe('https://gbfm.local.pxp.sh')
+    expect(crossSite.headers.get('set-cookie') ?? '').toContain(
+      'HttpOnly; Secure; SameSite=None; Partitioned',
+    )
   })
 
   test('rejects malformed exchange input without returning a cookie', async () => {

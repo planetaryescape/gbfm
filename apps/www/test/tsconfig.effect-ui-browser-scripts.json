@@ -1,7 +1,8 @@
 {
   "extends": "../tsconfig.json",
   "compilerOptions": {
-    "incremental": false,
+    "incremental": true,
+    "tsBuildInfoFile": "../tsconfig.effect-ui-browser-scripts.tsbuildinfo",
     "types": ["bun", "node"]
   },
   "include": [

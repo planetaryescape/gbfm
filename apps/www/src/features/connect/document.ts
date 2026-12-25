@@ -3,7 +3,7 @@ import { Match } from 'effect'
 import type { ClientLogoUrl } from '../../domain/auth/client-logo'
 import type { PendingContinuation } from '../../domain/auth/connect'
 import type { ResolvedTheme } from '../../theme'
-import { brandMark, brandWordmark } from './brand'
+import { brandDefs, brandMark, brandWordmark } from './brand'
 import { connectionPair, icons } from './icons'
 import { connectionStyles } from './styles'
 
@@ -15,7 +15,7 @@ export const connectionDocument = (title: string, content: string, theme?: Resol
 
   return `<!doctype html>
 <html lang="en"${themeAttr}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="strict-origin"><meta name="robots" content="noindex,nofollow"><title>${escape(title)} | Goosebumps FM</title>
-<style>${connectionStyles}</style></head><body><div class="connect-page"><div class="connect-backdrop" aria-hidden="true">${brandMark}</div><main class="connect-panel"><header class="connect-header"><a class="brand" href="/" aria-label="Goosebumps FM">${brandWordmark}</a><p class="eyebrow">App connection</p></header>${content}</main></div></body></html>`
+<style>${connectionStyles}</style></head><body>${brandDefs}<div class="connect-page"><div class="connect-backdrop" aria-hidden="true">${brandMark}</div><main class="connect-panel"><header class="connect-header"><a class="brand" href="/" aria-label="Goosebumps FM">${brandWordmark}</a><p class="eyebrow">App connection</p></header>${content}</main></div></body></html>`
 }
 
 export const appIdentity = (name: string, logo?: ClientLogoUrl) =>

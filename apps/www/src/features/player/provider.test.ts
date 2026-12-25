@@ -199,6 +199,7 @@ describe('native PlayerProvider', () => {
           const s = yield* Story.make(PlayerState, props)
           expect(s.subscriptions).toEqual([
             'playerPrincipal:true,"listener",false',
+            'playerShortcuts',
             'playerSnapshots',
           ])
           s.send(PlayerProviderMessage.RequestedToggleQueue())
@@ -335,6 +336,7 @@ describe('native PlayerProvider', () => {
           expect(s.model.fullscreenOpen).toBe(true)
           expect(s.subscriptions).toEqual([
             'playerPrincipal:true,"another-listener",false',
+            'playerShortcuts',
             'playerSnapshots',
           ])
           expect(PlayerProvider.definition.restore).toBe(false)

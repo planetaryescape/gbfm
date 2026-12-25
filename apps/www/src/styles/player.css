@@ -1272,7 +1272,7 @@ button.player-tracklist-entry:focus-visible {
   }
 
   .mix-main {
-    overflow-y: auto;
+    overflow: hidden auto;
     overscroll-behavior: contain;
     margin-inline: -1.5rem;
     padding: 0 1.5rem 3rem;

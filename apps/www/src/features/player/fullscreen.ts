@@ -11,25 +11,26 @@ import { FullscreenMessage } from './fullscreen-message'
 import { FullscreenReadout } from './fullscreen-readout'
 import { FullscreenTracklist } from './fullscreen-tracklist'
 import { TrackPlayerDrag } from './gestures'
+import { MorphFromPage } from './morph'
 import { Artwork, ghostButton } from './presentation'
 import { PlayerProvider } from './provider'
 import { Scrubber } from './scrubber'
 
 export const FullscreenPlayer = Html.component({
   name: 'FullscreenPlayer',
-  model: Schema.Struct({ tracklistOpen: Schema.Boolean }),
+  model: Schema.Struct({ tracklistOpen: Schema.NullOr(Schema.Boolean) }),
   message: FullscreenMessage,
   reads: { provider: PlayerProvider },
   restore: false,
 }).make({
-  init: () => ({ tracklistOpen: false }),
+  init: () => ({ tracklistOpen: null }),
   update: ($, message) => {
     if (Predicate.isTagged(message, 'SetTracklistOpen'))
       return $.evolve({ tracklistOpen: message.open })
 
     // Reset only once the sheet has left, so it never rearranges itself on the way out.
     if (Predicate.isTagged(message, 'SettledFullscreen') && !message.open)
-      return $.evolve({ tracklistOpen: false }).send(PlayerProvider, message)
+      return $.evolve({ tracklistOpen: null }).send(PlayerProvider, message)
 
     return $.send(PlayerProvider, message)
   },
@@ -39,7 +40,9 @@ export const FullscreenPlayer = Html.component({
     const current = queue.current
     const tracklist = current?.tracklist ?? []
     const hasTracklist = tracklist.length > 0
-    const tracklistOpen = hasTracklist && local.tracklistOpen
+    const { inlinePlayback, viewport } = h.reads.provider
+    const besidePage = inlinePlayback && viewport?.lg === true
+    const tracklistOpen = hasTracklist && (local.tracklistOpen ?? besidePage)
     const dormant = !fullscreenOpen && h.reads.provider.fullscreenSettled
     const activeTime = dormant ? 0 : (seekPreview?.seconds ?? transport.currentTime)
     const activeIndex = hasTracklist ? activeTracklistIndex(tracklist, activeTime) : null
@@ -71,6 +74,7 @@ export const FullscreenPlayer = Html.component({
                   ? h.section
                       .attr('aria-label', 'Now playing')
                       .class('player-canvas')
+                      .onMount(MorphFromPage())
                       .children(
                         h.div
                           .onMount(TrackPlayerDrag({ allowControls: false }))

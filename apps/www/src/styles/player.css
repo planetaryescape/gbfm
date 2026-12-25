@@ -25,6 +25,27 @@
   background-color: var(--background) !important;
 }
 
+.player-panel[data-morph] {
+  transform: none !important;
+}
+
+.player-panel[data-morph],
+.player-panel[data-morph] * {
+  transition: none !important;
+}
+
+:root[data-player-morph]
+  .mix-detail
+  :is(
+    header .artwork,
+    header h1,
+    header :is([aria-label='Play'], [aria-label='Pause']),
+    .mix-progress,
+    .mix-tracklist .player-tracklist-items
+  ) {
+  visibility: hidden;
+}
+
 .player-drag-header {
   display: flex;
   flex-shrink: 0;

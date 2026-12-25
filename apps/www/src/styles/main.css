@@ -2049,6 +2049,10 @@
   border-radius: var(--radius-artwork);
 }
 
+img[data-private-media-src]:not([src]) {
+  content: url('data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7');
+}
+
 .creator-page {
   max-width: 1280px;
   padding-top: 0;

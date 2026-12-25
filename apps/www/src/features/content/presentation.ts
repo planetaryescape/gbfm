@@ -51,10 +51,10 @@ export const ContentMasthead = <M, R = never>(
         : artwork(
             h,
             item.imageUrl,
-            item.title,
+            '',
             '(min-width: 1024px) 256px, (min-width: 640px) 208px, 192px',
             true,
-            'w-48 shrink-0 rounded-sm shadow-2xl sm:w-52 lg:w-64',
+            'aspect-square w-48 shrink-0 bg-muted object-cover rounded-sm shadow-2xl sm:w-52 lg:w-64',
           ),
       h.div
         .class('min-w-0 pb-1')

@@ -4,23 +4,28 @@ import { QueueTrack } from '@gbfm/player'
 import { activeTracklistIndex, tracklistDisplayParts } from '@gbfm/rich-content/tracklist'
 import { Schema } from 'effect'
 
+import { glyph } from '../../ui/icons'
 import { FollowActiveTrack } from '../player/fullscreen-mounts'
 import { time } from '../player/presentation'
 import { PlayerMessage, PlayerProvider } from '../player/provider'
 import { DesktopScrubber } from '../player/scrubber'
 import { TracklistRow } from '../player/tracklist-row'
+import { ClaimPlayback } from './mix-mounts'
 
 const MixPlayerProps = Schema.Struct({ track: QueueTrack })
+
+const MixProgressMessage = UiSchema.TaggedEnum({ ClickedExpand: {} })
 
 export const MixProgress = Html.component({
   name: 'MixProgress',
   props: MixPlayerProps,
   model: Schema.Null,
-  message: Schema.Never,
+  message: MixProgressMessage,
   reads: { provider: { owner: PlayerProvider, optional: true } },
 }).make({
   init: () => null,
-  update: ($) => $.model,
+  update: ($) =>
+    $.reads.provider ? $.send(PlayerProvider, PlayerMessage.RequestedToggleFullscreen()) : $.model,
   view: (h) => {
     const { track } = h.props
     const snapshot = h.reads.provider?.snapshot
@@ -35,8 +40,18 @@ export const MixProgress = Html.component({
 
     return h.div
       .class('mix-progress')
+      .onMount(ClaimPlayback())
       .children(
-        DesktopScrubber(h, { props: { currentTime, duration, tracklist } }),
+        h.div.class('mix-progress-rail').children(
+          DesktopScrubber(h, { props: { currentTime, duration, tracklist } }),
+          h.button
+            .attr('type', 'button')
+            .attr('aria-label', 'Open full player')
+            .attr('title', 'Open full player')
+            .class('btn btn-quiet btn-icon player-control rounded-sm')
+            .on('click', MixProgressMessage.ClickedExpand())
+            .children(glyph(h, 'expand', 'size-6')),
+        ),
         h.div
           .class('mix-progress-readout')
           .children(

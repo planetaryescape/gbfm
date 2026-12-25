@@ -30,7 +30,7 @@ export const DesktopNowPlaying = Html.component({
 
     return h.div.class('contents').children(
       h.div
-        .class('absolute inset-x-0 top-0 h-[3px] bg-border/60')
+        .class('dock-now absolute inset-x-0 top-0 h-[3px] bg-border/60')
         .attr('aria-hidden', 'true')
         .children(
           h.div
@@ -40,7 +40,9 @@ export const DesktopNowPlaying = Html.component({
             .style({ width: `${progress}%` }),
         ),
       h.div
-        .class('flex min-w-0 max-w-56 shrink items-center gap-2 border-r border-border pr-3')
+        .class(
+          'dock-now flex min-w-0 max-w-56 shrink items-center gap-2 border-r border-border pr-3',
+        )
         .children(
           h.button
             .attr('type', 'button')

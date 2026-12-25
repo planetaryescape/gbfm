@@ -1153,6 +1153,62 @@ button.player-tracklist-entry:focus-visible {
 
 .mix-progress {
   margin-top: 1.5rem;
+  transition:
+    opacity 320ms ease-out,
+    transform 420ms var(--player-ease);
+}
+
+@starting-style {
+  .mix-progress {
+    opacity: 0;
+    transform: translateY(0.5rem);
+  }
+}
+
+.mix-progress-rail {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.mix-progress-rail > :first-child {
+  min-width: 0;
+  flex: 1;
+}
+
+.dock-now,
+.mobile-dock .dock-player {
+  transition:
+    left 420ms var(--dock-ease),
+    right 420ms var(--dock-ease),
+    bottom 420ms var(--dock-ease),
+    height 420ms var(--dock-ease),
+    opacity 220ms ease-out,
+    translate 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0s;
+}
+
+:root[data-inline-player] :is(.dock-now, .mobile-dock .dock-player) {
+  opacity: 0;
+  translate: 0 0.5rem;
+  visibility: hidden;
+  transition:
+    left 420ms var(--dock-ease),
+    right 420ms var(--dock-ease),
+    bottom 420ms var(--dock-ease),
+    height 420ms var(--dock-ease),
+    opacity 220ms ease-out,
+    translate 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0s 320ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mix-progress,
+  .dock-now,
+  .mobile-dock .dock-player {
+    transform: none;
+    translate: none !important;
+  }
 }
 
 .mix-progress .player-scrubber-desktop {

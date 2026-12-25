@@ -1,3 +1,16 @@
+# [2.166.0](https://github.com/planetaryescape/gbfm/compare/v2.165.3...v2.166.0) (2026-12-25)
+
+
+### Bug Fixes
+
+* **player,www:** sync track metadata on replay and observe portaled private artwork ([f6e5a7b](https://github.com/planetaryescape/gbfm/commit/f6e5a7b045f6d3839c281c0b1a4f5bef4e042f00))
+
+
+### Features
+
+* **rich-content,www:** split artist and title cleanly in tracklists ([3b0e3b0](https://github.com/planetaryescape/gbfm/commit/3b0e3b0f62d14f39f62c2f641b9b187ace898da0))
+* **www:** add fullscreen tracklist panel, chapter scrubber markings, and toast contrast polish ([5ca437d](https://github.com/planetaryescape/gbfm/commit/5ca437dd93319916ed05e568423b15751e9a92d9))
+
 ## [2.165.3](https://github.com/planetaryescape/gbfm/compare/v2.165.2...v2.165.3) (2026-12-25)
 
 

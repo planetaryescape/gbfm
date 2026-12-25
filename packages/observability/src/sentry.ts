@@ -16,6 +16,7 @@ const failureNames = {
   'home.load': 'HomeLoadFailed',
   'editorial.open': 'EditorialOpenFailed',
   'spotify.action': 'SpotifyActionFailed',
+  'membership.load': 'MembershipLoadFailed',
 }
 
 export const sentryExporterLayer = (client: SentryClient) =>

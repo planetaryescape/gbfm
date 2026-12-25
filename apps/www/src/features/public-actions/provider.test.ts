@@ -1,9 +1,16 @@
+import { Component } from '@effect/ui'
 import { Html } from '@effect/ui/html'
 import { Story } from '@effect/ui/testing'
 import { it, expect } from '@effect/vitest'
 import { Effect } from 'effect'
 
-import { LoadMembership, SaveMembership } from './commands'
+import {
+  LoadMembership,
+  membershipLoadRetryDelaysMs,
+  ReportMembershipLoadFailure,
+  SaveMembership,
+  WaitBeforeMembershipRetry,
+} from './commands'
 import { MembershipModel, MembershipProps, MembershipProviderEvents } from './domain'
 import { MembershipMessage, membershipUpdate } from './provider'
 
@@ -177,4 +184,114 @@ it('a late response cannot cross a principal change before its subscription runs
     s.send(MembershipMessage.ChangedPrincipal({ principalId: 'listener-b', principalKnown: true }))
     expect(s.model.entries).toEqual({})
     expect(s.model.generation).toBe(1)
+  }).pipe(Effect.scoped, Effect.runPromise))
+
+it('transient load failures retry with bounded backoff, recover cleanly, and emit telemetry when exhausted', () =>
+  Effect.gen(function* () {
+    const s = yield* Story.make(MembershipHarness, principal)
+    s.send(MembershipMessage.RequestedMembership({ target: audio }))
+      .expectExact(
+        LoadMembership.make({
+          target: audio,
+          principalId: 'listener-a',
+          generation: 0,
+          request: 1,
+        }),
+      )
+      .resolve(
+        LoadMembership,
+        MembershipMessage.FailedLoadMembership({
+          target: audio,
+          principalId: 'listener-a',
+          generation: 0,
+          request: 1,
+          unauthorized: false,
+        }),
+      )
+      .expectExact(
+        WaitBeforeMembershipRetry.make({
+          target: audio,
+          principalId: 'listener-a',
+          generation: 0,
+          request: 1,
+          attempt: 1,
+          delayMs: membershipLoadRetryDelaysMs[0],
+        }),
+      )
+      .resolve(
+        WaitBeforeMembershipRetry,
+        MembershipMessage.RetryScheduledMembershipLoad({
+          target: audio,
+          principalId: 'listener-a',
+          generation: 0,
+          request: 1,
+          attempt: 1,
+        }),
+      )
+      .expectExact(
+        LoadMembership.make({
+          target: audio,
+          principalId: 'listener-a',
+          generation: 0,
+          request: 2,
+        }),
+      )
+      .resolve(
+        LoadMembership,
+        MembershipMessage.FailedLoadMembership({
+          target: audio,
+          principalId: 'listener-a',
+          generation: 0,
+          request: 2,
+          unauthorized: false,
+        }),
+      )
+      .expectExact(
+        WaitBeforeMembershipRetry.make({
+          target: audio,
+          principalId: 'listener-a',
+          generation: 0,
+          request: 2,
+          attempt: 2,
+          delayMs: membershipLoadRetryDelaysMs[1],
+        }),
+      )
+      .resolve(
+        WaitBeforeMembershipRetry,
+        MembershipMessage.RetryScheduledMembershipLoad({
+          target: audio,
+          principalId: 'listener-a',
+          generation: 0,
+          request: 2,
+          attempt: 2,
+        }),
+      )
+      .expectExact(
+        LoadMembership.make({
+          target: audio,
+          principalId: 'listener-a',
+          generation: 0,
+          request: 3,
+        }),
+      )
+      .resolve(
+        LoadMembership,
+        MembershipMessage.FailedLoadMembership({
+          target: audio,
+          principalId: 'listener-a',
+          generation: 0,
+          request: 3,
+          unauthorized: false,
+        }),
+      )
+      .expectExact(ReportMembershipLoadFailure.make({ target: audio, attempts: 3 }))
+      .resolve(ReportMembershipLoadFailure, Component.noop)
+      .expectNone()
+
+    expect(s.model.entries['audio:audio-1']).toMatchObject({
+      status: 'unavailable',
+      busy: false,
+      revision: null,
+      notice: null,
+    })
   }).pipe(Effect.scoped, Effect.runPromise))

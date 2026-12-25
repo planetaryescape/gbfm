@@ -9,7 +9,6 @@ import { MembershipMessage, MembershipProvider, membershipKey } from './provider
 export const MembershipButtonMessage = UiSchema.TaggedEnum({
   RequestedMembership: {},
   ClickedMembership: {},
-  ClickedRetryMembership: {},
 })
 
 export const MembershipButton = Html.component({
@@ -45,11 +44,6 @@ export const MembershipButton = Html.component({
       $.send(
         MembershipProvider,
         MembershipMessage.RequestedToggleMembership({ target: $.props.document.target }),
-      ),
-    ClickedRetryMembership: ($) =>
-      $.send(
-        MembershipProvider,
-        MembershipMessage.RequestedRetryMembership({ target: $.props.document.target }),
       ),
   },
   view: (h) => {
@@ -93,20 +87,17 @@ export const MembershipButton = Html.component({
             : `Sign in to ${document.target.kind === 'show' ? 'subscribe' : 'favorite'}`,
         )
 
+    if (status === 'unavailable') return h.text('')
+
     return h.div.class('flex flex-wrap items-center gap-3').children(
-      status === 'unavailable'
-        ? h.button
-            .attr('type', 'button')
-            .on('click', MembershipButtonMessage.ClickedRetryMembership())
-            .children('Retry saved state')
-        : h.button
-            .attr('type', 'button')
-            .class(buttonClass)
-            .attr('aria-label', label)
-            .attr('aria-pressed', String(active))
-            .disabled(!entry || entry.busy || entry.revision === null)
-            .on('click', MembershipButtonMessage.ClickedMembership())
-            .children(h.props.iconOnly ? icon : h.span.children(text)),
+      h.button
+        .attr('type', 'button')
+        .class(buttonClass)
+        .attr('aria-label', label)
+        .attr('aria-pressed', String(active))
+        .disabled(!entry || entry.busy || entry.revision === null)
+        .on('click', MembershipButtonMessage.ClickedMembership())
+        .children(h.props.iconOnly ? icon : h.span.children(text)),
       entry?.notice ? h.p.attr('role', 'status').children(entry.notice) : null,
     )
   },

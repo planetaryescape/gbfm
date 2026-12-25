@@ -8,6 +8,7 @@ export const JourneyName = Schema.Literals([
   'home.load',
   'editorial.open',
   'spotify.action',
+  'membership.load',
 ])
 
 export type JourneyName = typeof JourneyName.Type

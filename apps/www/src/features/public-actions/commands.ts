@@ -1,12 +1,15 @@
-import { Command } from '@effect/ui'
+import { Command, Component } from '@effect/ui'
 import {
   MembershipMutationResult,
   MembershipRevision,
   MembershipStateResponse,
 } from '@gbfm/api/favorites'
-import { Context, Effect, Layer, Schema } from 'effect'
+import { Observability } from '@gbfm/observability'
+import { Context, Effect, Layer, Option, Schema } from 'effect'
 
 import { MembershipMessage, MembershipTarget } from './domain'
+
+export const membershipLoadRetryDelaysMs = [500, 1500] as const
 
 export class MembershipRequestError extends Schema.TaggedError<MembershipRequestError>()(
   'MembershipRequestError',
@@ -155,6 +158,55 @@ export class SaveMembership extends Command.Service<SaveMembership>()('membershi
   )
   static readonly layer = this.toLayer(this.implementation)
 }
+
+export const WaitBeforeMembershipRetry = Command.make(
+  'membership/WaitBeforeMembershipRetry',
+  {
+    args: {
+      ...correlation,
+      attempt: Schema.Number,
+      delayMs: Schema.Number,
+    },
+  },
+  ({ delayMs, ...args }) =>
+    Effect.sleep(`${delayMs} millis`).pipe(
+      Effect.as(MembershipMessage.RetryScheduledMembershipLoad(args)),
+    ),
+)
+
+export const reportMembershipLoadFailure = ({
+  target,
+  attempts,
+}: {
+  readonly target: typeof MembershipTarget.Type
+  readonly attempts: number
+}) =>
+  Effect.gen(function* () {
+    yield* Effect.logWarning('Membership load exhausted retries', {
+      targetKind: target.kind,
+      attempts,
+    })
+
+    const observability = yield* Effect.serviceOption(Observability)
+
+    if (Option.isSome(observability)) {
+      const journey = yield* observability.value.start('membership.load')
+      yield* journey.finish('failed')
+    }
+
+    return Component.noop
+  })
+
+export const ReportMembershipLoadFailure = Command.make(
+  'membership/ReportMembershipLoadFailure',
+  {
+    args: {
+      target: MembershipTarget,
+      attempts: Schema.Number,
+    },
+  },
+  reportMembershipLoadFailure,
+)
 
 export const membershipCommandsLayer = Layer.mergeAll(
   LoadMembership.layer,

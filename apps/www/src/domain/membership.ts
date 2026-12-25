@@ -14,6 +14,7 @@ export const MembershipEntry = Schema.Struct({
   busy: Schema.Boolean,
   revision: Schema.NullOr(MembershipRevision),
   request: Schema.Number,
+  retries: Schema.optional(Schema.Number),
   mutationId: Schema.NullOr(Schema.String),
   notice: Schema.NullOr(Schema.String),
 })

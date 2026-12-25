@@ -133,6 +133,7 @@ test('browser and native route spans preserve bounded templates without concrete
     ['home.load', 'home.load'],
     ['editorial.open', 'editorial.open'],
     ['spotify.action', 'spotify.action'],
+    ['membership.load', 'membership.load'],
   ]
 
   for (const [transaction, expected] of cases) {

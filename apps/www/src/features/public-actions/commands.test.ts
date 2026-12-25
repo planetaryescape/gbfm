@@ -1,7 +1,8 @@
 import { it, expect } from '@effect/vitest'
+import { Observability, type JourneyName, type JourneyOutcome } from '@gbfm/observability'
 import { Effect } from 'effect'
 
-import { MembershipHttp, SaveMembership } from './commands'
+import { MembershipHttp, reportMembershipLoadFailure, SaveMembership } from './commands'
 
 const requestId = '07b60d9b-46b8-41bf-b77a-05085a272e34'
 
@@ -87,4 +88,23 @@ it('a valid receipt carries the actual revision instead of inventing a local one
     expect(result._tag).toBe('SucceededSaveMembership')
     expect(result).toMatchObject({ revision: 9 })
   }).pipe(Effect.provideService(MembershipHttp, http), Effect.scoped, Effect.runPromise)
+})
+
+it('exhausted membership load failures report a failed observability journey', () => {
+  const finished: Array<{ name: JourneyName; outcome: JourneyOutcome }> = []
+
+  const observability = Observability.of({
+    start: (name) =>
+      Effect.succeed({
+        finish: (outcome) =>
+          Effect.sync(() => {
+            finished.push({ name, outcome })
+          }),
+      }),
+  })
+
+  return Effect.gen(function* () {
+    yield* reportMembershipLoadFailure({ target, attempts: 3 })
+    expect(finished).toEqual([{ name: 'membership.load', outcome: 'failed' }])
+  }).pipe(Effect.provideService(Observability, observability), Effect.scoped, Effect.runPromise)
 })

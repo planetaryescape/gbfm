@@ -26,6 +26,7 @@ export const MembershipMessage = UiSchema.TaggedEnum({
   RequestedMembership: { target: MembershipTarget },
   RequestedToggleMembership: { target: MembershipTarget },
   RequestedRetryMembership: { target: MembershipTarget },
+  RetryScheduledMembershipLoad: { ...correlation, attempt: Schema.Number },
   ChangedMembershipLifecycle: {},
   SucceededLoadMembership: { ...correlation, active: Schema.Boolean, revision: MembershipRevision },
   FailedLoadMembership: { ...correlation, unauthorized: Schema.Boolean },

@@ -2,7 +2,13 @@ import { Subscription } from '@effect/ui'
 import { Html } from '@effect/ui/html'
 import { Match, Predicate, Schema, Stream } from 'effect'
 
-import { LoadMembership, SaveMembership } from './commands'
+import {
+  LoadMembership,
+  membershipLoadRetryDelaysMs,
+  ReportMembershipLoadFailure,
+  SaveMembership,
+  WaitBeforeMembershipRetry,
+} from './commands'
 import {
   acceptsMembership,
   advanceMembershipRevision,
@@ -123,6 +129,7 @@ export const membershipUpdate = MembershipProviderDefinition.update(($, message)
       revision: null,
       mutationId: null,
       request: (entry?.request ?? 0) + 1,
+      retries: 0,
       notice: null,
     }
 
@@ -203,6 +210,19 @@ export const membershipUpdate = MembershipProviderDefinition.update(($, message)
   }
 
   return Match.value(message).pipe(
+    Match.tag('RetryScheduledMembershipLoad', (message) => {
+      if (entry.revision !== null || entry.status !== 'loading') return $.model
+      const nextRequest = entry.request + 1
+
+      return put({ ...entry, request: nextRequest }).run(
+        LoadMembership.make({
+          target,
+          principalId: message.principalId,
+          generation: message.generation,
+          request: nextRequest,
+        }),
+      )
+    }),
     Match.tag('SucceededLoadMembership', (message) => {
       if (entry.revision !== null) return $.model
 
@@ -227,6 +247,7 @@ export const membershipUpdate = MembershipProviderDefinition.update(($, message)
               busy: false,
               status: message.active ? 'active' : 'inactive',
               revision: message.revision,
+              retries: 0,
               mutationId: null,
             },
           },
@@ -234,14 +255,48 @@ export const membershipUpdate = MembershipProviderDefinition.update(($, message)
         ),
       })
     }),
-    Match.tag('FailedLoadMembership', (message) =>
-      put({
+    Match.tag('FailedLoadMembership', (message) => {
+      if (message.unauthorized)
+        return put({
+          ...entry,
+          busy: false,
+          status: 'anonymous',
+          revision: null,
+          retries: 0,
+        })
+
+      const retryIndex = entry.retries ?? 0
+      const delayMs = membershipLoadRetryDelaysMs[retryIndex]
+
+      if (delayMs !== undefined) {
+        const attempt = retryIndex + 1
+
+        return put({
+          ...entry,
+          busy: true,
+          status: 'loading',
+          revision: null,
+          retries: attempt,
+        }).run(
+          WaitBeforeMembershipRetry.make({
+            target,
+            principalId: message.principalId,
+            generation: message.generation,
+            request: entry.request,
+            attempt,
+            delayMs,
+          }),
+        )
+      }
+
+      return put({
         ...entry,
         busy: false,
-        status: message.unauthorized ? 'anonymous' : 'unavailable',
+        status: 'unavailable',
         revision: null,
-      }),
-    ),
+        notice: null,
+      }).run(ReportMembershipLoadFailure.make({ target, attempts: retryIndex + 1 }))
+    }),
     Match.tag('SucceededSaveMembership', (message) => {
       if (entry.revision === null || message.revision !== entry.revision + 1) return $.model
 
@@ -334,6 +389,7 @@ const membershipLifecycleUpdate = MembershipProviderDefinition.update(($) => {
         busy: true,
         revision: null,
         request: entry.request + 1,
+        retries: 0,
         notice: null,
       } satisfies MembershipEntry,
     ]),

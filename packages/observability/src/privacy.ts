@@ -18,6 +18,7 @@ const safeJourneyName = flow(
       'home.load',
       'editorial.open',
       'spotify.action',
+      'membership.load',
     ]),
   ),
   Option.getOrElse(() => 'application.operation'),
@@ -66,6 +67,7 @@ const errorTypes = new Set([
   'HomeLoadFailed',
   'EditorialOpenFailed',
   'SpotifyActionFailed',
+  'MembershipLoadFailed',
 ])
 
 const metricIdentity = Schema.decodeUnknownOption(

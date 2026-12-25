@@ -64,69 +64,65 @@ const RefreshHarness = Html.component({
   },
 })
 
-it.each(['page', 'player'])(
-  'explicit unknown-principal retry from %s refreshes actual GetPage before loading membership',
-  async (consumer) => {
-    const recovery = Promise.withResolvers<Response>()
-    const reads: Array<string> = []
-    const adapter = membershipAdapter(async () => receipt())
+it('explicit unknown-principal retry from player refreshes actual GetPage while page control rests quietly without Retry saved state', async () => {
+  const recovery = Promise.withResolvers<Response>()
+  const reads: Array<string> = []
+  const adapter = membershipAdapter(async () => receipt())
 
-    const layer = Layer.mergeAll(
-      TestHost.layer(),
-      playerLayer,
-      adapter.layer,
-      browserPageLayer(
-        new URL('https://goosebumps.fm'),
-        'principal-refresh-fixture',
-        async (input) => {
-          reads.push(new Request(input).url)
+  const layer = Layer.mergeAll(
+    TestHost.layer(),
+    playerLayer,
+    adapter.layer,
+    browserPageLayer(
+      new URL('https://goosebumps.fm'),
+      'principal-refresh-fixture',
+      async (input) => {
+        reads.push(new Request(input).url)
 
-          return reads.length === 1
-            ? Response.json(page('/mixes/audio-a', null, audioA, false))
-            : recovery.promise
-        },
-      ),
-    )
+        return reads.length === 1
+          ? Response.json(page('/mixes/audio-a', null, audioA, false))
+          : recovery.promise
+      },
+    ),
+  )
 
-    await runWithLayer(
-      Effect.gen(function* () {
-        const root = yield* TestHost.mount(RefreshHarness, {})
-        yield* TestHost.settle
-        expect(adapter.reads).toEqual([])
-        expect(reads).toHaveLength(1)
-        expect(root.model()?.epoch).toBe(0)
-        expect(membershipState(root)).toMatchObject({
-          principalKnown: false,
-          entries: { 'audio:audio-a': { status: 'unavailable', busy: false } },
-        })
+  await runWithLayer(
+    Effect.gen(function* () {
+      const root = yield* TestHost.mount(RefreshHarness, {})
+      yield* TestHost.settle
+      expect(adapter.reads).toEqual([])
+      expect(reads).toHaveLength(1)
+      expect(root.model()?.epoch).toBe(0)
+      expect(membershipState(root)).toMatchObject({
+        principalKnown: false,
+        entries: { 'audio:audio-a': { status: 'unavailable', busy: false } },
+      })
+      expect(root.text()).not.toContain('Retry saved state')
+      expect(root.all(Locator.attr('aria-label', 'Add to favorites'))).toHaveLength(0)
 
-        const retry =
-          consumer === 'player'
-            ? root.get(Locator.attr('aria-label', 'Retry loading favorite'))
-            : root.get(Locator.text('Retry saved state'))
+      const retry = root.get(Locator.attr('aria-label', 'Retry loading favorite'))
 
-        Locator.fire(retry, 'click')
-        yield* TestHost.settle
-        expect(root.model()?.epoch).toBe(1)
-        expect(reads).toHaveLength(2)
-        expect(adapter.reads).toEqual([])
-        expect(root.text()).not.toContain('Remove from favorites')
-        recovery.resolve(Response.json(page('/mixes/audio-a', 'verified-account-a')))
-        yield* TestHost.settle
-        expect(membershipState(root)).toMatchObject({
-          principalId: 'verified-account-a',
-          principalKnown: true,
-          entries: { 'audio:audio-a': { status: 'inactive', revision: 17, busy: false } },
-        })
-        expect(adapter.reads).toEqual(['/api/favorites/audio/audio-a/state'])
-        expect(root.all(Locator.attr('aria-label', 'Add to favorites'))).toHaveLength(2)
-        expect(reads).toHaveLength(2)
-        expect(adapter.writes).toEqual([])
-      }),
-      layer,
-    )
-  },
-)
+      Locator.fire(retry, 'click')
+      yield* TestHost.settle
+      expect(root.model()?.epoch).toBe(1)
+      expect(reads).toHaveLength(2)
+      expect(adapter.reads).toEqual([])
+      expect(root.text()).not.toContain('Remove from favorites')
+      recovery.resolve(Response.json(page('/mixes/audio-a', 'verified-account-a')))
+      yield* TestHost.settle
+      expect(membershipState(root)).toMatchObject({
+        principalId: 'verified-account-a',
+        principalKnown: true,
+        entries: { 'audio:audio-a': { status: 'inactive', revision: 17, busy: false } },
+      })
+      expect(adapter.reads).toEqual(['/api/favorites/audio/audio-a/state'])
+      expect(root.all(Locator.attr('aria-label', 'Add to favorites'))).toHaveLength(2)
+      expect(reads).toHaveLength(2)
+      expect(adapter.writes).toEqual([])
+    }),
+    layer,
+  )
+})
 
 it('a superseded principal refresh cannot replace independently verified B with a late A page', async () => {
   const old = Promise.withResolvers<Response>()

@@ -32,18 +32,19 @@ export const DraftNotice = <M>(h: Html.H<M>, slug: string) =>
         .children('Edit draft'),
     )
 
-export const ContentMasthead = <M, R = never>(
+export const ContentMasthead = <M, R = never, A = never>(
   h: Html.H<M>,
   item: ContentItem,
   kind: string,
   banner: SpotlightBanner | null,
   aside?: View.Content<M, R>,
+  actions?: View.Content<M, A>,
 ) =>
   h.header
     .class(
       banner
         ? 'spotlight-masthead'
-        : 'flex flex-col gap-6 pt-6 sm:flex-row sm:items-end sm:gap-8 sm:pt-8',
+        : `flex flex-col gap-6 pt-6 sm:flex-row sm:gap-8 sm:pt-8 ${kind === 'mixes' ? '' : 'sm:items-end'}`,
     )
     .children(
       banner
@@ -57,29 +58,45 @@ export const ContentMasthead = <M, R = never>(
             'aspect-square w-48 shrink-0 bg-muted object-cover rounded-sm shadow-2xl sm:w-52 lg:w-64',
           ),
       h.div
-        .class('min-w-0 pb-1')
+        .class(kind === 'mixes' ? 'flex min-w-0 flex-col sm:justify-center' : 'min-w-0 pb-1')
         .children(
-          kind === 'mixes' && h.p.class('m-0 mb-2 text-sm text-muted-foreground').children('Mix'),
           kind === 'editorial' &&
             !banner &&
             h.p.class('m-0 mb-2 text-sm text-muted-foreground').children('Editorial'),
           h.h1
             .class(
-              'm-0 break-words text-[clamp(2rem,5vw,4rem)] font-black leading-[0.95] tracking-tighter text-foreground',
+              `m-0 break-words font-black tracking-tighter text-foreground ${
+                kind === 'mixes'
+                  ? '-ml-[0.05em] text-[clamp(2rem,4vw,3rem)] leading-none'
+                  : 'text-[clamp(2rem,5vw,4rem)] leading-[0.95]'
+              }`,
             )
             .children(item.title),
           h.p
             .class('mt-3 flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground')
-            .children(
-              (item.creators?.length ?? 0) > 0 && h.span.children(CreatorLinks(h, item)),
-              (item.creators?.length ?? 0) > 0 &&
-                item.meta &&
-                h.span.attr('aria-hidden', 'true').children('·'),
-              item.meta && h.time.attr('datetime', item.meta).children(formatDate(item.meta)),
-            ),
+            .children(...MastheadFacts(h, item, kind)),
+          actions,
         ),
       aside,
     )
+
+const MastheadFacts = <M>(h: Html.H<M>, item: ContentItem, kind: string) =>
+  [
+    kind === 'mixes' &&
+      item.show &&
+      h.a
+        .key('show')
+        .attr('href', `/shows/${encodeURIComponent(item.show.slug)}`)
+        .class('font-semibold text-foreground no-underline hover:text-highlight hover:underline')
+        .children(item.show.title),
+    (item.creators?.length ?? 0) > 0 && h.span.key('creators').children(CreatorLinks(h, item)),
+    item.meta && h.time.key('date').attr('datetime', item.meta).children(formatDate(item.meta)),
+  ]
+    .filter((fact) => Boolean(fact))
+    .flatMap((fact, index) => [
+      index > 0 && h.span.key(`separator-${index}`).attr('aria-hidden', 'true').children('·'),
+      fact,
+    ])
 
 const chip =
   'inline-flex h-7 items-center gap-1.5 rounded-sm bg-muted px-2.5 text-xs font-semibold text-muted-foreground no-underline hover:bg-highlight hover:text-highlight-foreground'

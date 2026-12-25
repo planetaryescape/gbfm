@@ -309,6 +309,16 @@ export const ContentDetailPageNoDeps = Html.component({
         )
       : richContent(h, item.content)
 
+    const actions =
+      showMasthead &&
+      (track !== null || h.props.hasActions) &&
+      h.div
+        .class(`flex items-center gap-2 ${kind === 'mixes' ? 'mt-6' : 'mt-8'}`)
+        .children(
+          track && PlaybackControls(h, { props: { track, enqueue: true } }),
+          h.slots.actions,
+        )
+
     return h.article
       .class(
         spotlight
@@ -339,15 +349,9 @@ export const ContentDetailPageNoDeps = Html.component({
                     }),
                   })
                 : undefined,
+              kind === 'mixes' && actions ? actions : undefined,
             ),
-          showMasthead &&
-            (track !== null || h.props.hasActions) &&
-            h.div
-              .class('mt-8 flex items-center gap-2')
-              .children(
-                track && PlaybackControls(h, { props: { track, enqueue: true } }),
-                h.slots.actions,
-              ),
+          kind !== 'mixes' && actions,
           lifted && track && MixProgress(h, { props: { track } }),
           showMasthead &&
             !spotlight &&

@@ -84,10 +84,38 @@ export const createD1MigrationTemplate = async (directory: string) => {
   }
 }
 
+let lazyTemplatePromise: Promise<string> | undefined
+
+const resolveTemplateDirectory = async (): Promise<string> => {
+  if (process.env.GBFM_D1_TEST_TEMPLATE) return process.env.GBFM_D1_TEST_TEMPLATE
+
+  if (!lazyTemplatePromise) {
+    lazyTemplatePromise = (async () => {
+      const directory = await mkdtemp(path.join(tmpdir(), 'gbfm-d1-lazy-template-'))
+
+      try {
+        await createD1MigrationTemplate(directory)
+      } catch (cause) {
+        await rm(directory, { recursive: true, force: true })
+        lazyTemplatePromise = undefined
+        throw cause
+      }
+
+      process.once('beforeExit', () => {
+        void rm(directory, { recursive: true, force: true })
+      })
+
+      return directory
+    })()
+  }
+
+  return lazyTemplatePromise
+}
+
 export const createMigratedD1Database = async (
   migrations?: ReadonlyArray<(typeof d1MigrationFiles)[number]>,
 ): Promise<MigratedD1Database> => {
-  const template = migrations === undefined ? process.env.GBFM_D1_TEST_TEMPLATE : undefined
+  const template = migrations === undefined ? await resolveTemplateDirectory() : undefined
   const directory = template ? await mkdtemp(path.join(tmpdir(), 'gbfm-d1-copy-')) : undefined
   let miniflare: Miniflare | undefined
 

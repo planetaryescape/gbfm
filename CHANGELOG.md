@@ -1,3 +1,10 @@
+# [2.163.0](https://github.com/planetaryescape/gbfm/compare/v2.162.0...v2.163.0) (2026-12-25)
+
+
+### Features
+
+* **www,player,rich-content:** add timestamped click-to-seek tracklists ([fa8b71f](https://github.com/planetaryescape/gbfm/commit/fa8b71f43c98f8b080880791440da44280f54480))
+
 # [2.162.0](https://github.com/planetaryescape/gbfm/compare/v2.161.3...v2.162.0) (2026-12-22)
 
 

@@ -12,7 +12,7 @@ concurrency:
 
 jobs:
   lint:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.CI_LINUX_RUNNER || 'ubuntu-24.04' }}
 
     steps:
       - name: Checkout code
@@ -26,7 +26,7 @@ jobs:
         run: bun run oxc:ci
 
   typecheck:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.CI_LINUX_RUNNER || 'ubuntu-24.04' }}
 
     steps:
       - name: Checkout code
@@ -40,7 +40,7 @@ jobs:
         run: bun run typecheck
 
   test-packages:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.CI_LINUX_RUNNER || 'ubuntu-24.04' }}
 
     steps:
       - name: Checkout code
@@ -56,7 +56,7 @@ jobs:
         run: bun run test:packages
 
   test-www:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.CI_LINUX_RUNNER || 'ubuntu-24.04' }}
     strategy:
       fail-fast: false
       matrix:
@@ -76,7 +76,7 @@ jobs:
         run: bun run unit -- --shard=${{ matrix.shard }}/${{ strategy.job-total }}
 
   tests-d1:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.CI_LINUX_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 15
     strategy:
       fail-fast: false
@@ -97,7 +97,7 @@ jobs:
         run: bun run test:d1 --shard=${{ matrix.shard }}/${{ strategy.job-total }}
 
   build-www:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.CI_LINUX_RUNNER || 'ubuntu-24.04' }}
 
     steps:
       - name: Checkout code
@@ -111,7 +111,7 @@ jobs:
         run: cd apps/www && bun run build
 
   observability-browser:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.CI_LINUX_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 10
     steps:
       - name: Checkout code
@@ -132,7 +132,7 @@ jobs:
         run: bun run e2e:observability
 
   effect-ui-browser:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.CI_LINUX_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 15
     strategy:
       fail-fast: false

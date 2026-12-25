@@ -135,7 +135,7 @@ export const FullscreenPlayer = Html.component({
                                 volume,
                                 tracklistCount: tracklist.length,
                                 tracklistOpen,
-                                queueCount: queue.tracks.length,
+                                queueCount: queue.tracks.length - (queue.currentIndex + 1),
                               }),
                               hasTracklist &&
                                 FullscreenTracklist(h, {

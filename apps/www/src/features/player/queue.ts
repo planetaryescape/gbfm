@@ -112,7 +112,7 @@ export const QueuePlayer = Html.component({
                   h.div.children(
                     h.h3
                       .class('m-0 mb-1 px-2 text-xs font-medium text-muted-foreground')
-                      .children(`Up next (${tracks.length})`),
+                      .children(`All tracks (${tracks.length})`),
                     h.ol.class('m-0 list-none space-y-1 p-0').children(
                       tracks.map((track, index) =>
                         h.li

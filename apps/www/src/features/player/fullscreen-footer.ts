@@ -54,6 +54,7 @@ export const FullscreenFooter = (
         .on('click', FullscreenLocalMessage.SetTracklistOpen({ open: !tracklistOpen }))
         .children(
           glyph(h, 'list', 'size-6'),
+          h.span.class('player-counted-label').children('Tracklist'),
           h.span.class('player-count').children(String(tracklistCount)),
         ),
     h.button
@@ -64,6 +65,7 @@ export const FullscreenFooter = (
       .on('click', PlayerProviderMessage.RequestedToggleQueue())
       .children(
         glyph(h, 'queue', 'size-6'),
+        h.span.class('player-counted-label').children('Queue'),
         queueCount > 0 && h.span.class('player-count').children(String(queueCount)),
       ),
   )

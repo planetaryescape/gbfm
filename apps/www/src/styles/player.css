@@ -719,6 +719,11 @@ a.player-title:hover,
   margin-left: auto;
 }
 
+.player-counted-label {
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
 .player-count {
   color: var(--muted-foreground);
   font-size: 0.75rem;
@@ -726,17 +731,22 @@ a.player-title:hover,
   font-weight: 500;
 }
 
-.player-counted .player-count {
+.player-counted .player-counted-label {
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+.player-count {
   color: inherit;
 }
 
 .player-volume {
   display: none;
   min-width: 0;
-  flex: 1 1 0;
+  flex: 0 1 10rem;
   align-items: center;
   gap: 0.25rem;
-  margin-right: 1rem;
+  margin-right: auto;
 }
 
 .player-volume-range {

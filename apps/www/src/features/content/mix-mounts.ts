@@ -15,7 +15,7 @@ export const ClaimPlayback = Mount.makeStream(
           if (typeof IntersectionObserver === 'undefined') return null
 
           const observer = new IntersectionObserver(
-            ([entry]) => root.toggleAttribute(INLINE_PLAYER,  entry?.isIntersecting),
+            ([entry]) => root.toggleAttribute(INLINE_PLAYER, entry?.isIntersecting),
             { rootMargin: '0px 0px -96px 0px' },
           )
 

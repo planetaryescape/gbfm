@@ -1,3 +1,10 @@
+## [2.166.1](https://github.com/planetaryescape/gbfm/compare/v2.166.0...v2.166.1) (2026-12-25)
+
+
+### Bug Fixes
+
+* **www:** render single responsive fullscreen tracklist panel and desktop scrubber ([96cb653](https://github.com/planetaryescape/gbfm/commit/96cb653e42c4a578a6c151388cff3a838ef648d6))
+
 # [2.166.0](https://github.com/planetaryescape/gbfm/compare/v2.165.3...v2.166.0) (2026-12-25)
 
 

@@ -1,4 +1,4 @@
-import { Context, Effect, Layer, Redacted, Schema } from 'effect'
+import { Context, type Duration, Effect, Layer, Redacted, Schema } from 'effect'
 import { HttpClient, HttpClientRequest, HttpClientResponse } from 'effect/http'
 
 export class SignupRejected extends Schema.TaggedError<SignupRejected>()('SignupRejected', {
@@ -28,6 +28,7 @@ export const SignupProtectionLayer = (input: {
   readonly secret: Redacted.Redacted
   readonly hostnames: ReadonlyArray<string>
   readonly limit: (key: string) => Promise<boolean>
+  readonly verifyTimeout?: Duration.Input
 }) =>
   Layer.effect(
     SignupProtection,
@@ -64,7 +65,7 @@ export const SignupProtectionLayer = (input: {
           const verification = yield* client.execute(request).pipe(
             Effect.flatMap(HttpClientResponse.filterStatusOk),
             Effect.flatMap(HttpClientResponse.schemaBodyJson(Verification)),
-            Effect.timeout('5 seconds'),
+            Effect.timeout(input.verifyTimeout ?? '5 seconds'),
             Effect.tapError(() =>
               Effect.logWarning('Turnstile siteverify unavailable', { action }),
             ),

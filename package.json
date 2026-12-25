@@ -21,7 +21,7 @@
     "release": "semantic-release",
     "typecheck": "bun scripts/run-parallel.ts 'root::tsgo --noEmit' 'workspaces::bun --filter=\"*\" typecheck'",
     "test": "bun run test:packages && bun --filter @gbfm/server test:d1",
-    "test:packages": "bun run test:alchemy && bun --filter @gbfm/observability test && bun --filter @gbfm/social-card test && cd packages/core && bun run test && cd ../theme && bun run test && cd ../player && bun run test && cd ../../apps/mobile && bun run test && cd ../pdf-generator && bun run test && cd ../server && bun run test:unit && cd ../social-image && bun run test && cd ../cdn-router && bun run test",
+    "test:packages": "bun scripts/run-parallel.ts 'alchemy::bun run test:alchemy' 'observability::bun --filter @gbfm/observability test' 'social-card::bun --filter @gbfm/social-card test' 'core::bun --filter @gbfm/core test' 'theme::bun --filter @gbfm/theme test' 'player::bun --filter @gbfm/player test' 'mobile::bun --filter @gbfm/mobile test' 'pdf-generator::bun --filter @gbfm/pdf-generator test' 'server:unit::bun --filter @gbfm/server test:unit' 'social-image::bun --filter @gbfm/social-image test' 'cdn-router::bun --filter @gbfm/cdn-router test'",
     "test:alchemy": "vitest run alchemy",
     "test:www": "bun --filter @gbfm/www unit",
     "lint": "bun ./node_modules/oxlint/dist/cli.js alchemy alchemy.run.ts apps/*/src apps/cdn-router packages '*.{js,ts,tsx,jsx}' --no-error-on-unmatched-pattern",

@@ -1,3 +1,19 @@
+# [2.169.0](https://github.com/planetaryescape/gbfm/compare/v2.168.0...v2.169.0) (2026-12-25)
+
+
+### Bug Fixes
+
+* **www:** grow the play icon and readout into the full player ([61c4a89](https://github.com/planetaryescape/gbfm/commit/61c4a890d5db00b7e57b146419db4f3e8f1625a4))
+* **www:** match colour, shadow and position at the ends of the player morph ([6eef3cd](https://github.com/planetaryescape/gbfm/commit/6eef3cd9699fbb8473be1562d64415ad179d44f2))
+* **www:** open the full player with the tracklist closed ([9719bd1](https://github.com/planetaryescape/gbfm/commit/9719bd116f2b2a3d884924b808a267e5936b30fd))
+* **www:** use the flat theme background in the full player ([f550230](https://github.com/planetaryescape/gbfm/commit/f5502309c0406b7fc8c95ad026b1e67a08663890))
+
+
+### Features
+
+* **www:** find a mix track on streaming services from the tracklist ([8ec6794](https://github.com/planetaryescape/gbfm/commit/8ec679401eae19b929bf860e767b1e9c14c5b137))
+* **www:** move the mix page into the full player ([5c1412d](https://github.com/planetaryescape/gbfm/commit/5c1412df3b35b986e929f702fa26ee20b75be73f))
+
 # [2.168.0](https://github.com/planetaryescape/gbfm/compare/v2.167.1...v2.168.0) (2026-12-25)
 
 

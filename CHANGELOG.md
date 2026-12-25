@@ -1,3 +1,19 @@
+# [2.164.0](https://github.com/planetaryescape/gbfm/compare/v2.163.0...v2.164.0) (2026-12-25)
+
+
+### Bug Fixes
+
+* **deploy,auth:** upgrade alchemy to 2.0.0-beta.88 for v9 state store and trust gbfm.local.pxp.sh ([06ed736](https://github.com/planetaryescape/gbfm/commit/06ed7364cbdf25dbd86436f3c4a39057dd2cbd18))
+* **mobile:** box native Sentry enabled flag as BOOL and read constants via getConstants ([fdf0d14](https://github.com/planetaryescape/gbfm/commit/fdf0d143119e45b6e86d06fe1a4c2bdc04554319))
+* **server:** include gbfm.local.pxp.sh in browserOrigins test ([16a1860](https://github.com/planetaryescape/gbfm/commit/16a1860d357ca55c2fe51f7601b68bdc3a9d5c4b))
+
+
+### Features
+
+* **theme:** add extracted JB branding SVGs and inspiration reference ([bc643e4](https://github.com/planetaryescape/gbfm/commit/bc643e4a81698c12e31705f1e90c043a5e30eedc))
+* **www,observability:** replace Retry saved state with bounded auto-retry and telemetry ([ebe3b04](https://github.com/planetaryescape/gbfm/commit/ebe3b0417b9828c9ab2f91caaa9670266a60f88b))
+* **www:** upgrade Cmd+K dialog into command palette with auth status and actions ([282fd9a](https://github.com/planetaryescape/gbfm/commit/282fd9a5b3e6e22a17048a9c4766265d46da33d3))
+
 # [2.163.0](https://github.com/planetaryescape/gbfm/compare/v2.162.0...v2.163.0) (2026-12-25)
 
 

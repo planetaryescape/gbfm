@@ -39,8 +39,13 @@ export const MixProgress = Html.component({
     const chapter = entry ? tracklistDisplayParts(entry) : null
 
     const middle = live
-      ? [chapter?.title, chapter?.artist].filter(Boolean).join(' · ')
-      : `${tracklist.length} ${tracklist.length === 1 ? 'track' : 'tracks'}`
+      ? [
+          chapter && h.span.key('title').class('mix-progress-title').children(chapter.title),
+          chapter?.artist && h.span.key('separator').children(' · '),
+          chapter?.artist &&
+            h.span.key('artist').class('mix-progress-artist').children(chapter.artist),
+        ]
+      : [`${tracklist.length} ${tracklist.length === 1 ? 'track' : 'tracks'}`]
 
     const container = h.div.key(live ? 'live' : 'idle').class('mix-progress')
 
@@ -60,7 +65,7 @@ export const MixProgress = Html.component({
         .class('mix-progress-readout')
         .children(
           h.span(live ? time(currentTime) : '--:--'),
-          h.span.class('mix-progress-chapter').children(middle),
+          h.span.class('mix-progress-chapter').children(...middle),
           h.span(live ? `-${time(duration - currentTime)}` : '--:--'),
         ),
     )

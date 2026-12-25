@@ -9,25 +9,28 @@ const DURATION = 520
 
 const EASING = 'cubic-bezier(0.22, 1, 0.36, 1)'
 
-type Fit = 'box' | 'width' | 'text' | 'centre'
+type Fit = 'box' | 'icon' | 'width' | 'text' | 'line' | 'start' | 'end'
+
+const PLAY = ':is([aria-label="Play"], [aria-label="Pause"])'
 
 const SHARED: ReadonlyArray<readonly [source: string, target: string, fit: Fit]> = [
   ['header .artwork', '.player-artwork', 'box'],
   ['header h1', '.player-title', 'text'],
-  [
-    'header :is([aria-label="Play"], [aria-label="Pause"])',
-    '.player-transport :is([aria-label="Play"], [aria-label="Pause"])',
-    'box',
-  ],
+  [`header ${PLAY}`, `.player-transport ${PLAY}`, 'box'],
+  [`header ${PLAY} svg`, `.player-transport ${PLAY} svg`, 'icon'],
   ['.mix-progress .player-scrubber-desktop', '.player-deck .player-scrubber-desktop', 'width'],
-  ['.mix-progress-readout', '.player-readout', 'centre'],
+  ['.mix-progress .player-scrubber-desktop', '.player-deck .hill-scrubber', 'width'],
+  ['.mix-progress-readout > :first-child', '.player-readout-elapsed', 'start'],
+  ['.mix-progress-readout > :last-child', '.player-readout-remaining', 'end'],
+  ['.mix-progress-title', '.player-readout-title', 'line'],
+  ['.mix-progress-artist', '.player-readout-artist', 'line'],
 ]
 
 const CHROME =
-  '.player-drag-header, .player-creators, .player-details > :not(:first-child), .player-transport button:not([aria-label="Play"], [aria-label="Pause"]), .player-footer, .player-tracklist-header, .hill-scrubber'
+  '.player-drag-header, .player-creators, .player-details > :not(:first-child), .player-transport button:not([aria-label="Play"], [aria-label="Pause"]), .player-footer, .player-tracklist-header'
 
 const visibleBox = (root: ParentNode, selector: string) => {
-  for (const element of root.querySelectorAll<HTMLElement>(selector)) {
+  for (const element of root.querySelectorAll(selector)) {
     const box = element.getBoundingClientRect()
 
     if (box.width > 0 && box.height > 0 && box.bottom > 0 && box.top < window.innerHeight)
@@ -37,32 +40,66 @@ const visibleBox = (root: ParentNode, selector: string) => {
   return null
 }
 
-const offsetFrom = (
-  source: { readonly element: HTMLElement; readonly box: DOMRect },
-  target: { readonly element: HTMLElement; readonly box: DOMRect },
-  fit: Fit,
-) => {
+type Box = { readonly element: Element; readonly box: DOMRect }
+
+const buttonWidth = (element: Element) =>
+  element.closest('button')?.getBoundingClientRect().width ?? 1
+
+const fontSize = (element: Element) => Number.parseFloat(getComputedStyle(element).fontSize)
+
+const framesBetween = (source: Box, target: Box, fit: Fit): readonly [Keyframe, Keyframe] => {
   const from = source.box
   const to = target.box
-  const centreY = from.top + from.height / 2 - (to.top + to.height / 2)
-  const centreX = from.left + from.width / 2 - (to.left + to.width / 2)
+  const dx = from.left + from.width / 2 - (to.left + to.width / 2)
+  const dy = from.top + from.height / 2 - (to.top + to.height / 2)
+  const home = { translate: '0px', scale: '1' }
 
-  if (fit === 'centre') return { translate: `${centreX}px ${centreY}px`, scale: '1' }
+  if (fit === 'icon') {
+    const button = buttonWidth(source.element) / buttonWidth(target.element)
+
+    return [{ scale: String(from.width / to.width / button) }, { scale: '1' }]
+  }
+
+  if (fit === 'width')
+    return [
+      { translate: `${from.left - to.left}px ${dy}px`, width: `${from.width}px` },
+      { translate: '0px', width: `${to.width}px` },
+    ]
+
+  if (fit === 'start')
+    return [{ translate: `${from.left - to.left}px ${from.top - to.top}px` }, { translate: '0px' }]
+
+  if (fit === 'end')
+    return [
+      { translate: `${from.right - to.right}px ${from.top - to.top}px` },
+      { translate: '0px' },
+    ]
+
+  if (fit === 'line')
+    return [
+      {
+        translate: `${dx}px ${dy}px`,
+        scale: String(fontSize(source.element) / fontSize(target.element)),
+      },
+      home,
+    ]
 
   if (fit === 'text') {
-    const size = (element: HTMLElement) => Number.parseFloat(getComputedStyle(element).fontSize)
-    const scale = size(source.element) / size(target.element)
+    const scale = fontSize(source.element) / fontSize(target.element)
 
-    return {
-      translate: `${from.left - to.left + (to.width * (scale - 1)) / 2}px ${centreY}px`,
-      scale: String(scale),
-    }
+    return [
+      {
+        translate: `${from.left - to.left + (to.width * (scale - 1)) / 2}px ${dy}px`,
+        scale: String(scale),
+      },
+      home,
+    ]
   }
 
-  return {
-    translate: `${centreX}px ${centreY}px`,
-    scale: `${from.width / to.width} ${fit === 'box' ? from.height / to.height : 1}`,
-  }
+  return [
+    { translate: `${dx}px ${dy}px`, scale: `${from.width / to.width} ${from.height / to.height}` },
+    home,
+  ]
 }
 
 const morphPanel = (panel: HTMLElement, dialog: HTMLElement) => {
@@ -117,8 +154,11 @@ const morphPanel = (panel: HTMLElement, dialog: HTMLElement) => {
 
     root.setAttribute(PAGE_MORPH, '')
 
-    for (const { source, target, fit } of shared)
-      animate(target.element, offsetFrom(source, target, fit), { translate: '0px', scale: '1' })
+    const moves = shared.map(
+      ({ source, target, fit }) => [target.element, framesBetween(source, target, fit)] as const,
+    )
+
+    for (const [element, frames] of moves) animate(element, ...frames)
 
     for (const element of panel.querySelectorAll(CHROME)) animateChrome(element)
 

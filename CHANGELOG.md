@@ -1,3 +1,10 @@
+## [2.165.1](https://github.com/planetaryescape/gbfm/compare/v2.165.0...v2.165.1) (2026-12-25)
+
+
+### Bug Fixes
+
+* **cdn,deploy:** allow gbfm.local.pxp.sh private media preview and R2 CORS ([af287b2](https://github.com/planetaryescape/gbfm/commit/af287b218b9d1788b3577a7674c6651333c2e37d))
+
 # [2.165.0](https://github.com/planetaryescape/gbfm/compare/v2.164.0...v2.165.0) (2026-12-25)
 
 

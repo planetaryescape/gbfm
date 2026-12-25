@@ -1,6 +1,7 @@
 import type { McpScope } from '@gbfm/core/editorial-mcp'
 
 import type { ConsentState } from '../../domain/auth/connect'
+import type { ResolvedTheme } from '../../theme'
 import { appIdentity, connectionDocument, escape } from './document'
 import { icons } from './icons'
 
@@ -41,26 +42,52 @@ const expandedScopeLabels: Record<
     'Add one consenting email to the newsletter without sending email (admin only)',
 }
 
-const scopeLabel = (scope: McpScope) => {
-  if (scope === 'posts:read')
-    return `${icons.eye}<span>Read your posts, including drafts and private posts</span>`
+const scopePresentation = (scope: McpScope) => {
+  if (scope === 'offline_access') return { icon: icons.refresh, itemClass: 'scope-read' } as const
 
-  if (scope === 'drafts:write')
-    return `${icons.eye}<span>Create and edit your own unpublished editorial drafts, including private artwork</span>`
+  if (scope === 'content:delete')
+    return { icon: icons.alert, itemClass: 'scope-destructive' } as const
 
-  if (scope === 'offline_access')
-    return `${icons.refresh}<span>Stay connected until you disconnect it</span>`
+  if (scope === 'assets:upload') return { icon: icons.upload, itemClass: 'scope-write' } as const
 
-  return `${icons.eye}<span>${escape(expandedScopeLabels[scope])}</span>`
+  if (scope.endsWith(':publish')) return { icon: icons.sparkles, itemClass: 'scope-write' } as const
+
+  if (
+    scope.endsWith(':write') ||
+    scope.endsWith(':import') ||
+    scope.endsWith(':propose') ||
+    scope.endsWith(':repair')
+  )
+    return { icon: icons.edit, itemClass: 'scope-write' } as const
+
+  return { icon: icons.eye, itemClass: 'scope-read' } as const
 }
 
-export const consentDocument = ({
-  clientName: name,
-  clientLogo,
-  listeningRoom,
-  continuation: { query, scopes },
-  account,
-}: typeof ConsentState.cases.Verified.Type) => {
+const scopeItem = (scope: McpScope) => {
+  const { icon, itemClass } = scopePresentation(scope)
+
+  if (scope === 'posts:read')
+    return `<li class="${itemClass}">${icon}<span>Read your posts, including drafts and private posts</span></li>`
+
+  if (scope === 'drafts:write')
+    return `<li class="${itemClass}">${icon}<span>Create and edit your own unpublished editorial drafts, including private artwork</span></li>`
+
+  if (scope === 'offline_access')
+    return `<li class="${itemClass}">${icon}<span>Stay connected until you disconnect it</span></li>`
+
+  return `<li class="${itemClass}">${icon}<span>${escape(expandedScopeLabels[scope])}</span></li>`
+}
+
+export const consentDocument = (
+  {
+    clientName: name,
+    clientLogo,
+    listeningRoom,
+    continuation: { query, scopes },
+    account,
+  }: typeof ConsentState.cases.Verified.Type,
+  theme?: ResolvedTheme,
+) => {
   const callback = new URL(new URLSearchParams(query).get('redirect_uri') ?? '')
   const loopback = ['127.0.0.1', '[::1]', 'localhost'].includes(callback.hostname)
   const writes = scopes.includes('drafts:write')
@@ -91,12 +118,13 @@ export const consentDocument = ({
 
   return connectionDocument(
     `Connect ${name}`,
-    `${appIdentity(name, clientLogo)}<h1>Connect ${escape(name)}?</h1>
-<div class="account"><p class="identity">${icons.user}<span><span class="muted">Signed in as</span> ${escape(account.name)} <span class="muted">(${escape(account.email)})</span></span></p><form method="post" action="/connect/gbfm/account"><input type="hidden" name="oauth_query" value="${escape(query)}"><button class="quiet" type="submit">Use another account <span class="muted">(signs you out)</span></button></form></div>
-<section aria-labelledby="permissions"><h2 id="permissions">${heading}</h2><ul>${scopes.map((scope) => `<li>${scopeLabel(scope)}</li>`).join('')}</ul>
-<p class="muted row">${icons.lock}<span>${limitation}</span></p>
-<p class="destination row">${loopback ? icons.monitor : icons.globe}<span>Returns to <strong>${escape(destination)}</strong>${loopback ? ' <span class="muted">(app on this computer)</span>' : ''}</span></p></section>
+    `<div class="title-group">${appIdentity(name, clientLogo)}<h1>Connect ${escape(name)}?</h1></div>
+<div class="account"><p class="identity">${icons.user}<span><span class="muted">Signed in as</span> <span class="account-name">${escape(account.name)}</span> <span class="muted">(${escape(account.email)})</span></span></p><form method="post" action="/connect/gbfm/account"><input type="hidden" name="oauth_query" value="${escape(query)}"><button class="quiet" type="submit">Use another account <span class="muted">(signs you out)</span></button></form></div>
+<section class="permissions" aria-labelledby="permissions"><div class="section-head"><h2 id="permissions">${heading}</h2><span class="scope-count">${scopes.length}</span></div><ul class="scope-list">${scopes.map(scopeItem).join('')}</ul>
+<div class="meta-stack"><p class="muted row">${icons.lock}<span>${limitation}</span></p>
+<p class="destination row">${loopback ? icons.monitor : icons.globe}<span>Returns to <strong>${escape(destination)}</strong>${loopback ? ' <span class="muted">(app on this computer)</span>' : ''}</span></p></div></section>
 <form class="actions" method="post" action="/connect/gbfm/consent"><input type="hidden" name="oauth_query" value="${escape(query)}"><button class="primary" name="decision" value="allow" type="submit">Allow connection</button><button name="decision" value="deny" type="submit">Cancel</button></form>
-<small>${listeningRoom ? '' : 'App names are set by developers, not verified by Goosebumps FM. '}Revoke anytime in <a href="/dashboard/connections">Connections</a>.</small>`,
+<footer class="connect-footer"><small>${listeningRoom ? '' : 'App names are set by developers, not verified by Goosebumps FM. '}Revoke anytime in <a href="/dashboard/connections">Connections</a>.</small></footer>`,
+    theme,
   )
 }

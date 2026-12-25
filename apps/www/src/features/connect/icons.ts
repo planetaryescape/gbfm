@@ -4,6 +4,9 @@ import { brandMark } from './brand'
 
 export const icons = {
   eye: glyphMarkup('eye', 'icon'),
+  edit: glyphMarkup('edit', 'icon'),
+  upload: glyphMarkup('upload', 'icon'),
+  sparkles: glyphMarkup('sparkles', 'icon'),
   refresh: glyphMarkup('refresh', 'icon'),
   lock: glyphMarkup('lock', 'icon'),
   monitor: glyphMarkup('monitor', 'icon'),

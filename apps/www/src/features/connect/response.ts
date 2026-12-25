@@ -2,6 +2,7 @@ import { consentFormActionSource } from '../../domain/auth/callback'
 import { type ClientLogoUrl, clientLogoScriptHash } from '../../domain/auth/client-logo'
 import type { PendingContinuation } from '../../domain/auth/connect'
 import { Responded } from '../../server/http-result'
+import type { ResolvedTheme } from '../../theme'
 import { connectionErrorDocument } from './document'
 
 export const connectionResponse = (
@@ -29,8 +30,11 @@ export const connectionResponse = (
   )
 }
 
-export const connectionFailure = (status: number, continuation?: PendingContinuation) =>
-  connectionResponse(connectionErrorDocument(status, continuation), continuation, status)
+export const connectionFailure = (
+  status: number,
+  continuation?: PendingContinuation,
+  theme?: ResolvedTheme,
+) => connectionResponse(connectionErrorDocument(status, continuation, theme), continuation, status)
 
 export const connectionRedirect = (
   location: string,

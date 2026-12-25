@@ -134,3 +134,23 @@ it.each(['newsletter:read', 'newsletter:write'] as const)(
     expect(html).not.toContain('Read aggregate admin counts')
   },
 )
+
+it('applies GBFM semantic theme tokens and honors explicit light or dark theme selection', () => {
+  const state = ConsentState.cases.Verified.make({
+    continuation,
+    clientName: 'Theme fixture',
+    account: { name: 'Listener', email: 'fixture@example.test' },
+  })
+
+  const systemHtml = consentDocument(state)
+  expect(systemHtml).toContain('<html lang="en">')
+  expect(systemHtml).toContain('prefers-color-scheme: dark')
+  expect(systemHtml).toContain('--card:')
+  expect(systemHtml).toContain('--highlight:')
+
+  const darkHtml = consentDocument(state, 'dark')
+  expect(darkHtml).toContain('<html lang="en" data-theme="dark">')
+
+  const lightHtml = consentDocument(state, 'light')
+  expect(lightHtml).toContain('<html lang="en" data-theme="light">')
+})

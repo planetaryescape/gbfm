@@ -1,11 +1,18 @@
+import { Subscription, UiSchema } from '@effect/ui'
 import { Html } from '@effect/ui/html'
 import { QueueTrack } from '@gbfm/player'
-import { Schema } from 'effect'
+import { Predicate, Schema } from 'effect'
 
 import { glyph } from '../../ui/icons'
 import { PlayerControlMessage, PlayerProviderMessage } from './domain'
 import { playerControl } from './presentation'
 import { PlayerProvider } from './provider'
+import { shiftHeld } from './shift-held'
+import { transportStep } from './transport-step'
+
+export const ControlsLocalMessage = UiSchema.TaggedEnum({
+  ChangedShift: { held: Schema.Boolean },
+})
 
 export const PlaybackControlsProps = Schema.Struct({
   track: Schema.optional(QueueTrack),
@@ -16,13 +23,26 @@ export const PlaybackControlsProps = Schema.Struct({
 export const PlaybackControls = Html.component({
   name: 'PlaybackControls',
   props: PlaybackControlsProps,
-  model: Schema.Null,
-  message: PlayerControlMessage,
+  model: Schema.Struct({ shift: Schema.Boolean }),
+  message: Schema.Union([PlayerControlMessage, ControlsLocalMessage]),
   reads: { provider: PlayerProvider },
 }).make({
-  init: () => null,
-  update: ($, message) => $.send(PlayerProvider, message),
-  view: (h) => {
+  init: () => ({ shift: false }),
+  subscriptions: ({ props }) =>
+    props.compact || props.track || props.tracks
+      ? []
+      : [
+          Subscription.make(
+            'shiftHeld',
+            shiftHeld((held) => ControlsLocalMessage.ChangedShift({ held })),
+          ),
+        ],
+  update: ($, message) => {
+    if (Predicate.isTagged(message, 'ChangedShift')) return $.evolve({ shift: message.held })
+
+    return $.send(PlayerProvider, message)
+  },
+  view: (h, model) => {
     const snapshot = h.reads.provider.snapshot
     const current = snapshot.queue.current
     const track = h.props.track
@@ -64,15 +84,20 @@ export const PlaybackControls = Html.component({
           .children(glyph(h, 'listPlus', 'size-5'), 'Add all to queue'),
       )
 
+    const stepping = { tracklist: current?.tracklist, time: snapshot.transport.currentTime }
+    const previous = transportStep({ ...stepping, direction: -1, queue: model.shift })
+    const next = transportStep({ ...stepping, direction: 1, queue: model.shift })
+
     return h.div.class('flex items-center justify-center gap-6').children(
       !h.props.compact &&
         h.button
           .attr('type', 'button')
           .class(`${playerControl} player-skip text-foreground`)
-          .attr('aria-label', 'Previous track')
-          .disabled(!current)
-          .on('click', PlayerProviderMessage.RequestedPrevious())
-          .children(glyph(h, 'skipBack', 'size-9')),
+          .attr('aria-label', previous.label)
+          .attr('title', previous.title)
+          .disabled(!current || previous.message === null)
+          .on('click', previous.message ?? PlayerProviderMessage.RequestedPrevious())
+          .children(glyph(h, model.shift ? 'skipBack' : 'seekBack', 'size-9')),
       button
         .class('btn btn-primary player-primary-control')
         .disabled(!current)
@@ -87,10 +112,11 @@ export const PlaybackControls = Html.component({
         h.button
           .attr('type', 'button')
           .class(`${playerControl} player-skip text-foreground`)
-          .attr('aria-label', 'Next track')
-          .disabled(!current)
-          .on('click', PlayerProviderMessage.RequestedNext())
-          .children(glyph(h, 'skipForward', 'size-9')),
+          .attr('aria-label', next.label)
+          .attr('title', next.title)
+          .disabled(!current || next.message === null)
+          .on('click', next.message ?? PlayerProviderMessage.RequestedNext())
+          .children(glyph(h, model.shift ? 'skipForward' : 'seekForward', 'size-9')),
       track &&
         h.button
           .attr('type', 'button')

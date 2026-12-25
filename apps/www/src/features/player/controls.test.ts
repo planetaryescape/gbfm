@@ -14,9 +14,9 @@ it('keeps transport icons at semantic foreground without changing primary or dis
     Effect.scoped(
       Effect.gen(function* () {
         const scene = yield* HtmlScene.make(PlaybackControls, {})
-        scene.given(null, {}, [[PlayerProvider, emptyPlayer]])
+        scene.given({ shift: false }, {}, [[PlayerProvider, emptyPlayer]])
 
-        for (const name of ['Previous track', 'Next track']) {
+        for (const name of ['Back 30 seconds', 'Forward 30 seconds']) {
           const button = scene.get(HtmlLocator.role('button', { name }))
           expect(button.attrs?.class?.split(' ')).toContain('text-foreground')
           expect(button.attrs?.class?.split(' ')).toContain('btn-quiet')
@@ -55,16 +55,18 @@ it('enables transport for a restored queue and keeps compact controls play-only'
         }
 
         const scene = yield* HtmlScene.make(PlaybackControls, {})
-        scene.given(null, {}, [[PlayerProvider, player]])
+        scene.given({ shift: false }, {}, [[PlayerProvider, player]])
 
-        for (const name of ['Previous track', 'Next track', 'Play']) {
+        for (const name of ['Back 30 seconds', 'Forward 30 seconds', 'Play']) {
           expect(scene.get(HtmlLocator.role('button', { name })).attrs?.disabled).toBeUndefined()
         }
 
         const compact = yield* HtmlScene.make(PlaybackControls, { compact: true })
-        compact.given(null, {}, [[PlayerProvider, player]])
-        expect(compact.all(HtmlLocator.role('button', { name: 'Next track' }))).toHaveLength(0)
-        expect(compact.all(HtmlLocator.role('button', { name: 'Previous track' }))).toHaveLength(0)
+        compact.given({ shift: false }, {}, [[PlayerProvider, player]])
+        expect(
+          compact.all(HtmlLocator.role('button', { name: 'Forward 30 seconds' })),
+        ).toHaveLength(0)
+        expect(compact.all(HtmlLocator.role('button', { name: 'Back 30 seconds' }))).toHaveLength(0)
         expect(
           compact.get(HtmlLocator.role('button', { name: 'Play' })).attrs?.disabled,
         ).toBeUndefined()

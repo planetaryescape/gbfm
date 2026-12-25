@@ -1260,11 +1260,27 @@ button.player-tracklist-entry:focus-visible {
     column-gap: 3rem;
   }
 
+  .mix-detail {
+    height: calc(100dvh - 3rem - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    grid-template-rows: minmax(0, 1fr);
+    align-items: stretch;
+  }
+
+  .mix-main,
   .mix-tracklist {
-    position: sticky;
-    top: 1.5rem;
+    min-height: 0;
+  }
+
+  .mix-main {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    margin-inline: -1.5rem;
+    padding: 0 1.5rem 3rem;
+    scrollbar-width: none;
+  }
+
+  .mix-tracklist {
     display: flex;
-    max-height: calc(100dvh - 8rem);
     flex-direction: column;
     margin-top: 2rem;
   }

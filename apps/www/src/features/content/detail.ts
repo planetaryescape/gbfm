@@ -314,7 +314,7 @@ export const ContentDetailPageNoDeps = Html.component({
         spotlight
           ? 'content-detail spotlight-detail mx-auto px-4 pb-32 pt-6'
           : lifted
-            ? 'content-detail mix-detail mx-auto max-w-6xl px-4 pb-32 pt-6'
+            ? 'content-detail mix-detail mx-auto max-w-6xl px-4 pb-32 pt-6 lg:pb-0'
             : 'content-detail mx-auto max-w-5xl px-4 pb-32 pt-6',
       )
       .children(

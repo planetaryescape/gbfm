@@ -338,7 +338,7 @@ const setup = async () => {
   }
 }
 
-test.each(['preserve', 'required'] as const)(
+test.concurrent.each(['preserve', 'required'] as const)(
   'expiry after import commit refreshes and replays %s artwork without duplicate imports',
   async (artworkDelivery) => {
     await using f = await setup()
@@ -390,7 +390,7 @@ test.each(['preserve', 'required'] as const)(
   30000,
 )
 
-test('composed OAuth discovery, exact source import, original receipt replay, conflict and revoked replay', async () => {
+test.concurrent('composed OAuth discovery, exact source import, original receipt replay, conflict and revoked replay', async () => {
   await using f = await setup()
   const readId = await f.fixture.register('posts:read catalogue:read offline_access')
 
@@ -526,7 +526,7 @@ test('composed OAuth discovery, exact source import, original receipt replay, co
   expect(response).toBeNull()
 }, 30000)
 
-test('concurrent identical request keys and distinct keys converge without losing original created disposition', async () => {
+test.concurrent('concurrent identical request keys and distinct keys converge without losing original created disposition', async () => {
   await using f = await setup()
 
   const input = {
@@ -553,7 +553,7 @@ test('concurrent identical request keys and distinct keys converge without losin
   expect(await f.fixture.db.select().from(musicSourceIdentitiesTable)).toHaveLength(1)
 }, 30000)
 
-test('staged artwork survives upload success with lost acknowledgement and resumes immutable object without fetching again', async () => {
+test.concurrent('staged artwork survives upload success with lost acknowledgement and resumes immutable object without fetching again', async () => {
   await using f = await setup()
   f.state.rejectUpload = true
 
@@ -588,7 +588,7 @@ test('staged artwork survives upload success with lost acknowledgement and resum
   expect(f.state.scrapes).toBe(1)
 }, 30000)
 
-test('upload success with failed database association remains association_pending and recovers after receipt expiry', async () => {
+test.concurrent('upload success with failed database association remains association_pending and recovers after receipt expiry', async () => {
   await using f = await setup()
   f.state.failAssociation = true
 
@@ -621,7 +621,7 @@ test('upload success with failed database association remains association_pendin
   expect(f.state.fetches).toBe(1)
 }, 30000)
 
-test('required fetch unavailability stays pending; frozen artifact mismatch fails without replaying a different upload', async () => {
+test.concurrent('required fetch unavailability stays pending; frozen artifact mismatch fails without replaying a different upload', async () => {
   await using f = await setup()
 
   const input = {
@@ -657,7 +657,7 @@ test('required fetch unavailability stays pending; frozen artifact mismatch fail
   expect(f.state.puts).toBe(1)
 }, 30000)
 
-test('a later catalogue edit prevents artwork association without rebasing the original import revision', async () => {
+test.concurrent('a later catalogue edit prevents artwork association without rebasing the original import revision', async () => {
   await using f = await setup()
   f.state.failAssociation = true
 
@@ -700,7 +700,7 @@ test('a later catalogue edit prevents artwork association without rebasing the o
   })
 }, 30000)
 
-test('expired preserve receipts never create again, role downgrade denies replay, and inferred playlists cannot bypass admission', async () => {
+test.concurrent('expired preserve receipts never create again, role downgrade denies replay, and inferred playlists cannot bypass admission', async () => {
   await using f = await setup()
 
   const input = {
@@ -741,7 +741,7 @@ test('expired preserve receipts never create again, role downgrade denies replay
   expect(await f.fixture.db.select().from(musicAlbumsTable)).toHaveLength(1)
 }, 30000)
 
-test('cross-provider discovery cannot substitute an incumbent with a different exact Spotify album', async () => {
+test.concurrent('cross-provider discovery cannot substitute an incumbent with a different exact Spotify album', async () => {
   await using f = await setup()
   f.state.links.push({
     platform: 'apple_music',
@@ -778,7 +778,7 @@ test('cross-provider discovery cannot substitute an incumbent with a different e
   ).toBe(original.url)
 }, 30000)
 
-test('exact MusicBrainz recording evidence reuses alternate Spotify tracks without replacing listening links', async () => {
+test.concurrent('exact MusicBrainz recording evidence reuses alternate Spotify tracks without replacing listening links', async () => {
   await using f = await setup()
   f.state.metadataType.value = 'song'
 
@@ -854,7 +854,7 @@ test('exact MusicBrainz recording evidence reuses alternate Spotify tracks witho
   expect(await f.fixture.db.select().from(musicEntityLinksTable)).toEqual(before)
 }, 30000)
 
-test.each([
+test.concurrent.each([
   'missing incoming evidence',
   'non-exact incoming match',
   'ISRC-only incoming match',
@@ -960,7 +960,7 @@ test.each([
   30000,
 )
 
-test('persisted OAuth revocation after the final JS authorization is rejected by the atomic SQL guard', async () => {
+test.concurrent('persisted OAuth revocation after the final JS authorization is rejected by the atomic SQL guard', async () => {
   await using f = await setup()
   f.state.revokeAtSql = true
 
@@ -989,7 +989,7 @@ test('persisted OAuth revocation after the final JS authorization is rejected by
   )
 }, 30000)
 
-test('legacy exact-source adoption preserves known-good verified link metadata instead of treating it as a new release', async () => {
+test.concurrent('legacy exact-source adoption preserves known-good verified link metadata instead of treating it as a new release', async () => {
   await using f = await setup()
   const id = crypto.randomUUID()
   const url = 'https://open.spotify.com/album/LegacyExactRelease'
@@ -1036,7 +1036,7 @@ test('legacy exact-source adoption preserves known-good verified link metadata i
   ).toBe('Known-good metadata')
 }, 30000)
 
-test('an actual upload timeout cancels waiting but retains the frozen recoverable stage', async () => {
+test.concurrent('an actual upload timeout cancels waiting but retains the frozen recoverable stage', async () => {
   await using f = await setup()
   f.state.discardUpload = true
 
@@ -1138,7 +1138,7 @@ test('an actual upload timeout cancels waiting but retains the frozen recoverabl
   ).toEqual(first.catalogue)
 }, 30000)
 
-test('artist and track imports deliver artwork with native entity references and separate association revisions', async () => {
+test.concurrent('artist and track imports deliver artwork with native entity references and separate association revisions', async () => {
   await using f = await setup()
 
   for (const type of ['artist', 'track'] as const) {
@@ -1180,7 +1180,7 @@ test('artist and track imports deliver artwork with native entity references and
   }
 }, 30000)
 
-test('id-less transport calls cannot import before a usable encoded response budget exists', async () => {
+test.concurrent('id-less transport calls cannot import before a usable encoded response budget exists', async () => {
   await using f = await setup()
 
   const input = {
@@ -1206,7 +1206,7 @@ test('id-less transport calls cannot import before a usable encoded response bud
   })
 }, 30000)
 
-test.each(['declared_oversize', 'streamed_oversize'] as const)(
+test.concurrent.each(['declared_oversize', 'streamed_oversize'] as const)(
   'oversized artwork is terminally rejected through the import service: %s',
   async (mode) => {
     await using f = await setup()
@@ -1235,7 +1235,7 @@ test.each(['declared_oversize', 'streamed_oversize'] as const)(
   30000,
 )
 
-test('a genuine artwork body-stream failure remains recoverable rather than becoming artifact rejection', async () => {
+test.concurrent('a genuine artwork body-stream failure remains recoverable rather than becoming artifact rejection', async () => {
   await using f = await setup()
   f.state.artworkBody.mode = 'stream_failure'
 

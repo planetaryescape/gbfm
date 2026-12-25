@@ -850,6 +850,8 @@ const RoutedChrome = Html.component({
         props: {
           open: h.props.searchOpen,
           showTrigger: false,
+          principal: page ? principal : h.props.shellPrincipal,
+          currentPath: `${url.pathname}${url.search}`,
           queryScope: {
             realm: h.props.realm,
             principalId: principal?.id ?? null,

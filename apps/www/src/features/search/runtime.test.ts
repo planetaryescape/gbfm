@@ -12,7 +12,7 @@ import { initialSnapshot } from '../player/domain'
 import { PlayerProvider } from '../player/provider'
 import { PlayerSnapshotSource } from '../player/subscriptions'
 import { runWithLayer } from '../player/testing'
-import { NavigateSearch, SearchCatalog, SearchDialogNoDeps } from './dialog'
+import { NavigateSearch, SearchCatalog, SearchDialogNoDeps, SignOutFromSearch } from './dialog'
 import { SearchQueryScope } from './scope'
 
 const scope = {
@@ -109,10 +109,14 @@ it.each(['click', 'Enter'])(
     let starts = 0
     const history = Router.memoryHistory('/about')
 
+    const routerLayer = Router.memory({ routes: AppRoute, history })
+
     const layer = Layer.mergeAll(
       TestHost.layer(),
       TestClock.layer(),
-      NavigateSearch.layer.pipe(Layer.provideMerge(Router.memory({ routes: AppRoute, history }))),
+      Layer.merge(NavigateSearch.layer, SignOutFromSearch.layer).pipe(
+        Layer.provideMerge(routerLayer),
+      ),
       SearchCatalog.toLayer(() => Effect.succeed(results('fixture-show'))),
       PerformPlayer.toLayer(() => Effect.succeed(Component.noop)),
       Layer.succeed(PlayerSnapshotSource, {
@@ -170,11 +174,13 @@ it.each([false, true])(
     const late = Promise.withResolvers<typeof SearchResults.Type>()
     const requests: Array<SearchQueryScope> = []
 
+    const routerLayer = Router.memory({ routes: AppRoute, url: '/about' })
+
     const layer = Layer.mergeAll(
       TestHost.layer(),
       TestClock.layer(),
-      NavigateSearch.layer.pipe(
-        Layer.provideMerge(Router.memory({ routes: AppRoute, url: '/about' })),
+      Layer.merge(NavigateSearch.layer, SignOutFromSearch.layer).pipe(
+        Layer.provideMerge(routerLayer),
       ),
       SearchCatalog.toLayer(({ queryScope }) => {
         requests.push(queryScope)

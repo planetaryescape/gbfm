@@ -1,10 +1,17 @@
 import { Component } from '@effect/ui'
 import { HtmlScene } from '@effect/ui/html/testing'
-import { Story } from '@effect/ui/testing'
+import { Locator, Story } from '@effect/ui/testing'
 import { it, expect } from '@effect/vitest'
 import { Effect } from 'effect'
 
-import { NavigateSearch, SearchDialogEvents, SearchDialogNoDeps, SearchMessage } from './dialog'
+import {
+  CycleSearchTheme,
+  NavigateSearch,
+  SearchDialogEvents,
+  SearchDialogNoDeps,
+  SearchMessage,
+  SignOutFromSearch,
+} from './dialog'
 import type { SearchQueryScope } from './scope'
 
 export const scope = {
@@ -108,4 +115,84 @@ it('an externally controlled close clears the query and invalidates in-flight re
       .expectNone()
     expect(s.model.query).toBe('')
     expect(s.model.generation).toBe(1)
+  }).pipe(Effect.scoped, Effect.runPromise))
+
+it('exposes auth status, login, account actions, keyboard navigation, and theme cycling', () =>
+  Effect.gen(function* () {
+    const anonymous = yield* HtmlScene.make(SearchDialogNoDeps, {
+      open: true,
+      queryScope: { ...scope, principalId: null },
+      principal: null,
+      currentPath: '/mixes/gb67',
+    })
+
+    expect(anonymous.query(Locator.text('Not signed in'))).toBeDefined()
+    expect(anonymous.query(Locator.text('Log in'))).toBeDefined()
+    expect(anonymous.query(Locator.text('Sign up'))).toBeDefined()
+
+    const signedOutStory = yield* Story.make(SearchDialogNoDeps, {
+      open: true,
+      queryScope: { ...scope, principalId: null },
+      principal: null,
+      currentPath: '/mixes/gb67',
+    })
+
+    signedOutStory
+      .send(SearchMessage.UpdatedSearchQuery({ query: 'login' }))
+      .keepPending('results')
+      .send(SearchMessage.SubmittedSearch())
+      .emitted(SearchDialogEvents.RequestedClose())
+      .expectExact(
+        NavigateSearch.make({
+          href: '/auth/sign-in?returnTo=%2Fmixes%2Fgb67',
+          origin: scope.origin,
+        }),
+      )
+      .resolve(NavigateSearch, Component.noop)
+
+    const adminProps = {
+      open: true,
+      queryScope: scope,
+      principal: {
+        id: 'account-a',
+        name: 'Guide',
+        username: 'guide',
+        image: null,
+        role: 'admin',
+      },
+      currentPath: '/shows',
+    }
+
+    const authenticated = yield* HtmlScene.make(SearchDialogNoDeps, adminProps)
+    expect(authenticated.query(Locator.text('Guide @guide'))).toBeDefined()
+    expect(authenticated.query(Locator.text('admin'))).toBeDefined()
+    expect(authenticated.query(Locator.text('Dashboard'))).toBeDefined()
+    expect(authenticated.query(Locator.text('New post'))).toBeDefined()
+    expect(authenticated.query(Locator.text('Collections'))).toBeDefined()
+    expect(authenticated.query(Locator.text('Sign out'))).toBeDefined()
+
+    const adminStory = yield* Story.make(SearchDialogNoDeps, adminProps)
+    adminStory
+      .send(SearchMessage.MovedHighlight({ key: 'ArrowDown' }))
+      .send(SearchMessage.SubmittedSearch())
+      .emitted(SearchDialogEvents.RequestedClose())
+      .expectExact(NavigateSearch.make({ href: '/dashboard', origin: scope.origin }))
+      .resolve(NavigateSearch, Component.noop)
+      .send(SearchMessage.ClickedCommand({ id: 'pref:theme' }))
+      .expectExact(CycleSearchTheme.make({}))
+      .resolve(CycleSearchTheme, SearchMessage.LoadedSearchTheme({ theme: 'dark' }))
+      .send(SearchMessage.ClickedCommand({ id: 'account:sign-out' }))
+      .emitted(SearchDialogEvents.RequestedClose())
+      .expectExact(SignOutFromSearch.make({ origin: scope.origin }))
+      .resolve(SignOutFromSearch, Component.noop)
+
+    expect(adminStory.model.theme).toBe('dark')
+  }).pipe(Effect.scoped, Effect.runPromise))
+
+it('Cmd/Ctrl+K toggles an open palette closed', () =>
+  Effect.gen(function* () {
+    const s = yield* HtmlScene.make(SearchDialogNoDeps, searchProps(true))
+    s.fireDocument('keydown', { key: 'k', meta: true, editable: true })
+      .expectDefaultPrevented()
+      .emitted(SearchDialogEvents.RequestedClose())
   }).pipe(Effect.scoped, Effect.runPromise))

@@ -98,7 +98,7 @@ const application = applicationLayer().pipe(
     import.meta.env.DEV && import.meta.env.MODE !== 'e2e' && bootstrap.kind === 'routed'
       ? Layer.unwrap(
           Effect.promise(() => import('@effect/ui-devtools')).pipe(
-            Effect.map(({ DevTools }) => DevTools.layer({ webMcp: false })),
+            Effect.map(({ DevTools }) => DevTools.layer({ position: 'TopRight', webMcp: false })),
           ),
         )
       : Layer.empty,

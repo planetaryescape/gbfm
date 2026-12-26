@@ -1,5 +1,5 @@
 import { and, asc, count, desc, eq, type SQL, sql } from 'drizzle-orm'
-import { Context, Effect, Layer } from 'effect'
+import { Context, Effect, Layer, Match, Predicate, Result, Schema } from 'effect'
 import { Digest } from 'effect/crypto'
 import { Hex } from 'effect/encoding'
 
@@ -38,11 +38,28 @@ import { CryptoLive } from '@/lib/crypto'
 import { MdxService, validateCanonicalContent } from '@/lib/mdx'
 import { createPaginationMetadata, type PaginationMetadata } from '@/lib/pagination'
 import { recordAudioCreate } from '@/lib/performance-monitoring'
+import type {
+  JsonValue,
+  McpOperationStore,
+  OperationKey,
+  OperationOutcome,
+  OperationPreparation,
+  OperationResult,
+} from '@/mcp/operations/store'
 import { ConfigService } from '@/services/config.service'
 import { saveCreatorBrowserUpdate } from '@/services/creator-command/browser-save'
-import { makeMediaPublication, type MediaPublication } from '@/services/media-publication'
+import { buildCreatorUpdate } from '@/services/creator-command/guarded-update'
+import {
+  attachedMediaUrls,
+  makeMediaPublication,
+  type MediaPublication,
+} from '@/services/media-publication'
 import { ObjectStoreClient } from '@/services/storage/object-store-client'
-import { markAttachedAssets, UploadAssetService } from '@/services/upload-asset.service'
+import {
+  keyFromAssetUrl,
+  markAttachedAssets,
+  UploadAssetService,
+} from '@/services/upload-asset.service'
 
 import { artistCredits, projectAudioArtists, validateAudioArtists } from './audio-artists'
 
@@ -124,6 +141,28 @@ type AudioWithCreators = SelectAudio & {
   }>
 }
 
+export type AudioEditTarget = { readonly id: string } | { readonly slug: string }
+
+export interface AudioContentOperationOptions {
+  readonly store: McpOperationStore['Service']
+  readonly key: OperationKey
+  readonly normalizedInput: JsonValue
+  readonly now: number
+  readonly authorize: (
+    outcome?: OperationOutcome,
+  ) => Promise<
+    | { readonly allowed: true; readonly role: string; readonly liveGuard: SQL }
+    | { readonly allowed: false }
+  >
+  readonly verifyResultFits: (mix: {
+    readonly id: string
+    readonly slug: string
+    readonly title: string
+    readonly draft: boolean
+    readonly revision: number
+  }) => boolean
+}
+
 export interface AudioService {
   /** Anonymous mix metadata only; never renders bodies or joins related shows. */
   readonly getPublicMixSummaryBySlug: (
@@ -166,6 +205,12 @@ export interface AudioService {
     userId: string,
     userRole: string,
   ) => Effect.Effect<SelectMdxCompiledAudio, DatabaseError | NotFoundError | UnauthorizedError>
+  readonly getByIdForEdit: (
+    type: AudioType,
+    id: string,
+    userId: string,
+    userRole: string,
+  ) => Effect.Effect<SelectMdxCompiledAudio, DatabaseError | NotFoundError | UnauthorizedError>
   readonly create: (
     data: CreateAudioData,
     creatorIds: Array<string>,
@@ -184,6 +229,14 @@ export interface AudioService {
     SelectMdxCompiledAudio,
     DatabaseError | ConflictError | NotFoundError | UnauthorizedError | ValidationError | S3Error
   >
+  readonly updateContentOperation: (
+    type: AudioType,
+    target: AudioEditTarget,
+    userId: string,
+    content: string,
+    expectedRevision: number,
+    operation: AudioContentOperationOptions,
+  ) => Effect.Effect<OperationResult, DatabaseError | S3Error>
   readonly trackPlay: (
     id: string,
     clientIp?: string,
@@ -615,25 +668,30 @@ const createEffect = (
     return { ...result.audio, tags: projectedTags, artists: credited?.artists ?? [] }
   })
 
-const updateEffect = (
+const AudioOperationAccess = Schema.Struct({
+  actorId: Schema.String,
+  targetId: Schema.String,
+})
+
+const audioTargetCondition = (type: AudioType, target: AudioEditTarget) =>
+  and(
+    eq(audioTable.type, type),
+    'id' in target ? eq(audioTable.id, target.id) : eq(audioTable.slug, target.slug),
+  )
+
+const prepareAudioUpdate = (
   type: AudioType,
-  slug: string,
+  target: AudioEditTarget,
   userId: string,
   userRole: string,
   data: Partial<InsertAudio> & { creatorIds?: Array<string>; expectedRevision?: number },
-  mdx: MdxService,
   media: MediaPublication,
 ) =>
   Effect.gen(function* () {
     const db = yield* Database
 
     const existingRecords = yield* Effect.tryPromise({
-      try: () =>
-        db
-          .select()
-          .from(audioTable)
-          .where(and(eq(audioTable.type, type), eq(audioTable.slug, slug)))
-          .limit(1),
+      try: () => db.select().from(audioTable).where(audioTargetCondition(type, target)).limit(1),
       catch: (error) =>
         new DatabaseError({
           message: `Failed to check audio existence: ${getErrorMessage(error)}`,
@@ -648,7 +706,7 @@ const updateEffect = (
       return yield* new NotFoundError({
         message: 'Audio not found',
         resource: 'audio',
-        id: slug,
+        id: 'id' in target ? target.id : target.slug,
       })
     }
 
@@ -658,13 +716,41 @@ const updateEffect = (
 
     const { expectedRevision, ...fields } = data
 
-    if (expectedRevision !== undefined && expectedRevision !== existingAudio.revision)
+    if (
+      expectedRevision !== undefined &&
+      (expectedRevision !== existingAudio.revision ||
+        existingAudio.revision === Number.MAX_SAFE_INTEGER)
+    )
       return yield* new ConflictError({ message: 'Content changed; reload before saving.' })
 
     const publication = yield* media(
       fields,
       { userId, userRole, credential: undefined },
       existingAudio,
+    )
+
+    return { existingAudio, expectedRevision, publication }
+  })
+
+const updateEffect = (
+  type: AudioType,
+  slug: string,
+  userId: string,
+  userRole: string,
+  data: Partial<InsertAudio> & { creatorIds?: Array<string>; expectedRevision?: number },
+  mdx: MdxService,
+  media: MediaPublication,
+) =>
+  Effect.gen(function* () {
+    const db = yield* Database
+
+    const { existingAudio, expectedRevision, publication } = yield* prepareAudioUpdate(
+      type,
+      { slug },
+      userId,
+      userRole,
+      data,
+      media,
     )
 
     const { creatorIds, tags, artistIds, ...updateData } = publication.data
@@ -761,6 +847,195 @@ const updateEffect = (
         username: creator.username,
       })),
     }
+  })
+
+const updateContentOperationEffect = (
+  type: AudioType,
+  target: AudioEditTarget,
+  userId: string,
+  content: string,
+  expectedRevision: number,
+  operation: AudioContentOperationOptions,
+  media: MediaPublication,
+) =>
+  Effect.gen(function* () {
+    const db = yield* Database
+    const config = yield* ConfigService
+    const run = Effect.runPromiseWith(yield* Effect.context<Database>())
+
+    let liveGuard: SQL | undefined
+    let currentRole = ''
+    let publishEffect: Effect.Effect<void, S3Error> = Effect.void
+    let deniedDuringPrepare = false
+
+    const result = yield* Effect.tryPromise({
+      try: () =>
+        operation.store.execute({
+          key: operation.key,
+          normalizedInput: operation.normalizedInput,
+          now: operation.now,
+          authorize: async (outcome) => {
+            const auth = await operation.authorize(outcome)
+
+            if (!auth.allowed) return false
+            liveGuard = auth.liveGuard
+            currentRole = auth.role
+
+            if (!outcome) {
+              const [existing] = await db
+                .select({ id: audioTable.id })
+                .from(audioTable)
+                .where(audioTargetCondition(type, target))
+                .limit(1)
+
+              if (!existing) return true
+
+              const permitted = await run(
+                Effect.result(requireCreatorOrAdmin('audio', existing.id, userId, currentRole)),
+              )
+
+              if (Result.isFailure(permitted)) {
+                if (Predicate.isTagged(permitted.failure, 'UnauthorizedError')) return false
+                throw permitted.failure
+              }
+
+              return true
+            }
+
+            if (
+              !Schema.is(AudioOperationAccess)(outcome.access) ||
+              outcome.access.actorId !== userId
+            )
+              return false
+
+            const [existing] = await db
+              .select({ id: audioTable.id })
+              .from(audioTable)
+              .where(and(eq(audioTable.id, outcome.access.targetId), eq(audioTable.type, type)))
+              .limit(1)
+
+            if (!existing) return false
+
+            const permitted = await run(
+              Effect.result(requireCreatorOrAdmin('audio', existing.id, userId, currentRole)),
+            )
+
+            if (Result.isFailure(permitted)) {
+              if (Predicate.isTagged(permitted.failure, 'UnauthorizedError')) return false
+              throw permitted.failure
+            }
+
+            return true
+          },
+          prepare: async (): Promise<OperationPreparation> => {
+            const prepared = await run(
+              Effect.result(
+                prepareAudioUpdate(
+                  type,
+                  target,
+                  userId,
+                  currentRole,
+                  { content, expectedRevision },
+                  media,
+                ),
+              ),
+            )
+
+            if (Result.isFailure(prepared)) {
+              return Match.value(prepared.failure).pipe(
+                Match.tag('NotFoundError', (): OperationPreparation => ({ status: 'not_found' })),
+                Match.tag('ConflictError', (): OperationPreparation => ({ status: 'conflict' })),
+                Match.tag('ValidationError', (): OperationPreparation => ({
+                  status: 'invalid_input',
+                })),
+                Match.tag('UnauthorizedError', (): OperationPreparation => {
+                  deniedDuringPrepare = true
+
+                  return { status: 'invalid_input' }
+                }),
+                Match.tag('DatabaseError', 'S3Error', (): OperationPreparation => ({
+                  status: 'unavailable',
+                })),
+                Match.exhaustive,
+              )
+            }
+
+            const { existingAudio, publication } = prepared.success
+            const nextContent = publication.data.content ?? content
+
+            const next = {
+              id: existingAudio.id,
+              slug: existingAudio.slug,
+              title: existingAudio.title,
+              draft: existingAudio.draft,
+              revision: existingAudio.revision + 1,
+            }
+
+            if (!operation.verifyResultFits(next)) return { status: 'invalid_input' }
+
+            if (!liveGuard) return { status: 'unavailable' }
+            const guard = liveGuard
+            publishEffect = publication.publish
+
+            const assetKeys = attachedMediaUrls({ content: nextContent }).flatMap((url) => {
+              const key = keyFromAssetUrl(url, config.urls.bucketRouter)
+
+              return key === null
+                ? []
+                : [key.startsWith('public/') ? `private/${key.slice(7)}` : key]
+            })
+
+            return {
+              status: 'ready',
+              build: (ctx) => {
+                const save = buildCreatorUpdate(
+                  db,
+                  'audio',
+                  existingAudio,
+                  userId,
+                  { content: nextContent },
+                  {
+                    attemptId: ctx.attemptId,
+                    now: new Date(Math.max(operation.now, existingAudio.updatedAt.getTime() + 1)),
+                    allowAdmin: true,
+                    guard: and(ctx.fence, eq(audioTable.type, type)),
+                    liveGuard: guard,
+                    assetKeys,
+                  },
+                )
+
+                return {
+                  statements: [ctx.prepare(save.update.getSQL()), ...save.writes.map(ctx.prepare)],
+                  assertApplied: sql`${ctx.fence} AND ${save.authorized}`,
+                  outcome: {
+                    result: next,
+                    revision: next.revision,
+                    access: { actorId: userId, targetId: existingAudio.id },
+                  },
+                }
+              },
+            }
+          },
+        }),
+      catch: () =>
+        new DatabaseError({
+          message: 'Failed atomic audio content update',
+          operation: 'transaction',
+          table: 'audio',
+        }),
+    })
+
+    if (result.status === 'applied') {
+      yield* publishEffect
+    }
+
+    if (result.status === 'invalid_input' && deniedDuringPrepare) {
+      const denied: OperationResult = { status: 'access_denied' }
+
+      return denied
+    }
+
+    return result
   })
 
 const PLAY_DEDUP_WINDOW_MS = 5 * 60 * 1000 // 5 minutes
@@ -907,6 +1182,21 @@ export const AudioServiceLayer = Layer.effect(
             return audio
           }),
         ).pipe(Effect.withSpan('audio.getBySlugForEdit', { attributes: { type, slug } })),
+      getByIdForEdit: (type, id, userId, userRole) =>
+        provideDb(
+          Effect.gen(function* () {
+            const audio = yield* findAudioBySlug(
+              type,
+              id,
+              mdx,
+              and(eq(audioTable.type, type), eq(audioTable.id, id)),
+            )
+
+            yield* requireCreatorOrAdmin('audio', audio.id, userId, userRole)
+
+            return audio
+          }),
+        ).pipe(Effect.withSpan('audio.getByIdForEdit', { attributes: { type, id } })),
       create: (data, creatorIds, options) =>
         provideDb(createEffect(data, creatorIds, options, media)).pipe(
           Effect.provideService(Digest.Digest, digest),
@@ -919,6 +1209,23 @@ export const AudioServiceLayer = Layer.effect(
           Effect.provideService(ConfigService, config),
           Effect.provideService(UploadAssetService, uploadAssetService),
           Effect.withSpan('audio.update', { attributes: { type, slug } }),
+        ),
+      updateContentOperation: (type, target, userId, content, expectedRevision, operation) =>
+        provideDb(
+          updateContentOperationEffect(
+            type,
+            target,
+            userId,
+            content,
+            expectedRevision,
+            operation,
+            media,
+          ),
+        ).pipe(
+          Effect.provideService(ConfigService, config),
+          Effect.withSpan('audio.updateContentOperation', {
+            attributes: { type, target: 'id' in target ? target.id : target.slug },
+          }),
         ),
       trackPlay: (id, clientIp) =>
         provideDb(trackPlayEffect(id, clientIp)).pipe(

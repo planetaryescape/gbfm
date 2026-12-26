@@ -65,6 +65,7 @@ import {
 import { ListeningCommandServiceLive } from '@/mcp/listening/commands'
 import { ListeningReadServiceLive } from '@/mcp/listening/reads'
 import { ListeningToolkit, ListeningToolHandlersLayer } from '@/mcp/listening/tools'
+import { MixEditHandlersLive, MixEditToolkit } from '@/mcp/mix-edit/toolkit'
 import { MixUploadHandlersLive, MixUploadToolkit } from '@/mcp/mix-upload/toolkit'
 import { EditorialMcpSettings } from '@/mcp/model'
 import { MusicFactsServiceLive } from '@/mcp/music-credits/service'
@@ -595,6 +596,7 @@ export const EditorialMcpRoutesLive = makeMcpRoutes(
     DraftMusicReferencesToolkit,
     PublishingToolkit,
     DraftArtworkToolkit,
+    MixEditToolkit,
     MixUploadToolkit,
     ContentReadToolkit,
     PublicResearchToolkit,
@@ -623,6 +625,7 @@ export const EditorialMcpRoutesLive = makeMcpRoutes(
     EditorialMusicToolHandlersLayer.pipe(Layer.provide(EditorialMusicServiceLayer)),
     DraftMusicReferencesToolHandlersLayer.pipe(Layer.provide(DraftMusicReferencesServiceLayer)),
     DraftArtworkHandlersLive,
+    MixEditHandlersLive,
     MixUploadHandlersLive,
     PublishingToolHandlersLayer.pipe(
       Layer.provide(CreatorPostCommandsLayer),

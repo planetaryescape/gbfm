@@ -30,7 +30,8 @@ const expandedScopeLabels: Record<
   'reminders:write':
     'Schedule, reschedule or cancel your reminders, including reminder emails to you',
   'creator:read': 'Read your authored creator content, including private content',
-  'creator:write': 'Edit your authored creator content, including live published editorials',
+  'creator:write':
+    'Edit your authored creator content, including live published editorials and mixes',
   'micros:publish': 'Publish micro posts and replies as you; no announcements',
   'assets:read': 'Select public or your own authorized artwork',
   'assets:upload': 'Upload files for your authorized content',

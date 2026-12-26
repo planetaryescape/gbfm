@@ -136,6 +136,26 @@ Review and publishing stay in GBFM.
   exact saved content, structured show/episode fields, private audio URL, draft
   state and revision. Only the actor's unpublished mixes are visible.
 
+## Mix content editing, including live mixes
+
+- get_mix_for_edit: read a mix by id or slug, whether unpublished or already
+  published, when you are a creator of the mix or an admin. Returns id, slug,
+  title, exact canonical Markdown content, draft state and persisted revision.
+  Requires creator:read.
+- update_mix_content: replace only the canonical Markdown content of a mix by
+  id or slug, whether unpublished or already published, when you are a creator
+  of the mix or an admin. Requires creator:read and creator:write, the latest
+  get_mix_for_edit revision as expectedRevision and a new UUIDv4 requestId.
+
+WARNING: edits to already published mixes immediately change live pages.
+update_mix_content never changes publication state, slug, title, description,
+audio URL, creators, tags, artists, show/episode or artwork. Exact retries
+within 24 hours replay the original committed result after current authorization
+checks; changed retries and stale revisions conflict; expired keys never write
+again. Both tools reuse existing creator:read and creator:write scopes and
+require tool rediscovery, not fresh consent when those scopes are already
+granted and allowed by policy.
+
 Audio travels from the machine holding the file to object storage, not through
 the API Worker or MCP transport. Interrupted PUTs can be retried against the same
 create-only URL before expiry. A 412 response may mean an earlier PUT succeeded;

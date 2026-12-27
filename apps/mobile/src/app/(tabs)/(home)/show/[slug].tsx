@@ -6,8 +6,11 @@ import { FlatList, Pressable, Text, View } from 'react-native'
 import type { ShowEpisode } from '@/api/shows'
 import { useNowPlaying } from '@/audio/NowPlayingProvider'
 import { CachedImage } from '@/components/CachedImage'
+import { DraftLabel } from '@/components/DraftLabel'
+import { useShowTitle } from '@/components/Home/useShowTitle'
 import { StationSpinner } from '@/components/StationSpinner'
-import { episodesFamily } from '@/store/atoms/episodes'
+import { useEpisodesAtom } from '@/store/atoms/episodes'
+import { useAuthIdentity, useAuthStore } from '@/store/auth'
 import { useThemeColors, withAlpha } from '@/theme/colors'
 import { fonts } from '@/theme/fonts'
 
@@ -47,7 +50,7 @@ function EpisodeRow({ episode, onEnqueue }: { episode: ShowEpisode; onEnqueue: (
           paddingVertical: 6,
           opacity: pressed ? 0.8 : 1,
         })}>
-        {episode.thumbnailUrl ? (
+        {episode.thumbnailUrl && !episode.draft ? (
           <CachedImage
             uri={episode.thumbnailUrl}
             targetWidth={160}
@@ -74,6 +77,7 @@ function EpisodeRow({ episode, onEnqueue }: { episode: ShowEpisode; onEnqueue: (
               episode {episode.episodeNumber}
             </Text>
           ) : null}
+          {episode.draft ? <DraftLabel /> : null}
         </View>
       </Pressable>
       <Pressable
@@ -100,8 +104,17 @@ function EpisodeRow({ episode, onEnqueue }: { episode: ShowEpisode; onEnqueue: (
 }
 
 export default function ShowScreen() {
-  const { slug, title } = useLocalSearchParams<{ slug: string; title?: string }>()
-  const episodesAtom = episodesFamily(slug)
+  const { slug, title, draft } = useLocalSearchParams<{
+    slug: string
+    title?: string
+    draft?: string
+  }>()
+
+  const identity = useAuthIdentity()
+  const sessionToken = useAuthStore((session) => session.sessionToken)
+  const headerTitle = useShowTitle(slug, draft === '1' ? undefined : title, identity, sessionToken)
+
+  const episodesAtom = useEpisodesAtom(slug)
   const result = useAtomValue(episodesAtom)
   const refresh = useAtomRefresh(episodesAtom)
   const { enqueueAll, playAll } = useNowPlaying()
@@ -123,7 +136,7 @@ export default function ShowScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }} collapsable={false}>
-      <Stack.Screen options={{ title: title ?? '' }} />
+      <Stack.Screen options={{ title: headerTitle }} />
       {AsyncResult.isSuccess(result) && result.value.length > 0 ? (
         <FlatList
           data={result.value}

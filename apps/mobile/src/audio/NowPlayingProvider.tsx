@@ -2,7 +2,7 @@ import { useAtomValue } from '@effect/atom-react'
 import type { AudioResponse } from '@gbfm/api/audio'
 import { noJourneys } from '@gbfm/observability/callbacks'
 import {
-  type AudioEngine,
+  AudioEngine,
   makeAudioPlayback,
   type PlayReporter,
   type PlayerStorage,
@@ -10,7 +10,7 @@ import {
   type PlaybackSnapshot,
   type QueueTrackType,
 } from '@gbfm/player'
-import { Effect, Exit, Layer, ManagedRuntime } from 'effect'
+import { Effect, Exit, Layer, ManagedRuntime, Redacted, Semaphore } from 'effect'
 import { createAudioPlayer } from 'expo-audio'
 import {
   createContext,
@@ -18,24 +18,40 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
 } from 'react'
-import { Platform } from 'react-native'
+import { Alert, Platform } from 'react-native'
 
 import { ExpoAudioEngineLayer } from '@/audio/expoAudioEngine'
 import { pauseExternalAudio } from '@/audio/pauseExternalAudio'
 import { PlayReporterLive } from '@/audio/playTracker'
-import { PlayerStorageLive } from '@/audio/queueStorage'
+import { isPrivateAudio } from '@/audio/privateAudio'
+import {
+  canStartPrivatePreview,
+  privatePreviewOrigin,
+  privatePreviewScopeChanged,
+  type PrivatePreviewOwner,
+} from '@/audio/privatePreviewAccess'
+import { createPrivateEngineSource, type PrivateEngineSource } from '@/audio/privatePreviewEngine'
+import { privatePreviewNative } from '@/audio/privatePreviewModule'
+import { PrivatePreviewCloseFailed } from '@/audio/privatePreviewNative'
+import { removeStalePrivateTracks } from '@/audio/privateQueueScope'
+import { playerStorageWithoutDrafts } from '@/audio/queueStorage'
+import { env } from '@/env'
 import { useJourneys } from '@/observability/context'
 import { audioModeAtom } from '@/store/atoms/audio-mode'
+import { useAuthIdentity, useAuthStore } from '@/store/auth'
 
 type Track = typeof AudioResponse.Type
 
 type QueueNotice = {
   readonly id: number
   readonly message: string
+  readonly identity: string | null
+  readonly owner: PrivatePreviewOwner | null
 }
 
 type NowPlayingContextValue = {
@@ -69,7 +85,10 @@ const toQueueTrack = (track: Track): QueueTrackType => ({
   title: track.title,
   slug: track.slug,
   url: track.url,
-  thumbnailUrl: track.thumbnailUrl,
+  thumbnailUrl:
+    track.draft || (track.thumbnailUrl !== null && isPrivateAudio(track.thumbnailUrl))
+      ? null
+      : track.thumbnailUrl,
   type: track.type,
   creators: track.artists?.length ? track.artists : track.creators,
 })
@@ -87,8 +106,28 @@ const initialSnapshot: PlaybackSnapshot = {
   volume: { volume: 100, isMuted: false },
 }
 
+const showPrivateAudioUnavailable = () =>
+  Alert.alert('Private audio unavailable', 'Check your access and connection, then try again.')
+
 export function NowPlayingProvider({ children }: PropsWithChildren) {
   const journeys = useJourneys()
+  const identity = useAuthIdentity()
+  const sessionToken = useAuthStore((session) => session.sessionToken)
+
+  const nativePreview = useMemo(() => (Platform.OS === 'ios' ? privatePreviewNative() : null), [])
+
+  const previewOrigin = privatePreviewOrigin(
+    env.EXPO_PUBLIC_API_URL,
+    env.EXPO_PUBLIC_MEDIA_PREVIEW_ORIGIN,
+  )
+
+  const previewAllowed = canStartPrivatePreview(
+    identity,
+    sessionToken,
+    previewOrigin,
+    nativePreview !== null,
+  )
+
   useAtomValue(audioModeAtom)
 
   const [snapshot, setSnapshot] = useState<PlaybackSnapshot>(initialSnapshot)
@@ -100,6 +139,26 @@ export function NowPlayingProvider({ children }: PropsWithChildren) {
   > | null>(null)
 
   const playbackRef = useRef<AudioPlaybackController | null>(null)
+  const privateIds = useRef(new Set<string>())
+  const privateOwnersRef = useRef(new Map<string, PrivatePreviewOwner>())
+
+  const [privateOwners, setPrivateOwners] = useState<ReadonlyMap<string, PrivatePreviewOwner>>(
+    () => new Map(),
+  )
+
+  const cleanupGeneration = useRef(0)
+  const privateQueueLock = useRef(Semaphore.makeUnsafe(1))
+  const currentAuth = useRef({ identity, sessionToken })
+
+  const privateSource = useRef<{
+    readonly identity: string
+    readonly token: Redacted.Redacted
+    readonly source: PrivateEngineSource
+  } | null>(null)
+
+  useLayoutEffect(() => {
+    currentAuth.current = { identity, sessionToken }
+  }, [identity, sessionToken])
 
   const runPlayback = useCallback(
     (operation: (playback: AudioPlaybackController) => Effect.Effect<void>) => {
@@ -119,9 +178,57 @@ export function NowPlayingProvider({ children }: PropsWithChildren) {
           () => createAudioPlayer(null, { updateInterval: 500, keepAudioSessionActive: true }),
           Platform.OS === 'web' ? 'web' : 'native',
           Platform.OS === 'web' ? noJourneys : journeys,
+          (url, generation, onStatus, onFailure) => {
+            const auth = currentAuth.current
+
+            if (
+              !nativePreview ||
+              !previewOrigin ||
+              !auth.identity ||
+              auth.identity === 'anonymous' ||
+              !auth.sessionToken
+            )
+              return null
+
+            const source = createPrivateEngineSource(
+              nativePreview,
+              {
+                apiUrl: env.EXPO_PUBLIC_API_URL,
+                mediaUrl: url,
+                origin: previewOrigin,
+                token: Redacted.make(auth.sessionToken),
+              },
+              generation,
+              onStatus,
+              (error) => {
+                onFailure()
+                const current = currentAuth.current
+
+                if (
+                  error instanceof PrivatePreviewCloseFailed ||
+                  (current.identity === auth.identity && current.sessionToken === auth.sessionToken)
+                )
+                  showPrivateAudioUnavailable()
+              },
+            )
+
+            privateSource.current = {
+              identity: auth.identity,
+              token: Redacted.make(auth.sessionToken),
+              source,
+            }
+
+            return {
+              ...source,
+              remove: () => {
+                if (privateSource.current?.source === source) privateSource.current = null
+                source.remove()
+              },
+            }
+          },
         ),
         PlayReporterLive,
-      ).pipe(Layer.provideMerge(PlayerStorageLive)),
+      ).pipe(Layer.provideMerge(playerStorageWithoutDrafts(privateIds.current))),
     )
 
     runtimeRef.current = runtime
@@ -134,7 +241,7 @@ export function NowPlayingProvider({ children }: PropsWithChildren) {
         yield* Effect.addFinalizer(() => Effect.sync(unsubscribe))
 
         return yield* Effect.never
-      }).pipe(Effect.scoped),
+      }).pipe(Effect.withSpan('NowPlaying.observePlayback'), Effect.scoped),
     )
 
     return () => {
@@ -142,43 +249,195 @@ export function NowPlayingProvider({ children }: PropsWithChildren) {
       runtimeRef.current = null
       void runtime.dispose()
     }
-  }, [journeys])
+  }, [journeys, nativePreview, previewOrigin])
+
+  useLayoutEffect(() => {
+    const source = privateSource.current
+
+    if (
+      !source ||
+      !privatePreviewScopeChanged(
+        { identity: source.identity, token: source.token },
+        identity,
+        sessionToken,
+      )
+    )
+      return
+    const runtime = runtimeRef.current
+
+    if (runtime) runtime.runSync(Effect.flatMap(AudioEngine, (engine) => engine.clearSource))
+  }, [identity, sessionToken])
+
+  useEffect(() => {
+    const cleanup = cleanupGeneration
+    const generation = ++cleanup.current
+
+    if (privateOwners.size === 0) return undefined
+    runPlayback((playback) =>
+      removeStalePrivateTracks(
+        playback,
+        privateOwnersRef.current,
+        identity,
+        sessionToken,
+        () =>
+          currentAuth.current.identity === identity &&
+          currentAuth.current.sessionToken === sessionToken &&
+          cleanup.current === generation,
+      ).pipe((effect) => privateQueueLock.current.withPermit(effect)),
+    )
+
+    return () => {
+      cleanup.current++
+    }
+  }, [identity, privateOwners, runPlayback, sessionToken])
+
+  const queueTrack = useCallback(
+    (track: Track) => {
+      if (track.draft || isPrivateAudio(track.url)) {
+        privateIds.current.add(track.id)
+        privateOwnersRef.current.set(track.id, {
+          identity,
+          token: sessionToken ? Redacted.make(sessionToken) : null,
+        })
+        setPrivateOwners(new Map(privateOwnersRef.current))
+      }
+
+      return toQueueTrack(track)
+    },
+    [identity, sessionToken],
+  )
+
+  const runTrackPlayback = useCallback(
+    (
+      tracks: ReadonlyArray<Track>,
+      operation: (playback: AudioPlaybackController) => Effect.Effect<void>,
+    ) => {
+      const needsScope = tracks.some((track) => track.draft || isPrivateAudio(track.url))
+
+      const owner: PrivatePreviewOwner = {
+        identity,
+        token: sessionToken ? Redacted.make(sessionToken) : null,
+      }
+
+      runPlayback((playback) => {
+        const action = Effect.gen(function* () {
+          const current = currentAuth.current
+
+          if (
+            needsScope &&
+            privatePreviewScopeChanged(owner, current.identity, current.sessionToken)
+          )
+            return
+
+          if (needsScope) {
+            yield* removeStalePrivateTracks(
+              playback,
+              privateOwnersRef.current,
+              owner.identity,
+              owner.token ? Redacted.value(owner.token) : null,
+              () =>
+                !privatePreviewScopeChanged(
+                  owner,
+                  currentAuth.current.identity,
+                  currentAuth.current.sessionToken,
+                ),
+            )
+          }
+
+          if (
+            needsScope &&
+            privatePreviewScopeChanged(
+              owner,
+              currentAuth.current.identity,
+              currentAuth.current.sessionToken,
+            )
+          )
+            return
+          yield* operation(playback)
+        }).pipe(Effect.withSpan('NowPlaying.runTrackPlayback'))
+
+        return needsScope ? privateQueueLock.current.withPermit(action) : action
+      })
+    },
+    [identity, runPlayback, sessionToken],
+  )
 
   const loadAndPlay = useCallback(
     (nextTrack: Track) => {
-      runPlayback((playback) => playback.playTrack(toQueueTrack(nextTrack)))
+      if (isPrivateAudio(nextTrack.url) && !previewAllowed) {
+        showPrivateAudioUnavailable()
+
+        return
+      }
+
+      runTrackPlayback([nextTrack], (playback) => playback.playTrack(queueTrack(nextTrack)))
     },
-    [runPlayback],
+    [previewAllowed, queueTrack, runTrackPlayback],
   )
 
   const enqueue = useCallback(
     (track: Track) => {
-      runPlayback((playback) => playback.enqueue(toQueueTrack(track)))
-      setQueueNotice({ id: Date.now(), message: `Queued: ${track.title}` })
+      if (isPrivateAudio(track.url) && !previewAllowed) {
+        showPrivateAudioUnavailable()
+
+        return
+      }
+
+      runTrackPlayback([track], (playback) => playback.enqueue(queueTrack(track)))
+      setQueueNotice({
+        id: Date.now(),
+        message: `Queued: ${track.title}`,
+        identity,
+        owner:
+          track.draft || isPrivateAudio(track.url)
+            ? { identity, token: sessionToken ? Redacted.make(sessionToken) : null }
+            : null,
+      })
     },
-    [runPlayback],
+    [identity, previewAllowed, queueTrack, runTrackPlayback, sessionToken],
   )
 
   const enqueueAll = useCallback(
     (tracks: ReadonlyArray<Track>) => {
       if (tracks.length === 0) return
-      runPlayback((playback) => playback.enqueueAll(tracks.map(toQueueTrack)))
+
+      if (!previewAllowed && tracks.some((track) => isPrivateAudio(track.url))) {
+        showPrivateAudioUnavailable()
+
+        return
+      }
+
+      runTrackPlayback(tracks, (playback) => playback.enqueueAll(tracks.map(queueTrack)))
       const [first] = tracks
 
       const message =
         tracks.length === 1 && first ? `Queued: ${first.title}` : `Queued ${tracks.length} tracks`
 
-      setQueueNotice({ id: Date.now(), message })
+      setQueueNotice({
+        id: Date.now(),
+        message,
+        identity,
+        owner: tracks.some((track) => track.draft || isPrivateAudio(track.url))
+          ? { identity, token: sessionToken ? Redacted.make(sessionToken) : null }
+          : null,
+      })
     },
-    [runPlayback],
+    [identity, previewAllowed, queueTrack, runTrackPlayback, sessionToken],
   )
 
   const playAll = useCallback(
     (tracks: ReadonlyArray<Track>) => {
       if (tracks.length === 0) return
-      runPlayback((playback) => playback.playAll(tracks.map(toQueueTrack)))
+
+      if (!previewAllowed && tracks.some((track) => isPrivateAudio(track.url))) {
+        showPrivateAudioUnavailable()
+
+        return
+      }
+
+      runTrackPlayback(tracks, (playback) => playback.playAll(tracks.map(queueTrack)))
     },
-    [runPlayback],
+    [previewAllowed, queueTrack, runTrackPlayback],
   )
 
   const removeFromQueue = useCallback(
@@ -248,16 +507,30 @@ export function NowPlayingProvider({ children }: PropsWithChildren) {
     runPlayback((playback) => playback.clearQueue)
   }, [runPlayback])
 
-  const value = useMemo<NowPlayingContextValue>(
-    () => ({
-      track: snapshot.queue.current,
-      isPlaying: snapshot.transport.isPlaying,
-      isLoaded: snapshot.transport.isLoaded,
-      isBuffering: snapshot.transport.isBuffering,
-      currentTime: snapshot.transport.currentTime,
-      duration: snapshot.transport.duration,
-      queue: snapshot.queue,
-      queueNotice,
+  const value = useMemo<NowPlayingContextValue>(() => {
+    const hidden = snapshot.queue.tracks.some((track) => {
+      const owner = privateOwners.get(track.id)
+
+      return owner !== undefined && privatePreviewScopeChanged(owner, identity, sessionToken)
+    })
+
+    const visible = hidden ? initialSnapshot : snapshot
+
+    return {
+      track: visible.queue.current,
+      isPlaying: visible.transport.isPlaying,
+      isLoaded: visible.transport.isLoaded,
+      isBuffering: visible.transport.isBuffering,
+      currentTime: visible.transport.currentTime,
+      duration: visible.transport.duration,
+      queue: visible.queue,
+      queueNotice:
+        queueNotice &&
+        queueNotice.identity === identity &&
+        (!queueNotice.owner ||
+          !privatePreviewScopeChanged(queueNotice.owner, identity, sessionToken))
+          ? queueNotice
+          : null,
       loadAndPlay,
       enqueue,
       enqueueAll,
@@ -271,25 +544,27 @@ export function NowPlayingProvider({ children }: PropsWithChildren) {
       pauseForExternalAudio,
       seekTo,
       clearQueue,
-    }),
-    [
-      snapshot,
-      queueNotice,
-      loadAndPlay,
-      enqueue,
-      enqueueAll,
-      playAll,
-      removeFromQueue,
-      reorderQueue,
-      skipTo,
-      skipNext,
-      skipPrevious,
-      togglePlayback,
-      pauseForExternalAudio,
-      seekTo,
-      clearQueue,
-    ],
-  )
+    }
+  }, [
+    snapshot,
+    identity,
+    sessionToken,
+    privateOwners,
+    queueNotice,
+    loadAndPlay,
+    enqueue,
+    enqueueAll,
+    playAll,
+    removeFromQueue,
+    reorderQueue,
+    skipTo,
+    skipNext,
+    skipPrevious,
+    togglePlayback,
+    pauseForExternalAudio,
+    seekTo,
+    clearQueue,
+  ])
 
   return <NowPlayingContext value={value}>{children}</NowPlayingContext>
 }

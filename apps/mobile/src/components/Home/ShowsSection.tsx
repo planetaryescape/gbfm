@@ -4,7 +4,7 @@ import { Pressable, ScrollView, Text, View } from 'react-native'
 
 import type { Show } from '@/api/shows'
 import { SHOW_CARD_HEIGHT, SHOW_CARD_WIDTH, ShowCard } from '@/components/Home/ShowCard'
-import { showsAtom } from '@/store/atoms/shows'
+import type { showsAtom } from '@/store/atoms/shows'
 import { useThemeColors, withAlpha } from '@/theme/colors'
 import { fonts } from '@/theme/fonts'
 
@@ -33,9 +33,9 @@ function ShowCardSkeleton() {
   )
 }
 
-export function ShowsSection() {
-  const result = useAtomValue(showsAtom)
-  const refresh = useAtomRefresh(showsAtom)
+export function ShowsSection({ atom }: { readonly atom: typeof showsAtom }) {
+  const result = useAtomValue(atom)
+  const refresh = useAtomRefresh(atom)
   const colors = useThemeColors()
 
   return (

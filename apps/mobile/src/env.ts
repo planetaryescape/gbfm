@@ -17,6 +17,7 @@ const UrlString = Schema.String.pipe(
 const envSchema = Schema.Struct({
   EXPO_PUBLIC_API_URL: UrlString,
   EXPO_PUBLIC_SPOTIFY_CLIENT_ID: Schema.optional(Schema.String),
+  EXPO_PUBLIC_MEDIA_PREVIEW_ORIGIN: Schema.optional(Schema.String),
   isDev: Schema.Boolean,
 })
 
@@ -24,6 +25,7 @@ function createEnvConfig() {
   const config = Schema.decodeUnknownResult(envSchema)({
     EXPO_PUBLIC_API_URL: process.env.EXPO_PUBLIC_API_URL,
     EXPO_PUBLIC_SPOTIFY_CLIENT_ID: process.env.EXPO_PUBLIC_SPOTIFY_CLIENT_ID,
+    EXPO_PUBLIC_MEDIA_PREVIEW_ORIGIN: process.env.EXPO_PUBLIC_MEDIA_PREVIEW_ORIGIN,
     isDev: process.env.NODE_ENV === 'development' || __DEV__,
   })
 

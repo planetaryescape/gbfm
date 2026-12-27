@@ -3,6 +3,7 @@ import { Pressable, Text, View } from 'react-native'
 
 import type { Show } from '@/api/shows'
 import { CachedImage } from '@/components/CachedImage'
+import { DraftLabel } from '@/components/DraftLabel'
 import { useThemeColors, withAlpha } from '@/theme/colors'
 import { fonts } from '@/theme/fonts'
 
@@ -21,10 +22,13 @@ export function ShowCard({ show }: { show: Show }) {
     <Pressable
       accessibilityRole='button'
       onPress={() =>
-        router.push({ pathname: '/show/[slug]', params: { slug: show.slug, title: show.title } })
+        router.push({
+          pathname: '/show/[slug]',
+          params: show.draft ? { slug: show.slug } : { slug: show.slug, title: show.title },
+        })
       }
       style={({ pressed }) => ({ width: SHOW_CARD_WIDTH, gap: 8, opacity: pressed ? 0.8 : 1 })}>
-      {show.thumbnailUrl ? (
+      {show.thumbnailUrl && !show.draft ? (
         <CachedImage
           uri={show.thumbnailUrl}
           targetWidth={320}
@@ -64,6 +68,12 @@ export function ShowCard({ show }: { show: Show }) {
           style={{ color: colors.text, fontFamily: fonts.mono, fontSize: 12, lineHeight: 16 }}
           numberOfLines={1}>
           {hostNames}
+          {show.draft ? (
+            <>
+              {' '}
+              · <DraftLabel />
+            </>
+          ) : null}
         </Text>
       </View>
     </Pressable>

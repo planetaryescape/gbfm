@@ -3,6 +3,7 @@ import { LinearGradient } from 'expo-linear-gradient'
 import { Pressable, Text, View } from 'react-native'
 
 import { CachedImage } from '@/components/CachedImage'
+import { DraftLabel } from '@/components/DraftLabel'
 import { StationSpinner } from '@/components/StationSpinner'
 import { Glyph } from '@/icons/Glyph'
 import { useThemeColors } from '@/theme/colors'
@@ -107,7 +108,7 @@ export function FeaturedMixCard({
         onPress={onPressPlay}
         disabled={isLoading}
         style={({ pressed }) => ({ aspectRatio: 1, opacity: pressed ? 0.92 : 1 })}>
-        {mix.thumbnailUrl ? (
+        {mix.thumbnailUrl && !mix.draft ? (
           <CachedImage
             uri={mix.thumbnailUrl}
             targetWidth={720}
@@ -162,6 +163,12 @@ export function FeaturedMixCard({
           style={{ color: colors.text, fontFamily: fonts.mono, fontSize: 14, lineHeight: 18 }}
           numberOfLines={1}>
           {creatorNames ?? ''}
+          {mix.draft ? (
+            <>
+              {' '}
+              · <DraftLabel />
+            </>
+          ) : null}
         </Text>
       </View>
 

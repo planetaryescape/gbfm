@@ -5,6 +5,7 @@ import { Pressable, ScrollView, Text, View } from 'react-native'
 import { useNowPlaying } from '@/audio/NowPlayingProvider'
 import { CachedImage } from '@/components/CachedImage'
 import { HillScrubber } from '@/components/NowPlaying/HillScrubber'
+import { MixTracklist } from '@/components/NowPlaying/MixTracklist'
 import { NowPlayingTitle } from '@/components/NowPlaying/NowPlayingTitle'
 import { PlayerSheetHeader } from '@/components/NowPlaying/PlayerSheetHeader'
 import { QueueSheet } from '@/components/NowPlaying/QueueSheet'
@@ -151,6 +152,12 @@ export default function NowPlaying() {
             </View>
 
             <QueueSheet />
+            <MixTracklist
+              track={displayTrack}
+              currentTime={currentTime}
+              duration={duration}
+              onSeek={seekTo}
+            />
           </View>
         </ScrollView>
       )}

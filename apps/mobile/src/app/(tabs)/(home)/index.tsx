@@ -6,6 +6,7 @@ import { RefreshControl, ScrollView, Text, View } from 'react-native'
 
 import { useNowPlaying } from '@/audio/NowPlayingProvider'
 import { Button } from '@/components/Button'
+import { DraftMixesSection } from '@/components/Home/DraftMixesSection'
 import { EditorialSection } from '@/components/Home/EditorialSection'
 import { FeaturedMixCard } from '@/components/Home/FeaturedMixCard'
 import { FeaturedMixSkeleton } from '@/components/Home/FeaturedMixSkeleton'
@@ -13,8 +14,8 @@ import { ShowsSection } from '@/components/Home/ShowsSection'
 import { Screen } from '@/components/Screen'
 import { useOptionalJourneys } from '@/observability/context'
 import { editorialSummariesAtom } from '@/store/atoms/editorials'
-import { featuredMixAtom } from '@/store/atoms/featured-mix'
-import { showsAtom } from '@/store/atoms/shows'
+import { useDraftMixesAtom, useFeaturedMixAtom } from '@/store/atoms/featured-mix'
+import { useShowsAtom } from '@/store/atoms/shows'
 import { useAuthStore } from '@/store/auth'
 import { useThemeColors } from '@/theme/colors'
 import { fonts } from '@/theme/fonts'
@@ -22,8 +23,12 @@ import { fonts } from '@/theme/fonts'
 let appBootTracked = false
 
 export default function Home() {
+  const featuredMixAtom = useFeaturedMixAtom()
+  const draftMixesAtom = useDraftMixesAtom()
+  const showsAtom = useShowsAtom()
   const result = useAtomValue(featuredMixAtom)
   const refreshMix = useAtomRefresh(featuredMixAtom)
+  const refreshDraftMixes = useAtomRefresh(draftMixesAtom)
   const refreshEditorials = useAtomRefresh(editorialSummariesAtom)
   const refreshShows = useAtomRefresh(showsAtom)
   const { loadAndPlay, togglePlayback, track, isPlaying, isBuffering, isLoaded } = useNowPlaying()
@@ -34,6 +39,7 @@ export default function Home() {
 
   const refreshAll = () => {
     refreshMix()
+    refreshDraftMixes()
     refreshEditorials()
     refreshShows()
   }
@@ -139,9 +145,11 @@ export default function Home() {
           />
         )}
 
+        <DraftMixesSection atom={draftMixesAtom} />
+
         <EditorialSection />
 
-        <ShowsSection />
+        <ShowsSection atom={showsAtom} />
 
         {user ? (
           <View style={{ gap: 8 }}>

@@ -6,7 +6,7 @@ import { ContentItem } from '../../domain/content-item'
 import { formatDate } from '../../domain/format/date'
 import { artwork } from '../../ui/artwork'
 import { glyph } from '../../ui/icons'
-import { CreatorLinks } from '../content/cards'
+import { CreatorLinks, DraftBadge } from '../content/cards'
 
 export const EditorialListPageProps = Schema.Struct({
   items: Schema.Array(ContentItem),
@@ -53,7 +53,7 @@ export const EditorialListPage = Html.component({
                 'object-cover transition-transform duration-300 border w-16 h-16 sm:w-20 sm:h-20 border-border bg-background group-hover:scale-101 shrink-0',
               ),
               h.div.class('flex-1 min-w-0').children(
-                item.draft && h.span.class('profile-draft').children('Draft'),
+                item.draft && h.div.class('mb-1 flex').children(DraftBadge(h)),
                 !item.draft &&
                   label &&
                   h.div

@@ -1712,6 +1712,10 @@
   background: var(--card);
   min-width: 0;
 }
+.card-draft {
+  border-color: color-mix(in srgb, var(--highlight) 35%, var(--border));
+  background: color-mix(in srgb, var(--highlight) 6%, var(--card));
+}
 .card > img {
   width: 100%;
   aspect-ratio: 1;

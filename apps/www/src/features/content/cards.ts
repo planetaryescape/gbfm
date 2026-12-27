@@ -73,6 +73,13 @@ export const CreatorLinks = <M>(h: Html.H<M>, item: Pick<ContentItem, 'creators'
       .children(creator.name),
   ])
 
+export const DraftBadge = <M>(h: Html.H<M>) =>
+  h.span
+    .class(
+      'draft-badge inline-flex h-5 shrink-0 items-center rounded-full border border-highlight/40 bg-highlight/10 px-2 text-[0.625rem] font-bold uppercase leading-none tracking-[0.08em] text-highlight',
+    )
+    .children('Draft')
+
 export const ContentCards = <M>(h: Html.H<M>, items: ReadonlyArray<ContentItem>) =>
   h.div.class('cards').children(
     items.map((item) => {
@@ -80,12 +87,16 @@ export const ContentCards = <M>(h: Html.H<M>, items: ReadonlyArray<ContentItem>)
 
       return h.article
         .key(item.id)
-        .class('card')
+        .class(item.draft ? 'card card-draft' : 'card')
         .children(
           artwork(h, item.imageUrl, '', '(max-width: 1023px) 45vw, 25vw'),
           h.div.class('card-copy').children(
-            h.a.attr('href', item.href).class('card-title').children(item.title),
-            item.draft && h.span.class('profile-draft').children('Draft'),
+            h.div
+              .class('flex flex-wrap items-center gap-x-2 gap-y-1')
+              .children(
+                item.draft && DraftBadge(h),
+                h.a.attr('href', item.href).class('card-title').children(item.title),
+              ),
             item.meta && h.small.children(item.meta),
             item.description && h.p.children(item.description),
             track &&

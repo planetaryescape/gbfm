@@ -142,3 +142,124 @@ test('a reload with cookies forwards revalidation to a summary read and retains 
     )
   }
 })
+
+test('list reads forward cookies and preserve authorized draft metadata', async () => {
+  const requests: Array<{ path: string | undefined; cookie: string | undefined }> = []
+
+  const server = createServer((request, response) => {
+    requests.push({ path: request.url, cookie: request.headers.cookie })
+    const authorized = request.headers.cookie?.includes('session_token=authorized') === true
+
+    response.writeHead(200, { 'content-type': 'application/json' })
+
+    if (request.url?.startsWith('/api/content/audio/mix')) {
+      response.end(
+        JSON.stringify({
+          data: [
+            {
+              id: 'mix-one',
+              slug: 'night-mix',
+              title: 'Night Mix',
+              description: null,
+              thumbnailUrl: null,
+              content: '',
+              draft: authorized,
+              tags: null,
+              type: 'mix',
+              url: 'https://example.com/night.mp3',
+              showId: null,
+              episodeNumber: null,
+              playCount: 0,
+              createdAt: '2026-12-27T00:00:00.000Z',
+              updatedAt: '2026-12-27T00:00:00.000Z',
+            },
+          ],
+          pagination: { total: 1, limit: 20, offset: 0, hasMore: false },
+        }),
+      )
+
+      return
+    }
+
+    if (request.url?.startsWith('/api/shows')) {
+      response.end(
+        JSON.stringify({
+          data: [
+            {
+              id: 'show-one',
+              slug: 'night-radio',
+              title: 'Night Radio',
+              description: null,
+              thumbnailUrl: null,
+              bannerImageUrl: null,
+              content: '',
+              draft: authorized,
+              tags: null,
+              createdAt: '2026-12-27T00:00:00.000Z',
+              updatedAt: '2026-12-27T00:00:00.000Z',
+              hosts: [],
+            },
+          ],
+          pagination: { total: 1, limit: 20, offset: 0, hasMore: false },
+        }),
+      )
+
+      return
+    }
+
+    response.end('{}')
+  })
+
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+
+  try {
+    const address = Schema.decodeUnknownSync(Schema.Struct({ port: Schema.Number }))(
+      server.address(),
+    )
+
+    vi.stubEnv('VPS_PROXY_TARGET', `http://127.0.0.1:${address.port}`)
+
+    for (const path of ['/mixes', '/shows']) {
+      const endpoint = endpointFor(parseRoute(path))
+
+      if (!endpoint) throw new Error(`Missing list endpoint for ${path}`)
+
+      const response = await apiRequest(
+        new Request(`https://goosebumps.fm${path}`, {
+          headers: { cookie: 'session_token=authorized' },
+        }),
+        endpoint,
+        { method: 'GET' },
+      )
+
+      const items = contentItems(await json(response), path)
+
+      expect(items[0]?.draft).toBe(true)
+    }
+
+    for (const path of ['/mixes', '/shows']) {
+      const endpoint = endpointFor(parseRoute(path))
+
+      if (!endpoint) throw new Error(`Missing list endpoint for ${path}`)
+
+      const response = await apiRequest(new Request(`https://goosebumps.fm${path}`), endpoint, {
+        method: 'GET',
+      })
+
+      const items = contentItems(await json(response), path)
+
+      expect(items[0]?.draft).toBe(false)
+    }
+
+    expect(requests).toEqual([
+      { path: '/api/content/audio/mix', cookie: 'session_token=authorized' },
+      { path: '/api/shows?limit=100&offset=0', cookie: 'session_token=authorized' },
+      { path: '/api/content/audio/mix', cookie: undefined },
+      { path: '/api/shows?limit=100&offset=0', cookie: undefined },
+    ])
+  } finally {
+    await new Promise<void>((resolve, reject) =>
+      server.close((error) => (error ? reject(error) : resolve())),
+    )
+  }
+})

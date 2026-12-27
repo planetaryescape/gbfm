@@ -99,6 +99,38 @@ it.effect('does not mistake a failed episode read for an empty show', () =>
   }),
 )
 
+it.effect('marks authorized draft shows and draft episodes with compact badges', () =>
+  Effect.gen(function* () {
+    const draftShows = ShowsDocument.make({
+      shows: [{ ...shows.shows[0], draft: true }],
+      selectedSlug: 'night-radio',
+      episodes: {
+        ...episodes,
+        data: [{ ...episodes.data[0], draft: true }],
+      },
+    })
+
+    const rendered = yield* HtmlServer.renderToHtml(PublicContentTestRoot, {
+      document: { ...publicPage('/shows/night-radio', []), shows: draftShows },
+    })
+
+    assert.include(rendered.html, 'draft-badge')
+    assert.include(rendered.html, 'Night Radio')
+    assert.include(rendered.html, 'Night Transmission')
+    assert.isAtLeast(rendered.html.match(/draft-badge/g)?.length ?? 0, 3)
+  }),
+)
+
+it.effect('does not add draft cues to published shows or episodes', () =>
+  Effect.gen(function* () {
+    const rendered = yield* HtmlServer.renderToHtml(PublicContentTestRoot, {
+      document: { ...publicPage('/shows/night-radio', []), shows },
+    })
+
+    assert.notInclude(rendered.html, 'draft-badge')
+  }),
+)
+
 it('uses the existing artist-over-creator playback credit rule', () => {
   const episode = episodes.data[0]
 

@@ -77,7 +77,11 @@ export const preparePageResponse = async (
 ): Promise<PreparedPageResponse> => {
   const { flags, identity, response, neighbourResponse, route, url, requestId } = page
   const { status, title } = flags
-  const containsDraft = flags.items.some((item) => item.draft)
+
+  const containsDraft =
+    flags.items.some((item) => item.draft) ||
+    flags.shows?.shows.some((show) => show.draft) === true ||
+    flags.shows?.episodes?.data.some((episode) => episode.draft) === true
 
   const headers = new Headers({
     'cache-control': 'private, no-store',

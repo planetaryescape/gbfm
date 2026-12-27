@@ -75,6 +75,34 @@ it.effect('shows private draft disclosure and the existing edit destination', ()
   }),
 )
 
+it.effect('marks draft mix reads with compact cues on lists and details only when present', () =>
+  Effect.gen(function* () {
+    const draft = { ...publicMix, draft: true }
+
+    const listing = yield* HtmlServer.renderToHtml(PublicContentTestRoot, {
+      document: publicPage('/mixes', [draft]),
+    })
+
+    assert.include(listing.html, 'card-draft')
+    assert.include(listing.html, 'draft-badge')
+    assert.include(listing.html, 'Draft')
+
+    const detail = yield* HtmlServer.renderToHtml(PublicContentTestRoot, {
+      document: publicPage('/mixes/night-mix', [draft]),
+    })
+
+    assert.include(detail.html, 'draft-badge')
+    assert.notInclude(detail.html, 'Only you and your co-authors')
+
+    const published = yield* HtmlServer.renderToHtml(PublicContentTestRoot, {
+      document: publicPage('/mixes', [publicMix]),
+    })
+
+    assert.notInclude(published.html, 'card-draft')
+    assert.notInclude(published.html, 'draft-badge')
+  }),
+)
+
 it.effect('distinguishes empty tag results from read failures through the native scene', () =>
   Effect.gen(function* () {
     const s = yield* HtmlScene.make(ContentListingPage, {

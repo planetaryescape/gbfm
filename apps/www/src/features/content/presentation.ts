@@ -7,28 +7,22 @@ import { formatDate } from '../../domain/format/date'
 import { artwork } from '../../ui/artwork'
 import { glyph } from '../../ui/icons'
 import { spotlightBanner } from '../../ui/spotlight-banner'
-import { CreatorLinks } from './cards'
+import { CreatorLinks, DraftBadge } from './cards'
 
 export const DraftNotice = <M>(h: Html.H<M>, slug: string) =>
   h.aside
     .attr('aria-label', 'Private draft')
     .class(
-      'my-6 flex flex-wrap items-center justify-between gap-4 rounded-sm border border-highlight/40 bg-highlight/10 p-4',
+      'my-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-sm border border-highlight/25 bg-highlight/10 px-3 py-2 text-xs text-muted-foreground',
     )
     .children(
-      h.div.children(
-        h.span
-          .class(
-            'inline-flex w-fit rounded-sm border border-highlight/40 bg-highlight/10 px-2 py-1 text-xs font-bold uppercase tracking-wide text-foreground',
-          )
-          .children('Draft'),
-        h.p
-          .class('m-0 mt-2 text-sm text-muted-foreground')
-          .children('Only you and your co-authors can read this unpublished post.'),
-      ),
+      DraftBadge(h),
+      h.p
+        .class('m-0 min-w-0 flex-1 leading-5')
+        .children('Only you and your co-authors can read this unpublished post.'),
       h.a
         .attr('href', `/new/editorial?edit=${encodeURIComponent(slug)}`)
-        .class('btn btn-sm shrink-0')
+        .class('shrink-0 font-semibold text-highlight underline-offset-4 hover:underline')
         .children('Edit draft'),
     )
 
@@ -63,6 +57,7 @@ export const ContentMasthead = <M, R = never, A = never>(
           kind === 'editorial' &&
             !banner &&
             h.p.class('m-0 mb-2 text-sm text-muted-foreground').children('Editorial'),
+          kind !== 'editorial' && item.draft && h.div.class('mb-2 flex').children(DraftBadge(h)),
           h.h1
             .class(
               `m-0 break-words font-black tracking-tighter text-foreground ${

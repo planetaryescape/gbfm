@@ -5,6 +5,7 @@ import { Schema } from 'effect'
 
 import { formatDate } from '../../domain/format/date'
 import { artwork } from '../../ui/artwork'
+import { DraftBadge } from '../content/cards'
 import { PlaybackControls } from '../content/playback-controls'
 
 export type Episode = (typeof GetShowEpisodesResponse.Type.data)[number]
@@ -71,8 +72,11 @@ export const EpisodeList = Html.component({
               ),
             h.div.class('min-w-0').children(
               h.h3
-                .class('m-0 text-base font-bold leading-snug')
+                .class(
+                  'm-0 flex flex-wrap items-center gap-x-2 gap-y-1 text-base font-bold leading-snug',
+                )
                 .children(
+                  episode.draft && DraftBadge(h),
                   h.a
                     .attr('href', href)
                     .class('text-foreground no-underline hover:underline')

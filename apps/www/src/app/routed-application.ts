@@ -335,6 +335,8 @@ export const isPublicPageDocument = (page: PageDocument) => {
     page.status === 200 &&
     page.failure === null &&
     !page.items.some((item) => item.draft) &&
+    !page.shows?.shows.some((show) => show.draft) &&
+    !page.shows?.episodes?.data.some((episode) => episode.draft) &&
     !page.tweet?.post.draft &&
     !page.tweet?.root.draft &&
     !page.tweet?.quote?.draft &&
@@ -1614,6 +1616,8 @@ export const RoutedApplicationUnprovided = RoutedApplicationDefinition.make({
       return isPrivatePageUrl(url) ||
         page.status !== 200 ||
         page.items.some((item) => item.draft) ||
+        page.shows?.shows.some((show) => show.draft) ||
+        page.shows?.episodes?.data.some((episode) => episode.draft) ||
         page.tweet?.post.draft
         ? [...head, HtmlHead.meta({ name: 'robots', content: 'noindex, nofollow' })]
         : head

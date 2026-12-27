@@ -142,6 +142,19 @@ describe('Audio detail WWW data loading', () => {
     ])
   })
 
+  test('preserves authorized draft state and identity returned by the page endpoint', async () => {
+    payload = Schema.decodeUnknownSync(Schema.Json)(
+      AudioPageResponse.cases.Ready.make({
+        ...ready,
+        audio: { ...ready.audio, draft: true },
+      }),
+    )
+    const page = await load()
+
+    expect(page.flags.principal).toEqual(principal)
+    expect(page.flags.items[0]?.draft).toBe(true)
+  })
+
   test('not-found outcomes retain identity and map to the existing 404 flags', async () => {
     payload = Schema.decodeUnknownSync(Schema.Json)(
       AudioPageResponse.cases.NotFound.make({ principal }),

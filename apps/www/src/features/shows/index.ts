@@ -4,6 +4,7 @@ import { Schema } from 'effect'
 import { ShowsDocument } from '../../domain/shows'
 import { linkHostMentions } from '../../domain/shows/host-links'
 import { artwork } from '../../ui/artwork'
+import { DraftBadge } from '../content/cards'
 import { PlaybackControls, PlaylistControls } from '../content/playback-controls'
 import { ShowAbout } from './about'
 import { EpisodeList, episodeTrack } from './episodes'
@@ -53,7 +54,12 @@ export const ShowsPage = Html.component({
                 h.span
                   .class('flex min-w-0 flex-col leading-tight')
                   .children(
-                    h.span.class('truncate text-sm font-bold').children(show.title),
+                    h.span
+                      .class('flex min-w-0 items-center gap-1.5')
+                      .children(
+                        h.span.class('truncate text-sm font-bold').children(show.title),
+                        show.draft && DraftBadge(h),
+                      ),
                     h.span
                       .class('truncate text-xs text-muted-foreground')
                       .children(show.hosts.map((host) => host.name).join(', ')),
@@ -116,6 +122,7 @@ export const ShowsPage = Html.component({
                     'show-masthead-art w-3/5 max-w-56 rounded-sm shadow-2xl sm:w-full sm:max-w-none sm:self-start',
                   ),
                   h.div.class('show-masthead-copy flex min-w-0 flex-col').children(
+                    selected.draft && h.div.class('mb-2 flex').children(DraftBadge(h)),
                     h.h1
                       .class(
                         'm-0 break-words text-[clamp(2.5rem,7vw,5.5rem)] font-black leading-[0.9] tracking-tighter text-foreground',

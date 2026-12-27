@@ -159,6 +159,21 @@ describe('Show detail WWW page loading', () => {
     expect(page.identity.cookies).toEqual([])
   })
 
+  test('preserves authorized draft show state and identity from the page endpoint', async () => {
+    payload = Schema.decodeUnknownSync(Schema.Json)(
+      ShowPageResponse.cases.Ready.make({
+        ...ready,
+        show: { ...show, draft: true },
+        shows: [{ ...show, draft: true }],
+      }),
+    )
+    const page = await load()
+
+    expect(page.flags.principal).toEqual(principal)
+    expect(page.flags.items[0]?.draft).toBe(true)
+    expect(page.flags.shows?.shows[0]?.draft).toBe(true)
+  })
+
   test('404 and 503 outcomes retain identity without fallback fan-out', async () => {
     for (const outcome of [
       ShowPageResponse.cases.NotFound.make({ principal }),

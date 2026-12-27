@@ -2,6 +2,7 @@ import { makeStaticSiteMetadata } from '@gbfm/site-metadata'
 import { expect, test } from 'vitest'
 
 import { ContentItem } from '../domain/content-item'
+import { ShowsDocument } from '../domain/shows'
 import { pageFixture } from './page-fixture.test-support'
 import { preparePageResponse } from './prepare-page-response'
 
@@ -88,6 +89,68 @@ test('drafts never reuse public metadata and retain robots headers and markup', 
   expect(prepared.headers.get('x-robots-tag')).toBe('noindex, nofollow')
   expect(prepared.extraHead).toContain('name="robots" content="noindex, nofollow"')
   expect(prepared.unmanagedHead).toBe('')
+})
+
+test('draft shows and episodes never reuse public metadata and remain unindexed', async () => {
+  const page = pageFixture('/shows/draft-show')
+
+  const show = {
+    id: 'draft-show',
+    title: 'Draft show',
+    description: null,
+    thumbnailUrl: null,
+    bannerImageUrl: null,
+    slug: 'draft-show',
+    content: '',
+    draft: true,
+    tags: [],
+    createdAt: '2026-12-27T00:00:00.000Z',
+    updatedAt: '2026-12-27T00:00:00.000Z',
+    hosts: [],
+  }
+
+  const episode = {
+    id: 'draft-episode',
+    title: 'Draft episode',
+    description: null,
+    thumbnailUrl: null,
+    bannerImageUrl: null,
+    slug: 'draft-episode',
+    createdAt: '2026-12-27T00:00:00.000Z',
+    updatedAt: '2026-12-27T00:00:00.000Z',
+    draft: true,
+    tags: [],
+    content: '',
+    type: 'mix' as const,
+    url: 'https://example.com/draft.mp3',
+    showId: show.id,
+    episodeNumber: 1,
+    playCount: 0,
+    creators: [],
+  }
+
+  const shows = ShowsDocument.make({
+    shows: [show],
+    selectedSlug: show.slug,
+    episodes: {
+      data: [episode],
+      pagination: { total: 1, limit: 100, offset: 0, hasMore: false },
+    },
+  })
+
+  const prepared = await preparePageResponse(new Request(page.url), performance.now(), {
+    ...page,
+    flags: {
+      ...page.flags,
+      title: 'Draft show',
+      shows,
+      metadata: makeStaticSiteMetadata('Public show', 'Public description', '/shows/draft-show'),
+    },
+  })
+
+  expect(prepared.document.metadata.title).toBe('Draft show')
+  expect(prepared.headers.get('x-robots-tag')).toBe('noindex, nofollow')
+  expect(prepared.extraHead).toContain('name="robots" content="noindex, nofollow"')
 })
 
 test('reuses concurrent editorial metadata and retains its fallback without refetching', async () => {

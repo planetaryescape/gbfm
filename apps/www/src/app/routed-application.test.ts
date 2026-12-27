@@ -9,6 +9,7 @@ import { Effect, Layer, Predicate, Schema, Stream } from 'effect'
 import { HttpClient, HttpClientRequest, HttpClientResponse } from 'effect/http'
 import { describe, expect, it } from 'vitest'
 
+import { ContentItem } from '../domain/content-item'
 import { PageDocument } from '../domain/page'
 import { NavigationMessage } from '../features/navigation/domain'
 import { PerformPlayer } from '../features/player/commands'
@@ -53,7 +54,11 @@ const bootstrap = () =>
     realm: 'fixture-request',
   })
 
-const page = (path: string, principalId: string | null = 'owner-a') =>
+const page = (
+  path: string,
+  principalId: string | null = 'owner-a',
+  items: PageDocument['items'] = [],
+) =>
   PageDocument.make({
     url: `https://goosebumps.fm${path}`,
     status: 200,
@@ -61,7 +66,7 @@ const page = (path: string, principalId: string | null = 'owner-a') =>
       ? { id: principalId, name: principalId, username: principalId, role: null }
       : null,
     principalKnown: true,
-    items: [],
+    items,
     title: `${path} ${principalId ?? 'anonymous'}`,
     description: 'Fixture',
     requestId: 'fixture-request',
@@ -564,7 +569,7 @@ describe('native routed application', () => {
   })
 
   it('clears personalized content and head while preserving playback through navigation and history', async () => {
-    const props = bootstrap()
+    const props = { ...bootstrap(), url: new URL('https://goosebumps.fm/mixes') }
     const pending = Promise.withResolvers<Response>()
     const requested = Promise.withResolvers<void>()
     const reports: Array<string> = []
@@ -604,10 +609,34 @@ describe('native routed application', () => {
         return pending.promise
       }
 
+      if (url.pathname === '/mixes' && principal === 'owner-a')
+        return Response.json(
+          page('/mixes', 'owner-a', [
+            ContentItem.make({
+              id: 'draft-fixture',
+              slug: 'draft-fixture',
+              title: 'Private draft fixture',
+              description: null,
+              imageUrl: null,
+              href: '/mixes/draft-fixture',
+              meta: null,
+              content: '',
+              richContent: null,
+              audioUrl: null,
+              audioType: null,
+              show: null,
+              creators: [],
+              tags: [],
+              streamingLinks: [],
+              draft: true,
+            }),
+          ]),
+        )
+
       return Response.json(page(url.pathname, principal))
     })
 
-    const routerLayer = Router.memory({ routes: AppRoute, url: '/about' })
+    const routerLayer = Router.memory({ routes: AppRoute, url: '/mixes' })
 
     const controllers = Layer.mergeAll(
       FollowPageLocation.layer,
@@ -621,13 +650,15 @@ describe('native routed application', () => {
         const host = yield* TestHost.TestHost
         const root = yield* TestHost.mount(RoutedApplicationNoDeps, props)
         yield* TestHost.settle
-        expect(root.text()).toContain('/about owner-a')
+        expect(root.text()).toContain('/mixes owner-a')
+        expect(root.text()).toContain('Private draft fixture')
         expect(root.text()).toContain(track.title)
         expect(reports).toEqual([])
         yield* router.navigate('/privacy')
         host.drain(10_000)
         yield* Effect.promise(() => requested.promise)
-        expect(root.text()).not.toContain('/about owner-a')
+        expect(root.text()).not.toContain('/mixes owner-a')
+        expect(root.text()).not.toContain('Private draft fixture')
         expect(root.head<{ title: string }>().title).not.toContain('owner-a')
         expect(root.text()).toContain(track.title)
         principal = 'owner-b'
@@ -638,7 +669,8 @@ describe('native routed application', () => {
         expect(reports).toEqual(['started', 'completed'])
         yield* router.back
         yield* TestHost.settle
-        expect(root.text()).toContain('/about owner-b')
+        expect(root.text()).toContain('/mixes owner-b')
+        expect(root.text()).not.toContain('Private draft fixture')
         expect(root.model()?.navigationAction).toBe('pop')
         expect(root.model()?.identity.epoch).toBe(2)
         expect(loads).toBe(3)

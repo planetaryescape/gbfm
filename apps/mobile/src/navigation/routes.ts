@@ -24,6 +24,7 @@ export const routes = {
   replies: (slug: string) => ({ pathname: '/replies/[slug]', params: { slug } }) satisfies Href,
   visitMonth: '/month',
   compose: '/compose',
+  writing: '/writing',
   player: '/now-playing',
   queue: '/queue',
   pileEntry: (id: string) => ({ pathname: '/pile/[id]', params: { id } }) satisfies Href,

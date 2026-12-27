@@ -1,6 +1,6 @@
 import { useAtomValue } from '@effect/atom-react'
 import { randomUUID } from 'expo-crypto'
-import { Stack, useRouter } from 'expo-router'
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import { useRef, useState } from 'react'
 
 import type { MusicDetails } from '@/api/musicDetails'
@@ -72,6 +72,7 @@ export function ReminderForm({
   readonly onDelete?: () => void
 }) {
   const router = useRouter()
+  const params = useLocalSearchParams<{ url?: string }>()
   const verified = useAuthStore(({ user }) => user?.verified ?? true)
   const showFailure = useLibraryFailure()
   const reminders = useAccountData(remindersData, session)
@@ -79,7 +80,7 @@ export function ReminderForm({
   const changing = useAtomValue(reminders.data.busyKeys).has(reminder?.id ?? '')
   const busy = sending || changing
   const lastRequest = useRef<ReminderRequest | null>(null)
-  const [text, setText] = useState(reminder?.musicUrl ?? '')
+  const [text, setText] = useState(reminder?.musicUrl ?? params.url ?? '')
   const [typed, setTyped] = useState<MusicDetails | null>(null)
   const [date, setDate] = useState(() => startDate(reminder))
   const [dateError, setDateError] = useState<string | null>(null)

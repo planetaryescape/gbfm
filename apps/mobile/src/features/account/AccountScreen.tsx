@@ -32,6 +32,9 @@ export function AccountScreen() {
         <SettingsSection>
           <AppearanceRow />
           {user ? <SettingsRow title='Emails' onPress={() => router.push(routes.emails)} /> : null}
+          {user ? (
+            <SettingsRow title='Tweet drafts' onPress={() => router.push(routes.writing)} />
+          ) : null}
           <SettingsRow
             title='Spotify'
             value={connection}

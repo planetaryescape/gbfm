@@ -70,7 +70,7 @@ function Pages({
 
     if ((tweet.replyCount ?? 0) > 0) router.push(routes.replies(tweet.slug))
     else if (user) router.push({ pathname: routes.compose, params: { reply: tweet.slug } })
-    else router.push(routes.signIn)
+    else router.push({ pathname: routes.signIn, params: { reply: tweet.slug } })
   }
 
   return (

@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 
 import { createComposerOwner } from './composerOwner'
 
-const createLifetime = (principal: string, storageKey: string) => {
+const createLifetime = (principal: string, storageKey: string, sessionToken?: string | null) => {
   let active = false
   let controller: AbortController | null = null
 
@@ -18,8 +18,8 @@ const createLifetime = (principal: string, storageKey: string) => {
         controller?.abort()
       }
     },
-    start: () => {
-      if (!active || controller) return null
+    start: (token: string | null | undefined) => {
+      if (!active || controller || token !== sessionToken) return null
       controller = new AbortController()
 
       return controller
@@ -32,14 +32,22 @@ const createLifetime = (principal: string, storageKey: string) => {
   }
 }
 
-export function useComposerSession(principal: string, storageKey: string) {
-  const lifetime = useMemo(() => createLifetime(principal, storageKey), [principal, storageKey])
+export function useComposerSession(
+  principal: string,
+  storageKey: string,
+  sessionToken?: string | null,
+) {
+  const lifetime = useMemo(
+    () => createLifetime(principal, storageKey, sessionToken),
+    [principal, storageKey, sessionToken],
+  )
+
   const [busyLifetime, setBusyLifetime] = useState<typeof lifetime | null>(null)
 
   useEffect(() => lifetime.mount(), [lifetime])
 
   const run = <A, E>(work: Effect.Effect<A, E>, accept: (value: A) => void) => {
-    const abort = lifetime.start()
+    const abort = lifetime.start(sessionToken)
 
     if (!abort) return null
     setBusyLifetime(lifetime)

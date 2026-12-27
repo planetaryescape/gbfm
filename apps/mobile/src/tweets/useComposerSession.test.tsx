@@ -14,6 +14,58 @@ import { useComposerSession } from './useComposerSession'
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 
+test('token rotation cancels a same-account request without accepting its late completion', async () => {
+  let current: ReturnType<typeof useComposerSession> | undefined
+  let finish: (() => void) | undefined
+  let signal: AbortSignal | undefined
+  let accepted = false
+
+  function Harness({ token }: { readonly token: string }) {
+    const session = useComposerSession('account', 'account/edit/draft', token)
+    useEffect(() => {
+      current = session
+    })
+
+    return null
+  }
+
+  const mounted = createRoot()
+
+  try {
+    await act(async () => mounted.render(createElement(Harness, { token: 'first' })))
+
+    if (!current) throw new Error('Composer not mounted')
+    const previous = current
+    const pending: Array<Promise<unknown>> = []
+    await act(async () => {
+      const started = previous.run(
+        Effect.promise(
+          (requestSignal) =>
+            new Promise<void>((resolve) => {
+              signal = requestSignal
+              finish = resolve
+            }),
+        ),
+        () => {
+          accepted = true
+        },
+      )
+
+      if (started) pending.push(started)
+    })
+    await act(async () => mounted.render(createElement(Harness, { token: 'rotated' })))
+    expect(signal?.aborted).toBe(true)
+    expect(previous.available()).toBe(false)
+    expect(current.available()).toBe(true)
+    expect(current.owner).not.toBe(previous.owner)
+    finish?.()
+    await Promise.all(pending)
+    expect(accepted).toBe(false)
+  } finally {
+    await act(async () => mounted.unmount())
+  }
+})
+
 test('the owning session gates same-render submission, aborts on account replacement and restores durable uncertainty', async () => {
   const receipts = receiptStorageFixture().storage
   const draft = { ...emptyTweetDraft('fixture'), text: 'Reply text' }

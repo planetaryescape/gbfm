@@ -5,6 +5,7 @@ import { loadPile } from '@/api/pile'
 import { loadReminders } from '@/api/reminders'
 import { loadSavedMusic } from '@/api/savedMusic'
 import { authState } from '@/store/auth'
+import { membershipScope } from '@/store/membership'
 import type { Session } from '@/store/useSession'
 
 import { createAccountAtoms } from './accountData'
@@ -17,7 +18,11 @@ const activeSession = (session: Session) =>
   })
 
 export const savedMusicData = Atom.family((session: Session) =>
-  createAccountAtoms(loadSavedMusic(session.token), activeSession(session)),
+  createAccountAtoms(
+    loadSavedMusic(session.token),
+    activeSession(session),
+    membershipScope(session).version,
+  ),
 )
 
 export const pileData = Atom.family((session: Session) =>

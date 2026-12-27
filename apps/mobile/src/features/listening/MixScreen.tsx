@@ -37,7 +37,11 @@ function MixBody({ mix }: { readonly mix: PageMix }) {
   return (
     <View style={{ gap: 12 }}>
       <View style={{ paddingHorizontal: spacing.page }}>
-        <WriteUp document={mix.richContent} description={mix.description} />
+        <WriteUp
+          document={mix.richContent}
+          description={mix.description}
+          policy={mix.draft ? 'private-preview' : 'public'}
+        />
       </View>
       <View>
         <TimedTracklist mix={mix} entries={entries} />

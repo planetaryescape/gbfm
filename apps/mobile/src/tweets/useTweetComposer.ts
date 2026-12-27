@@ -63,18 +63,29 @@ export function useTweetComposer({
       ? `${identity}/reply/${replyTo}`
       : identity
 
+  const session = useComposerSession(identity, storageKey, sessionToken)
+  const { owner, publication } = session
+
   const [snapshot, setSnapshot] = useState<{
     readonly storageKey: string
+    readonly owner: typeof owner
     readonly draft: TweetDraft
   } | null>(null)
 
-  const draft = snapshot?.storageKey === storageKey ? snapshot.draft : null
-  const setDraft = (value: TweetDraft) => setSnapshot({ storageKey, draft: value })
+  const draft =
+    snapshot?.storageKey === storageKey && snapshot.owner === owner ? snapshot.draft : null
+
+  const setDraft = (value: TweetDraft) => setSnapshot({ storageKey, owner, draft: value })
   const latest = useRef<{ readonly storageKey: string; readonly draft: TweetDraft } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
-  const session = useComposerSession(identity, storageKey)
-  const { owner, publication } = session
+
+  const [remoteStatus, setRemoteStatus] = useState<{
+    readonly owner: typeof owner
+    readonly published: boolean
+  } | null>(null)
+
+  const remotePublished = remoteStatus?.owner === owner ? remoteStatus.published : null
   const [loads] = useState(createComposerLoadOwner)
   const editable = Predicate.isTagged(publication, 'Writable')
   const cleanupPending = Predicate.isTagged(publication, 'CleanupPending')
@@ -89,7 +100,7 @@ export function useTweetComposer({
     })
   }
 
-  const loadRemote = (slug: string, attempt: ComposerLoadAttempt) => {
+  const loadRemote = (slug: string, attempt: ComposerLoadAttempt, stored?: TweetDraft) => {
     const request = Effect.suspend(() => connection(sessionToken)).pipe(
       Effect.flatMap((connected) => loadTweetForEdit(connected, slug)),
       Effect.timeout('20 seconds'),
@@ -97,7 +108,12 @@ export function useTweetComposer({
 
     const work = attempt.run(
       request,
-      ({ draft: loaded }) => accept(loaded),
+      ({ draft: loaded, published }) => {
+        setRemoteStatus({ owner, published })
+
+        if (!stored) accept(loaded)
+        else setError(null)
+      },
       (cause) =>
         setError(
           cause instanceof TweetAuthoringFailed ? cause.message : 'Could not load this tweet.',
@@ -139,8 +155,10 @@ export function useTweetComposer({
             attempt.commit(() => {
               if (!Predicate.isTagged(owner.state(storageKey), 'Writable')) return
 
-              if (stored) accept(stored)
-              else if (editSlug) loadRemote(editSlug, attempt)
+              if (editSlug) {
+                if (stored) accept(stored)
+                loadRemote(editSlug, attempt, stored ?? undefined)
+              } else if (stored) accept(stored)
               else accept(emptyTweetDraft(randomUUID()))
             })
           },
@@ -150,17 +168,17 @@ export function useTweetComposer({
     )
   }
 
-  const restore = useEffectEvent((principal: string, key: string) => {
-    if (identity === principal && storageKey === key) load()
+  const restore = useEffectEvent((expected: typeof owner) => {
+    if (owner === expected) load()
   })
 
   useEffect(() => {
-    restore(identity, storageKey)
+    restore(owner)
 
     return () => {
       loads.cancel()
     }
-  }, [loads, identity, storageKey])
+  }, [loads, owner])
 
   const change = (next: TweetDraft) => {
     if (!session.available()) return false
@@ -231,6 +249,8 @@ export function useTweetComposer({
   const save = (publish: boolean, onPublished: (slug: string) => void) => {
     if (!draft || !session.available()) return
 
+    if (editSlug && editable && (remotePublished === null || (!publish && remotePublished))) return
+
     if (!publish && !editable) return
 
     if (!cleanupPending && !change(draft)) return
@@ -287,7 +307,9 @@ export function useTweetComposer({
   }
 
   const candidate =
-    editable && draft && resolvesMusic && sessionToken ? musicCandidate(draft) : null
+    editable && draft && resolvesMusic && sessionToken && (!editSlug || remotePublished === true)
+      ? musicCandidate(draft)
+      : null
 
   const musicLoading = useMusicLookup(candidate, sessionToken, (music) => {
     const current = latest.current?.storageKey === storageKey ? latest.current.draft : null
@@ -321,6 +343,7 @@ export function useTweetComposer({
     save,
     retry: load,
     editing: editSlug !== null,
+    remotePublished,
     replying: replyTo !== null,
   }
 }

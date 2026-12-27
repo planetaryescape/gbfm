@@ -47,9 +47,10 @@ function Reader({
   const reply = () => {
     if (!screen) return
     void haptics.tap()
-    router.push(
-      user ? { pathname: routes.compose, params: { reply: screen.post.slug } } : routes.signIn,
-    )
+    router.push({
+      pathname: user ? routes.compose : routes.signIn,
+      params: { reply: screen.post.slug },
+    })
   }
 
   const go = (slug: string | null, direction: Direction | null = null) => {

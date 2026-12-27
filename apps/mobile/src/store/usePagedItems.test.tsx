@@ -15,6 +15,7 @@ const fixture = () => {
     readonly signal: AbortSignal
     readonly finish: (page: ItemsPage<Item> | null) => void
   }> = []
+
   const load = (offset: number) =>
     Effect.promise(
       (signal) =>
@@ -30,18 +31,23 @@ test('pages beyond 100, gates duplicates, retries the same offset, and cancels r
   let current: ReturnType<typeof usePagedItems<Item, string>> | undefined
   const first = fixture()
   const second = fixture()
+
   function Harness({ load }: { readonly load: typeof first.load }) {
     const pages = usePagedItems(load)
-    useEffect(() => pages.refresh(), [pages.refresh])
+    const { refresh } = pages
+    useEffect(() => refresh(), [refresh])
     useEffect(() => {
       current = pages
     })
 
     return null
   }
+
   const mounted = createRoot()
+
   try {
     await act(async () => mounted.render(createElement(Harness, { load: first.load })))
+
     if (!current) throw new Error('Pages not mounted')
     await act(async () =>
       first.requests[0]?.finish({

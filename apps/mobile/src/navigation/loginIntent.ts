@@ -9,16 +9,19 @@ export type LoginIntent =
   | { readonly kind: 'player-save' | 'share-pile' | 'share-reminder' | 'drafts' | 'compose' }
 
 export const signInFor = (intent: LoginIntent) => {
-  const params: { intent: LoginIntent['kind']; slug?: string } = { intent: intent.kind }
-  if ('slug' in intent) params.slug = intent.slug
+  if ('slug' in intent)
+    return {
+      pathname: routes.signIn,
+      params: { intent: intent.kind, slug: intent.slug },
+    } satisfies Href
 
-  return { pathname: routes.signIn, params } satisfies Href
+  return { pathname: routes.signIn, params: { intent: intent.kind } } satisfies Href
 }
 
 type RouterLoginParams = {
-  readonly intent?: string | string[]
-  readonly slug?: string | string[]
-  readonly reply?: string | string[]
+  readonly intent?: string | Array<string>
+  readonly slug?: string | Array<string>
+  readonly reply?: string | Array<string>
 }
 
 const continuationSlug = Schema.String.check(
@@ -26,6 +29,7 @@ const continuationSlug = Schema.String.check(
   Schema.isMaxLength(256),
   Schema.isPattern(/^[^\s/\\?#]+$/),
 )
+
 const loginParams = Schema.Struct({
   intent: Schema.optional(
     Schema.Literals([
@@ -47,8 +51,10 @@ export const loginDestination = (
   params: RouterLoginParams,
 ): { readonly href: Href; readonly notice: string | null } | null => {
   const parsed = Option.getOrNull(Schema.decodeUnknownOption(loginParams)(params))
+
   if (!parsed) return null
   const { reply, slug } = parsed
+
   if (reply) return { href: { pathname: routes.compose, params: { reply } }, notice: null }
 
   switch (parsed.intent) {

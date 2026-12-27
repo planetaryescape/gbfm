@@ -1,4 +1,4 @@
-import { Inline, type RichContentBlock, type RichContentInline } from '@gbfm/rich-content/schema'
+import type { RichContentBlock, RichContentInline } from '@gbfm/rich-content/schema'
 import { Data } from 'effect'
 import { expect, test } from 'vitest'
 
@@ -7,6 +7,11 @@ import { writeUpContent, writeUpOf } from './writeUp'
 const blocks = Data.taggedEnum<RichContentBlock>()
 
 const inlines = Data.taggedEnum<RichContentInline>()
+
+const strong = Data.taggedEnum<{
+  readonly _tag: 'Strong'
+  readonly children: ReadonlyArray<RichContentInline>
+}>().Strong
 
 const text = (value: string): ReadonlyArray<RichContentInline> => [inlines.Text({ value })]
 
@@ -47,6 +52,7 @@ test('private write-ups project nested mixed content to inert prose, while publi
     alt: 'Cover description',
     title: null,
   })
+
   const nested = blocks.CardGroup({
     children: [
       blocks.Quote({
@@ -61,8 +67,7 @@ test('private write-ups project nested mixed content to inert prose, while publi
                   blocks.Paragraph({
                     children: [
                       inlines.Text({ value: 'Listen: ' }),
-                      Inline.make({
-                        _tag: 'Strong',
+                      strong({
                         children: [
                           inlines.Link({
                             href: 'https://third-party.example.test',
@@ -81,6 +86,7 @@ test('private write-ups project nested mixed content to inert prose, while publi
       }),
     ],
   })
+
   const media = blocks.ExternalMediaEmbed({
     provider: 'youtube',
     title: 'Recorded conversation',
@@ -88,6 +94,7 @@ test('private write-ups project nested mixed content to inert prose, while publi
     embedUrl: 'https://youtube.com/embed/fixture',
     aspectRatio: 1.5,
   })
+
   const music = blocks.MusicEmbed({
     music: {
       entityType: 'album',
@@ -104,7 +111,9 @@ test('private write-ups project nested mixed content to inert prose, while publi
     blurb: 'Authored note',
     showTracks: false,
   })
+
   const table = blocks.Table({ align: [], rows: [[[image, inlines.Text({ value: ' Caption' })]]] })
+
   const document = {
     version: 1,
     blocks: [nested, media, music, table, paragraph('https://example.test stays plain text')],

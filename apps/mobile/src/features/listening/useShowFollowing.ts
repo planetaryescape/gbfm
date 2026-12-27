@@ -24,22 +24,25 @@ export const useShowFollowing = (showId: string, title: string) => {
 
   const result = useAtomValue(atom)
   const refresh = useAtomRefresh(atom)
-  const lifetime = useMemo(
-    () => ({ active: true, saving: false, controller: new AbortController() }),
-    [atom],
-  )
-  const latestLifetime = useRef(lifetime)
-  latestLifetime.current = lifetime
+
+  const lifetime = useRef<{
+    readonly scope: typeof atom
+    readonly controller: AbortController
+  } | null>(null)
+
+  const pending = useRef<AbortController | null>(null)
 
   useEffect(() => {
-    lifetime.active = true
-    lifetime.controller = new AbortController()
+    const controller = new AbortController()
+    const owner = { scope: atom, controller }
+    lifetime.current = owner
 
     return () => {
-      lifetime.active = false
-      lifetime.controller.abort()
+      controller.abort()
+
+      if (lifetime.current === owner) lifetime.current = null
     }
-  }, [lifetime])
+  }, [atom])
 
   const [change, setChange] = useState<{
     readonly scope: typeof atom
@@ -59,7 +62,16 @@ export const useShowFollowing = (showId: string, title: string) => {
       return
     }
 
-    if (busy || lifetime.saving || !lifetime.active) return
+    const owner = lifetime.current
+
+    if (
+      busy ||
+      owner?.scope !== atom ||
+      owner.controller.signal.aborted ||
+      pending.current === owner.controller
+    )
+      return
+
     if (AsyncResult.isFailure(result) && current === null) {
       refresh()
 
@@ -67,15 +79,16 @@ export const useShowFollowing = (showId: string, title: string) => {
     }
 
     const target = !following
-    lifetime.saving = true
+    pending.current = owner.controller
     void haptics.tap()
     setChange({ scope: atom, following: target, saving: true })
     void Effect.runPromiseExit(
       saveFollowing({ showId, following: target, requestId: randomUUID() }, session.token),
-      { signal: lifetime.controller.signal },
+      { signal: owner.controller.signal },
     ).then((exit) => {
-      lifetime.saving = false
-      if (!lifetime.active || latestLifetime.current !== lifetime) return
+      if (pending.current === owner.controller) pending.current = null
+
+      if (owner.controller.signal.aborted || lifetime.current !== owner) return
       const saved = Exit.isSuccess(exit)
       setChange((latest) =>
         latest?.scope === atom
@@ -92,7 +105,7 @@ export const useShowFollowing = (showId: string, title: string) => {
         'Check your connection and try again.',
       )
     })
-  }, [atom, busy, current, following, lifetime, refresh, result, router, session, showId, title])
+  }, [atom, busy, current, following, refresh, result, router, session, showId, title])
 
   return { following, busy, unavailable, toggle }
 }

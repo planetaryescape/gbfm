@@ -1,22 +1,27 @@
 import type { RichContentBlock, RichContentInline } from '@gbfm/rich-content/schema'
+import { Data } from 'effect'
 import { expect, test } from 'vitest'
 
 import { writeUpOf } from './writeUp'
 
-const text = (value: string): ReadonlyArray<RichContentInline> => [{ _tag: 'Text', value }]
+const blocks = Data.taggedEnum<RichContentBlock>()
 
-const heading = (value: string): RichContentBlock => ({
-  _tag: 'Heading',
-  level: 2,
-  children: text(value),
-})
+const inlines = Data.taggedEnum<RichContentInline>()
 
-const paragraph = (value: string): RichContentBlock => ({
-  _tag: 'Paragraph',
-  children: text(value),
-})
+const text = (value: string): ReadonlyArray<RichContentInline> => [inlines.Text({ value })]
 
-const tracklist: RichContentBlock = { _tag: 'Tracklist', tracks: [{ title: 'Naschi' }] }
+const heading = (value: string): RichContentBlock =>
+  blocks.Heading({
+    level: 2,
+    children: text(value),
+  })
+
+const paragraph = (value: string): RichContentBlock =>
+  blocks.Paragraph({
+    children: text(value),
+  })
+
+const tracklist = blocks.Tracklist({ tracks: [{ title: 'Naschi' }] })
 
 const writeUp = (...blocks: ReadonlyArray<RichContentBlock>) => writeUpOf({ version: 1, blocks })
 

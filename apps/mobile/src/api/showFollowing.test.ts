@@ -1,5 +1,5 @@
 import { Api } from '@gbfm/api/api'
-import { Effect, Exit, Schema } from 'effect'
+import { Effect, Exit, Predicate, Schema } from 'effect'
 import { HttpClient, HttpClientResponse } from 'effect/http'
 import { HttpApiClient } from 'effect/http-api'
 import { expect, test } from 'vitest'
@@ -23,9 +23,12 @@ const change = async (subscribed: boolean, following: boolean, savedAs = followi
 
       const payload = yield* Schema.decodeEffect(
         Schema.fromJsonString(Schema.Struct({ expectedRevision: Schema.Number })),
-      )(request.body._tag === 'Uint8Array' ? new TextDecoder().decode(request.body.body) : '').pipe(
-        Effect.orDie,
-      )
+      )(
+        Predicate.isTagged(request.body, 'Uint8Array')
+          ? new TextDecoder().decode(request.body.body)
+          : '',
+      ).pipe(Effect.orDie)
+
       writes.push([
         request.url.endsWith('/unsubscribe') ? 'unfollow' : 'follow',
         payload.expectedRevision,
@@ -53,6 +56,7 @@ const change = async (subscribed: boolean, following: boolean, savedAs = followi
         httpClient,
         baseUrl: 'https://fixture.test',
       })
+
       const shows = yield* HttpApiClient.group(Api, {
         group: 'shows',
         httpClient,

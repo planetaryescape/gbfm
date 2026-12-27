@@ -2,7 +2,7 @@ import { OtelTracer, Resource } from '@effect/opentelemetry'
 import { trace } from '@opentelemetry/api'
 import { InMemorySpanExporter, SimpleSpanProcessor } from '@opentelemetry/sdk-trace-base'
 import { NodeTracerProvider } from '@opentelemetry/sdk-trace-node'
-import { and, eq } from 'drizzle-orm'
+import { and, eq, sql } from 'drizzle-orm'
 import { Effect, Exit, Layer, Result } from 'effect'
 import { beforeAll, describe, expect, test } from 'vitest'
 
@@ -2160,5 +2160,240 @@ describe('CanonicalMusicIdentity', () => {
     expect('title' in result.second.entity ? result.second.entity.title : '').toBe(
       'Refreshed Title',
     )
+  })
+
+  test('administrator refresh fails safely when metadata revision or observed values changed during provider work', async () => {
+    for (const [label, applyChange] of [
+      [
+        'revision',
+        async (id: string) => {
+          await db
+            .update(musicTracksTable)
+            .set({
+              title: 'Admin title during refresh',
+              revision: sql`${musicTracksTable.revision} + 1`,
+            })
+            .where(eq(musicTracksTable.id, id))
+        },
+      ],
+      [
+        'value',
+        async (id: string) => {
+          await db
+            .update(musicTracksTable)
+            .set({ title: 'Legacy title during refresh' })
+            .where(eq(musicTracksTable.id, id))
+        },
+      ],
+    ] as const) {
+      const sourceUrl = `https://open.spotify.com/track/${externalId()}`
+      const ready = Promise.withResolvers<string>()
+      const started = Promise.withResolvers<void>()
+      const gate = Promise.withResolvers<void>()
+
+      const recorder = recordingScraper(() =>
+        Effect.promise(async () => {
+          started.resolve()
+          await gate.promise
+
+          return {
+            links: [],
+            entityMeta: {
+              title: `Provider title ${label}`,
+              artistName: 'Provider Artist',
+              type: 'song',
+            },
+          }
+        }),
+      )
+
+      const completion = serviceWith(recorder.service, (service) =>
+        Effect.gen(function* () {
+          const imported = yield* service.importProviderEntity({
+            snapshot: snapshot(sourceUrl, 'Original title'),
+            origin: 'spotify_import',
+            artworkDelivery: 'preserve',
+          })
+
+          ready.resolve(imported.entity.id)
+
+          const refresh = yield* service
+            .refreshEntity({
+              entityType: 'track',
+              entityId: imported.entity.id,
+              actorId: 'admin',
+              origin: 'manual',
+              artworkDelivery: 'preserve',
+            })
+            .pipe(Effect.result)
+
+          return { imported, refresh }
+        }),
+      )
+
+      const entityId = await ready.promise
+      await started.promise
+      await applyChange(entityId)
+      gate.resolve()
+      const outcome = await completion
+
+      expect(Result.isFailure(outcome.refresh)).toBe(true)
+
+      if (Result.isSuccess(outcome.refresh)) throw new Error('Expected refresh refusal')
+      expect(outcome.refresh.failure._tag).toBe('MusicIdentityBusy')
+
+      const [row] = await db
+        .select()
+        .from(musicTracksTable)
+        .where(eq(musicTracksTable.id, entityId))
+
+      const expectedTitle =
+        label === 'revision' ? 'Admin title during refresh' : 'Legacy title during refresh'
+
+      expect(row?.title).toBe(expectedTitle)
+      expect(row?.revision).toBe(label === 'revision' ? outcome.imported.entity.revision + 1 : 0)
+    }
+  })
+
+  test('artwork association does not overwrite target changes made during upload', async () => {
+    const sourceUrl = `https://open.spotify.com/track/${externalId()}`
+    const artworkUrl = 'https://i.scdn.co/image/target-race'
+    const ready = Promise.withResolvers<{ id: string; revision: number }>()
+    const started = Promise.withResolvers<void>()
+    const gate = Promise.withResolvers<void>()
+
+    const artwork = {
+      s3: makeTestS3Service((key) => Effect.succeed(key)),
+      fetcher: async () => {
+        started.resolve()
+        await gate.promise
+
+        return new Response(new Uint8Array([1, 2, 3]), {
+          headers: { 'content-type': 'image/jpeg' },
+        })
+      },
+    }
+
+    const recorder = recordingScraper(() => Effect.die('Provider must not be called'))
+
+    const completion = serviceWith(
+      recorder.service,
+      (service) =>
+        Effect.gen(function* () {
+          const imported = yield* service.importProviderEntity({
+            snapshot: {
+              ...snapshot(sourceUrl, 'Original artwork'),
+              imageUrl: 'https://i.scdn.co/image/original',
+            },
+            origin: 'spotify_import',
+            artworkDelivery: 'preserve',
+          })
+
+          ready.resolve({ id: imported.entity.id, revision: imported.entity.revision })
+
+          const attempted = yield* service
+            .importProviderEntity({
+              snapshot: {
+                ...snapshot(sourceUrl, 'Original artwork'),
+                imageUrl: artworkUrl,
+              },
+              origin: 'spotify_import',
+              artworkDelivery: 'required',
+            })
+            .pipe(Effect.result)
+
+          return { imported, attempted }
+        }),
+      artwork,
+    )
+
+    const target = await ready.promise
+    await started.promise
+    await db
+      .update(musicTracksTable)
+      .set({
+        coverImageUrl: 'https://cdn.example.test/admin-cover',
+        revision: sql`${musicTracksTable.revision} + 1`,
+      })
+      .where(eq(musicTracksTable.id, target.id))
+    gate.resolve()
+    const outcome = await completion
+
+    expect(Result.isFailure(outcome.attempted)).toBe(true)
+
+    if (Result.isSuccess(outcome.attempted)) throw new Error('Expected artwork refusal')
+    expect(outcome.attempted.failure._tag).toBe('MusicIdentityBusy')
+
+    const [row] = await db.select().from(musicTracksTable).where(eq(musicTracksTable.id, target.id))
+
+    expect(row).toMatchObject({
+      coverImageUrl: 'https://cdn.example.test/admin-cover',
+      revision: target.revision + 1,
+    })
+  })
+
+  test('legacy canonical link attachment, release and reuse advance the observed entity revision', async () => {
+    const sourceUrl = `https://open.spotify.com/track/${externalId()}`
+    const genericUrl = `https://example.com/release/${externalId()}`
+    const recorder = recordingScraper(() => Effect.die('Provider must not be called'))
+
+    const result = await serviceWith(recorder.service, (service) =>
+      Effect.gen(function* () {
+        const imported = yield* service.importProviderEntity({
+          snapshot: snapshot(sourceUrl, 'Revisioned links'),
+          origin: 'spotify_import',
+          artworkDelivery: 'preserve',
+        })
+
+        const entityId = imported.entity.id
+
+        const revision = () =>
+          Effect.promise(async () => {
+            const [row] = await db
+              .select({ revision: musicTracksTable.revision })
+              .from(musicTracksTable)
+              .where(eq(musicTracksTable.id, entityId))
+
+            return row?.revision ?? -1
+          })
+
+        const attached = yield* service.attachLink({
+          entityType: 'track',
+          entityId,
+          platform: 'other',
+          url: genericUrl,
+          origin: 'manual',
+        })
+
+        const afterAttach = yield* revision()
+        yield* service.releaseLink({
+          entityType: 'track',
+          entityId,
+          linkId: attached.id,
+          action: 'delete',
+        })
+        const afterRelease = yield* revision()
+        const spotifyLink = imported.links.find((link) => link.platform === 'spotify')
+
+        if (!spotifyLink) return yield* Effect.die('Expected Spotify link')
+
+        const reattached = yield* service.attachLink({
+          entityType: 'track',
+          entityId,
+          platform: 'spotify',
+          url: sourceUrl,
+          origin: 'manual',
+        })
+
+        const afterReattach = yield* revision()
+
+        return { afterAttach, afterRelease, afterReattach, reattached }
+      }),
+    )
+
+    expect(result.reattached).toMatchObject({ platform: 'spotify', status: 'verified' })
+    expect(result.afterAttach).toBe(1)
+    expect(result.afterRelease).toBe(2)
+    expect(result.afterReattach).toBe(3)
   })
 })

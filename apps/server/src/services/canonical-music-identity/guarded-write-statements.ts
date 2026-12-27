@@ -1,3 +1,4 @@
+import type { D1PreparedStatement } from '@cloudflare/workers-types'
 import { sql, type SQL } from 'drizzle-orm'
 
 import {
@@ -33,8 +34,16 @@ export type CanonicalMusicWrite = {
     }
   | {
       readonly entityType: 'album' | 'track'
-      readonly current: { readonly title: string; readonly coverImageUrl: string | null }
-      readonly desired: { readonly title: string; readonly coverImageUrl: string | null }
+      readonly current: {
+        readonly title: string
+        readonly coverImageUrl: string | null
+        readonly artistNames?: ReadonlyArray<string> | null
+      }
+      readonly desired: {
+        readonly title: string
+        readonly coverImageUrl: string | null
+        readonly artistNames?: ReadonlyArray<string> | null
+      }
     }
   | {
       readonly entityType: 'playlist'
@@ -90,14 +99,25 @@ export const canonicalSourceWriteGuard = (fence: WriteFence): SQL => {
  * callers completing source claims in the same batch must also prove their
  * actual completion in the final assertion, not reuse a now-cleared lease guard.
  */
-export const canonicalMusicWriteStatements = (input: {
+type CanonicalWriteValue = string | null | ReadonlyArray<string>
+
+const storedValue = (value: CanonicalWriteValue) =>
+  Array.isArray(value) ? JSON.stringify(value) : value
+
+const sameValue = (left: CanonicalWriteValue, right: CanonicalWriteValue) =>
+  JSON.stringify(left) === JSON.stringify(right)
+
+const buildCanonicalWriteStatements = (input: {
   readonly write: CanonicalMusicWrite
   readonly sourceFence: WriteFence
-  readonly ctx: OperationContext
+  readonly attemptId: string
+  readonly fence: SQL
   readonly liveGuard: SQL
   readonly now: number
+  readonly prepare: (statement: SQL) => D1PreparedStatement
+  readonly forceChanged?: boolean | undefined
 }) => {
-  const { write, sourceFence, ctx } = input
+  const { write, sourceFence, attemptId, fence, liveGuard } = input
   const table = sql.identifier(tables[write.entityType])
   const sourceGuard = canonicalSourceWriteGuard(sourceFence)
 
@@ -107,44 +127,46 @@ export const canonicalMusicWriteStatements = (input: {
   const current = Object.entries(write.current)
 
   const changes = Object.entries(write.desired).filter(([key, value]) =>
-    current.some(([currentKey, currentValue]) => key === currentKey && value !== currentValue),
+    current.some(
+      ([currentKey, currentValue]) => key === currentKey && !sameValue(value, currentValue),
+    ),
   )
 
-  const changed = changes.length > 0
+  const changed = changes.length > 0 || input.forceChanged === true
   const rename = write.entityType === 'artist' && write.current.name !== write.desired.name
 
   const eligible = sql`(${sameTarget}) AND (${sourceGuard})
     AND ${sql.join(
-      current.map(([key, value]) => sql`${sql.identifier(key)} IS ${value}`),
+      current.map(([key, value]) => sql`${sql.identifier(key)} IS ${storedValue(value)}`),
       sql` AND `,
     )}
     ${rename ? sql`AND (${artistNameFanoutCapacity(write.entityId)}) AND (${artistPrimaryNameAvailable(write.entityId, write.desired.name)})` : sql``}`
 
   const parentWinner = sql`EXISTS (SELECT 1 FROM ${table} WHERE id=${write.entityId}
-    AND last_operation_id=${ctx.attemptId} AND revision=${write.expectedRevision + (changed ? 1 : 0)})`
+    AND last_operation_id=${attemptId} AND revision=${write.expectedRevision + (changed ? 1 : 0)})`
 
-  const dependentFence = sql`(${ctx.fence}) AND (${input.liveGuard}) AND (${parentWinner}) AND (${sourceGuard})`
+  const dependentFence = sql`(${fence}) AND (${liveGuard}) AND (${parentWinner}) AND (${sourceGuard})`
 
   const assignments = [
-    ...changes.map(([key, value]) => sql`${sql.identifier(key)}=${value}`),
+    ...changes.map(([key, value]) => sql`${sql.identifier(key)}=${storedValue(value)}`),
     ...(changed ? [sql`updatedAt=${input.now}`] : []),
     sql`revision=revision+${changed ? 1 : 0}`,
-    sql`last_operation_id=${ctx.attemptId}`,
+    sql`last_operation_id=${attemptId}`,
   ]
 
   const statements = [
-    ctx.prepare(sql`UPDATE ${table} SET ${sql.join(assignments, sql`, `)}
+    input.prepare(sql`UPDATE ${table} SET ${sql.join(assignments, sql`, `)}
     WHERE id=${write.entityId} AND revision=${write.expectedRevision}
-      AND (${ctx.fence}) AND (${input.liveGuard}) AND (${eligible})
+      AND (${fence}) AND (${liveGuard}) AND (${eligible})
       ${changed ? sql`AND revision<${Number.MAX_SAFE_INTEGER}` : sql``}`),
   ]
 
   if (rename)
     statements.push(
       ...artistNameFanoutStatements({
-        prepare: ctx.prepare,
+        prepare: input.prepare,
         artistId: write.entityId,
-        attemptId: ctx.attemptId,
+        attemptId,
         fence: dependentFence,
       }),
     )
@@ -158,3 +180,39 @@ export const canonicalMusicWriteStatements = (input: {
     revision: write.expectedRevision + (changed ? 1 : 0),
   }
 }
+
+export const canonicalMusicWriteStatements = (input: {
+  readonly write: CanonicalMusicWrite
+  readonly sourceFence: WriteFence
+  readonly ctx: OperationContext
+  readonly liveGuard: SQL
+  readonly now: number
+}) =>
+  buildCanonicalWriteStatements({
+    write: input.write,
+    sourceFence: input.sourceFence,
+    attemptId: input.ctx.attemptId,
+    fence: input.ctx.fence,
+    liveGuard: input.liveGuard,
+    now: input.now,
+    prepare: input.ctx.prepare,
+  })
+
+export const canonicalObservedWriteStatements = (input: {
+  readonly write: CanonicalMusicWrite
+  readonly sourceFence: WriteFence
+  readonly now: number
+  readonly attemptId: string
+  readonly prepare: (statement: SQL) => D1PreparedStatement
+  readonly forceChanged?: boolean | undefined
+}) =>
+  buildCanonicalWriteStatements({
+    write: input.write,
+    sourceFence: input.sourceFence,
+    attemptId: input.attemptId,
+    fence: sql`1`,
+    liveGuard: sql`1`,
+    now: input.now,
+    prepare: input.prepare,
+    forceChanged: input.forceChanged,
+  })

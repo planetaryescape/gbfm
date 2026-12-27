@@ -1,23 +1,26 @@
 import { LINK_STATUS } from '@gbfm/core/status'
 import { and, eq, inArray, lt, or, sql, type SQL } from 'drizzle-orm'
+import { SQLiteSyncDialect } from 'drizzle-orm/sqlite-core'
 import { Data, Effect, Option } from 'effect'
 
 import type { DatabaseClient } from '@/db/layer'
 import {
-  musicAlbumsTable,
-  musicArtistsTable,
   musicEntityLinksTable,
-  musicPlaylistsTable,
   musicSourceAliasesTable,
   musicSourceIdentitiesTable,
   musicSourceIdentityConflictsTable,
-  musicTracksTable,
+  type SelectMusicEntityLink,
   type SelectMusicSourceIdentity,
 } from '@/db/music-entity.schema'
 import { getErrorMessage } from '@/errors'
 import type { ScrapedLink } from '@/services/music-link-scraper.service'
 
-import { MusicIdentityAliasCollision, MusicIdentityStorageError } from './errors'
+import { MusicIdentityAliasCollision, MusicIdentityBusy, MusicIdentityStorageError } from './errors'
+import {
+  canonicalObservedWriteStatements,
+  canonicalSourceWriteGuard,
+  type CanonicalMusicWrite,
+} from './guarded-write-statements'
 import { CanonicalImportPersistence } from './import-persistence'
 import type { CanonicalMusicEntityType, ParsedMusicSource } from './music-source'
 import {
@@ -25,7 +28,7 @@ import {
   completionStatement,
   entityExistenceGuard,
   entityInsertStatements,
-  existingEntityLinkStatement,
+  entityTable,
   linkStatement,
   type WriteFence,
   writeFenceGuard,
@@ -108,6 +111,86 @@ const resolvedReference = (identity: SelectMusicSourceIdentity): EntityReference
   }
 
   return undefined
+}
+
+export type EntityMetadataSnapshot = {
+  readonly title: string
+  readonly artistNames: ReadonlyArray<string> | null
+  readonly imageUrl: string | null
+  readonly description: string | null
+}
+
+export const metadataSnapshotFromRecord = (entity: EntityRecord): EntityMetadataSnapshot => ({
+  title: entity.title,
+  artistNames:
+    entity.entityType === 'album' || entity.entityType === 'track'
+      ? entity.artistNames.length > 0
+        ? entity.artistNames
+        : null
+      : null,
+  imageUrl: entity.imageUrl ?? null,
+  description: entity.description ?? null,
+})
+
+const sqlDialect = new SQLiteSyncDialect()
+
+const prepareSqlStatement = (db: DatabaseClient, statement: SQL) => {
+  const query = sqlDialect.sqlToQuery(statement)
+
+  return db.$client.prepare(query.sql).bind(...query.params)
+}
+
+const metadataSnapshotWrite = (
+  reference: EntityReference,
+  current: EntityMetadataSnapshot,
+  desired: EntityMetadataSnapshot,
+  expectedRevision: number,
+): CanonicalMusicWrite => {
+  switch (reference.entityType) {
+    case 'artist':
+      return {
+        entityType: 'artist',
+        entityId: reference.entityId,
+        expectedRevision,
+        current: { name: current.title, imageUrl: current.imageUrl },
+        desired: { name: desired.title, imageUrl: desired.imageUrl },
+      }
+    case 'album':
+    case 'track':
+      return {
+        entityType: reference.entityType,
+        entityId: reference.entityId,
+        expectedRevision,
+        current: {
+          title: current.title,
+          coverImageUrl: current.imageUrl,
+          artistNames: current.artistNames,
+        },
+        desired: {
+          title: desired.title,
+          coverImageUrl: desired.imageUrl,
+          artistNames: desired.artistNames,
+        },
+      }
+    case 'playlist':
+      return {
+        entityType: 'playlist',
+        entityId: reference.entityId,
+        expectedRevision,
+        current: {
+          title: current.title,
+          description: current.description,
+          coverImageUrl: current.imageUrl,
+        },
+        desired: {
+          title: desired.title,
+          description: desired.description,
+          coverImageUrl: desired.imageUrl,
+        },
+      }
+    default:
+      return unreachableEntityType(reference.entityType)
+  }
 }
 
 export class CanonicalMusicIdentityRepository {
@@ -376,57 +459,167 @@ export class CanonicalMusicIdentityRepository {
     readonly verifiedBy?: string
     readonly metadata?: ScrapedLink['metadata']
     readonly now: Date
-  }) =>
+  }): Effect.Effect<
+    SelectMusicEntityLink | undefined,
+    MusicIdentityStorageError | MusicIdentityBusy
+  > =>
+    Effect.gen({ self: this }, function* () {
+      const outcome = yield* Effect.tryPromise({
+        try: async () => {
+          const attemptId = crypto.randomUUID()
+          const table = entityTable(input.reference.entityType)
+
+          const sourceFence: WriteFence | undefined = input.source
+            ? {
+                ownedSources: [],
+                aliases: [input.source],
+                ownerToken: '',
+                reference: input.reference,
+              }
+            : undefined
+
+          const sourceGuard = sourceFence ? canonicalSourceWriteGuard(sourceFence) : sql`1`
+
+          const linkExists = sql`EXISTS (
+            SELECT 1 FROM music_entity_links
+            WHERE id = ${input.linkId} AND entity_type = ${input.reference.entityType}
+              AND entityId = ${input.reference.entityId}
+          )`
+
+          const update = prepareSqlStatement(
+            this.db,
+            sql`UPDATE ${sql.identifier(table)}
+              SET revision = revision + 1, last_operation_id = ${attemptId}
+              WHERE id = ${input.reference.entityId} AND revision < ${Number.MAX_SAFE_INTEGER}
+                AND (${sourceGuard}) AND (${linkExists})`,
+          )
+
+          const winner = sql`EXISTS (
+            SELECT 1 FROM ${sql.identifier(table)}
+            WHERE id = ${input.reference.entityId} AND last_operation_id = ${attemptId}
+          )`
+
+          const statements: Array<D1PreparedStatement> = [update]
+
+          if (input.source) {
+            statements.push(
+              prepareSqlStatement(
+                this.db,
+                sql`DELETE FROM music_source_identities
+                  WHERE source_key = ${input.source.sourceKey} AND state = 'resolved'
+                    AND entity_type = ${input.reference.entityType}
+                    AND entity_id = ${input.reference.entityId}
+                    AND (${winner}) AND (${sourceGuard})`,
+              ),
+            )
+          }
+
+          if (input.action === 'delete') {
+            statements.push(
+              prepareSqlStatement(
+                this.db,
+                sql`DELETE FROM music_entity_links
+                  WHERE id = ${input.linkId} AND entity_type = ${input.reference.entityType}
+                    AND entityId = ${input.reference.entityId} AND (${winner})`,
+              ),
+            )
+          } else {
+            statements.push(
+              prepareSqlStatement(
+                this.db,
+                sql`UPDATE music_entity_links
+                  SET status = 'rejected', verifiedBy = ${input.verifiedBy ?? null},
+                    metadata = ${input.metadata ? JSON.stringify(input.metadata) : null},
+                    updatedAt = ${input.now.getTime()}
+                  WHERE id = ${input.linkId} AND entity_type = ${input.reference.entityType}
+                    AND entityId = ${input.reference.entityId} AND (${winner})`,
+              ),
+            )
+          }
+
+          const results = await this.db.$client.batch(statements)
+
+          if ((results[0]?.meta.changes ?? 0) === 0) return undefined
+
+          if (input.action === 'delete') return { deleted: true as const }
+
+          const rows = await this.db
+            .select()
+            .from(musicEntityLinksTable)
+            .where(eq(musicEntityLinksTable.id, input.linkId))
+            .limit(1)
+
+          return { deleted: false as const, row: rows[0] }
+        },
+        catch: (cause) => storageError('releaseLink', cause),
+      })
+
+      if (!outcome) return yield* new MusicIdentityBusy({ retryAfterMs: 1000 })
+
+      if (outcome.deleted) return undefined
+
+      return outcome.row
+    })
+
+  readonly attachExistingLink = (input: {
+    readonly reference: EntityReference
+    readonly source: ParsedMusicSource
+    readonly link: ScrapedLink
+    readonly now: Date
+  }): Effect.Effect<SelectMusicEntityLink | undefined, MusicIdentityStorageError> =>
     Effect.tryPromise({
       try: async () => {
-        const statements: Array<D1PreparedStatement> = []
+        const { reference, source, link, now } = input
+        const attemptId = crypto.randomUUID()
 
-        if (input.source) {
-          statements.push(
-            this.db.$client
-              .prepare(`DELETE FROM music_source_identities
-                WHERE source_key = ? AND state = 'resolved' AND entity_type = ? AND entity_id = ?`)
-              .bind(input.source.sourceKey, input.reference.entityType, input.reference.entityId),
-          )
+        const sourceFence: WriteFence = {
+          ownedSources: [],
+          aliases: [source],
+          ownerToken: '',
+          reference,
         }
 
-        if (input.action === 'delete') {
-          statements.push(
-            this.db.$client
-              .prepare(`DELETE FROM music_entity_links
-                WHERE id = ? AND entity_type = ? AND entityId = ?`)
-              .bind(input.linkId, input.reference.entityType, input.reference.entityId),
-          )
-        } else {
-          statements.push(
-            this.db.$client
-              .prepare(`UPDATE music_entity_links
-                SET status = 'rejected', verifiedBy = ?, metadata = ?, updatedAt = ?
-                WHERE id = ? AND entity_type = ? AND entityId = ?`)
-              .bind(
-                input.verifiedBy ?? null,
-                input.metadata ? JSON.stringify(input.metadata) : null,
-                input.now.getTime(),
-                input.linkId,
-                input.reference.entityType,
-                input.reference.entityId,
-              ),
-          )
-        }
+        const sourceGuard = canonicalSourceWriteGuard(sourceFence)
+        const table = entityTable(reference.entityType)
 
-        await this.db.$client.batch(statements)
+        const update = prepareSqlStatement(
+          this.db,
+          sql`UPDATE ${sql.identifier(table)}
+            SET revision = revision + 1, last_operation_id = ${attemptId}
+            WHERE id = ${reference.entityId} AND revision < ${Number.MAX_SAFE_INTEGER}
+              AND (${sourceGuard})`,
+        )
 
-        if (input.action === 'delete') return undefined
+        const winner = sql`(${sourceGuard}) AND EXISTS (
+          SELECT 1 FROM ${sql.identifier(table)}
+          WHERE id = ${reference.entityId} AND last_operation_id = ${attemptId}
+        )`
+
+        const fence: WriteFence = { ...sourceFence, additionalGuard: winner }
+
+        const results = await this.db.$client.batch([
+          update,
+          aliasStatement(this.db, source, fence, now),
+          linkStatement(this.db, reference, link, fence, now),
+        ])
+
+        if ((results[0]?.meta.changes ?? 0) === 0) return undefined
 
         const rows = await this.db
           .select()
           .from(musicEntityLinksTable)
-          .where(eq(musicEntityLinksTable.id, input.linkId))
+          .where(
+            and(
+              eq(musicEntityLinksTable.entityType, reference.entityType),
+              eq(musicEntityLinksTable.entityId, reference.entityId),
+              eq(musicEntityLinksTable.platform, link.platform),
+            ),
+          )
           .limit(1)
 
         return rows[0]
       },
-      catch: (cause) => storageError('releaseLink', cause),
+      catch: (cause) => storageError('attachExistingLink', cause),
     })
 
   readonly upsertLink = (reference: EntityReference, link: ScrapedLink, now: Date) =>
@@ -479,7 +672,11 @@ export class CanonicalMusicIdentityRepository {
       const persistence = yield* Effect.serviceOption(CanonicalImportPersistence)
 
       const build = (additionalGuard?: SQL) => {
-        const fence: WriteFence = {
+        const existingTarget = input.entity === undefined
+        const directExistingTarget = existingTarget && Option.isNone(persistence)
+        const attemptId = crypto.randomUUID()
+
+        const baseFence: WriteFence = {
           ownedSources: input.ownedSources,
           aliases: input.allSources,
           ownerToken: input.ownerToken,
@@ -488,11 +685,35 @@ export class CanonicalMusicIdentityRepository {
           preserveLinks: Option.isSome(persistence),
         }
 
+        const parentWinner = directExistingTarget
+          ? sql`EXISTS (SELECT 1 FROM ${sql.identifier(entityTable(input.reference.entityType))}
+            WHERE id=${input.reference.entityId} AND last_operation_id=${attemptId})`
+          : undefined
+
+        const fence: WriteFence = directExistingTarget
+          ? {
+              ...baseFence,
+              additionalGuard: sql`(${additionalGuard ?? sql`1`}) AND (${parentWinner})`,
+            }
+          : baseFence
+
         const statements: Array<D1PreparedStatement> = []
 
         if (input.entity && input.slug) {
           statements.push(
             ...entityInsertStatements(this.db, input.entity, input.slug, fence, input.now),
+          )
+        }
+
+        if (directExistingTarget) {
+          const guard = writeFenceGuard(baseFence, true)
+
+          statements.push(
+            this.db.$client
+              .prepare(`UPDATE ${entityTable(input.reference.entityType)}
+                SET revision = revision + 1, last_operation_id = ?
+                WHERE id = ? AND revision < ? AND ${guard.sql}`)
+              .bind(attemptId, input.reference.entityId, Number.MAX_SAFE_INTEGER, ...guard.values),
           )
         }
 
@@ -523,51 +744,42 @@ export class CanonicalMusicIdentityRepository {
       })
     })
 
-  readonly updateArtwork = (reference: EntityReference, artworkUrl: string) =>
+  readonly updateArtwork = (input: {
+    readonly reference: EntityReference
+    readonly artworkUrl: string
+    readonly expectedRevision: number
+    readonly current: EntityMetadataSnapshot
+    readonly sources: ReadonlyArray<ParsedMusicSource>
+    readonly now: Date
+  }) =>
     Effect.tryPromise({
-      try: () => {
-        const updatedAt = new Date()
+      try: async () => {
+        const { reference, artworkUrl, expectedRevision, current, sources, now } = input
+        const attemptId = crypto.randomUUID()
 
-        switch (reference.entityType) {
-          case 'artist':
-            return this.db
-              .update(musicArtistsTable)
-              .set({
-                imageUrl: artworkUrl,
-                updatedAt,
-                revision: sql`${musicArtistsTable.revision} + 1`,
-              })
-              .where(eq(musicArtistsTable.id, reference.entityId))
-          case 'album':
-            return this.db
-              .update(musicAlbumsTable)
-              .set({
-                coverImageUrl: artworkUrl,
-                updatedAt,
-                revision: sql`${musicAlbumsTable.revision} + 1`,
-              })
-              .where(eq(musicAlbumsTable.id, reference.entityId))
-          case 'track':
-            return this.db
-              .update(musicTracksTable)
-              .set({
-                coverImageUrl: artworkUrl,
-                updatedAt,
-                revision: sql`${musicTracksTable.revision} + 1`,
-              })
-              .where(eq(musicTracksTable.id, reference.entityId))
-          case 'playlist':
-            return this.db
-              .update(musicPlaylistsTable)
-              .set({
-                coverImageUrl: artworkUrl,
-                updatedAt,
-                revision: sql`${musicPlaylistsTable.revision} + 1`,
-              })
-              .where(eq(musicPlaylistsTable.id, reference.entityId))
-          default:
-            return unreachableEntityType(reference.entityType)
+        const sourceFence: WriteFence = {
+          ownedSources: [],
+          aliases: sources,
+          ownerToken: '',
+          reference,
         }
+
+        const plan = canonicalObservedWriteStatements({
+          write: metadataSnapshotWrite(
+            reference,
+            current,
+            { ...current, imageUrl: artworkUrl },
+            expectedRevision,
+          ),
+          sourceFence,
+          now: now.getTime(),
+          attemptId,
+          prepare: (statement) => prepareSqlStatement(this.db, statement),
+        })
+
+        const results = await this.db.$client.batch(plan.statements)
+
+        return (results[0]?.meta.changes ?? 0) > 0
       },
       catch: (cause) => storageError('updateArtwork', cause),
     })
@@ -599,7 +811,10 @@ export class CanonicalMusicIdentityRepository {
 
   readonly updateEntityMetadata = (input: {
     readonly entity: EntityRecord
+    readonly current: EntityMetadataSnapshot
+    readonly expectedRevision: number
     readonly links: ReadonlyArray<ScrapedLink>
+    readonly linksChanged?: boolean | undefined
     readonly sources: ReadonlyArray<ParsedMusicSource>
     readonly ownedSources: ReadonlyArray<ParsedMusicSource>
     readonly ownerToken: string
@@ -607,94 +822,60 @@ export class CanonicalMusicIdentityRepository {
   }): Effect.Effect<boolean, MusicIdentityStorageError> =>
     Effect.tryPromise({
       try: async () => {
-        const { entity, links, sources, ownedSources, ownerToken, now } = input
-        const reference: EntityReference = entity
+        const {
+          entity,
+          current,
+          expectedRevision,
+          links,
+          linksChanged,
+          sources,
+          ownedSources,
+          ownerToken,
+          now,
+        } = input
 
-        const fence: WriteFence | undefined =
-          ownedSources.length > 0
-            ? { ownedSources, aliases: sources, ownerToken, reference }
-            : undefined
-
-        const guard = fence ? writeFenceGuard(fence, true) : entityExistenceGuard(reference)
-        const statements: Array<D1PreparedStatement> = []
-
-        const artistNames =
-          entity.artistNames.length > 0 ? JSON.stringify(entity.artistNames) : null
-
-        switch (entity.entityType) {
-          case 'artist':
-            statements.push(
-              this.db.$client
-                .prepare(`UPDATE music_artists SET name = ?, imageUrl = ?, updatedAt = ?, revision = revision + 1
-                  WHERE id = ? AND ${guard.sql}`)
-                .bind(
-                  entity.title,
-                  entity.imageUrl ?? null,
-                  now.getTime(),
-                  entity.entityId,
-                  ...guard.values,
-                ),
-            )
-            break
-          case 'album':
-            statements.push(
-              this.db.$client
-                .prepare(`UPDATE music_albums SET title = ?, artistNames = ?, coverImageUrl = ?, updatedAt = ?, revision = revision + 1
-                  WHERE id = ? AND ${guard.sql}`)
-                .bind(
-                  entity.title,
-                  artistNames,
-                  entity.imageUrl ?? null,
-                  now.getTime(),
-                  entity.entityId,
-                  ...guard.values,
-                ),
-            )
-            break
-          case 'track':
-            statements.push(
-              this.db.$client
-                .prepare(`UPDATE music_tracks SET title = ?, artistNames = ?, coverImageUrl = ?, updatedAt = ?, revision = revision + 1
-                  WHERE id = ? AND ${guard.sql}`)
-                .bind(
-                  entity.title,
-                  artistNames,
-                  entity.imageUrl ?? null,
-                  now.getTime(),
-                  entity.entityId,
-                  ...guard.values,
-                ),
-            )
-            break
-          case 'playlist':
-            statements.push(
-              this.db.$client
-                .prepare(`UPDATE music_playlists SET title = ?, description = ?, coverImageUrl = ?, updatedAt = ?, revision = revision + 1
-                  WHERE id = ? AND ${guard.sql}`)
-                .bind(
-                  entity.title,
-                  entity.description ?? null,
-                  entity.imageUrl ?? null,
-                  now.getTime(),
-                  entity.entityId,
-                  ...guard.values,
-                ),
-            )
-            break
+        const reference: EntityReference = {
+          entityType: entity.entityType,
+          entityId: entity.entityId,
         }
+
+        const attemptId = crypto.randomUUID()
+
+        const sourceFence: WriteFence = {
+          ownedSources,
+          aliases: sources,
+          ownerToken,
+          reference,
+        }
+
+        const plan = canonicalObservedWriteStatements({
+          write: metadataSnapshotWrite(
+            reference,
+            current,
+            metadataSnapshotFromRecord(entity),
+            expectedRevision,
+          ),
+          sourceFence,
+          now: now.getTime(),
+          attemptId,
+          prepare: (statement) => prepareSqlStatement(this.db, statement),
+          forceChanged: linksChanged === true || ownedSources.length > 0,
+        })
+
+        const fence: WriteFence = {
+          ...sourceFence,
+          additionalGuard: plan.dependentFence,
+        }
+
+        const guard = writeFenceGuard(fence, true)
+        const statements: Array<D1PreparedStatement> = [...plan.statements]
 
         for (const link of links) {
-          statements.push(
-            fence
-              ? linkStatement(this.db, reference, link, fence, now)
-              : existingEntityLinkStatement(this.db, reference, link, now),
-          )
+          statements.push(linkStatement(this.db, reference, link, fence, now))
         }
 
-        if (fence) {
-          for (const source of sources) {
-            statements.push(aliasStatement(this.db, source, fence, now))
-          }
+        for (const source of sources) {
+          statements.push(aliasStatement(this.db, source, fence, now))
         }
 
         for (const source of sources) {
@@ -714,12 +895,20 @@ export class CanonicalMusicIdentityRepository {
           )
         }
 
-        if (fence) statements.push(completionStatement(this.db, fence, now, now))
+        const completionIndex = ownedSources.length > 0 ? statements.length : undefined
+
+        if (completionIndex !== undefined)
+          statements.push(completionStatement(this.db, fence, now, now))
+
         const results = await this.db.$client.batch(statements)
+        const applied = (results[0]?.meta.changes ?? 0) > 0
 
-        if (!fence) return (results[0]?.meta.changes ?? 0) > 0
+        const completed =
+          completionIndex === undefined
+            ? true
+            : (results[completionIndex]?.meta.changes ?? 0) === ownedSources.length
 
-        return (results.at(-1)?.meta.changes ?? 0) === ownedSources.length
+        return applied && completed
       },
       catch: (cause) => storageError('refresh', cause),
     })

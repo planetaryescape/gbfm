@@ -1,3 +1,4 @@
+import { eq } from 'drizzle-orm'
 import { Effect, Exit, Result } from 'effect'
 import { beforeAll, describe, expect, test } from 'vitest'
 
@@ -97,6 +98,14 @@ describe('scrapeAndCreateEntityWithoutSourceEffect', () => {
 
     expect(result.links).toEqual([expect.objectContaining({ entityId: result.entity.id, url })])
     expect(links.some((link) => link.entityId === result.entity.id && link.url === url)).toBe(true)
+
+    const [track] = await db
+      .select()
+      .from(musicTracksTable)
+      .where(eq(musicTracksTable.id, result.entity.id))
+
+    expect(track?.revision).toBe(1)
+    expect(result.entity.revision).toBe(1)
   })
 
   test('rejects a provider result with no metadata or links', async () => {

@@ -22,7 +22,7 @@ export type WriteFence = {
   readonly preserveLinks?: boolean
 }
 
-const entityTable = (entityType: EntityReference['entityType']) => {
+export const entityTable = (entityType: EntityReference['entityType']) => {
   switch (entityType) {
     case 'artist':
       return 'music_artists'
@@ -54,21 +54,29 @@ const ownershipGuard = (fence: WriteFence) => {
         WHERE normalized_url = ? AND source_key <> ?)`,
   )
 
+  const ownershipGuards =
+    fence.ownedSources.length > 0
+      ? [
+          {
+            sql: `(SELECT COUNT(*) FROM music_source_identities
+              WHERE state = 'resolving' AND owner_token = ?
+                AND source_key IN (${placeholders(fence.ownedSources.length)})) = ?`,
+            values: [
+              fence.ownerToken,
+              ...fence.ownedSources.map((source) => source.sourceKey),
+              fence.ownedSources.length,
+            ],
+          },
+        ]
+      : []
+
+  const aliasValues = fence.aliases.flatMap((source) => [source.normalizedUrl, source.sourceKey])
+
   return {
-    sql: [
-      `(SELECT COUNT(*) FROM music_source_identities
-        WHERE state = 'resolving' AND owner_token = ?
-          AND source_key IN (${placeholders(fence.ownedSources.length)})) = ?`,
-      ...aliasGuards,
-      `(${additional.sql})`,
-    ].join(' AND '),
-    values: [
-      fence.ownerToken,
-      ...fence.ownedSources.map((source) => source.sourceKey),
-      fence.ownedSources.length,
-      ...fence.aliases.flatMap((source) => [source.normalizedUrl, source.sourceKey]),
-      ...values,
-    ],
+    sql: [...ownershipGuards.map((guard) => guard.sql), ...aliasGuards, `(${additional.sql})`].join(
+      ' AND ',
+    ),
+    values: [...ownershipGuards.flatMap((guard) => guard.values), ...aliasValues, ...values],
   }
 }
 

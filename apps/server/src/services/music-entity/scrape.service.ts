@@ -9,7 +9,7 @@ import type {
   SelectMusicPlaylist,
   SelectMusicTrack,
 } from '@/db/music-entity.schema'
-import { ValidationError } from '@/errors'
+import { DatabaseError, ValidationError } from '@/errors'
 import { omitUndefined } from '@/lib/omit-undefined'
 import type {
   MusicLinkScraperService,
@@ -18,11 +18,15 @@ import type {
 import { parseArtistNames } from '@/services/parse-artist-names'
 import { toSlug } from '@/services/to-slug'
 
-import { createAlbumEffect } from './album.service'
-import { findOrCreateArtist, findOrCreateArtistsByName } from './artist.service'
+import { createAlbumEffect, getAlbumByIdEffect } from './album.service'
+import {
+  findOrCreateArtist,
+  findOrCreateArtistsByName,
+  getArtistByIdEffect,
+} from './artist.service'
 import { addLinkEffect } from './link.service'
-import { createPlaylistEffect } from './playlist.service'
-import { createTrackEffect } from './track.service'
+import { createPlaylistEffect, getPlaylistByIdEffect } from './playlist.service'
+import { createTrackEffect, getTrackByIdEffect } from './track.service'
 
 type ScrapeableMusicEntityType = Exclude<MusicEntityType, 'label'>
 
@@ -57,6 +61,54 @@ const scrapedEntity = <Type extends keyof ScrapedMusicEntityByType>(
   entityType: Type,
   entity: ScrapedMusicEntityByType[Type],
 ) => ({ entityType, entity })
+
+const reloadScrapedEntity = (
+  resolved: {
+    readonly entityType: ScrapeableMusicEntityType
+    readonly entity: { readonly id: string }
+  },
+  links: ReadonlyArray<SelectMusicEntityLink>,
+) =>
+  Effect.gen(function* () {
+    switch (resolved.entityType) {
+      case 'artist': {
+        const entity = yield* getArtistByIdEffect(resolved.entity.id)
+
+        return { ...scrapedEntity('artist', entity), links } satisfies ScrapedMusicEntity
+      }
+
+      case 'album': {
+        const entity = yield* getAlbumByIdEffect(resolved.entity.id)
+
+        return { ...scrapedEntity('album', entity), links } satisfies ScrapedMusicEntity
+      }
+
+      case 'track': {
+        const entity = yield* getTrackByIdEffect(resolved.entity.id)
+
+        return { ...scrapedEntity('track', entity), links } satisfies ScrapedMusicEntity
+      }
+
+      case 'playlist': {
+        const entity = yield* getPlaylistByIdEffect(resolved.entity.id)
+
+        return { ...scrapedEntity('playlist', entity), links } satisfies ScrapedMusicEntity
+      }
+
+      default:
+        return unreachableEntityType(resolved.entityType)
+    }
+  }).pipe(
+    Effect.catchTag(
+      'NotFoundError',
+      () =>
+        new DatabaseError({
+          message: 'Scraped music entity disappeared during link persistence.',
+          operation: 'select',
+          table: 'music_entity_links',
+        }),
+    ),
+  )
 
 export const scrapeAndCreateEntityWithoutSourceEffect = (
   scraper: MusicLinkScraperService,
@@ -163,11 +215,13 @@ export const scrapeAndCreateEntityWithoutSourceEffect = (
       if (row) inserted.push(row)
     }
 
+    const reloaded = yield* reloadScrapedEntity(resolved, inserted)
+
     yield* Effect.logInfo(
-      `[MusicEntity] Scraped ${inserted.length} links for ${resolved.entityType}:${resolved.entity.id}`,
+      `[MusicEntity] Scraped ${inserted.length} links for ${reloaded.entityType}:${reloaded.entity.id}`,
     )
 
-    return { ...resolved, links: inserted } satisfies ScrapedMusicEntity
+    return reloaded
   }).pipe(
     Effect.withSpan('musicEntity.scrapeAndCreateEntityWithoutSource', {
       attributes: { entityType },

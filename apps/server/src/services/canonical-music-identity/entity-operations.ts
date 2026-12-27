@@ -1,3 +1,4 @@
+import { LINK_STATUS } from '@gbfm/core/status'
 import { Effect } from 'effect'
 
 import type { DatabaseClient } from '@/db/layer'
@@ -16,7 +17,12 @@ import type {
   RefreshMusicEntity,
   ReleaseMusicSourceLink,
 } from './contract'
-import { loadEntity, loadResolvedEntity, refreshedEntityRecord } from './entity-record'
+import {
+  loadEntity,
+  loadResolvedEntity,
+  metadataSnapshotFromResolved,
+  refreshedEntityRecord,
+} from './entity-record'
 import {
   MusicIdentityBusy,
   MusicIdentityConflict,
@@ -48,6 +54,18 @@ type ClaimWithWait = (
 ) => Effect.Effect<SettledClaim, MusicIdentityError>
 
 const referenceKey = (reference: EntityReference) => `${reference.entityType}:${reference.entityId}`
+
+const linkSignature = (
+  links: ReadonlyArray<{
+    readonly platform: string
+    readonly url: string
+    readonly status?: string
+  }>,
+) =>
+  links
+    .map((link) => `${link.platform}\0${link.url}\0${link.status ?? LINK_STATUS.VERIFIED}`)
+    .sort()
+    .join('\n')
 
 const storageError = (operation: string, message: string) =>
   new MusicIdentityStorageError({ operation, message })
@@ -159,25 +177,23 @@ export const buildEntityOperations = (
 
       if (existing) {
         const now = new Date()
-        yield* repository.touchAlias(source, reference, now)
 
-        const rows = yield* repository.upsertLink(
+        const link = yield* repository.attachExistingLink({
           reference,
-          {
+          source,
+          link: {
             platform: displayPlatform,
             url: displayUrl,
             scrapedAt: now,
             metadata: { discoveredBy: 'manual', confidence: 'exact_source' },
           },
           now,
-        )
-
-        const link = rows[0]
+        })
 
         if (!link) {
           yield* loadEntity(reference).pipe(provideDb)
 
-          return yield* storageError('attachLink', 'Attached link was not persisted')
+          return yield* new MusicIdentityBusy({ retryAfterMs: claimLeaseMs })
         }
 
         return link
@@ -254,23 +270,22 @@ export const buildEntityOperations = (
       if (attached) return attached
       const now = new Date()
 
-      const rows = yield* repository.upsertLink(
+      const link = yield* repository.attachExistingLink({
         reference,
-        {
+        source,
+        link: {
           platform: displayPlatform,
           url: displayUrl,
           scrapedAt: now,
           metadata: { discoveredBy: 'manual', confidence: 'exact_source' },
         },
         now,
-      )
-
-      const link = rows[0]
+      })
 
       if (!link) {
         yield* loadEntity(reference).pipe(provideDb)
 
-        return yield* storageError('attachLink', 'Attached link was not persisted')
+        return yield* new MusicIdentityBusy({ retryAfterMs: claimLeaseMs })
       }
 
       return link
@@ -463,7 +478,10 @@ export const buildEntityOperations = (
       const committed = yield* repository
         .updateEntityMetadata({
           entity: refreshed,
+          current: metadataSnapshotFromResolved(current),
+          expectedRevision: current.revision,
           links: refreshedLinks,
+          linksChanged: linkSignature(links) !== linkSignature(refreshedLinks),
           sources,
           ownedSources,
           ownerToken,

@@ -1,3 +1,4 @@
+import { LINK_STATUS } from '@gbfm/core/status'
 import { Context, Effect, Option, Schema } from 'effect'
 
 import type { ConfigService } from '@/services/config.service'
@@ -8,7 +9,13 @@ import type {
   ArtworkDelivery,
   MusicIdentityAuthorization,
 } from './contract'
-import { MusicIdentityArtworkDeliveryFailed, type MusicIdentityError } from './errors'
+import { metadataSnapshotFromResolved } from './entity-record'
+import {
+  MusicIdentityArtworkDeliveryFailed,
+  MusicIdentityBusy,
+  type MusicIdentityError,
+} from './errors'
+import { parseMusicSource, type ParsedMusicSource } from './music-source'
 import type { CanonicalMusicIdentityRepository, EntityReference } from './repository'
 import { withSafeTypedSpan } from './telemetry'
 
@@ -274,7 +281,33 @@ export const buildDeliverMusicArtwork =
       const storedArtworkUrl = `${config.urls.bucketRouter}/user-content/${publicArtworkUrl}`
 
       if (authorize) yield* authorize(reference.entityType)
-      yield* repository.updateArtwork(reference, storedArtworkUrl)
+      const sources: Array<ParsedMusicSource> = []
+      const seen = new Set<string>()
+
+      for (const link of resolved.links) {
+        if (link.status !== LINK_STATUS.VERIFIED || link.metadata?.confidence !== 'exact_source')
+          continue
+
+        const parsed = yield* parseMusicSource(link.url, resolved.entityType).pipe(
+          Effect.catchTag('MusicSourceInvalid', () => Effect.succeed(undefined)),
+        )
+
+        if (parsed && !seen.has(parsed.sourceKey)) {
+          seen.add(parsed.sourceKey)
+          sources.push(parsed)
+        }
+      }
+
+      const applied = yield* repository.updateArtwork({
+        reference,
+        artworkUrl: storedArtworkUrl,
+        expectedRevision: resolved.entity.revision,
+        current: metadataSnapshotFromResolved(resolved.entity),
+        sources,
+        now: new Date(),
+      })
+
+      if (!applied) return yield* new MusicIdentityBusy({ retryAfterMs: 1000 })
 
       return yield* reload(reference, resolved.created)
     }).pipe(

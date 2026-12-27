@@ -26,6 +26,7 @@ import { MusicIdentityEntityNotFound, MusicIdentityStorageError } from './errors
 import type {
   CanonicalMusicIdentityRepository,
   EntityArtist,
+  EntityMetadataSnapshot,
   EntityRecord,
   EntityReference,
 } from './repository'
@@ -35,6 +36,13 @@ export type ResolvedEntity =
   | SelectMusicAlbum
   | SelectMusicTrack
   | (SelectMusicPlaylist & { readonly spotifyUrl?: string | null })
+
+export const metadataSnapshotFromResolved = (entity: ResolvedEntity): EntityMetadataSnapshot => ({
+  title: 'name' in entity ? entity.name : entity.title,
+  artistNames: 'artistNames' in entity ? (entity.artistNames ?? null) : null,
+  imageUrl: 'imageUrl' in entity ? (entity.imageUrl ?? null) : (entity.coverImageUrl ?? null),
+  description: 'description' in entity ? (entity.description ?? null) : null,
+})
 
 const unreachable = (value: never): never => {
   throw new Error(`Unexpected canonical music entity type: ${String(value)}`)

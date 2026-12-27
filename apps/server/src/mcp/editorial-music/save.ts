@@ -54,6 +54,7 @@ export interface EditorialPatch {
   readonly content?: string | undefined
   readonly description?: string | null | undefined
   readonly tags?: ReadonlyArray<string>
+  readonly creatorIds?: ReadonlyArray<string>
   readonly musicReferences?: DraftMusicReferences
   readonly managed?: boolean
 }
@@ -100,6 +101,80 @@ export const loadOwnedEditorialPost = (db: DatabaseClient, postId: PostId, actor
     ),
   )
 
+export type EditorialReplayLoader = (
+  db: DatabaseClient,
+  postId: PostId,
+  actorId: UserId,
+) => Effect.Effect<EditorialSnapshot, EditorialToolError>
+
+export interface ReplayEditorialReceiptOptions<
+  A extends { readonly post: { readonly postId: PostId } },
+> {
+  readonly db: DatabaseClient
+  readonly actorId: UserId
+  readonly key: { readonly id: string; readonly inputHash: string }
+  readonly resultSchema: Schema.Codec<A, unknown>
+  readonly authorize: Effect.Effect<unknown, EditorialToolError>
+  readonly mask?: (result: A) => Effect.Effect<A, EditorialToolError>
+  readonly load: EditorialReplayLoader
+  readonly expired?: () => EditorialToolError
+}
+
+const draftExpired = () =>
+  new EditorialToolError({
+    code: 'expired',
+    message:
+      'The 24-hour retry window expired. Read the current draft and use a new requestId for a new edit.',
+  })
+
+/** Operation-specific receipt decoder; caller supplies live scope/role checks and a subtraction-only mask. */
+export const replayEditorialReceipt = Effect.fn('EditorialCommand.replayReceipt')(function* <
+  A extends { readonly post: { readonly postId: PostId } },
+>(options: ReplayEditorialReceiptOptions<A>) {
+  const { db, actorId, key, resultSchema, authorize, load, expired = draftExpired } = options
+  const mask = options.mask ?? Effect.succeed
+
+  yield* authorize
+
+  const [row] = yield* Effect.tryPromise({
+    try: () =>
+      db
+        .select()
+        .from(editorialOperations)
+        .where(and(eq(editorialOperations.id, key.id), eq(editorialOperations.actorId, actorId)))
+        .limit(1),
+    catch: unavailable,
+  })
+
+  if (!row) return Option.none<A>()
+
+  if (row.inputHash !== key.inputHash) return yield* editorialConflict()
+
+  // Check post access even for an expired/redacted receipt so a tombstone cannot disclose ownership.
+  const postId = yield* Schema.decodeUnknownEffect(PostId)(row.postId).pipe(
+    Effect.mapError(unavailable),
+  )
+
+  yield* load(db, postId, actorId)
+
+  if (
+    row.result === null ||
+    (yield* Clock.currentTimeMillis) >= row.createdAt.getTime() + EDITORIAL_DRAFT_RETRY_WINDOW_MS
+  )
+    return yield* expired()
+
+  const result = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(resultSchema))(
+    row.result,
+  ).pipe(Effect.mapError(unavailable))
+
+  if (result.post.postId !== postId) return yield* unavailable()
+  const masked = yield* mask(result)
+  yield* authorize
+  yield* load(db, postId, actorId)
+
+  return Option.some(yield* boundEditorialWireResult(masked))
+})
+
 /** Operation-specific receipt decoder; caller supplies live scope/role checks and a subtraction-only mask. */
 export const replayEditorialOperation = <A extends { readonly post: { readonly postId: PostId } }>(
   db: DatabaseClient,
@@ -110,58 +185,21 @@ export const replayEditorialOperation = <A extends { readonly post: { readonly p
   mask: (result: A) => Effect.Effect<A, EditorialToolError> = Effect.succeed,
   access: 'draft' | 'authored' = 'draft',
 ) =>
-  Effect.gen(function* () {
-    yield* authorize
-
-    const [row] = yield* Effect.tryPromise({
-      try: () =>
-        db
-          .select()
-          .from(editorialOperations)
-          .where(and(eq(editorialOperations.id, key.id), eq(editorialOperations.actorId, actorId)))
-          .limit(1),
-      catch: unavailable,
-    })
-
-    if (!row) return Option.none<A>()
-
-    if (row.inputHash !== key.inputHash) return yield* editorialConflict()
-
-    // Check post access even for an expired/redacted receipt so a tombstone cannot disclose ownership.
-    const postId = yield* Schema.decodeUnknownEffect(PostId)(row.postId).pipe(
-      Effect.mapError(unavailable),
-    )
-
-    const load = access === 'draft' ? loadOwnedEditorialDraft : loadOwnedEditorialPost
-    yield* load(db, postId, actorId)
-
-    if (
-      row.result === null ||
-      (yield* Clock.currentTimeMillis) >= row.createdAt.getTime() + EDITORIAL_DRAFT_RETRY_WINDOW_MS
-    )
-      return yield* new EditorialToolError({
-        code: 'expired',
-        message:
-          'The 24-hour retry window expired. Read the current draft and use a new requestId for a new edit.',
-      })
-
-    const result = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(resultSchema))(
-      row.result,
-    ).pipe(Effect.mapError(unavailable))
-
-    if (result.post.postId !== postId) return yield* unavailable()
-    const masked = yield* mask(result)
-    yield* authorize
-    yield* load(db, postId, actorId)
-
-    return Option.some(yield* boundEditorialWireResult(masked))
+  replayEditorialReceipt({
+    db,
+    actorId,
+    key,
+    resultSchema,
+    authorize,
+    mask,
+    load: access === 'draft' ? loadOwnedEditorialDraft : loadOwnedEditorialPost,
   })
 
 /**
  * One D1 batch: full-snapshot CAS first, then all coupled writes and the saved receipt fenced by a
  * fresh physical attempt UUID. No changes() dependency and no second operation ledger.
  */
-export const saveEditorialChange = (
+export const saveEditorialChange = Effect.fn('EditorialCommand.saveChange')(function* (
   db: DatabaseClient,
   actorId: UserId,
   previous: EditorialSnapshot,
@@ -176,121 +214,130 @@ export const saveEditorialChange = (
     readonly expectedSize: number
   }> = [],
   access: 'draft' | 'authored' = 'draft',
-) =>
-  Effect.gen(function* () {
-    if (new TextEncoder().encode(receipt.result).byteLength > 256 * 1024)
-      return yield* new EditorialToolError({
-        code: 'invalid_input',
-        message: 'Editorial result exceeds the supported limit.',
-      })
-    yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Json))(receipt.result).pipe(
-      Effect.mapError(unavailable),
-      Effect.flatMap(boundEditorialWireResult),
-    )
-    const attemptId = crypto.randomUUID()
+) {
+  if (new TextEncoder().encode(receipt.result).byteLength > 256 * 1024)
+    return yield* new EditorialToolError({
+      code: 'invalid_input',
+      message: 'Editorial result exceeds the supported limit.',
+    })
+  yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Json))(receipt.result).pipe(
+    Effect.mapError(unavailable),
+    Effect.flatMap(boundEditorialWireResult),
+  )
+  const attemptId = crypto.randomUUID()
 
-    const eligible = exists(
-      db
-        .select({ id: user.id })
-        .from(user)
-        .where(
-          and(
-            eq(user.id, actorId),
-            inArray(user.role, ['creator', 'editor', 'admin']),
-            sql`coalesce(${user.banned}, 0) = 0`,
-          ),
+  const eligible = exists(
+    db
+      .select({ id: user.id })
+      .from(user)
+      .where(
+        and(
+          eq(user.id, actorId),
+          inArray(user.role, ['creator', 'editor', 'admin']),
+          sql`coalesce(${user.banned}, 0) = 0`,
         ),
-    )
+      ),
+  )
 
-    const { musicReferences, managed, tags, ...fields } = patch
-    const data: Partial<InsertPost> = { ...fields }
+  const { musicReferences, managed, tags, creatorIds, ...fields } = patch
+  const data: Partial<InsertPost> = { ...fields }
 
-    if (musicReferences !== undefined) {
-      data.musicEntityType = musicReferences.primary?.entityType ?? null
-      data.musicEntityId = musicReferences.primary?.entityId ?? null
-      data.musicReferencesManaged = managed ?? true
-    }
+  if (musicReferences !== undefined) {
+    data.musicEntityType = musicReferences.primary?.entityType ?? null
+    data.musicEntityId = musicReferences.primary?.entityId ?? null
+    data.musicReferencesManaged = managed ?? true
+  }
 
-    const save = buildGuardedPostUpdate(db, previous, actorId, data, tags, [], {
-      attemptId,
-      liveGuard,
-      musicReferences,
-      now: receipt.createdAt,
-      guard: and(
-        editorialSnapshotGuard(previous),
-        access === 'draft' ? eq(postsTable.draft, true) : eq(postsTable.draft, previous.draft),
-        access === 'draft'
-          ? eq(postsTable.type, 'post')
-          : sql`${postsTable.type} IS ${previous.type}`,
-        eligible,
-        targetGuard,
-        ...assets.map((asset) =>
-          exists(
-            db
-              .select()
-              .from(uploadAssetsTable)
-              .where(
-                and(
-                  eq(uploadAssetsTable.id, asset.id),
-                  eq(uploadAssetsTable.userId, actorId),
-                  eq(uploadAssetsTable.key, asset.key),
-                  eq(uploadAssetsTable.bucket, asset.bucket),
-                  eq(uploadAssetsTable.assetType, 'image'),
-                  eq(uploadAssetsTable.expectedSize, asset.expectedSize),
-                  sql`${uploadAssetsTable.expiresAt} > CAST((julianday('now') - 2440587.5) * 86400000 AS INTEGER)`,
-                  sql`((${uploadAssetsTable.status} = 'pending' AND ${uploadAssetsTable.attachedToId} IS NULL
+  const destinationUsers =
+    creatorIds === undefined
+      ? undefined
+      : sql`NOT EXISTS (
+            SELECT 1 FROM json_each(${JSON.stringify(creatorIds)}) chosen
+            WHERE NOT EXISTS (SELECT 1 FROM ${user} WHERE ${user.id} = chosen.value)
+          )`
+
+  const save = buildGuardedPostUpdate(db, previous, actorId, data, tags, [], {
+    attemptId,
+    liveGuard,
+    musicReferences,
+    creatorIds,
+    now: receipt.createdAt,
+    guard: and(
+      editorialSnapshotGuard(previous),
+      access === 'draft' ? eq(postsTable.draft, true) : eq(postsTable.draft, previous.draft),
+      access === 'draft'
+        ? eq(postsTable.type, 'post')
+        : sql`${postsTable.type} IS ${previous.type}`,
+      eligible,
+      destinationUsers,
+      targetGuard,
+      ...assets.map((asset) =>
+        exists(
+          db
+            .select()
+            .from(uploadAssetsTable)
+            .where(
+              and(
+                eq(uploadAssetsTable.id, asset.id),
+                eq(uploadAssetsTable.userId, actorId),
+                eq(uploadAssetsTable.key, asset.key),
+                eq(uploadAssetsTable.bucket, asset.bucket),
+                eq(uploadAssetsTable.assetType, 'image'),
+                eq(uploadAssetsTable.expectedSize, asset.expectedSize),
+                sql`${uploadAssetsTable.expiresAt} > CAST((julianday('now') - 2440587.5) * 86400000 AS INTEGER)`,
+                sql`((${uploadAssetsTable.status} = 'pending' AND ${uploadAssetsTable.attachedToId} IS NULL
             AND ${uploadAssetsTable.attachedToTable} IS NULL) OR
             (${uploadAssetsTable.status} = 'attached' AND ${uploadAssetsTable.attachedToId} = ${previous.id}
             AND ${uploadAssetsTable.attachedToTable} = 'posts'))`,
-                ),
               ),
-          ),
+            ),
         ),
-        sql`NOT EXISTS (SELECT 1 FROM ${editorialOperations} WHERE ${editorialOperations.id} = ${receipt.id})`,
       ),
-    })
+      sql`NOT EXISTS (SELECT 1 FROM ${editorialOperations} WHERE ${editorialOperations.id} = ${receipt.id})`,
+    ),
+  })
 
-    const receiptWrite = db.insert(editorialOperations).select(
-      db
-        .select({
-          id: sql<string>`${receipt.id}`.as('id'),
-          actorId: sql<string>`${actorId}`.as('actor_id'),
-          postId: sql<string>`${previous.id}`.as('post_id'),
-          inputHash: sql<string>`${receipt.inputHash}`.as('input_hash'),
-          result: sql<string>`${receipt.result}`.as('result'),
-          createdAt: sql<Date>`${receipt.createdAt.getTime()}`.as('created_at'),
-        })
-        .from(sql`(SELECT 1)`)
-        .where(save.authorized),
-    )
+  const receiptWrite = db.insert(editorialOperations).select(
+    db
+      .select({
+        id: sql<string>`${receipt.id}`.as('id'),
+        actorId: sql<string>`${actorId}`.as('actor_id'),
+        postId: sql<string>`${previous.id}`.as('post_id'),
+        inputHash: sql<string>`${receipt.inputHash}`.as('input_hash'),
+        result: sql<string>`${receipt.result}`.as('result'),
+        createdAt: sql<Date>`${receipt.createdAt.getTime()}`.as('created_at'),
+      })
+      .from(sql`(SELECT 1)`)
+      .where(save.authorized),
+  )
 
-    const [updated] = yield* Effect.tryPromise({
-      try: () =>
-        db.batch([
-          save.update,
-          ...save.writes,
-          ...assets.map((asset) =>
-            db
-              .update(uploadAssetsTable)
-              .set({
-                status: 'attached',
-                attachedToTable: 'posts',
-                attachedToId: previous.id,
-              })
-              .where(and(eq(uploadAssetsTable.id, asset.id), save.authorized)),
-          ),
-          receiptWrite,
+  const [updated] = yield* Effect.tryPromise({
+    try: () =>
+      db.batch([
+        save.update,
+        ...save.writes,
+        ...assets.map((asset) =>
           db
-            .select({
-              assertion: sql<number>`CASE WHEN NOT (${save.winner}) OR ((${save.authorized}) AND EXISTS (
+            .update(uploadAssetsTable)
+            .set({
+              status: 'attached',
+              attachedToTable: 'posts',
+              attachedToId: previous.id,
+            })
+            .where(and(eq(uploadAssetsTable.id, asset.id), save.authorized)),
+        ),
+        receiptWrite,
+        db
+          .select({
+            assertion: sql<number>`CASE WHEN NOT (${save.winner}) OR ((${save.authorized}) AND EXISTS (
         SELECT 1 FROM ${editorialOperations} WHERE ${editorialOperations.id} = ${receipt.id}
         AND ${editorialOperations.inputHash} = ${receipt.inputHash}
       )) THEN 1 ELSE json('editorial receipt assertion failed') END`,
-            })
-            .from(sql`(SELECT 1)`),
-        ]),
-      catch: unavailable,
-    })
-
-    return updated.length > 0
+          })
+          .from(sql`(SELECT 1)`),
+      ]),
+    catch: unavailable,
   })
+
+  return updated.length > 0
+})

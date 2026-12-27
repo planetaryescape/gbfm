@@ -112,7 +112,7 @@ test('preview observes a real browser-service edit, supports clearing, and never
   const beforeTracks = await db.select().from(musicTracksTable)
   expect(
     await preview({ operation: 'set_album_type', entityId: 'm1-album', albumType: 'EP' }),
-  ).toMatchObject({ before: 'LP', after: 'EP', changed: true, applyAvailable: false })
+  ).toMatchObject({ before: 'LP', after: 'EP', changed: true, applyAvailable: true })
   expect(
     await preview({ operation: 'set_track_album', entityId: 'm1-track', albumId: null }),
   ).toMatchObject({ before: 'm1-album', after: null, changed: true })
@@ -460,7 +460,7 @@ test('real MCP 2026-07-28 tools/call returns the bounded read-only result', asyn
     status: 'preview_only',
     before: 'm1-album',
     after: 'm1-other-album',
-    applyAvailable: false,
+    applyAvailable: true,
   })
   expect(
     (await db.select().from(musicTracksTable).where(eq(musicTracksTable.id, 'm1-track')))[0]

@@ -31,9 +31,9 @@ export const PreviewMetadataResult = Schema.Struct({
   changed: Schema.Boolean,
   expectedRevision: MusicRevision,
   references: MusicEditCommand.fields.references,
-  applyAvailable: Schema.Literal(false),
+  applyAvailable: Schema.Literal(true),
   limitation: Schema.Literal(
-    'Mutation activation awaits live command authority and all-client guarded writers.',
+    'Preview is not a reservation; apply requires live authority and unchanged target and reference revisions.',
   ),
 })
 
@@ -80,9 +80,9 @@ const makePreview = Effect.gen(function* () {
         changed: plan.changed,
         expectedRevision: plan.revision,
         references: plan.references,
-        applyAvailable: false,
+        applyAvailable: true,
         limitation:
-          'Mutation activation awaits live command authority and all-client guarded writers.',
+          'Preview is not a reservation; apply requires live authority and unchanged target and reference revisions.',
       }).pipe(Effect.mapError(unavailable))
     }),
   }
@@ -99,7 +99,7 @@ export const MusicEditPreviewLive = Layer.effect(MusicEditPreview, makePreview)
 export const MusicEditPreviewToolkit = Toolkit.make(
   Tool.make('preview_metadata_changes', {
     description:
-      'Read-only preview of supported music metadata, genre, album-type, track-album, artist-credit and label-affiliation changes. Admin and catalogue:write required. Explicit null clears nullable fields. Returns bounded before/after and observed target/reference revisions, not a reservation or apply authorization. Mutation activation awaits live command authority and all-client guarded writers.',
+      'Read-only preview of supported music metadata, genre, album-type, track-album, artist-credit and label-affiliation changes. Admin and catalogue:write required. Explicit null clears nullable fields. Returns bounded before/after and observed target/reference revisions, not a reservation or apply authorization. Use apply_metadata_changes with a new requestId and the observed target and reference revisions; live authority is checked again before writing.',
     parameters: PreviewMetadataInput,
     success: PreviewMetadataResult,
     failure: McpToolError,

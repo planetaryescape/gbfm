@@ -72,15 +72,37 @@ export const createMusicEditExecutor = (
         target,
         disclosure: 'existing',
         normalizedInput: command,
-        prepare: planMusicEdit(command.change).pipe(
-          Effect.mapError(
-            (error) =>
-              new MusicWriteError({
-                code: error.code === 'not_found' ? 'not_found' : 'unavailable',
-                message: 'Music write preparation failed.',
-              }),
-          ),
-          Effect.map((plan) => ({
+        prepare: Effect.gen(function* () {
+          const plan = yield* planMusicEdit(command.change).pipe(
+            Effect.mapError(
+              (error) =>
+                new MusicWriteError({
+                  code: error.code === 'not_found' ? 'not_found' : 'unavailable',
+                  message: 'Music write preparation failed.',
+                }),
+            ),
+          )
+
+          const referencesMatch =
+            command.references.length === plan.references.length &&
+            command.references.every((reference, index) => {
+              const observed = plan.references[index]
+
+              return (
+                observed !== undefined &&
+                reference.entityType === observed.entityType &&
+                reference.entityId === observed.entityId &&
+                reference.expectedRevision === observed.expectedRevision
+              )
+            })
+
+          if (plan.revision !== command.expectedRevision || !referencesMatch)
+            return yield* new MusicWriteError({
+              code: 'conflict',
+              message: 'Music revision or reference changed.',
+            })
+
+          return {
             build: (ctx) => ({
               ...musicEditStatements({
                 command,
@@ -113,8 +135,8 @@ export const createMusicEditExecutor = (
                 access: target,
               },
             }),
-          })),
-        ),
+          }
+        }),
       },
     ).pipe(
       Effect.catchTag('MusicWriteError', (error) => {

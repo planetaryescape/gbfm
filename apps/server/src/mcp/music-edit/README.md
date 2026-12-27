@@ -122,3 +122,25 @@ message belongs to P1; M1 only owns page/catalog.ts. UI saves must carry the
 actually loaded revision, stable request ID for identical retries, new ID on
 changed intent, and preserve edits on conflict—never re-read latest before save.
 No schema/migration/replay/export edits are owned by this lane.
+
+## Local executor versus safe production activation
+
+`apply.ts` exports `MusicEditApplyToolkit` with
+`apply_metadata_changes` tool and `MusicEditApplyHandlersLayer`. The tested
+local executor and protocol suite prove the handler/executor seam with live
+OAuth command authority, shared durable receipts, replay, stale writes and
+reference mismatches. They do not prove safe production activation by
+themselves.
+
+The local central registry composes the apply toolkit and reports
+`applyAvailable:true` in read-only previews. Apply requires current admin
+authority, `catalogue:write`, a new request ID, and the preview's observed target
+and reference revisions. Canonical refresh, artwork association and shared link
+writes use revision/current-value/source fences so concurrent writes conflict
+rather than overwrite an observed edit. This is a shared capability boundary,
+not a requirement to migrate unrelated legacy workflows.
+
+Composed-route tests verify preview, apply, readback, original-result replay,
+stale target/reference conflicts, and scope/role denial. Source registration is
+separate from deployment, resource policy, granted permissions and client tool
+discovery. Existing grants never expand automatically.

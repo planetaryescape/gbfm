@@ -42,6 +42,7 @@ export const d1MigrationFiles = [
   '0098_listening_signup.sql',
   '0099_listening_reminders.sql',
   '0100_release_command_revisions.sql',
+  '0101_playlist_worker_authority.sql',
 ] as const
 
 const splitStatements = (migration: string) =>

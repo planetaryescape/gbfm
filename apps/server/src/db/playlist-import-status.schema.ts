@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm'
-import { check, index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core'
+import { check, index, integer, primaryKey, sqliteTable, text } from 'drizzle-orm/sqlite-core'
 
 import { user } from './auth.schema'
 import { mcpOperations } from './mcp-operation.schema'
@@ -62,6 +62,8 @@ export const playlistImportStatusesTable = sqliteTable(
     leaseUntil: integer('lease_until'),
     cursorPosition: integer('cursor_position'),
     cursorTrackId: text('cursor_track_id'),
+    providerSnapshotVersion: text('provider_snapshot_version'),
+    providerCursorPosition: integer('provider_cursor_position'),
   },
   (t) => [
     check(
@@ -149,6 +151,14 @@ export const playlistImportStatusesTable = sqliteTable(
       sql`(${t.dispatchState} = 'none' AND ${t.nextDispatchAt} IS NULL AND ${t.dispatchedAt} IS NULL) OR (${t.dispatchState} = 'pending' AND ${t.phase} = 'enrichment_pending' AND ${t.nextDispatchAt} IS NOT NULL AND ${t.dispatchedAt} IS NULL) OR (${t.dispatchState} = 'sent' AND ${t.phase} IN ('enrichment_pending','enriching') AND ${t.nextDispatchAt} IS NULL AND ${t.dispatchedAt} IS NOT NULL)`,
     ),
     check(
+      'playlist_import_statuses_provider_version',
+      sql`${t.providerSnapshotVersion} IS NULL OR (instr(${t.providerSnapshotVersion}, char(0)) = 0 AND length(${t.providerSnapshotVersion}) BETWEEN 1 AND 2048)`,
+    ),
+    check(
+      'playlist_import_statuses_provider_cursor',
+      sql`${t.providerCursorPosition} IS NULL OR (typeof(${t.providerCursorPosition}) = 'integer' AND ${t.providerCursorPosition} BETWEEN 0 AND 100000 AND ${t.providerSnapshotVersion} IS NOT NULL)`,
+    ),
+    check(
       'playlist_import_statuses_dispatch_phase',
       sql`(${t.phase} = 'enrichment_pending' AND ${t.dispatchState} IN ('pending','sent')) OR (${t.phase} = 'enriching' AND ${t.dispatchState} = 'sent') OR (${t.phase} NOT IN ('enrichment_pending','enriching') AND ${t.dispatchState} = 'none')`,
     ),
@@ -158,5 +168,173 @@ export const playlistImportStatusesTable = sqliteTable(
       t.nextDispatchAt,
       t.operationId,
     ),
+  ],
+)
+
+const authorityFailureCodes = [
+  'provider_unavailable',
+  'source_changed',
+  'authority_denied',
+  'target_changed',
+  'status_unavailable',
+  'interrupted',
+] as const
+
+/** Durable OAuth grant binding for a playlist job; never stores tokens or secrets. */
+export const playlistWorkerAuthoritiesTable = sqliteTable(
+  'playlist_worker_authorities',
+  {
+    operationId: text('operation_id')
+      .primaryKey()
+      .notNull()
+      .references(() => playlistImportStatusesTable.operationId, { onDelete: 'cascade' }),
+    actorId: text('actor_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    clientId: text('client_id').notNull(),
+    resource: text('resource').notNull(),
+    grantId: text('grant_id').notNull(),
+    scopes: text('scopes').notNull(),
+    sessionId: text('session_id'),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [
+    check(
+      'playlist_worker_authorities_namespace',
+      sql`instr(${t.clientId}, char(0)) = 0 AND length(${t.clientId}) BETWEEN 1 AND 256 AND instr(${t.resource}, char(0)) = 0 AND length(${t.resource}) BETWEEN 1 AND 2048`,
+    ),
+    check('playlist_worker_authorities_grant', sql`length(${t.grantId}) = 36`),
+    check(
+      'playlist_worker_authorities_scopes',
+      sql`json_valid(${t.scopes}) AND json_type(${t.scopes}) = 'array' AND length(CAST(${t.scopes} AS BLOB)) BETWEEN 2 AND 4096`,
+    ),
+    check(
+      'playlist_worker_authorities_session',
+      sql`${t.sessionId} IS NULL OR (instr(${t.sessionId}, char(0)) = 0 AND length(${t.sessionId}) BETWEEN 1 AND 2048)`,
+    ),
+    check(
+      'playlist_worker_authorities_created',
+      sql`typeof(${t.createdAt}) = 'integer' AND ${t.createdAt} BETWEEN 0 AND 9007199254740991`,
+    ),
+    index('playlist_worker_authorities_grant_idx').on(t.grantId, t.clientId, t.actorId),
+  ],
+)
+
+/** Minimal reconstructible accepted command identity; immutable and free of raw URLs or secrets. */
+export const playlistImportAcceptedIntentsTable = sqliteTable(
+  'playlist_import_accepted_intents',
+  {
+    operationId: text('operation_id')
+      .primaryKey()
+      .notNull()
+      .references(() => playlistImportStatusesTable.operationId, { onDelete: 'cascade' }),
+    mode: text('mode', { enum: ['import', 'sync'] }).notNull(),
+    sourceKey: text('source_key').notNull(),
+    targetPlaylistId: text('target_playlist_id'),
+    targetRevision: integer('target_revision'),
+    itemLimit: integer('item_limit').notNull(),
+    pageLimit: integer('page_limit').notNull(),
+    overwritePolicy: text('overwrite_policy', {
+      enum: ['preserve', 'replace_members', 'refresh_links'],
+    }).notNull(),
+    initialCursorOffset: integer('initial_cursor_offset').notNull(),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [
+    check('playlist_import_accepted_intents_mode', sql`${t.mode} IN ('import','sync')`),
+    check(
+      'playlist_import_accepted_intents_source',
+      sql`instr(${t.sourceKey}, char(0)) = 0 AND length(${t.sourceKey}) BETWEEN 1 AND 300 AND ${t.sourceKey} NOT GLOB '*[^A-Za-z0-9:_-]*'`,
+    ),
+    check(
+      'playlist_import_accepted_intents_limits',
+      sql`typeof(${t.itemLimit}) = 'integer' AND ${t.itemLimit} BETWEEN 1 AND 500 AND typeof(${t.pageLimit}) = 'integer' AND ${t.pageLimit} BETWEEN 1 AND 50 AND typeof(${t.initialCursorOffset}) = 'integer' AND ${t.initialCursorOffset} BETWEEN 0 AND 100000`,
+    ),
+    check(
+      'playlist_import_accepted_intents_policy',
+      sql`${t.overwritePolicy} IN ('preserve','replace_members','refresh_links')`,
+    ),
+    check(
+      'playlist_import_accepted_intents_target',
+      sql`(${t.targetPlaylistId} IS NULL AND ${t.targetRevision} IS NULL) OR (${t.targetPlaylistId} IS NOT NULL AND instr(${t.targetPlaylistId}, char(0)) = 0 AND length(${t.targetPlaylistId}) BETWEEN 1 AND 200 AND ${t.targetRevision} IS NOT NULL AND typeof(${t.targetRevision}) = 'integer' AND ${t.targetRevision} BETWEEN 0 AND 9007199254740991)`,
+    ),
+    check(
+      'playlist_import_accepted_intents_mode_policy',
+      sql`(${t.mode} = 'sync' AND ${t.targetPlaylistId} IS NOT NULL AND ${t.overwritePolicy} = 'refresh_links') OR (${t.mode} = 'import' AND ${t.overwritePolicy} IN ('preserve','replace_members'))`,
+    ),
+    check(
+      'playlist_import_accepted_intents_created',
+      sql`typeof(${t.createdAt}) = 'integer' AND ${t.createdAt} BETWEEN 0 AND 9007199254740991`,
+    ),
+  ],
+)
+
+/** Bounded per-item intent/receipt evidence for provider playlist work; no provider payloads. */
+export const playlistImportItemIntentsTable = sqliteTable(
+  'playlist_import_item_intents',
+  {
+    operationId: text('operation_id')
+      .notNull()
+      .references(() => mcpOperations.id, { onDelete: 'cascade' }),
+    itemIndex: integer('item_index').notNull(),
+    intentHash: text('intent_hash').notNull(),
+    childRequestId: text('child_request_id').notNull(),
+    sourceKey: text('source_key').notNull(),
+    mode: text('mode', { enum: ['import', 'refresh', 'enrich'] }).notNull(),
+    targetEntityId: text('target_entity_id'),
+    targetRevision: integer('target_revision'),
+    overwriteFields: text('overwrite_fields').notNull(),
+    state: text('state', { enum: ['pending', 'completed', 'failed'] }).notNull(),
+    entityId: text('entity_id'),
+    failureCode: text('failure_code', { enum: authorityFailureCodes }),
+    childAttemptId: text('child_attempt_id'),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.operationId, t.itemIndex] }),
+    check(
+      'playlist_import_item_intents_index',
+      sql`typeof(${t.itemIndex}) = 'integer' AND ${t.itemIndex} BETWEEN 0 AND 9007199254740991`,
+    ),
+    check(
+      'playlist_import_item_intents_hash',
+      sql`length(${t.intentHash}) = 64 AND ${t.intentHash} NOT GLOB '*[^0-9a-f]*'`,
+    ),
+    check('playlist_import_item_intents_child_request', sql`length(${t.childRequestId}) = 36`),
+    check(
+      'playlist_import_item_intents_source',
+      sql`instr(${t.sourceKey}, char(0)) = 0 AND length(${t.sourceKey}) BETWEEN 1 AND 300 AND ${t.sourceKey} NOT GLOB '*[^A-Za-z0-9:_-]*'`,
+    ),
+    check('playlist_import_item_intents_mode', sql`${t.mode} IN ('import','refresh','enrich')`),
+    check(
+      'playlist_import_item_intents_overwrite',
+      sql`${t.overwriteFields} IN ('[]','["title"]')`,
+    ),
+    check(
+      'playlist_import_item_intents_target',
+      sql`(${t.targetEntityId} IS NULL AND ${t.targetRevision} IS NULL) OR (${t.targetEntityId} IS NOT NULL AND instr(${t.targetEntityId}, char(0)) = 0 AND length(${t.targetEntityId}) BETWEEN 1 AND 200 AND ${t.targetRevision} IS NOT NULL AND typeof(${t.targetRevision}) = 'integer' AND ${t.targetRevision} BETWEEN 0 AND 9007199254740991)`,
+    ),
+    check(
+      'playlist_import_item_intents_state',
+      sql`${t.state} IN ('pending','completed','failed')`,
+    ),
+    check(
+      'playlist_import_item_intents_status',
+      sql`${t.failureCode} IS NULL OR ${t.failureCode} IN ('provider_unavailable','source_changed','authority_denied','target_changed','status_unavailable','interrupted')`,
+    ),
+    check(
+      'playlist_import_item_intents_attempt',
+      sql`(${t.childAttemptId} IS NULL AND ${t.state} = 'pending') OR (${t.childAttemptId} IS NOT NULL AND length(${t.childAttemptId}) = 36 AND ${t.state} IN ('completed','failed'))`,
+    ),
+    check(
+      'playlist_import_item_intents_outcome',
+      sql`(${t.state} = 'pending' AND ${t.entityId} IS NULL AND ${t.failureCode} IS NULL) OR (${t.state} = 'completed' AND ${t.entityId} IS NOT NULL AND length(${t.entityId}) BETWEEN 1 AND 200 AND ${t.failureCode} IS NULL) OR (${t.state} = 'failed' AND ${t.entityId} IS NULL AND ${t.failureCode} IS NOT NULL)`,
+    ),
+    check(
+      'playlist_import_item_intents_times',
+      sql`typeof(${t.createdAt}) = 'integer' AND ${t.createdAt} BETWEEN 0 AND 9007199254740991 AND typeof(${t.updatedAt}) = 'integer' AND ${t.updatedAt} BETWEEN ${t.createdAt} AND 9007199254740991`,
+    ),
+    index('playlist_import_item_intents_operation_idx').on(t.operationId, t.state, t.itemIndex),
   ],
 )

@@ -52,7 +52,10 @@ test('populated replay adds no fabricated jobs; session/PAT status shares real r
   )
 
   const db = await seedReceipt(resource.database)
-  await applyD1Migrations(resource.database, ['0025_playlist_import_status.sql'])
+  await applyD1Migrations(resource.database, [
+    '0025_playlist_import_status.sql',
+    '0101_playlist_worker_authority.sql',
+  ])
   expect(await db.select().from(playlistImportStatusesTable)).toEqual([])
   await db.insert(playlistImportStatusesTable).values(importing)
   expect(await db.select().from(playlistImportStatusesTable)).toMatchObject([
@@ -102,6 +105,9 @@ test('populated replay adds no fabricated jobs; session/PAT status shares real r
     'dispatch_attempts=-1',
     'next_dispatch_at=100',
     "failure_code='raw provider message'",
+    "provider_snapshot_version='bad\u0000version'",
+    'provider_cursor_position=1',
+    "provider_snapshot_version='v',provider_cursor_position=100001",
   ]) {
     await expect(
       resource.database.prepare(`UPDATE playlist_import_statuses SET ${set}`).run(),

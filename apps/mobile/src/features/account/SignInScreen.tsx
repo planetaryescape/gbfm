@@ -1,5 +1,5 @@
 import { Effect } from 'effect'
-import { Stack, useRouter } from 'expo-router'
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import { type ComponentRef, useRef, useState } from 'react'
 import { type TextInput, View } from 'react-native'
 
@@ -26,12 +26,16 @@ export function SignInScreen() {
   const { busy, error, submit } = useLoginSubmission()
   const setAuth = useSetAuth()
   const router = useRouter()
+  const { reply } = useLocalSearchParams<{ reply?: string }>()
   const close = useClose()
   const ready = email.trim().length > 0 && password.length > 0 && !busy
 
   const signIn = () => {
     if (!ready) return
-    void submit(login({ email: normalizeEmail(email), password }).pipe(Effect.tap(setAuth)), close)
+    void submit(login({ email: normalizeEmail(email), password }).pipe(Effect.tap(setAuth)), () => {
+      if (reply) router.replace({ pathname: routes.compose, params: { reply } })
+      else close()
+    })
   }
 
   return (

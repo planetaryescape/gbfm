@@ -82,7 +82,7 @@ function Replies({ slug, onRetry }: { readonly slug: string; readonly onRetry: (
 
   const reply = () => {
     void haptics.tap()
-    router.push(user ? { pathname: routes.compose, params: { reply: slug } } : routes.signIn)
+    router.push({ pathname: user ? routes.compose : routes.signIn, params: { reply: slug } })
   }
 
   return (

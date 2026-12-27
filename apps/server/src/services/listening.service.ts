@@ -131,22 +131,26 @@ export const listeningLibrary = Effect.fn('Listening.library')(function* (userId
   }).pipe(Effect.mapError(() => new ListeningError({ reason: 'unavailable' })))
 })
 
+const publicCollectionWhere = eq(collections.published, true)
+
+const publicCollectionMetadata = {
+  id: collections.id,
+  title: collections.title,
+  description: collections.description,
+  published: collections.published,
+  ownerName: user.name,
+}
+
 /** Public reads filter both collection and mix visibility in SQL, even for owners. */
 export const publicListeningCollections = Effect.fn('Listening.public')(function* (id?: string) {
   const db = yield* Database
 
   const visible = yield* query(() =>
     db
-      .select({
-        id: collections.id,
-        title: collections.title,
-        description: collections.description,
-        published: collections.published,
-        ownerName: user.name,
-      })
+      .select(publicCollectionMetadata)
       .from(collections)
       .innerJoin(user, eq(user.id, collections.userId))
-      .where(and(eq(collections.published, true), id ? eq(collections.id, id) : undefined))
+      .where(and(publicCollectionWhere, id ? eq(collections.id, id) : undefined))
       .orderBy(desc(collections.createdAt)),
   )
 
@@ -176,6 +180,44 @@ export const publicListeningCollections = Effect.fn('Listening.public')(function
     mixes: entries.map(({ mix }) => mix),
     memberships: [],
   }).pipe(Effect.mapError(() => new ListeningError({ reason: 'unavailable' })))
+})
+
+export const publicListeningCollectionsPage = Effect.fn('Listening.publicList')(function* ({
+  limit,
+  offset,
+}: {
+  limit: number
+  offset: number
+}) {
+  const db = yield* Database
+
+  const [counts, visible] = yield* Effect.all(
+    [
+      query(() => db.select({ total: count() }).from(collections).where(publicCollectionWhere)),
+      query(() =>
+        db
+          .select(publicCollectionMetadata)
+          .from(collections)
+          .innerJoin(user, eq(user.id, collections.userId))
+          .where(publicCollectionWhere)
+          .orderBy(desc(collections.createdAt), desc(collections.id))
+          .limit(limit)
+          .offset(offset),
+      ),
+    ],
+    { concurrency: 'unbounded' },
+  )
+
+  const projected = yield* Schema.decodeUnknownEffect(ListeningDocument)({
+    collections: visible,
+    mixes: [],
+    memberships: [],
+  }).pipe(Effect.mapError(() => new ListeningError({ reason: 'unavailable' })))
+
+  return {
+    collections: projected.collections,
+    pagination: createPaginationMetadata(counts[0]?.total ?? 0, limit, offset),
+  }
 })
 
 /** Published listening collection/member page, using the existing anonymous ownership predicates. */

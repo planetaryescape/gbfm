@@ -11,6 +11,7 @@ const expandedScopeLabels: Record<
 > = {
   'catalogue:read': 'Read public music catalogue information',
   'catalogue:write': 'Create and edit shared catalogue records (admin only)',
+  'catalogue:delete': 'Delete shared catalogue records under dependency checks (admin only)',
   'catalogue:import': 'Import music and read your import status (admin only)',
   'catalogue:propose': 'Submit your own catalogue correction proposals',
   'catalogue:inspect': 'Inspect internal catalogue quality evidence (admin only)',

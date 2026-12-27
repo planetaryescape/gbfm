@@ -25,6 +25,10 @@ describe('editorial MCP domain boundaries', () => {
     expect(canAuthorizeMcp(listener, scopes)).toBe(true)
     expect(canAuthorizeMcp(listener, ['posts:read'])).toBe(false)
     expect(canAuthorizeMcp(listener, ['catalogue:write'])).toBe(false)
+    expect(canAuthorizeMcp(listener, ['catalogue:delete'])).toBe(false)
+    expect(canAuthorizeMcp(creator, ['catalogue:delete'])).toBe(false)
+    expect(canAuthorizeMcp(admin, ['catalogue:delete'])).toBe(true)
+    expect(canAuthorizeMcp({ ...admin, banned: true }, ['catalogue:delete'])).toBe(false)
     expect(canAuthorizeMcp(listener, ['listening:delete'])).toBe(true)
     expect(canAuthorizeMcp(listener, ['playlists:delete'])).toBe(false)
     expect(canAuthorizeMcp(creator, ['playlists:delete'])).toBe(false)
@@ -59,6 +63,7 @@ describe('editorial MCP domain boundaries', () => {
     }
 
     expect(Schema.decodeUnknownOption(EditorialScopes)(scopes)._tag).toBe('None')
+    expect(Schema.decodeUnknownOption(McpScopes)(['catalogue:delete'])._tag).toBe('Some')
   })
 
   test.each(['creator', 'editor', 'admin'])(

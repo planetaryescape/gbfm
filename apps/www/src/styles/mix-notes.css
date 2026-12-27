@@ -1,0 +1,160 @@
+.rich-content.mix-notes-body {
+  font-size: 0.875rem;
+  line-height: 1.7;
+}
+
+.rich-content.mix-notes-body p {
+  font-size: 0.875rem;
+  line-height: 1.65;
+}
+
+.rich-content ol.mix-notes {
+  margin: 1.5rem 0;
+  padding: 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+  list-style: none;
+}
+
+.rich-content ol.mix-notes > li.mix-note {
+  margin: 0;
+  font-size: inherit;
+  line-height: inherit;
+}
+
+.rich-content.mix-notes-body :is(.mix-note-body, .mix-notes-prose) > :is(ul, ol),
+.rich-content.mix-notes-body :is(.mix-note-body, .mix-notes-prose) > :is(ul, ol) :is(ul, ol, li) {
+  font-size: inherit;
+  line-height: inherit;
+}
+
+.mix-note {
+  display: grid;
+  grid-template-columns: 4rem minmax(0, 1fr);
+  align-items: start;
+  column-gap: 0.875rem;
+  padding: 0.875rem 0.5rem 0.875rem 0;
+  border-top: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+}
+
+.mix-note[data-active] {
+  background: color-mix(in oklab, var(--highlight) 9%, transparent);
+}
+
+.mix-note-time {
+  display: flex;
+  min-height: 2.75rem;
+  margin-top: -0.625rem;
+  padding: 0;
+  align-items: center;
+  border: 0;
+  background: transparent;
+  color: var(--foreground);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.mix-note-time > span {
+  width: 100%;
+  padding: 0.125rem 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  text-align: center;
+  line-height: 1.5;
+}
+
+.mix-note-time:hover:not(:disabled) > span {
+  border-color: var(--highlight);
+  background: var(--muted);
+}
+
+.mix-note-time:active:not(:disabled) > span {
+  translate: 0 1px;
+}
+
+.mix-note-time:disabled {
+  cursor: default;
+}
+
+.mix-note-time:focus-visible {
+  outline: none;
+}
+
+.mix-note-time:focus-visible > span {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.mix-note[data-active] .mix-note-time > span {
+  border-color: var(--highlight);
+  background: var(--highlight);
+  color: var(--background);
+}
+
+.mix-note-body {
+  min-width: 0;
+}
+
+.rich-content .mix-note-body > *,
+.rich-content .mix-notes-prose > * {
+  margin: 0.625rem 0;
+}
+
+.rich-content .mix-note-body > :first-child {
+  margin-top: 0;
+}
+
+.rich-content .mix-note-body > :last-child {
+  margin-bottom: 0;
+}
+
+.rich-content .mix-note-reference .btn {
+  gap: 0.5rem;
+  color: var(--foreground);
+  font-size: 0.75rem;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.mix-note .rich-content-card-group {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(14rem, 100%), 1fr));
+  gap: 0.5rem;
+}
+
+.mix-note .rich-content-card-group > * {
+  margin: 0;
+}
+
+.mix-note .rich-content-music-card {
+  gap: 0.5rem;
+  padding: 0.625rem;
+  contain-intrinsic-block-size: auto 120px;
+}
+
+.mix-note .rich-content-music-head {
+  grid-template-columns: 3.5rem minmax(0, 1fr);
+  gap: 0.75rem;
+}
+
+.mix-note .rich-content-music-head:not(:has(> img)) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.mix-note .rich-content-music-copy {
+  gap: 0;
+}
+
+.rich-content .mix-note .rich-content-music-title {
+  font-size: 0.875rem;
+}
+
+.rich-content .mix-note .rich-content-music-artists {
+  font-size: 0.75rem;
+}
+
+.rich-content .mix-note .rich-content-music-links {
+  margin: auto -0.625rem -0.625rem;
+  padding: 0.375rem 0.625rem;
+}

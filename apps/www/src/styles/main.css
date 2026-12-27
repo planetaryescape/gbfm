@@ -6,6 +6,7 @@
 @import '../page/dashboard/dashboard.css';
 @import '../view/rich-content/classic.css';
 @import '../view/rich-content/spotlight.css';
+@import './mix-notes.css';
 
 @plugin "@tailwindcss/typography";
 @plugin "tailwindcss-animate";

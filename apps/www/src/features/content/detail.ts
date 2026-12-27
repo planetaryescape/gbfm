@@ -20,6 +20,8 @@ import { spotlightStart, spotlightView } from '../../ui/rich-content/spotlight'
 import { Video } from '../../video'
 import { contentTrack } from './cards'
 import { liftTracklist } from './mix-document'
+import { MixNotes } from './mix-notes'
+import { annotateMix } from './mix-notes-document'
 import { MixProgress, MixTracklist } from './mix-player'
 import { PlaybackControls } from './playback-controls'
 import { ContentMasthead, ContentMeta, DraftNotice, EmailUpdatesInvite } from './presentation'
@@ -296,7 +298,12 @@ export const ContentDetailPageNoDeps = Html.component({
         ? liftTracklist(item.richContent)
         : null
 
-    const body = item.richContent
+    const sections =
+      kind === 'mixes' && track && !spotlight && item.richContent
+        ? annotateMix(item.richContent.blocks, (lifted ?? item.richContent).blocks)
+        : null
+
+    const writeup = item.richContent
       ? richContentView(
           h,
           lifted ?? item.richContent,
@@ -308,6 +315,9 @@ export const ContentDetailPageNoDeps = Html.component({
             : {},
         )
       : richContent(h, item.content)
+
+    const body =
+      sections && track ? MixNotes(h, { props: { track, sections: [...sections] } }) : writeup
 
     const actions =
       showMasthead &&

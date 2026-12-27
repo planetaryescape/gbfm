@@ -71,19 +71,19 @@ EXPO_PUBLIC_API_URL=https://api.goosebumps.fm bunx expo run:ios --device --confi
 
 ## Tweet authoring and incoming shares
 
-Tap the Tweets tab again while it is active (its icon becomes a compose icon), or choose **Write a tweet** in Settings. A tweet is one piece of text with a 280-character limit, where each link counts as 23 characters. On one of your own tweets, tap the **…** button beside the author and choose **Edit tweet** to change it in the same composer. Any signed-in listener can tap **Post your reply** under a tweet. Replies keep hashtags as plain text, and a reply that timed out may already be posted, so check the thread before retrying.
+Tap the Tweets tab again while it is active (its icon becomes a compose icon), or choose **Write a tweet** in your account, opened from the avatar on Home. A tweet is one piece of text with a 280-character limit, where each link counts as 23 characters. On one of your own tweets, tap the **…** button beside the author and choose **Edit tweet** to change it in the same composer. Any signed-in listener can tap **Post your reply** under a tweet. Replies keep hashtags as plain text, and a reply that timed out may already be posted, so check the thread before retrying.
 
 Write `#tags` inline as single words, using `_` for spaces (`#hip_hop`). Typing `#` suggests up to five existing tags. On save, tags are removed from the text and stored as the post's tags: spellings that differ only by case, spaces, `_` or `-` resolve to the existing tag, and new tags are stored in lowercase with `_` as a space.
 
 The first music link in the text is resolved into an album, track, or playlist card. While the card is attached, the link is removed from the saved text, unless the link is the whole tweet. Remove the card to keep the link as plain text. Publishing requires creator permissions. **Save to drafts** saves a private draft to your account without publishing.
 
-Local drafts save as you type, are scoped to the signed-in account, and survive restarts. A share received while signed out stays as a guest draft and joins your account draft after sign-in. New shares append without replacing existing text. Settings can discard the current account's local draft without deleting server content.
+Local drafts save as you type, are scoped to the signed-in account, and survive restarts. A share received while signed out stays as a guest draft and joins your account draft after sign-in. New shares append without replacing existing text. The account page can discard the current account's local draft without deleting server content.
 
 The `expo-sharing` config plugin enables incoming text and URL shares on iOS and Android. On iPhone, use another app's Share menu, then choose **gbfm**. Add it through **More** if needed. Files, photos, audio files, and videos are not accepted in this slice. A shared music link becomes a card in the composer, like a typed one.
 
 This requires a native rebuild, not an OTA update or Expo Go. The iOS extension is `fm.goosebumps.gbfm.share` and uses the App Group `group.fm.goosebumps.gbfm.sharing`. Both targets must be provisioned on the configured Apple team. Expo's plugin declares the extension to EAS automatically. Local signing must use team `78328YPS5M` for both targets, not Expo CLI's automatically selected certificate from another team.
 
-Settings remains available while signed out. Appearance choices persist across restarts. Sign-out and Spotify disconnection both ask for confirmation.
+The account page remains available while signed out. Appearance choices persist across restarts. Sign-out and Spotify disconnection both ask for confirmation.
 
 ## SDK maintenance
 

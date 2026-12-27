@@ -1,8 +1,7 @@
 import { Effect } from 'effect'
 import { useEffect, useRef, useState } from 'react'
 
-import type { AuthSession } from './authLifecycle'
-import { idleLoginSubmission, type LoginSubmission, submitLogin } from './loginSubmission'
+import { idleLoginSubmission, LoginSubmission, submitLogin } from './loginSubmission'
 
 export function useLoginSubmission() {
   const [submission, setSubmission] = useState<LoginSubmission>(idleLoginSubmission)
@@ -19,7 +18,7 @@ export function useLoginSubmission() {
     }
   }, [])
 
-  const submit = <E>(request: Effect.Effect<AuthSession, E>, onSignedIn: () => void) => {
+  const submit = <A, E>(request: Effect.Effect<A, E>, onDone: () => void) => {
     if (!owner.current.mounted || owner.current.submitting) return null
     const controller = new AbortController()
     owner.current.controller = controller
@@ -35,7 +34,7 @@ export function useLoginSubmission() {
           if (owns()) setSubmission((current) => (owns() ? update(current) : current))
         },
         () => {
-          if (owns()) onSignedIn()
+          if (owns()) onDone()
         },
       ).pipe(
         Effect.ensuring(
@@ -48,5 +47,11 @@ export function useLoginSubmission() {
     )
   }
 
-  return { submission, submit }
+  const error = LoginSubmission.$match(submission, {
+    Idle: () => null,
+    Submitting: () => null,
+    Failed: ({ message }) => message,
+  })
+
+  return { busy: LoginSubmission.$is('Submitting')(submission), error, submit }
 }

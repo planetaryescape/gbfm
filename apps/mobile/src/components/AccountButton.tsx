@@ -13,7 +13,7 @@ export function AccountButton() {
   const router = useRouter()
   const open = () => router.push(routes.account)
 
-  if (!user) return <GlassPill label='Sign in' onPress={open} />
+  if (!user) return <GlassPill label='Sign in' onPress={() => router.push(routes.signIn)} />
 
   return (
     <Pressable

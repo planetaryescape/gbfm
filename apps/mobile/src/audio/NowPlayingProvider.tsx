@@ -1,5 +1,4 @@
 import { useAtomValue } from '@effect/atom-react'
-import type { AudioResponse } from '@gbfm/api/audio'
 import { noJourneys } from '@gbfm/observability/callbacks'
 import {
   AudioEngine,
@@ -40,12 +39,12 @@ import { privatePreviewNative } from '@/audio/privatePreviewModule'
 import { PrivatePreviewCloseFailed } from '@/audio/privatePreviewNative'
 import { removeStalePrivateTracks } from '@/audio/privateQueueScope'
 import { playerStorageWithoutDrafts } from '@/audio/queueStorage'
+import { isPrivateTrack, toQueueTrack, type PlayableAudio as Track } from '@/audio/queueTrack'
+import { clearUpNext as clearUpNextTracks } from '@/audio/upNext'
 import { env } from '@/env'
 import { useJourneys } from '@/observability/context'
 import { audioModeAtom } from '@/store/atoms/audio-mode'
 import { useAuthIdentity, useAuthStore } from '@/store/auth'
-
-type Track = typeof AudioResponse.Type
 
 type QueueNotice = {
   readonly id: number
@@ -56,6 +55,7 @@ type QueueNotice = {
 
 type NowPlayingContextValue = {
   readonly track: QueueTrackType | null
+  readonly isPrivate: boolean
   readonly isPlaying: boolean
   readonly isLoaded: boolean
   readonly isBuffering: boolean
@@ -76,22 +76,10 @@ type NowPlayingContextValue = {
   readonly pauseForExternalAudio: () => Promise<boolean>
   readonly seekTo: (seconds: number) => Promise<void>
   readonly clearQueue: () => void
+  readonly clearUpNext: () => void
 }
 
 const NowPlayingContext = createContext<NowPlayingContextValue | null>(null)
-
-const toQueueTrack = (track: Track): QueueTrackType => ({
-  id: track.id,
-  title: track.title,
-  slug: track.slug,
-  url: track.url,
-  thumbnailUrl:
-    track.draft || (track.thumbnailUrl !== null && isPrivateAudio(track.thumbnailUrl))
-      ? null
-      : track.thumbnailUrl,
-  type: track.type,
-  creators: track.artists?.length ? track.artists : track.creators,
-})
 
 const initialSnapshot: PlaybackSnapshot = {
   queue: { tracks: [], currentIndex: -1, current: null },
@@ -293,7 +281,7 @@ export function NowPlayingProvider({ children }: PropsWithChildren) {
 
   const queueTrack = useCallback(
     (track: Track) => {
-      if (track.draft || isPrivateAudio(track.url)) {
+      if (isPrivateTrack(track)) {
         privateIds.current.add(track.id)
         privateOwnersRef.current.set(track.id, {
           identity,
@@ -312,7 +300,7 @@ export function NowPlayingProvider({ children }: PropsWithChildren) {
       tracks: ReadonlyArray<Track>,
       operation: (playback: AudioPlaybackController) => Effect.Effect<void>,
     ) => {
-      const needsScope = tracks.some((track) => track.draft || isPrivateAudio(track.url))
+      const needsScope = tracks.some((track) => isPrivateTrack(track))
 
       const owner: PrivatePreviewOwner = {
         identity,
@@ -388,10 +376,9 @@ export function NowPlayingProvider({ children }: PropsWithChildren) {
         id: Date.now(),
         message: `Queued: ${track.title}`,
         identity,
-        owner:
-          track.draft || isPrivateAudio(track.url)
-            ? { identity, token: sessionToken ? Redacted.make(sessionToken) : null }
-            : null,
+        owner: isPrivateTrack(track)
+          ? { identity, token: sessionToken ? Redacted.make(sessionToken) : null }
+          : null,
       })
     },
     [identity, previewAllowed, queueTrack, runTrackPlayback, sessionToken],
@@ -417,7 +404,7 @@ export function NowPlayingProvider({ children }: PropsWithChildren) {
         id: Date.now(),
         message,
         identity,
-        owner: tracks.some((track) => track.draft || isPrivateAudio(track.url))
+        owner: tracks.some((track) => isPrivateTrack(track))
           ? { identity, token: sessionToken ? Redacted.make(sessionToken) : null }
           : null,
       })
@@ -507,6 +494,10 @@ export function NowPlayingProvider({ children }: PropsWithChildren) {
     runPlayback((playback) => playback.clearQueue)
   }, [runPlayback])
 
+  const clearUpNext = useCallback(() => {
+    runPlayback(clearUpNextTracks)
+  }, [runPlayback])
+
   const value = useMemo<NowPlayingContextValue>(() => {
     const hidden = snapshot.queue.tracks.some((track) => {
       const owner = privateOwners.get(track.id)
@@ -518,6 +509,7 @@ export function NowPlayingProvider({ children }: PropsWithChildren) {
 
     return {
       track: visible.queue.current,
+      isPrivate: visible.queue.current !== null && privateOwners.has(visible.queue.current.id),
       isPlaying: visible.transport.isPlaying,
       isLoaded: visible.transport.isLoaded,
       isBuffering: visible.transport.isBuffering,
@@ -544,6 +536,7 @@ export function NowPlayingProvider({ children }: PropsWithChildren) {
       pauseForExternalAudio,
       seekTo,
       clearQueue,
+      clearUpNext,
     }
   }, [
     snapshot,
@@ -564,6 +557,7 @@ export function NowPlayingProvider({ children }: PropsWithChildren) {
     pauseForExternalAudio,
     seekTo,
     clearQueue,
+    clearUpNext,
   ])
 
   return <NowPlayingContext value={value}>{children}</NowPlayingContext>

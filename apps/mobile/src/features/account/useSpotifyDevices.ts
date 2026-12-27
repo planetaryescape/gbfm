@@ -15,23 +15,21 @@ export function useSpotifyDevices() {
   const [failed, setFailed] = useState(false)
   const mounted = useRef(false)
 
-  const load = async () => {
-    try {
-      const found = await spotifyLifecycle.run(
-        spotifyLifecycle.current(),
-        listSpotifyDevicesEffect(),
-      )
-
-      if (mounted.current && found !== undefined) {
-        setDevices(found)
-        setSelectedId(getPreferredSpotifyDeviceId())
-      }
-    } catch {
-      if (mounted.current) setFailed(true)
-    } finally {
-      if (mounted.current) setLoading(false)
-    }
-  }
+  const load = () =>
+    spotifyLifecycle
+      .run(spotifyLifecycle.current(), listSpotifyDevicesEffect())
+      .then((found) => {
+        if (mounted.current && found !== undefined) {
+          setDevices(found)
+          setSelectedId(getPreferredSpotifyDeviceId())
+        }
+      })
+      .catch(() => {
+        if (mounted.current) setFailed(true)
+      })
+      .finally(() => {
+        if (mounted.current) setLoading(false)
+      })
 
   const refresh = () => {
     setLoading(true)

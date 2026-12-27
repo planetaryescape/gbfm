@@ -1,9 +1,8 @@
 import { Effect } from 'effect'
 import { Alert } from 'react-native'
 
+import { SettingsRow, SettingsSection } from '@/components/SettingsGroup'
 import { useClearAuth } from '@/store/auth'
-
-import { SettingsRow, SettingsSection } from './SettingsSection'
 
 export function SignOutSection() {
   const clearAuth = useClearAuth()

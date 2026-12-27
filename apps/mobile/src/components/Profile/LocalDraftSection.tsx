@@ -2,12 +2,10 @@ import { Effect } from 'effect'
 import { useState } from 'react'
 import { Alert, Text, View } from 'react-native'
 
+import { SettingsRow, SettingsSection } from '@/components/SettingsGroup'
 import { useAuthStore } from '@/store/auth'
 import { useThemeColors } from '@/theme/colors'
-import { fonts } from '@/theme/fonts'
 import { removeTweetDraft } from '@/tweets/draftStorage'
-
-import { SettingsRow, SettingsSection } from './SettingsSection'
 
 export function LocalDraftSection() {
   const user = useAuthStore((state) => state.user)
@@ -47,9 +45,7 @@ export function LocalDraftSection() {
         />
       </SettingsSection>
       {notice ? (
-        <Text
-          accessibilityLiveRegion='polite'
-          style={{ color: colors.text, fontFamily: fonts.mono }}>
+        <Text accessibilityLiveRegion='polite' style={{ color: colors.text }}>
           {notice}
         </Text>
       ) : null}

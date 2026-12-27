@@ -19,7 +19,6 @@ import { useSetAuth } from '@/store/auth'
 import { LoginSubmission } from '@/store/loginSubmission'
 import { useLoginSubmission } from '@/store/useLoginSubmission'
 import { useThemeColors, withAlpha } from '@/theme/colors'
-import { fonts } from '@/theme/fonts'
 
 export default function Login({ onSignedIn }: { readonly onSignedIn?: () => void }) {
   const [email, setEmail] = useState('')
@@ -45,7 +44,7 @@ export default function Login({ onSignedIn }: { readonly onSignedIn?: () => void
     if (!canSubmit) return
 
     void submit(login({ email: email.trim(), password }).pipe(Effect.tap(setAuth)), () =>
-      onSignedIn ? onSignedIn() : router.replace('/profile'),
+      onSignedIn ? onSignedIn() : router.replace('/account'),
     )
   }
 
@@ -64,7 +63,6 @@ export default function Login({ onSignedIn }: { readonly onSignedIn?: () => void
               <Text
                 style={{
                   color: colors.muted,
-                  fontFamily: fonts.mono,
                   fontSize: 12,
                   letterSpacing: 2.4,
                   textTransform: 'uppercase',
@@ -74,7 +72,7 @@ export default function Login({ onSignedIn }: { readonly onSignedIn?: () => void
               <Text
                 style={{
                   color: colors.accent,
-                  fontFamily: fonts.monoSemiBold,
+                  fontWeight: '600',
                   fontSize: 28,
                   lineHeight: 36,
                 }}>
@@ -83,7 +81,6 @@ export default function Login({ onSignedIn }: { readonly onSignedIn?: () => void
               <Text
                 style={{
                   color: colors.text,
-                  fontFamily: fonts.mono,
                   fontSize: 14,
                   lineHeight: 22,
                 }}>
@@ -101,10 +98,7 @@ export default function Login({ onSignedIn }: { readonly onSignedIn?: () => void
                 borderRadius: 4,
               }}>
               <View style={{ gap: 8 }}>
-                <Text
-                  style={{ color: colors.accent, fontFamily: fonts.monoSemiBold, fontSize: 14 }}>
-                  Email
-                </Text>
+                <Text style={{ color: colors.accent, fontWeight: '600', fontSize: 14 }}>Email</Text>
                 <TextInput
                   accessibilityLabel='Email'
                   autoCapitalize='none'
@@ -127,14 +121,12 @@ export default function Login({ onSignedIn }: { readonly onSignedIn?: () => void
                     borderWidth: 1,
                     borderRadius: 4,
                     fontSize: 16,
-                    fontFamily: fonts.mono,
                   }}
                 />
               </View>
 
               <View style={{ gap: 8 }}>
-                <Text
-                  style={{ color: colors.accent, fontFamily: fonts.monoSemiBold, fontSize: 14 }}>
+                <Text style={{ color: colors.accent, fontWeight: '600', fontSize: 14 }}>
                   Password
                 </Text>
                 <View>
@@ -160,7 +152,6 @@ export default function Login({ onSignedIn }: { readonly onSignedIn?: () => void
                       borderWidth: 1,
                       borderRadius: 4,
                       fontSize: 16,
-                      fontFamily: fonts.mono,
                     }}
                   />
                   <Pressable
@@ -169,7 +160,7 @@ export default function Login({ onSignedIn }: { readonly onSignedIn?: () => void
                     hitSlop={12}
                     onPress={() => setShowPassword((visible) => !visible)}
                     style={{ position: 'absolute', right: 16, top: 16 }}>
-                    <Text style={{ color: colors.muted, fontFamily: fonts.monoSemiBold }}>
+                    <Text style={{ color: colors.muted, fontWeight: '600' }}>
                       {showPassword ? 'Hide' : 'Show'}
                     </Text>
                   </Pressable>
@@ -177,9 +168,7 @@ export default function Login({ onSignedIn }: { readonly onSignedIn?: () => void
               </View>
 
               {errorMessage ? (
-                <Text
-                  accessibilityRole='alert'
-                  style={{ color: colors.error, fontFamily: fonts.mono, lineHeight: 20 }}>
+                <Text accessibilityRole='alert' style={{ color: colors.error, lineHeight: 20 }}>
                   {errorMessage}
                 </Text>
               ) : null}
@@ -199,8 +188,7 @@ export default function Login({ onSignedIn }: { readonly onSignedIn?: () => void
                 {isSubmitting ? (
                   <StationSpinner size='small' color={colors.surface} />
                 ) : (
-                  <Text
-                    style={{ color: colors.surface, fontFamily: fonts.monoSemiBold, fontSize: 14 }}>
+                  <Text style={{ color: colors.surface, fontWeight: '600', fontSize: 14 }}>
                     Sign in
                   </Text>
                 )}
@@ -210,7 +198,6 @@ export default function Login({ onSignedIn }: { readonly onSignedIn?: () => void
             <Text
               style={{
                 color: withAlpha(colors.text, 0.8),
-                fontFamily: fonts.mono,
                 textAlign: 'center',
                 fontSize: 12,
               }}>

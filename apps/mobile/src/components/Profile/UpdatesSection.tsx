@@ -1,9 +1,8 @@
 import * as Updates from 'expo-updates'
 import { Alert } from 'react-native'
 
+import { SettingsRow, SettingsSection } from '@/components/SettingsGroup'
 import { runningUpdateLabel, updateStatus } from '@/updates/updateStatus'
-
-import { SettingsRow, SettingsSection } from './SettingsSection'
 
 const checkForUpdate = async () => {
   try {

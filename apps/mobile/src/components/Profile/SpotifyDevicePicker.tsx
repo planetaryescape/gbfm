@@ -9,7 +9,6 @@ import { Text, TouchableOpacity, View } from 'react-native'
 import { spotifyLifecycle } from '@/spotify/runtime'
 import { getPreferredSpotifyDeviceId, setPreferredSpotifyDeviceId } from '@/spotify/storage'
 import { useThemeColors, withAlpha } from '@/theme/colors'
-import { fonts } from '@/theme/fonts'
 
 type Props = {
   readonly onNotice: (message: string) => void
@@ -76,7 +75,7 @@ export function SpotifyDevicePicker({ onNotice }: Props) {
           justifyContent: 'space-between',
           gap: 8,
         }}>
-        <Text style={{ color: colors.strong, fontFamily: fonts.monoSemiBold, fontSize: 13 }}>
+        <Text style={{ color: colors.strong, fontWeight: '600', fontSize: 13 }}>
           Playback device
         </Text>
         <TouchableOpacity
@@ -94,14 +93,14 @@ export function SpotifyDevicePicker({ onNotice }: Props) {
             paddingVertical: 6,
             opacity: loading ? 0.6 : 1,
           }}>
-          <Text style={{ color: colors.strong, fontFamily: fonts.mono, fontSize: 12 }}>
+          <Text style={{ color: colors.strong, fontSize: 12 }}>
             {loading ? 'Checking...' : devices === null ? 'Check devices' : 'Refresh'}
           </Text>
         </TouchableOpacity>
       </View>
 
       {devices === null ? (
-        <Text style={{ color: colors.muted, fontFamily: fonts.mono, fontSize: 12 }}>
+        <Text style={{ color: colors.muted, fontSize: 12 }}>
           {selectedId
             ? 'Using your saved Spotify device. Check devices to change or clear it.'
             : 'Automatic: uses your active Spotify device or this iPhone when awake.'}
@@ -119,13 +118,13 @@ export function SpotifyDevicePicker({ onNotice }: Props) {
               paddingHorizontal: 12,
               paddingVertical: 10,
             }}>
-            <Text style={{ color: colors.strong, fontFamily: fonts.monoSemiBold, fontSize: 12 }}>
+            <Text style={{ color: colors.strong, fontWeight: '600', fontSize: 12 }}>
               {selectedId === null ? '● ' : ''}Automatic (active or this iPhone)
             </Text>
           </TouchableOpacity>
 
           {devices.length === 0 ? (
-            <Text style={{ color: colors.muted, fontFamily: fonts.mono, fontSize: 12 }}>
+            <Text style={{ color: colors.muted, fontSize: 12 }}>
               No awake Spotify devices found. Open Spotify on this iPhone or another device, then
               refresh.
             </Text>
@@ -146,12 +145,11 @@ export function SpotifyDevicePicker({ onNotice }: Props) {
                     paddingHorizontal: 12,
                     paddingVertical: 10,
                   }}>
-                  <Text
-                    style={{ color: colors.strong, fontFamily: fonts.monoSemiBold, fontSize: 12 }}>
+                  <Text style={{ color: colors.strong, fontWeight: '600', fontSize: 12 }}>
                     {selected ? '● ' : ''}
                     {device.name}
                   </Text>
-                  <Text style={{ color: colors.muted, fontFamily: fonts.mono, fontSize: 11 }}>
+                  <Text style={{ color: colors.muted, fontSize: 11 }}>
                     {device.type}
                     {device.is_active ? ' · active' : ''}
                   </Text>

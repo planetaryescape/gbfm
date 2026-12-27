@@ -2,15 +2,13 @@ import { Effect } from 'effect'
 import { useState } from 'react'
 import { Pressable, Text, View } from 'react-native'
 
+import { SettingsSection } from '@/components/SettingsGroup'
 import {
   type ColorSchemePreference,
   useColorSchemePreference,
   useSetColorSchemePreference,
 } from '@/store/preferences'
 import { useThemeColors } from '@/theme/colors'
-import { fonts } from '@/theme/fonts'
-
-import { SettingsSection } from './SettingsSection'
 
 const choices: ReadonlyArray<{
   readonly value: ColorSchemePreference
@@ -58,14 +56,12 @@ export function AppearanceSection() {
                 opacity: pressed ? 0.8 : 1,
               })}>
               <View style={{ flex: 1, gap: 3 }}>
-                <Text
-                  style={{ color: colors.strong, fontFamily: fonts.monoSemiBold, fontSize: 14 }}>
+                <Text style={{ color: colors.strong, fontWeight: '600', fontSize: 14 }}>
                   {choice.label}
                 </Text>
                 <Text
                   style={{
                     color: colors.muted,
-                    fontFamily: fonts.mono,
                     fontSize: 12,
                     lineHeight: 18,
                   }}>
@@ -83,7 +79,7 @@ export function AppearanceSection() {
         })}
       </SettingsSection>
       {error ? (
-        <Text accessibilityRole='alert' style={{ color: colors.error, fontFamily: fonts.mono }}>
+        <Text accessibilityRole='alert' style={{ color: colors.error }}>
           {error}
         </Text>
       ) : null}

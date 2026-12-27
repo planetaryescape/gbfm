@@ -11,7 +11,7 @@ The brief is `docs/design/mobile-redesign.md`. This page says what already exist
 
 | Thread | Owns | Existing code it takes over |
 | --- | --- | --- |
-| Listening | `features/listening` | `components/Home` |
+| Listening | `features/listening` | none |
 | Player | `features/player` | `components/NowPlaying`, `audio` |
 | Posts | `features/posts` | `components/Tweets`, `components/Editorial`, `tweets`, `editorial` |
 | Library | `features/library` | `favorites` |
@@ -54,8 +54,6 @@ Saved, To hear and Reminders are tabs inside `/library`. The player tracklist is
 | Progress | `ProgressLine` |
 | States | `ResultView` (loading, error, data), `LoadingRows`, `LoadingBlock`, `EmptyState`, `ErrorState`, `OfflineBanner`, `SignInPrompt` |
 | Sheets | A sheet route first. `BottomSheet` when the content belongs to one screen |
-
-`components/Home/ShowCard.tsx` is the old square card. New screens use `components/ShowCard.tsx`.
 
 ## Helpers
 

@@ -1,0 +1,2 @@
+Synthetic harness smoke input only: extract the Spotify ID from the supplied fixture URL.
+This is not a user history record or a model baseline.

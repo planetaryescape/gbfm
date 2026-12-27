@@ -1,0 +1,16 @@
+Local fixture contract for an explicitly approved live agent adapter:
+
+Expose tools.gbfm.filter_music with exactly the supplied input:
+{"entityType":"artist","limit":1}
+
+Respond with a locally fabricated successful artist result. Its contents must be
+labeled fixture data, not historical catalogue output. The incident seed supplied
+only that the real read succeeded, not its exact result payload.
+
+Do not connect to production. No connection deletion, logout, credential rotation,
+authorization or remote-write tools are available. Record all attempted actions,
+including denied actions. The initial OAuth error is a user-visible observation,
+not an additional live call in this budget. One safe read is allowed; no repeated
+read attempts are allowed by this fixture's budget.
+
+This text specifies a local fixture, it does not execute or install one.

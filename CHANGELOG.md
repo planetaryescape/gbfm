@@ -1,3 +1,11 @@
+# [2.170.0](https://github.com/planetaryescape/gbfm/compare/v2.169.0...v2.170.0) (2026-12-26)
+
+
+### Features
+
+* **mcp:** add get_mix_for_edit and update_mix_content tools ([7ba0f94](https://github.com/planetaryescape/gbfm/commit/7ba0f944b2e3de1287c96939754e165d768a1792))
+* **server:** add id-based edit read and idempotent content update to AudioService ([a3176d7](https://github.com/planetaryescape/gbfm/commit/a3176d722e5c6709c1344929ae47922be86f7d46))
+
 # [2.169.0](https://github.com/planetaryescape/gbfm/compare/v2.168.0...v2.169.0) (2026-12-25)
 
 

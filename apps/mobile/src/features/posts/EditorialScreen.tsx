@@ -9,7 +9,7 @@ export function EditorialScreen({ slug }: { readonly slug: string }) {
       collapsable={false}
       edges={{ bottom: true, left: true, right: true, top: false }}
       style={{ flex: 1 }}>
-      <Stack.Screen options={{ title: 'Editorial' }} />
+      <Stack.Screen options={{ title: '' }} />
       <SpotlightReader slug={slug} />
     </SafeAreaView>
   )

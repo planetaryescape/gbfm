@@ -11,7 +11,6 @@ import { ResultView } from '@/components/ResultView'
 import { ScrollScreen } from '@/components/ScrollScreen'
 import { TweetBlocks } from '@/components/Tweets/TweetBlocks'
 import { labelFamily } from '@/store/atoms/labels'
-import { textStyles } from '@/theme/type'
 
 import { LoadingProfile, profileImageSize } from './LoadingProfile'
 import { sharePage } from './sharePage'
@@ -27,7 +26,7 @@ function LabelDetails({ label }: { readonly label: LabelResponse }) {
       </View>
       {label.genres?.length ? <TagChips tags={label.genres} /> : null}
       {label.richContent ? (
-        <TweetBlocks blocks={label.richContent.blocks} size={textStyles.body.fontSize} />
+        <TweetBlocks blocks={label.richContent.blocks} scale='body' />
       ) : label.content.trim() ? (
         <AppText selectable>{label.content}</AppText>
       ) : null}

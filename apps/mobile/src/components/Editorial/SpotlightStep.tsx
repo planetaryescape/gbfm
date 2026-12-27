@@ -1,149 +1,184 @@
-import {
-  headingText,
-  type SpotlightChapter,
-  type SpotlightStep as Step,
-} from '@gbfm/rich-content/spotlight'
+import type { RichContentBlock } from '@gbfm/rich-content/schema'
+import { headingText, type SpotlightStep as Step } from '@gbfm/rich-content/spotlight'
 import type { ReactNode } from 'react'
-import { Pressable, Text, View } from 'react-native'
+import { useState } from 'react'
+import { Pressable, View } from 'react-native'
 
-import { Glyph } from '@/icons/Glyph'
-import { useThemeColors, withAlpha } from '@/theme/colors'
-import { radii } from '@/theme/shape'
+import { AppText } from '@/components/AppText'
+import { Button } from '@/components/Button'
+import { CachedImage } from '@/components/CachedImage'
+import { GlassSurface } from '@/components/GlassSurface'
+import { HeaderOverflowMenu, type MenuItem } from '@/components/OverflowMenu'
+import { Symbol } from '@/components/Symbol'
+import { ReaderScrollView } from '@/components/Tweets/SwipeExclusion'
+import { editorialPage } from '@/editorial/page'
+import { MusicActions } from '@/features/posts/MusicActions'
+import { haptics } from '@/feedback/haptics'
+import { useThemeColors } from '@/theme/colors'
+import { radii, spacing } from '@/theme/shape'
+import { embedMusic, type MusicEmbed } from '@/tweets/postMusic'
 
 import { SpotlightBlocks } from './SpotlightBlocks'
 
-type Props = {
-  readonly step: Step
-  readonly onStart: () => void
-  readonly onPosition: (at: string) => void
-  readonly onboarding: ReactNode
-}
+const emptyLead: ReadonlyArray<RichContentBlock> = []
 
-function BigHeading({ children }: { readonly children: string }) {
-  const colors = useThemeColors()
-
-  return (
-    <Text
-      style={{
-        color: colors.strong,
-        fontWeight: '600',
-        fontSize: 32,
-        lineHeight: 38,
-      }}>
-      {children}
-    </Text>
-  )
-}
-
-function StartButton({ label, onPress }: { readonly label: string; readonly onPress: () => void }) {
-  const colors = useThemeColors()
-
-  return (
-    <Pressable
-      accessibilityRole='button'
-      onPress={onPress}
-      style={({ pressed }) => ({
-        alignSelf: 'flex-start',
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 6,
-        paddingLeft: 18,
-        paddingRight: 12,
-        paddingVertical: 10,
-        borderRadius: radii.control,
-        backgroundColor: colors.strong,
-        opacity: pressed ? 0.8 : 1,
-      })}>
-      <Text style={{ color: colors.surface, fontWeight: '600', fontSize: 15 }}>{label}</Text>
-      <Glyph name='chevronRight' size={18} color={colors.surface} />
-    </Pressable>
-  )
-}
-
-function ChapterEntries({
-  chapter,
-  index,
-  onPosition,
+export function EditorialPageView({
+  title,
+  blocks,
+  lead = emptyLead,
+  cover = null,
+  position,
+  menu,
+  children,
 }: {
-  readonly chapter: SpotlightChapter
-  readonly index: number
-  readonly onPosition: (at: string) => void
+  readonly title: string
+  readonly blocks: ReadonlyArray<RichContentBlock>
+  readonly lead?: ReadonlyArray<RichContentBlock>
+  readonly cover?: string | null
+  readonly position: string | null
+  readonly menu: ReadonlyArray<MenuItem>
+  readonly children?: ReactNode
 }) {
   const colors = useThemeColors()
+  const page = editorialPage({ lead, blocks, cover })
+  const [chosen, setChosen] = useState<MusicEmbed | null>(null)
+  const [notice, setNotice] = useState('')
+  const selected = chosen && page.music.includes(chosen) ? chosen : (page.music[0] ?? null)
+
+  const context = {
+    music: page.music,
+    selected,
+    onSelect: (record: MusicEmbed) => {
+      void haptics.select()
+      setNotice('')
+      setChosen(record)
+    },
+  }
 
   return (
-    <View style={{ borderTopWidth: 1, borderColor: withAlpha(colors.muted, 0.25) }}>
-      {chapter.moments.map((moment, position) => (
-        <Pressable
-          key={`${index + 1}.${position + 1}`}
-          accessibilityRole='button'
-          onPress={() => onPosition(`${index + 1}.${position + 1}`)}
-          style={({ pressed }) => ({
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: 12,
-            paddingVertical: 14,
-            borderBottomWidth: 1,
-            borderColor: withAlpha(colors.muted, 0.25),
-            backgroundColor: pressed ? withAlpha(colors.muted, 0.1) : 'transparent',
-          })}>
-          <Text style={{ color: colors.muted, fontSize: 13 }}>
-            {String(position + 1).padStart(2, '0')}
-          </Text>
-          <Text style={{ flex: 1, color: colors.strong, fontSize: 15 }}>
-            {headingText(moment.heading)}
-          </Text>
-          <Glyph name='chevronRight' size={16} color={colors.muted} />
-        </Pressable>
-      ))}
-    </View>
+    <MusicActions music={selected ? embedMusic(selected) : null} onNotice={setNotice}>
+      {({ play, menu: musicMenu }) => (
+        <View style={{ flex: 1, backgroundColor: colors.background }}>
+          <HeaderOverflowMenu items={[...menu, ...musicMenu]} label='Reading and music actions' />
+          <ReaderScrollView contentContainerStyle={{ paddingBottom: spacing.section }}>
+            {page.picture ? (
+              <CachedImage
+                uri={page.picture.uri}
+                targetWidth={1080}
+                accessibilityLabel={page.picture.alt || `${title} picture`}
+                style={{ width: '100%', aspectRatio: 1, backgroundColor: colors.fill }}
+              />
+            ) : null}
+            <View style={{ padding: spacing.page, paddingTop: page.picture ? 18 : 24, gap: 14 }}>
+              {position ? (
+                <AppText variant='supporting' tone='dim' accessibilityLiveRegion='polite'>
+                  {position}
+                </AppText>
+              ) : null}
+              <AppText variant='title'>{title}</AppText>
+              {page.lead.length > 0 ? (
+                <SpotlightBlocks blocks={page.lead} context={context} />
+              ) : null}
+              <SpotlightBlocks blocks={page.blocks} context={context} />
+              {children}
+            </View>
+          </ReaderScrollView>
+          {notice ? (
+            <AppText
+              variant='supporting'
+              tone='dim'
+              accessibilityLiveRegion='polite'
+              style={{ paddingHorizontal: spacing.page, paddingBottom: 8 }}>
+              {notice}
+            </AppText>
+          ) : null}
+          {selected ? (
+            <View style={{ paddingHorizontal: spacing.page, paddingBottom: 12 }}>
+              <Pressable
+                accessibilityRole='button'
+                accessibilityLabel={play?.accessibilityLabel ?? selected.music.title}
+                accessibilityState={{ disabled: !play || play.busy, busy: play?.busy ?? false }}
+                disabled={!play || play.busy}
+                onPress={play?.onPress}>
+                <GlassSurface
+                  style={{
+                    minHeight: 64,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    paddingHorizontal: 20,
+                    paddingVertical: 10,
+                    borderRadius: radii.round,
+                    gap: 12,
+                  }}>
+                  <View style={{ flex: 1 }}>
+                    <AppText variant='headline' numberOfLines={2}>
+                      {selected.music.title}
+                    </AppText>
+                    <AppText variant='supporting' tone='dim' numberOfLines={2}>
+                      {selected.music.artists.join(', ')}
+                    </AppText>
+                  </View>
+                  {play?.plays ? (
+                    <Symbol name='play' color={colors.ink} />
+                  ) : (
+                    <AppText variant='label' tone='dim'>
+                      {play?.label ?? 'Unavailable'}
+                    </AppText>
+                  )}
+                </GlassSurface>
+              </Pressable>
+            </View>
+          ) : null}
+        </View>
+      )}
+    </MusicActions>
   )
 }
 
-export function SpotlightStep({ step, onStart, onPosition, onboarding }: Props) {
-  const colors = useThemeColors()
+export function SpotlightStep({
+  step,
+  title,
+  cover,
+  position,
+  menu,
+  onStart,
+  onboarding,
+}: {
+  readonly step: Step
+  readonly title: string
+  readonly cover: string | null
+  readonly position: string | null
+  readonly menu: ReadonlyArray<MenuItem>
+  readonly onStart: () => void
+  readonly onboarding: ReactNode
+}) {
+  if (step.kind === 'end')
+    return (
+      <EditorialPageView title="That's the walk." blocks={[]} position={null} menu={menu}>
+        <Button label='Start over' onPress={onStart} />
+      </EditorialPageView>
+    )
 
   if (step.kind === 'intro')
     return (
-      <View style={{ gap: 24 }}>
-        <SpotlightBlocks blocks={step.blocks} />
+      <EditorialPageView
+        title={title}
+        blocks={step.blocks}
+        cover={cover}
+        position={null}
+        menu={menu}>
         {onboarding}
-        <StartButton label='Start' onPress={onStart} />
-      </View>
-    )
-
-  if (step.kind === 'end')
-    return (
-      <View style={{ gap: 20, paddingVertical: 24 }}>
-        <BigHeading>That's the walk.</BigHeading>
-        <StartButton label='Start over' onPress={onStart} />
-      </View>
-    )
-
-  if (step.kind === 'chapter')
-    return (
-      <View style={{ gap: 20 }}>
-        <BigHeading>{headingText(step.value.heading)}</BigHeading>
-        <SpotlightBlocks blocks={step.value.lead} />
-        {step.value.moments.length > 0 ? (
-          <ChapterEntries chapter={step.value} index={step.chapter} onPosition={onPosition} />
-        ) : null}
-      </View>
+        <Button label='Start reading' variant='primary' onPress={onStart} />
+      </EditorialPageView>
     )
 
   return (
-    <View style={{ gap: 18 }}>
-      {step.lead.length > 0 ? <SpotlightBlocks blocks={step.lead} /> : null}
-      <Text
-        style={{
-          color: colors.strong,
-          fontWeight: '600',
-          fontSize: 24,
-          lineHeight: 30,
-        }}>
-        {headingText(step.value.heading)}
-      </Text>
-      <SpotlightBlocks blocks={step.value.blocks} />
-    </View>
+    <EditorialPageView
+      title={headingText(step.value.heading)}
+      blocks={step.kind === 'moment' ? step.value.blocks : step.value.lead}
+      lead={step.kind === 'moment' ? step.lead : []}
+      position={position}
+      menu={menu}
+    />
   )
 }

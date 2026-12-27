@@ -1,9 +1,10 @@
-import { Pressable, Text, View } from 'react-native'
+import { Pressable, View } from 'react-native'
 
+import { AppText } from '@/components/AppText'
 import { CachedImage } from '@/components/CachedImage'
 import { StationSpinner } from '@/components/StationSpinner'
 import { Glyph } from '@/icons/Glyph'
-import { useThemeColors, withAlpha } from '@/theme/colors'
+import { useThemeColors } from '@/theme/colors'
 import { radii } from '@/theme/shape'
 import type { MusicAttachment } from '@/tweets/draft'
 
@@ -30,9 +31,7 @@ export function ComposerMusicPreview({
         gap: 12,
         padding: 10,
         borderRadius: radii.surface,
-        borderWidth: 1,
-        borderColor: withAlpha(colors.muted, 0.35),
-        backgroundColor: colors.surface,
+        backgroundColor: colors.fill,
       }}>
       {music?.coverImageUrl ? (
         <CachedImage
@@ -47,22 +46,22 @@ export function ComposerMusicPreview({
             width: COVER_SIZE,
             height: COVER_SIZE,
             borderRadius: radii.artwork,
-            backgroundColor: colors.accentSurface,
+            backgroundColor: colors.fill,
             alignItems: 'center',
             justifyContent: 'center',
           }}>
-          {loading ? <StationSpinner size='small' color={colors.accent} /> : null}
+          {loading ? <StationSpinner size='small' color={colors.dim} /> : null}
         </View>
       )}
       <View style={{ flex: 1, gap: 2 }}>
-        <Text style={{ color: colors.muted, fontSize: 11 }}>
-          {music ? music.entityType : 'finding music…'}
-        </Text>
         {music ? (
-          <Text numberOfLines={2} style={{ color: colors.strong, fontWeight: '600', fontSize: 14 }}>
+          <AppText variant='headline' numberOfLines={2}>
             {music.title}
-          </Text>
+          </AppText>
         ) : null}
+        <AppText variant='supporting' tone='dim'>
+          {music ? music.entityType : 'Finding music…'}
+        </AppText>
       </View>
       {music && onDismiss ? (
         <Pressable
@@ -70,8 +69,14 @@ export function ComposerMusicPreview({
           accessibilityLabel='Remove music card'
           hitSlop={10}
           onPress={onDismiss}
-          style={({ pressed }) => ({ padding: 6, opacity: pressed ? 0.6 : 1 })}>
-          <Glyph name='close' size={16} color={colors.muted} />
+          style={({ pressed }) => ({
+            minWidth: 44,
+            minHeight: 44,
+            alignItems: 'center',
+            justifyContent: 'center',
+            opacity: pressed ? 0.6 : 1,
+          })}>
+          <Glyph name='close' size={16} color={colors.dim} />
         </Pressable>
       ) : null}
     </View>

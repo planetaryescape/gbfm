@@ -1,3 +1,43 @@
+# [2.171.0](https://github.com/planetaryescape/gbfm/compare/v2.170.0...v2.171.0) (2026-12-27)
+
+
+### Bug Fixes
+
+* **auth:** carry verified OAuth session bindings into durable work ([52eaf57](https://github.com/planetaryescape/gbfm/commit/52eaf572bb8b0708b2d8fd617122e900f2b94ab1))
+* **catalogue:** fence shared refresh and artwork writes against stale edits ([68bb828](https://github.com/planetaryescape/gbfm/commit/68bb82839c2c15a27cad9b7ee0d278f4261e620c))
+* **mcp:** retain the acting author in coauthor edits ([8470888](https://github.com/planetaryescape/gbfm/commit/847088817b42a2564da7e25772be177055161907))
+* **rich-content:** retain Boomkat links in tracklists ([d2c5665](https://github.com/planetaryescape/gbfm/commit/d2c5665ea1ff15e905cc593e49570e6eb2970456))
+* **www:** finish player morph and touch seeking interactions ([ee919d3](https://github.com/planetaryescape/gbfm/commit/ee919d3d484ad644895bc26659218c07c85f5094))
+* **www:** preserve the mobile menu drag grip ([6e2cf82](https://github.com/planetaryescape/gbfm/commit/6e2cf82c978e604055b23e5facd6def92d9c4e13))
+
+
+### Features
+
+* **auth:** require explicit admin catalogue deletion consent ([360d799](https://github.com/planetaryescape/gbfm/commit/360d79927dca853d2251438a01ffb4be199317de))
+* **content:** allow authorized unpublished audio and show reads ([4e188bb](https://github.com/planetaryescape/gbfm/commit/4e188bbee306cb8ede1d6303deb448c58b7d42b6))
+* **core:** separate MCP deletion and personal settings scopes ([cdd3840](https://github.com/planetaryescape/gbfm/commit/cdd3840d313fd3b40774c6b3c1437e2fe9cdfa47))
+* **db:** persist fenced playlist worker authority and item intents ([075e106](https://github.com/planetaryescape/gbfm/commit/075e106e579e9b1309765d663b967ae3648c2c8f))
+* **mcp:** add atomic bulk listening capture with durable replay ([51ebb2d](https://github.com/planetaryescape/gbfm/commit/51ebb2dc9876827357993e46be335d941cbe762f))
+* **mcp:** add bounded public and creator content browsing ([0559111](https://github.com/planetaryescape/gbfm/commit/0559111b87e6f9ddd193d49fd413ffadf1b99546))
+* **mcp:** add bounded public people discovery ([5f5ca41](https://github.com/planetaryescape/gbfm/commit/5f5ca41b44d15bf25cf74c6442482f368278f1b6))
+* **mcp:** add guarded editorial metadata commands ([b9ec84a](https://github.com/planetaryescape/gbfm/commit/b9ec84a800e66ace97b61c0ef1af727d87b20aaf))
+* **mcp:** add guarded release authoring and lifecycle ([fa9c9c4](https://github.com/planetaryescape/gbfm/commit/fa9c9c4adfc3e3ddb3b500a6b10ae480c5fc1744))
+* **mcp:** add private profile and notification settings tools ([d029850](https://github.com/planetaryescape/gbfm/commit/d029850b41349dcb761c07b2fac30204967f2c73))
+* **mcp:** add receipt-safe mix and show authoring ([bbc5484](https://github.com/planetaryescape/gbfm/commit/bbc5484689b28b82ab227b00ab0aee3187210d7f))
+* **mcp:** apply previewed catalogue metadata changes ([f0c68f6](https://github.com/planetaryescape/gbfm/commit/f0c68f6b2ea8d5c68f480503237deeb94cd67bc3))
+* **mcp:** complete owned listening and collection lifecycle ([fa13803](https://github.com/planetaryescape/gbfm/commit/fa1380355743b0ab0c078fd37efb73a9561e0207))
+* **mcp:** expose admin featured mix selection ([5fa2f08](https://github.com/planetaryescape/gbfm/commit/5fa2f088e3fae6d500ee5f589ec242aa7833d9bd))
+* **mcp:** expose guarded playlist provider workflows and status ([054f5d3](https://github.com/planetaryescape/gbfm/commit/054f5d3db81111fd530cb52b35e693cf7acf6215))
+* **mcp:** expose receipt-safe reminder metadata edits ([8c7d307](https://github.com/planetaryescape/gbfm/commit/8c7d307e0573be5de9a5fc3e9f27b6ef45e4ca89))
+* **mcp:** guard QR generation with draft disclosure consent ([46b4c16](https://github.com/planetaryescape/gbfm/commit/46b4c16ca2fb4c483d9087667e8c7fa831fb01ef))
+* **mcp:** reuse shared upload lifecycle and ownership checks ([c79b32e](https://github.com/planetaryescape/gbfm/commit/c79b32e2eab18b5f90e96b1a0449f7287462e91b))
+* **mcp:** share guarded admin catalogue deletion ([c38fa51](https://github.com/planetaryescape/gbfm/commit/c38fa51f581be2856647e7d9b8150c89022ba60b))
+* **mcp:** share newsletter unsubscribe behavior with HTTP ([9647716](https://github.com/planetaryescape/gbfm/commit/96477162370681065d9498c19e787a65bafd1844))
+* **www:** add a compact footer email updates link ([3bf1d3e](https://github.com/planetaryescape/gbfm/commit/3bf1d3ec81859704151109f64691fea956af7261))
+* **www:** disclose expanded MCP scopes and draft QR visibility ([b522637](https://github.com/planetaryescape/gbfm/commit/b522637f615e9aa8d64997718bf1f7b5cad7b38f))
+* **www:** present mix annotations as timed listening notes ([f5a7220](https://github.com/planetaryescape/gbfm/commit/f5a7220d62355928baa2ef79411d10f7f2c6c567))
+* **www:** show authorized drafts with subtle private-state cues ([85cffe3](https://github.com/planetaryescape/gbfm/commit/85cffe3ef3dee77266029f4adf7850be2769c268))
+
 # [2.170.0](https://github.com/planetaryescape/gbfm/compare/v2.169.0...v2.170.0) (2026-12-26)
 
 

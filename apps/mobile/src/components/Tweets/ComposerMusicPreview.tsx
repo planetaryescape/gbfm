@@ -12,10 +12,12 @@ const COVER_SIZE = 56
 
 export function ComposerMusicPreview({
   music,
+  privatePreview,
   loading,
   onDismiss,
 }: {
   readonly music: MusicAttachment | null
+  readonly privatePreview: boolean
   readonly loading: boolean
   readonly onDismiss: (() => void) | undefined
 }) {
@@ -33,7 +35,7 @@ export function ComposerMusicPreview({
         borderRadius: radii.surface,
         backgroundColor: colors.fill,
       }}>
-      {music?.coverImageUrl ? (
+      {!privatePreview && music?.coverImageUrl ? (
         <CachedImage
           uri={music.coverImageUrl}
           targetWidth={160}

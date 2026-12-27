@@ -32,8 +32,15 @@ const createLifetime = (principal: string, storageKey: string) => {
   }
 }
 
-export function useComposerSession(principal: string, storageKey: string) {
-  const lifetime = useMemo(() => createLifetime(principal, storageKey), [principal, storageKey])
+export function useComposerSession(
+  principal: string,
+  storageKey: string,
+  sessionToken?: string | null,
+) {
+  const lifetime = useMemo(
+    () => createLifetime(principal, storageKey),
+    [principal, storageKey, sessionToken],
+  )
   const [busyLifetime, setBusyLifetime] = useState<typeof lifetime | null>(null)
 
   useEffect(() => lifetime.mount(), [lifetime])

@@ -86,12 +86,24 @@ export function TweetComposer({
   }
 
   const validation = draft ? (replying ? replyError(draft) : draftError(draft)) : null
-  const canSave = Boolean(!editing && !replying && user && allowed && draft?.text.trim())
+  const canSave = Boolean(
+    (!editing || composer.remotePublished === false) &&
+    !replying &&
+    user &&
+    allowed &&
+    draft?.text.trim(),
+  )
 
   const controls = composerControls(composer.publication, {
-    canSubmit: Boolean(allowed && draft && validation === null && !composer.musicLoading),
+    canSubmit: Boolean(
+      allowed &&
+      draft &&
+      (!editing || composer.remotePublished !== null) &&
+      validation === null &&
+      !composer.musicLoading,
+    ),
     canSave,
-    label: editing ? 'Save' : replying ? 'Reply' : 'Post',
+    label: editing && composer.remotePublished !== false ? 'Save' : replying ? 'Reply' : 'Post',
   })
 
   const cancel = () => {
@@ -108,7 +120,7 @@ export function TweetComposer({
     }
 
     if (editing) {
-      Alert.alert('Discard your changes?', 'The published tweet stays as it was.', [
+      Alert.alert('Discard your changes?', 'The account version stays as it was.', [
         { text: 'Keep editing', style: 'cancel' },
         { text: 'Discard', style: 'destructive', onPress: () => composer.discard(close) },
       ])
@@ -161,7 +173,11 @@ export function TweetComposer({
 
           composer.save(true, published)
         }}
-        onSignIn={() => router.push(routes.signIn)}
+        onSignIn={() =>
+          router.push(
+            replyTo ? { pathname: routes.signIn, params: { reply: replyTo } } : routes.signIn,
+          )
+        }
       />
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -172,6 +188,13 @@ export function TweetComposer({
             <ScrollView
               keyboardShouldPersistTaps='handled'
               contentContainerStyle={{ padding: 20, gap: 14 }}>
+              {user && !replying ? (
+                <ComposerButton
+                  label='Account drafts'
+                  disabled={busy || !controls.editable}
+                  onPress={() => router.push(routes.writing)}
+                />
+              ) : null}
               <ComposerInput
                 ref={input}
                 text={draft.text}
@@ -185,6 +208,7 @@ export function TweetComposer({
               ) : null}
               <ComposerMusicPreview
                 music={draft.music}
+                privatePreview={editing && composer.remotePublished !== true}
                 loading={controls.editable && composer.musicLoading}
                 onDismiss={controls.editable ? composer.dismissMusic : undefined}
               />
@@ -199,6 +223,12 @@ export function TweetComposer({
                 saveLabel={controls.canSave ? 'Save to drafts' : null}
                 onSave={() => composer.save(false, published)}
               />
+              {editing &&
+              composer.remotePublished === null &&
+              composer.error &&
+              controls.editable ? (
+                <ComposerButton label='Retry account status' onPress={composer.retry} />
+              ) : null}
             </ScrollView>
           </>
         ) : (

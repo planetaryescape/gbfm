@@ -1,3 +1,11 @@
+## [2.172.1](https://github.com/planetaryescape/gbfm/compare/v2.172.0...v2.172.1) (2026-12-27)
+
+
+### Bug Fixes
+
+* **lint:** preserve default Effect errors with explicit catch handlers ([1a58983](https://github.com/planetaryescape/gbfm/commit/1a589831e31d82776f6f6c3c5b9dc06cae27bbf0))
+* **lint:** route WWW bio through patched tsrs ([ec8e2dd](https://github.com/planetaryescape/gbfm/commit/ec8e2dd9fe9934012bb9425029c389169099c429))
+
 # [2.172.0](https://github.com/planetaryescape/gbfm/compare/v2.171.0...v2.172.0) (2026-12-27)
 
 

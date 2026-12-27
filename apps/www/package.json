@@ -9,7 +9,7 @@
     "build": "vite build",
     "build:effect-ui": "vite build --config vite.effect.config.ts",
     "dev:effect-ui": "vite --config vite.effect.config.ts",
-    "bio": "oxlint ./src --fix && oxfmt ./src --write",
+    "bio": "bun run --cwd ../.. lint:files apps/www/src --fix && oxfmt ./src --write",
     "preview": "vite preview",
     "typecheck": "bun ../../scripts/run-parallel.ts 'www::tsgo --noEmit' 'www:effect-ui::tsgo --noEmit -p test/tsconfig.effect-ui.json' 'www:browser-scripts::tsgo --noEmit -p test/tsconfig.effect-ui-browser-scripts.json'",
     "unit": "vitest run",

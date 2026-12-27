@@ -1,5 +1,5 @@
 import type { TracklistEntryValue } from '@gbfm/rich-content/tracklist'
-import { type ComponentRef, memo, useLayoutEffect, useRef } from 'react'
+import { type ComponentRef, memo, useLayoutEffect, useMemo, useRef } from 'react'
 import { ScrollView, View } from 'react-native'
 
 import { LoadingRows } from '@/components/LoadingRows'
@@ -7,6 +7,7 @@ import { EmptyState, ErrorState } from '@/components/MessageState'
 
 import { MixTracks } from './mixTracks'
 import { TracklistRow } from './TracklistRow'
+import { tracklistRows } from './tracklistRows'
 import { canSeekTrackTimestamp } from './tracklistSeek'
 import { usePlayerReducedMotion } from './usePlayerReducedMotion'
 
@@ -33,23 +34,25 @@ function Tracks({
   const anchor = useRef<ComponentRef<typeof View>>(null)
   const reduced = usePlayerReducedMotion()
   const isTimed = tracks.some((track) => track.timestamp !== undefined)
+  const rows = useMemo(() => tracklistRows(tracks), [tracks])
   const anchorIndex = Math.max(0, (currentIndex ?? 0) - 1)
+  const anchorKey = rows[anchorIndex]?.key
 
   useLayoutEffect(() => {
-    if (!open || !content.current) return
+    if (!open || anchorKey === undefined || !content.current) return
 
     anchor.current?.measureLayout(content.current, (_x, y) =>
       scroll.current?.scrollTo({ y, animated: !reduced }),
     )
-  }, [anchorIndex, open, reduced])
+  }, [anchorKey, open, reduced])
 
   return (
     <ScrollView ref={scroll} contentContainerStyle={{ paddingBottom: 24 }}>
       <View ref={content} collapsable={false}>
-        {tracks.map((entry, index) => (
+        {rows.map(({ entry, key }, index) => (
           <TracklistRow
-            key={`${index}-${entry.title}`}
-            ref={index === anchorIndex ? anchor : undefined}
+            key={key}
+            ref={key === anchorKey ? anchor : undefined}
             entry={entry}
             isCurrent={index === currentIndex}
             showsArtist={!isTimed}

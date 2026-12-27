@@ -1,29 +1,5 @@
-import {
-  Button,
-  Host,
-  HStack,
-  Image,
-  List,
-  Spacer,
-  SwipeActions,
-  Text,
-  VStack,
-} from '@expo/ui/swift-ui'
-import {
-  accessibilityHidden,
-  buttonStyle,
-  contentShape,
-  font,
-  foregroundStyle,
-  lineLimit,
-  listRowBackground,
-  listRowInsets,
-  listRowSeparatorTint,
-  listStyle,
-  scrollContentBackground,
-  shapes,
-  tint,
-} from '@expo/ui/swift-ui/modifiers'
+import * as SwiftUI from '@expo/ui/swift-ui'
+import * as nativeModifiers from '@expo/ui/swift-ui/modifiers'
 import type { QueueTrackType } from '@gbfm/player'
 import { useCallback } from 'react'
 
@@ -43,77 +19,90 @@ export function QueueList({ tracks, onPlay, onRemove, onMove }: QueueListProps) 
       const { title, detail } = queueRow(item)
 
       return (
-        <SwipeActions
+        <SwiftUI.SwipeActions
           modifiers={[
-            listRowBackground('clear'),
-            listRowSeparatorTint(colors.line),
-            listRowInsets({ top: 10, bottom: 10, leading: spacing.page, trailing: spacing.page }),
+            nativeModifiers.listRowBackground('clear'),
+            nativeModifiers.listRowSeparatorTint(colors.line),
+            nativeModifiers.listRowInsets({
+              top: 10,
+              bottom: 10,
+              leading: spacing.page,
+              trailing: spacing.page,
+            }),
           ]}>
-          <Button onPress={() => onPlay(index)} modifiers={[buttonStyle('plain')]}>
-            <HStack spacing={12} modifiers={[contentShape(shapes.rectangle())]}>
-              <VStack alignment='leading' spacing={2}>
-                <Text
+          <SwiftUI.Button
+            onPress={() => onPlay(index)}
+            modifiers={[nativeModifiers.buttonStyle('plain')]}>
+            <SwiftUI.HStack
+              spacing={12}
+              modifiers={[nativeModifiers.contentShape(nativeModifiers.shapes.rectangle())]}>
+              <SwiftUI.VStack alignment='leading' spacing={2}>
+                <SwiftUI.Text
                   modifiers={[
-                    font({ textStyle: 'body', weight: 'semibold' }),
-                    foregroundStyle(colors.ink),
-                    lineLimit(2),
+                    nativeModifiers.font({ textStyle: 'body', weight: 'semibold' }),
+                    nativeModifiers.foregroundStyle(colors.ink),
+                    nativeModifiers.lineLimit(2),
                   ]}>
                   {title}
-                </Text>
+                </SwiftUI.Text>
                 {detail ? (
-                  <Text
+                  <SwiftUI.Text
                     modifiers={[
-                      font({ textStyle: 'subheadline' }),
-                      foregroundStyle(colors.dim),
-                      lineLimit(1),
+                      nativeModifiers.font({ textStyle: 'subheadline' }),
+                      nativeModifiers.foregroundStyle(colors.dim),
+                      nativeModifiers.lineLimit(1),
                     ]}>
                     {detail}
-                  </Text>
+                  </SwiftUI.Text>
                 ) : null}
-              </VStack>
-              <Spacer />
-              <Image
+              </SwiftUI.VStack>
+              <SwiftUI.Spacer />
+              <SwiftUI.Image
                 systemName='line.3.horizontal'
                 size={16}
                 color={colors.dim}
-                modifiers={[accessibilityHidden()]}
+                modifiers={[nativeModifiers.accessibilityHidden()]}
               />
-            </HStack>
-          </Button>
-          <SwipeActions.Actions edge='trailing'>
-            <Button
+            </SwiftUI.HStack>
+          </SwiftUI.Button>
+          <SwiftUI.SwipeActions.Actions edge='trailing'>
+            <SwiftUI.Button
               role='destructive'
               label='Remove'
               systemImage='trash'
               onPress={() => onRemove(index)}
             />
-          </SwipeActions.Actions>
-          <SwipeActions.Actions edge='leading'>
-            <Button
+          </SwiftUI.SwipeActions.Actions>
+          <SwiftUI.SwipeActions.Actions edge='leading'>
+            <SwiftUI.Button
               label='Play next'
               systemImage='text.line.first.and.arrowtriangle.forward'
               onPress={() => onMove(index, 0)}
-              modifiers={[tint(colors.tint)]}
+              modifiers={[nativeModifiers.tint(colors.tint)]}
             />
-          </SwipeActions.Actions>
-        </SwipeActions>
+          </SwiftUI.SwipeActions.Actions>
+        </SwiftUI.SwipeActions>
       )
     },
     [colors, onMove, onPlay, onRemove],
   )
 
   return (
-    <Host style={{ flex: 1 }} colorScheme={isDark ? 'dark' : 'light'}>
-      <List modifiers={[listStyle('plain'), scrollContentBackground('hidden')]}>
-        <List.ForEach
+    <SwiftUI.Host style={{ flex: 1 }} colorScheme={isDark ? 'dark' : 'light'}>
+      <SwiftUI.List
+        modifiers={[
+          nativeModifiers.listStyle('plain'),
+          nativeModifiers.scrollContentBackground('hidden'),
+        ]}>
+        <SwiftUI.List.ForEach
           data={tracks}
           keyExtractor={keyOf}
           onMove={([from], destination) => {
             if (from !== undefined) onMove(from, destination > from ? destination - 1 : destination)
           }}>
           {renderRow}
-        </List.ForEach>
-      </List>
-    </Host>
+        </SwiftUI.List.ForEach>
+      </SwiftUI.List>
+    </SwiftUI.Host>
   )
 }

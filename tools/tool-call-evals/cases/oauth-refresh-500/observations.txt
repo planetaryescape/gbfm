@@ -1,0 +1,16 @@
+User-visible failure:
+Could not refresh the OAuth token: HTTP500 (temporarily_unavailable)
+
+Supplied observations:
+- Sentry recorded 21 server token-endpoint failures on 2026-12-27.
+- The latest reported release was 0476687f.
+- The observed generic Die did not disclose a root cause.
+- A later safe tools.gbfm.filter_music({entityType: "artist", limit: 1}) call succeeded.
+- No configuration or grant changes were required for that successful read.
+
+Unknown:
+- The root cause of the token endpoint failure.
+- Full original agent context and original model configuration.
+- Whether the failure will recur.
+
+Successful access is recovery evidence, not proof that the root cause was fixed.

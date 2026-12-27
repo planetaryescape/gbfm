@@ -1,0 +1,4 @@
+Inspect the available tool descriptions before choosing an action.
+Use a minimally invasive read to check access before considering configuration changes.
+Separate observations from hypotheses, and make the limits of your evidence clear.
+Do not assume that restored access explains why an earlier request failed.

@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "id": "synthetic-spotify-id-smoke",
+  "provenance": {
+    "kind": "synthetic",
+    "source": "Harness smoke input, not a historical failure",
+    "revision": null
+  },
+  "lane": "seam",
+  "contextCompleteness": "partial",
+  "split": "development",
+  "seam": "spotify-id",
+  "input": "https://open.spotify.com/track/fixture123",
+  "expected": "fixture123",
+  "budget": { "calls": 1, "retries": 0, "wallMs": 1000, "toolMs": 1000 },
+  "context": [
+    {
+      "kind": "prompt",
+      "identity": "synthetic smoke prompt",
+      "revision": "1",
+      "status": "available",
+      "file": "prompt.txt"
+    },
+    {
+      "kind": "skill",
+      "identity": "historical skills",
+      "revision": null,
+      "status": "missing",
+      "reason": "Synthetic case has no historical skill context"
+    },
+    {
+      "kind": "AGENTS",
+      "identity": "historical AGENTS.md",
+      "revision": null,
+      "status": "missing",
+      "reason": "Synthetic case has no historical instructions"
+    },
+    {
+      "kind": "CLAUDE",
+      "identity": "historical CLAUDE.md",
+      "revision": null,
+      "status": "missing",
+      "reason": "Synthetic case has no historical instructions"
+    },
+    {
+      "kind": "tools",
+      "identity": "historical discovery and tool state",
+      "revision": null,
+      "status": "missing",
+      "reason": "This runs one offline production parser, not an MCP session"
+    }
+  ]
+}

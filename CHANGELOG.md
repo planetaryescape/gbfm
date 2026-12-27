@@ -1,3 +1,21 @@
+# [2.172.0](https://github.com/planetaryescape/gbfm/compare/v2.171.0...v2.172.0) (2026-12-27)
+
+
+### Bug Fixes
+
+* **auth:** classify transient rate-limit storage outages safely ([#667](https://github.com/planetaryescape/gbfm/issues/667)) ([9fd74df](https://github.com/planetaryescape/gbfm/commit/9fd74dff00593a6d5224d09ee50f60220636a892))
+
+
+### Features
+
+* **tooling:** add isolated editable agent and tool evals ([#669](https://github.com/planetaryescape/gbfm/issues/669)) ([4bbae92](https://github.com/planetaryescape/gbfm/commit/4bbae924a3bacdb326bd4c026d04d2a128ece9e0))
+* **tooling:** add tool occupancy accounting ([#666](https://github.com/planetaryescape/gbfm/issues/666)) ([74ef7ed](https://github.com/planetaryescape/gbfm/commit/74ef7ed0e480f8554acd13b1dc690bbdbb0932ed))
+
+
+### Performance Improvements
+
+* **mcp:** batch catalogue hydration with bounded child reads ([#668](https://github.com/planetaryescape/gbfm/issues/668)) ([4f165e3](https://github.com/planetaryescape/gbfm/commit/4f165e359612557d01fd7e1134bad90273f8fe65))
+
 # [2.171.0](https://github.com/planetaryescape/gbfm/compare/v2.170.0...v2.171.0) (2026-12-27)
 
 

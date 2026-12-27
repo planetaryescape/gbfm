@@ -8,8 +8,6 @@ import { TweetBlocks } from '@/components/Tweets/TweetBlocks'
 import { TextLink } from './TextLink'
 import { writeUpOf } from './writeUp'
 
-const TEXT_SIZE = 16
-
 export function WriteUp({
   document,
   description,
@@ -24,7 +22,7 @@ export function WriteUp({
 
   return (
     <View style={{ gap: 4 }}>
-      <TweetBlocks blocks={expanded ? [...lead, ...rest] : lead} size={TEXT_SIZE} />
+      <TweetBlocks blocks={expanded ? [...lead, ...rest] : lead} scale='body' />
       {rest.length > 0 ? (
         <TextLink
           label={expanded ? 'Read less' : 'Read more'}

@@ -1,4 +1,4 @@
-import { Stack, useRouter } from 'expo-router'
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import { useState } from 'react'
 
 import { addToPile, previewPileLink } from '@/api/pile'
@@ -18,11 +18,12 @@ import { useSubmit } from './useSubmit'
 
 function AddPileEntry({ session }: { readonly session: Session }) {
   const router = useRouter()
+  const params = useLocalSearchParams<{ url?: string; title?: string }>()
   const pile = useAccountData(pileData, session)
   const showFailure = useLibraryFailure()
   const { busy, submit } = useSubmit(session)
-  const [text, setText] = useState('')
-  const [title, setTitle] = useState('')
+  const [text, setText] = useState(params.url ?? '')
+  const [title, setTitle] = useState(params.title ?? '')
 
   const [preview, setPreview] = useState<{
     readonly link: string

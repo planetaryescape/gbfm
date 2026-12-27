@@ -3,6 +3,8 @@ import { Html } from '@effect/ui/html'
 import { activeTracklistIndex, tracklistDisplayParts } from '@gbfm/rich-content/tracklist'
 import { Predicate, Schema } from 'effect'
 
+import { glyph } from '@/ui/icons'
+
 import { PlaybackControls } from './controls'
 import { PlayerProviderMessage } from './domain'
 import { FullscreenDetails } from './fullscreen-details'
@@ -81,12 +83,13 @@ export const FullscreenPlayer = Html.component({
                             h.button
                               .attr('type', 'button')
                               .attr('aria-label', 'Collapse player')
+                              .attr('title', 'Collapse player')
                               .onMount(TrackPlayerDrag({ allowControls: true }))
                               .on('click', PlayerProviderMessage.RequestedCloseFullscreen())
-                              .class(`${ghostButton} player-drag-handle rounded-sm`)
-                              .children(
-                                h.span.class('player-drag-grip').attr('aria-hidden', 'true'),
-                              ),
+                              .class(
+                                `${ghostButton} btn-icon player-control player-collapse rounded-sm`,
+                              )
+                              .children(glyph(h, 'collapse', 'size-6')),
                           ),
                         h.div.class('player-viewport').children(
                           h.div

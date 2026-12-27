@@ -40,6 +40,8 @@
     header .artwork,
     header h1,
     header :is([aria-label='Play'], [aria-label='Pause']),
+    .mix-progress [aria-label='Open full player'],
+    .mix-progress .player-touch-scrubber,
     .mix-progress-readout > :first-child,
     .mix-progress-readout > :last-child,
     .mix-progress-title,
@@ -58,30 +60,12 @@
   display: flex;
   flex-shrink: 0;
   align-items: center;
-  justify-content: center;
-  padding-top: max(0.25rem, env(safe-area-inset-top));
+  justify-content: flex-end;
+  padding: max(0.25rem, env(safe-area-inset-top)) var(--player-gutter) 0;
 }
 
-.player-drag-grip {
-  display: block;
-  width: 2.5rem;
-  height: 0.25rem;
-  background: var(--foreground);
-  opacity: 0.35;
-  transition:
-    opacity 160ms ease-out,
-    transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.btn.player-drag-handle:hover:not(:disabled) {
-  border-color: transparent;
-  background: transparent;
-}
-
-.player-drag-handle:hover .player-drag-grip,
-.player-drag-handle:focus-visible .player-drag-grip {
-  opacity: 0.8;
-  transform: scaleX(1.2);
+.player-collapse {
+  cursor: pointer;
 }
 
 .player-viewport {
@@ -249,6 +233,7 @@ a.player-title:hover,
   position: relative;
   display: none;
   height: 1.5rem;
+  container-type: inline-size;
   user-select: none;
   transition: opacity 320ms ease-out;
 }
@@ -313,9 +298,11 @@ a.player-title:hover,
 
 .player-scrubber-needle {
   position: absolute;
-  inset: 0;
+  inset-block: 0;
+  left: 0;
+  width: 0;
   pointer-events: none;
-  transform: translateX(calc(var(--position) * 100%));
+  transform: translateX(calc(var(--position) * 100cqw));
   transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -445,152 +432,157 @@ a.player-title:hover,
   text-align: center;
 }
 
-/* The drawing starts 9 units into its 320-unit viewBox; the bleed brings its ends to the column edge. */
-.hill-scrubber {
+.player-touch-scrubber {
   position: relative;
-  height: 64px;
-  margin-inline: -2.98%;
-  isolation: isolate;
-  cursor: grab;
-  touch-action: none;
-}
-
-.hill-scrubber[data-pressed] {
-  cursor: grabbing;
-}
-
-.hill-scrubber[data-disabled='true'] {
-  opacity: 0.4;
-}
-
-.hill-scrubber:has(input:focus-visible) {
-  outline: 2px solid var(--ring);
-  outline-offset: 3px;
-}
-
-.hill-scrubber-art {
+  display: block;
   width: 100%;
-  height: 64px;
-  overflow: visible;
+  min-width: 0;
+  user-select: none;
+}
+
+.player-touch-surface {
+  position: relative;
+  display: flex;
+  height: 44px;
+  align-items: center;
+  touch-action: pan-y;
+  user-select: none;
+  cursor: pointer;
+}
+
+.player-touch-scrubber[data-disabled='true'] .player-touch-surface {
+  cursor: default;
+  opacity: 0.45;
+}
+
+.player-touch-rail {
+  position: relative;
+  width: 100%;
+  height: 4px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--foreground) 24%, transparent);
   pointer-events: none;
   -webkit-mask-image: var(--chapter-cuts);
   mask-image: var(--chapter-cuts);
 }
 
-.hill-scrubber-track,
-.hill-scrubber-played {
-  stroke-width: 6;
-  transition: stroke-width 200ms ease-out;
-}
-
-.hill-scrubber[data-pressed] :is(.hill-scrubber-track, .hill-scrubber-played) {
-  stroke-width: 9;
-}
-
-.hill-scrubber-track {
-  stroke: var(--foreground);
-  stroke-opacity: 0.24;
-}
-
-.hill-scrubber-played {
-  stroke: var(--primary);
-}
-
-.hill-scrubber-thumb {
+.player-touch-played {
   position: absolute;
-  top: 34px;
-  left: var(--playhead-x);
-  width: 4px;
-  height: 20px;
-  margin-left: -2px;
+  inset: 0;
   background: var(--primary);
+  transform: scaleX(var(--position));
+  transform-origin: left;
+  transition: transform 180ms var(--player-ease, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+.player-touch-thumb {
+  position: absolute;
+  top: 50%;
+  left: calc(var(--position) * 100%);
+  width: 0.75rem;
+  height: 1.25rem;
+  border-radius: 2px;
+  background: var(--primary);
+  box-shadow: 0 0 0 2px var(--player-surface, var(--background));
   pointer-events: none;
-  transform: scaleY(0.7);
-  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+  transform: translate(-50%, -50%);
+  transition:
+    left 180ms var(--player-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    scale 180ms var(--player-ease, cubic-bezier(0.22, 1, 0.36, 1));
 }
 
-.hill-scrubber[data-pressed] .hill-scrubber-thumb {
-  transform: none;
-}
-
-.hill-scrubber-input {
+.player-touch-input {
   position: absolute;
   inset: 0;
   width: 100%;
-  height: 64px;
+  height: 100%;
   margin: 0;
+  appearance: none;
   opacity: 0;
   pointer-events: none;
-  touch-action: none;
 }
 
-.hill-scrubber-input::-webkit-slider-thumb {
-  width: 24px;
+.player-touch-surface:has(.player-touch-input:focus-visible) {
+  outline: 2px solid var(--ring);
+  outline-offset: 4px;
 }
 
-.hill-scrubber-input::-moz-range-thumb {
-  width: 24px;
+.player-touch-scrubber[data-pressed] .player-touch-played,
+.player-touch-scrubber[data-pressed] .player-touch-thumb {
+  transition: none;
 }
 
-.hill-scrubber-preview {
+.player-touch-scrubber[data-pressed] .player-touch-thumb {
+  scale: 1.1;
+}
+
+.player-touch-preview {
   position: absolute;
-  bottom: calc(100% + 0.75rem);
-  left: clamp(min(50%, 6.5rem), var(--scrub-x), max(50%, calc(100% - 6.5rem)));
+  bottom: calc(100% + 0.125rem);
+  left: clamp(4.5rem, calc(var(--position) * 100%), calc(100% - 4.5rem));
   z-index: 3;
   display: flex;
-  width: min(13rem, 100%);
+  min-width: 8rem;
   flex-direction: column;
   align-items: center;
-  padding: 0.75rem;
+  padding: 0.375rem 0.625rem;
   border: 1px solid var(--border);
   border-radius: var(--radius-surface);
   background: var(--popover);
-  box-shadow: 0 12px 28px -8px rgb(0 0 0 / 0.5);
+  box-shadow: 0 10px 24px -8px rgb(0 0 0 / 0.5);
   color: var(--popover-foreground);
   font-size: 0.75rem;
-  font-variant-numeric: tabular-nums;
-  line-height: 1.125rem;
+  line-height: 1rem;
   pointer-events: none;
   text-align: center;
   transform: translateX(-50%);
-  transition:
-    opacity 160ms ease-out,
-    transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-@starting-style {
-  .hill-scrubber-preview {
-    opacity: 0;
-    transform: translate(-50%, 6px);
-  }
-}
-
-.hill-scrubber-preview-track,
-.hill-scrubber-preview-artist {
+.player-touch-preview-track,
+.player-touch-preview-artist {
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.hill-scrubber-preview-track {
-  font-size: 0.8125rem;
+.player-touch-preview-track {
   font-weight: 600;
 }
 
-.hill-scrubber-preview-artist,
-.hill-scrubber-preview-delta {
+.player-touch-preview-artist,
+.player-touch-preview-delta {
   color: var(--muted-foreground);
 }
 
-.hill-scrubber-preview-time {
-  font-size: 1.25rem;
-  font-weight: 600;
-  line-height: 1.75rem;
+.player-touch-preview-readout {
+  font-variant-numeric: tabular-nums;
 }
 
-.hill-scrubber-preview-mode {
+.player-touch-preview-time {
   color: var(--player-accent);
+  font-weight: 600;
+}
+
+.player-touch-times {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-top: -0.125rem;
+  color: var(--muted-foreground);
+  font-size: 0.6875rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1rem;
+}
+
+.player-touch-scrubber[data-pressed] .player-touch-time-current {
+  color: var(--player-accent);
+}
+
+@media (min-width: 40rem) {
+  .player-touch-scrubber {
+    display: none;
+  }
 }
 
 .player-readout {
@@ -986,6 +978,7 @@ a.player-title:hover,
   font: inherit;
   grid-template-columns: 1.25rem minmax(0, 1fr) auto;
   text-align: left;
+  touch-action: manipulation;
   transition: background-color 160ms ease-out;
 }
 
@@ -1296,7 +1289,8 @@ button.player-tracklist-entry:focus-visible {
   gap: 0.5rem;
 }
 
-.mix-progress-rail > :first-child {
+.mix-progress-rail > :first-child,
+.mix-progress-rail > .player-touch-scrubber {
   min-width: 0;
   flex: 1;
 }
@@ -1333,6 +1327,11 @@ button.player-tracklist-entry:focus-visible {
     animation: none;
   }
 
+  .player-touch-played,
+  .player-touch-thumb {
+    transition: none;
+  }
+
   .mix-progress,
   .dock-now,
   .mobile-dock .dock-player {
@@ -1342,7 +1341,13 @@ button.player-tracklist-entry:focus-visible {
 }
 
 .mix-progress .player-scrubber-desktop {
-  display: block;
+  display: none;
+}
+
+@media (min-width: 40rem) {
+  .mix-progress .player-scrubber-desktop {
+    display: block;
+  }
 }
 
 .mix-progress-readout {

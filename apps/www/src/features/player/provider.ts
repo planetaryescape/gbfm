@@ -265,15 +265,11 @@ export const updatePlayerProvider = PlayerProviderDef.update({
   CancelledPlayerDrag: ($) =>
     $.model.playerDrag ? $.evolve({ playerDrag: null, playerOffset: 0 }) : $.model,
   PreviewedSeek: ($, { trackId, seconds, fine, referenceSeconds, pointerRatio }) =>
-    $.model.fullscreenOpen && $.model.snapshot.queue.current?.id === trackId
+    $.model.snapshot.queue.current?.id === trackId
       ? $.evolve({ seekPreview: { seconds, fine, referenceSeconds, pointerRatio } })
       : $.model,
   CommittedSeek: ($, { trackId, seconds }) => {
-    if (
-      !$.model.fullscreenOpen ||
-      $.model.seekPreview === null ||
-      $.model.snapshot.queue.current?.id !== trackId
-    )
+    if ($.model.seekPreview === null || $.model.snapshot.queue.current?.id !== trackId)
       return $.model
 
     const sequence = $.model.seekSequence + 1

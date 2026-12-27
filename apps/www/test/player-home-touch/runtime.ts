@@ -24,7 +24,7 @@ export type ScalarRecord = {
   readonly pointerRatio?: number
   readonly fine?: boolean
   readonly incomingPosition?: number
-  readonly hillTarget?: boolean
+  readonly scrubberTarget?: boolean
   readonly inputValue?: number
   readonly audioTime?: number | null
   readonly x?: number | null
@@ -131,6 +131,7 @@ export const makeHomeTouchRuntime = async (record: (value: ScalarRecord) => void
         }),
       ),
     pause: () => runtime.runPromise(controller.pause),
+    clear: () => runtime.runPromise(controller.clearQueue),
     seed: () => runtime.runPromise(controller.seekTo(0.75)),
     arm: async () => {
       gateArmed = true

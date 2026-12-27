@@ -291,6 +291,45 @@ describe('native PlayerProvider', () => {
       ),
     ))
 
+  it('previews and commits a mix-page seek without opening the fullscreen player', () =>
+    Effect.runSync(
+      Effect.scoped(
+        Effect.gen(function* () {
+          const s = yield* Story.make(PlayerState, props)
+          const closed = { ...playing, fullscreenOpen: false, fullscreenSettled: true }
+          s.given(closed).send(
+            PlayerProviderMessage.PreviewedSeek({
+              trackId: track.id,
+              seconds: 30,
+              fine: false,
+              referenceSeconds: 60,
+              pointerRatio: 0.5,
+            }),
+          )
+          expect(s.pending).toEqual([])
+          expect(s.model.seekPreview?.seconds).toBe(30)
+          expect(s.model.snapshot.transport.currentTime).toBe(60)
+          s.send(PlayerProviderMessage.CancelledSeek({ trackId: track.id }))
+          expect(s.model.seekPreview).toBeNull()
+          expect(s.pending).toEqual([])
+          s.send(
+            PlayerProviderMessage.PreviewedSeek({
+              trackId: track.id,
+              seconds: 45,
+              fine: false,
+              referenceSeconds: 60,
+              pointerRatio: 0.75,
+            }),
+          )
+          s.send(PlayerProviderMessage.CommittedSeek({ trackId: track.id, seconds: 45 }))
+            .expectExact(PerformPlayer.make({ operation: PlayerOperation.Seek({ seconds: 45 }) }))
+            .resolve(PerformPlayer, Component.noop)
+          expect(s.model.seekPreview).toBeNull()
+          expect(s.model.snapshot.transport.currentTime).toBe(45)
+        }),
+      ),
+    ))
+
   it('discards stale track gestures but preserves deliberate external seeking while closed', () =>
     Effect.runSync(
       Effect.scoped(

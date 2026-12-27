@@ -127,7 +127,7 @@ it.each(['newsletter:read', 'newsletter:write'] as const)(
     )
     expect(
       html.includes(
-        'Add one consenting email to the newsletter without sending email (admin only)',
+        'Subscribe one consenting email or unsubscribe one email without sending email (admin only)',
       ),
     ).toBe(scope === 'newsletter:write')
     expect(html).toContain('New permissions require fresh consent.')

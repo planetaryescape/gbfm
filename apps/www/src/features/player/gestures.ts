@@ -1,9 +1,9 @@
 import { Mount, UiSchema } from '@effect/ui'
-import { createScrubberGesture } from '@gbfm/player'
 import { Effect, Queue, Schema, Stream } from 'effect'
 
 import { PlayerProviderMessage } from './domain'
 import { acquirePlayerDrag, type PlayerDragMessage } from './drag-events'
+import { touchScrubberPoint } from './touch-scrubber-gesture'
 
 export const ScrubberHoverMessage = UiSchema.TaggedEnum({
   HoveredScrubber: { ratio: Schema.Number, seconds: Schema.Number },
@@ -75,108 +75,185 @@ export const TrackPlayerDrag = Mount.makeStream(
     ),
 )
 
-type ScrubberMessage =
+type TouchScrubberMessage =
   | typeof PlayerProviderMessage.cases.PreviewedSeek.Type
   | typeof PlayerProviderMessage.cases.CommittedSeek.Type
   | typeof PlayerProviderMessage.cases.CancelledSeek.Type
 
-export const TrackScrubberGesture = Mount.makeStream(
-  'TrackScrubberGesture',
+type TouchPointer = {
+  readonly id: number
+  readonly duration: number
+  readonly referenceSeconds: number
+}
+
+export const TrackTouchScrubberGesture = Mount.makeStream(
+  'TrackTouchScrubberGesture',
   {
     args: { trackId: Schema.String },
   },
   (element: HTMLElement, { trackId }) =>
-    Stream.callback<ScrubberMessage>((queue) =>
+    Stream.callback<TouchScrubberMessage>((queue) =>
       Effect.acquireRelease(
         Effect.sync(() => {
-          const input = element.querySelector('input')
+          const input = element.querySelector('input[type="range"]')
           const document = element.ownerDocument
           const window = document.defaultView
 
           if (!(input instanceof HTMLInputElement) || !window) return () => undefined
-          let pointer: { id: number; left: number; top: number } | null = null
-          let referenceSeconds = 0
-          let pointerRatio = 0
-          let width = 0
 
-          const releasePointer = () => {
-            const id = pointer?.id
-            pointer = null
-            element.removeAttribute('data-pressed')
+          let pointer: TouchPointer | null = null
+          let previewActive = false
+          let pendingPreview: { readonly ratio: number; readonly seconds: number } | null = null
+          let previewFrame: number | null = null
 
-            if (id !== undefined && element.hasPointerCapture(id)) element.releasePointerCapture(id)
+          const pointAt = (clientX: number, duration: number) => {
+            const rail = element.querySelector<HTMLElement>('.player-touch-rail') ?? element
+            const bounds = rail.getBoundingClientRect()
+
+            return touchScrubberPoint(clientX, bounds.left, bounds.width, duration)
           }
 
-          const gesture = createScrubberGesture({
-            scheduleHold: (callback, delayMs) => {
-              const timer = window.setTimeout(callback, delayMs)
+          const sendPreview = () => {
+            const active = pointer
 
-              return () => window.clearTimeout(timer)
-            },
-            onPreview: ({ seconds, fine }) =>
+            if (!active || !pendingPreview) return
+
+            const preview = pendingPreview
+            pendingPreview = null
+            previewActive = true
+            Queue.offerUnsafe(
+              queue,
+              PlayerProviderMessage.PreviewedSeek({
+                trackId,
+                seconds: preview.seconds,
+                fine: false,
+                referenceSeconds: active.referenceSeconds,
+                pointerRatio: preview.ratio,
+              }),
+            )
+          }
+
+          const flushPreview = () => {
+            previewFrame = null
+            sendPreview()
+          }
+
+          const schedulePreview = (
+            nextPointer: TouchPointer,
+            ratio: number,
+            seconds: number,
+            immediate: boolean,
+          ) => {
+            pointer = nextPointer
+            pendingPreview = { ratio, seconds }
+
+            if (immediate) {
+              if (previewFrame !== null) {
+                window.cancelAnimationFrame(previewFrame)
+                previewFrame = null
+              }
+
+              sendPreview()
+
+              return
+            }
+
+            if (previewFrame === null) previewFrame = window.requestAnimationFrame(flushPreview)
+          }
+
+          const clearPreviewFrame = () => {
+            if (previewFrame !== null) {
+              window.cancelAnimationFrame(previewFrame)
+              previewFrame = null
+            }
+
+            pendingPreview = null
+          }
+
+          const releaseCapture = (id: number) => {
+            if (element.hasPointerCapture(id)) element.releasePointerCapture(id)
+          }
+
+          const finish = (cancelled: boolean, finalPoint?: { readonly seconds: number }) => {
+            const active = pointer
+
+            if (!active) return
+
+            clearPreviewFrame()
+            pointer = null
+            releaseCapture(active.id)
+
+            if (cancelled || !finalPoint) {
+              if (previewActive)
+                Queue.offerUnsafe(queue, PlayerProviderMessage.CancelledSeek({ trackId }))
+            } else if (previewActive) {
               Queue.offerUnsafe(
                 queue,
-                PlayerProviderMessage.PreviewedSeek({
+                PlayerProviderMessage.CommittedSeek({
                   trackId,
-                  seconds,
-                  fine,
-                  referenceSeconds,
-                  pointerRatio,
+                  seconds: finalPoint.seconds,
                 }),
-              ),
-            onCommit: (seconds) =>
-              Queue.offerUnsafe(queue, PlayerProviderMessage.CommittedSeek({ trackId, seconds })),
-            onCancel: () =>
-              Queue.offerUnsafe(queue, PlayerProviderMessage.CancelledSeek({ trackId })),
-            onFine: () => undefined,
-          })
+              )
+            }
+
+            previewActive = false
+          }
 
           const down = (event: PointerEvent) => {
             if (event.button !== 0 || !event.isPrimary || input.disabled || pointer) return
-            const bounds = element.getBoundingClientRect()
 
-            if (bounds.width <= 0) return
-            event.preventDefault()
-            width = bounds.width
-            pointerRatio = (event.clientX - bounds.left) / width
-            pointer = { id: event.pointerId, left: bounds.left, top: bounds.top }
-            referenceSeconds = Number(input.value)
+            const duration = Number(input.max)
+            const point = pointAt(event.clientX, duration)
+
+            if (!point) return
+
+            const referenceSeconds = Number(input.value)
+
+            const active: TouchPointer = {
+              id: event.pointerId,
+              duration,
+              referenceSeconds: Number.isFinite(referenceSeconds) ? referenceSeconds : 0,
+            }
+
+            if (event.pointerType === 'mouse') event.preventDefault()
             input.focus({ preventScroll: true })
             element.setPointerCapture(event.pointerId)
-            element.setAttribute('data-pressed', '')
-            gesture.start({
-              x: event.clientX - bounds.left,
-              y: event.clientY - bounds.top,
-              width,
-              currentTime: referenceSeconds,
-              duration: Number(input.max),
-            })
+            schedulePreview(active, point.ratio, point.seconds, true)
           }
 
           const move = (event: PointerEvent) => {
-            if (pointer?.id !== event.pointerId) return
-            pointerRatio = (event.clientX - pointer.left) / width
-            gesture.move(event.clientX - pointer.left, event.clientY - pointer.top)
+            const active = pointer
+
+            if (!active || active.id !== event.pointerId) return
+
+            const point = pointAt(event.clientX, active.duration)
+
+            if (!point) return
+
+            schedulePreview(active, point.ratio, point.seconds, false)
           }
 
           const up = (event: PointerEvent) => {
-            if (pointer?.id !== event.pointerId) return
-            gesture.release(event.clientX - pointer.left, event.clientY - pointer.top)
-            releasePointer()
+            const active = pointer
+
+            if (!active || active.id !== event.pointerId) return
+
+            const point = pointAt(event.clientX, active.duration)
+
+            finish(false, point ?? undefined)
           }
 
           const cancel = (event: PointerEvent) => {
             if (pointer?.id !== event.pointerId) return
-            releasePointer()
-            gesture.cancel()
+
+            finish(true)
           }
 
           const blur = () => {
-            releasePointer()
-            gesture.cancel()
+            if (pointer) finish(true)
           }
 
-          element.addEventListener('pointerdown', down, true)
+          element.addEventListener('pointerdown', down)
           document.addEventListener('pointermove', move)
           document.addEventListener('pointerup', up)
           document.addEventListener('pointercancel', cancel)
@@ -184,9 +261,9 @@ export const TrackScrubberGesture = Mount.makeStream(
           window.addEventListener('blur', blur)
 
           return () => {
-            gesture.dispose()
-            releasePointer()
-            element.removeEventListener('pointerdown', down, true)
+            if (pointer) finish(true)
+            clearPreviewFrame()
+            element.removeEventListener('pointerdown', down)
             document.removeEventListener('pointermove', move)
             document.removeEventListener('pointerup', up)
             document.removeEventListener('pointercancel', cancel)

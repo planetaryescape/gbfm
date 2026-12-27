@@ -42,17 +42,17 @@ const Message = Schema.Struct({
     'CommittedSeek',
     'CancelledSeek',
   ]),
-  seconds: Schema.optional(Schema.Number),
-  referenceSeconds: Schema.optional(Schema.Number),
-  pointerRatio: Schema.optional(Schema.Number),
-  fine: Schema.optional(Schema.Boolean),
-  snapshot: Schema.optional(Transport),
+  seconds: Schema.optionalKey(Schema.Number),
+  referenceSeconds: Schema.optionalKey(Schema.Number),
+  pointerRatio: Schema.optionalKey(Schema.Number),
+  fine: Schema.optionalKey(Schema.Boolean),
+  snapshot: Schema.optionalKey(Transport),
 })
 
 const logger = {
   enabled: true,
   record: (entry: MessageLog.Entry) => {
-    if (Predicate.isTagged(entry, 'MountStarted') && entry.name === 'TrackScrubberGesture')
+    if (Predicate.isTagged(entry, 'MountStarted') && entry.name === 'TrackTouchScrubberGesture')
       record({ kind: 'scrubber-mounted' })
 
     if (!Predicate.isTagged(entry, 'Update') || !entry.path.includes('/PlayerProvider')) return
@@ -90,6 +90,7 @@ const root = Effect.runFork(
 for (const [label, run] of [
   ['Start fixture', platform.start],
   ['Pause fixture', platform.pause],
+  ['Clear fixture', platform.clear],
   ['Seed position', platform.seed],
   ['Arm Home gate', platform.arm],
   ['Emit current status', platform.emitCurrent],
@@ -126,15 +127,15 @@ for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 
   container.addEventListener(
     type,
     (event) => {
-      const input = container.querySelector('.hill-scrubber-input')
-      const hill = container.querySelector('.hill-scrubber')
+      const input = container.querySelector('.player-touch-input')
 
-      if (!(input instanceof HTMLInputElement) || !hill) return
-      const bounds = hill.getBoundingClientRect()
+      if (!(input instanceof HTMLInputElement)) return
+      const bounds = input.getBoundingClientRect()
       record({
         kind: type,
-        hillTarget:
-          event.target instanceof Element && event.target.closest('.hill-scrubber') !== null,
+        scrubberTarget:
+          event.target instanceof Element &&
+          event.target.closest('.player-touch-scrubber') !== null,
         inputValue: Number(input.value),
         modelTime,
         audioTime: platform.inspect().audioTime,

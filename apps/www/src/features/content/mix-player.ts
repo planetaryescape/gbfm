@@ -8,7 +8,7 @@ import { glyph } from '../../ui/icons'
 import { FollowActiveTrack } from '../player/fullscreen-mounts'
 import { time } from '../player/presentation'
 import { PlayerMessage, PlayerProvider } from '../player/provider'
-import { DesktopScrubber } from '../player/scrubber'
+import { DesktopScrubber, TouchScrubber } from '../player/scrubber'
 import { TracklistRow } from '../player/tracklist-row'
 import { ClaimPlayback } from './mix-mounts'
 
@@ -29,12 +29,17 @@ export const MixProgress = Html.component({
   view: (h) => {
     const { track } = h.props
     const snapshot = h.reads.provider?.snapshot
+    const seekPreview = h.reads.provider?.seekPreview
     const live = snapshot?.queue.current?.id === track.id
     const duration = live ? snapshot.transport.duration : 0
     const covered = h.reads.provider?.fullscreenOpen && h.reads.provider.fullscreenSettled
     const currentTime = live && !covered ? snapshot.transport.currentTime : 0
+    const preview = live && !covered ? (seekPreview ?? null) : null
+    const activeTime = preview?.seconds ?? currentTime
+    const enabled = Number.isFinite(duration) && duration > 0
+    const active = live && !covered && enabled
     const tracklist = track.tracklist ?? []
-    const index = live ? activeTracklistIndex(tracklist, currentTime) : null
+    const index = live ? activeTracklistIndex(tracklist, activeTime) : null
     const entry = index === null ? undefined : tracklist[index]
     const chapter = entry ? tracklistDisplayParts(entry) : null
 
@@ -52,6 +57,16 @@ export const MixProgress = Html.component({
     return (live ? container.onMount(ClaimPlayback()) : container).children(
       h.div.class('mix-progress-rail').children(
         DesktopScrubber(h, { props: { currentTime, duration, tracklist } }),
+        TouchScrubber(h, {
+          props: {
+            currentTime,
+            duration,
+            trackId: track.id,
+            preview,
+            tracklist,
+            active,
+          },
+        }),
         h.button
           .attr('type', 'button')
           .attr('aria-label', 'Open full player')
@@ -64,9 +79,9 @@ export const MixProgress = Html.component({
       h.div
         .class('mix-progress-readout')
         .children(
-          h.span(live ? time(currentTime) : '--:--'),
+          h.span(live ? time(activeTime) : '--:--'),
           h.span.class('mix-progress-chapter').children(...middle),
-          h.span(live ? `-${time(duration - currentTime)}` : '--:--'),
+          h.span(live ? `-${time(Math.max(0, duration - activeTime))}` : '--:--'),
         ),
     )
   },

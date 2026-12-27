@@ -4,7 +4,6 @@ import {
   formatScrubberDelta,
   formatScrubberTime,
   QueueTracklistEntry,
-  scrubberCurve,
   scrubberProgress,
   type QueueTracklistEntryType,
 } from '@gbfm/player'
@@ -12,7 +11,7 @@ import { activeTracklistIndex, tracklistDisplayParts } from '@gbfm/rich-content/
 import { Predicate, Schema } from 'effect'
 
 import { PlayerControlMessage, PlayerProviderMessage, SeekPreview } from './domain'
-import { ScrubberHoverMessage, TrackScrubberGesture, TrackScrubberHover } from './gestures'
+import { ScrubberHoverMessage, TrackScrubberHover, TrackTouchScrubberGesture } from './gestures'
 import { time } from './presentation'
 import { PlayerProvider } from './provider'
 
@@ -108,7 +107,7 @@ export const DesktopScrubber = Html.component({
   props: Schema.Struct({
     currentTime: Schema.Number,
     duration: Schema.Number,
-    tracklist: Schema.optional(Schema.Array(QueueTracklistEntry)),
+    tracklist: Schema.optionalKey(Schema.Array(QueueTracklistEntry)),
   }),
   model: DesktopScrubberModel,
   message: DesktopScrubberMessage,
@@ -205,14 +204,115 @@ export const DesktopScrubber = Html.component({
   },
 })
 
+const TouchScrubberProps = Schema.Struct({
+  currentTime: Schema.Number,
+  duration: Schema.Number,
+  trackId: Schema.String,
+  preview: Schema.NullOr(SeekPreview),
+  tracklist: Schema.optionalKey(Schema.Array(QueueTracklistEntry)),
+  active: Schema.Boolean,
+})
+
+export const TouchScrubber = Html.component({
+  name: 'TouchScrubber',
+  props: TouchScrubberProps,
+  model: Schema.Null,
+  message: PlayerControlMessage,
+  reads: { provider: { owner: PlayerProvider, optional: true } },
+  restore: false,
+}).make({
+  init: () => null,
+  update: ($, message) => ($.reads.provider ? $.send(PlayerProvider, message) : $.model),
+  view: (h) => {
+    const { currentTime, duration, trackId, preview, tracklist, active } = h.props
+    const enabled = Number.isFinite(duration) && duration > 0
+    const displayTime = preview?.seconds ?? currentTime
+    const position = scrubberProgress(displayTime, duration)
+    const chapters = scrubberChapters(tracklist, duration)
+    const previewChapter = preview ? chapterAtTime(tracklist, preview.seconds) : null
+    const currentChapter = chapterAtTime(tracklist, displayTime)
+
+    const valueText = currentChapter
+      ? `${formatScrubberTime(displayTime, duration)} of ${formatScrubberTime(duration, duration)} - ${currentChapter.title}${currentChapter.artist ? ` by ${currentChapter.artist}` : ''}`
+      : `${formatScrubberTime(displayTime, duration)} of ${formatScrubberTime(duration, duration)}`
+
+    const surface = h.div.class('player-touch-surface').children(
+      preview &&
+        h.div
+          .class('player-touch-preview')
+          .attr('aria-hidden', 'true')
+          .children(
+            previewChapter &&
+              h.span.class('player-touch-preview-track').children(previewChapter.title),
+            previewChapter?.artist &&
+              h.span.class('player-touch-preview-artist').children(previewChapter.artist),
+            h.span
+              .class('player-touch-preview-readout')
+              .children(
+                h.span
+                  .class('player-touch-preview-time')
+                  .children(formatScrubberTime(preview.seconds, duration)),
+                h.span
+                  .class('player-touch-preview-total')
+                  .children(` / ${formatScrubberTime(duration, duration)}`),
+              ),
+            h.span
+              .class('player-touch-preview-delta')
+              .children(formatScrubberDelta(preview.seconds, preview.referenceSeconds, duration)),
+          ),
+      h.div
+        .class('player-touch-rail')
+        .attr('aria-hidden', 'true')
+        .children(h.div.class('player-touch-played')),
+      h.div.class('player-touch-thumb').attr('aria-hidden', 'true'),
+      h.input
+        .attr('type', 'range')
+        .attr('min', '0')
+        .attr('max', String(enabled ? duration : 0))
+        .attr('step', '0.1')
+        .value(String(position * (enabled ? duration : 0)))
+        .disabled(!enabled)
+        .on('input', ({ value }) => PlayerProviderMessage.RequestedSeek({ seconds: Number(value) }))
+        .attr('aria-label', 'Playback position')
+        .attr('aria-valuetext', valueText)
+        .class('player-touch-input'),
+    )
+
+    const mounted = active ? surface.onMount(TrackTouchScrubberGesture({ trackId })) : surface
+
+    return h.div
+      .class('player-touch-scrubber')
+      .attr('data-disabled', String(!enabled))
+      .attr('data-pressed', preview ? '' : undefined)
+      .style({
+        '--position': String(position),
+        '--chapter-cuts': chapterCuts(chapters),
+      })
+      .children(
+        mounted,
+        h.div
+          .class('player-touch-times')
+          .attr('aria-hidden', 'true')
+          .children(
+            h.span
+              .class('player-touch-time-current')
+              .children(formatScrubberTime(displayTime, duration)),
+            h.span
+              .class('player-touch-time-total')
+              .children(`/ ${formatScrubberTime(duration, duration)}`),
+          ),
+      )
+  },
+})
+
 const ScrubberProps = Schema.Struct({
   currentTime: Schema.Number,
   duration: Schema.Number,
   trackId: Schema.String,
   preview: Schema.NullOr(SeekPreview),
   isOpen: Schema.Boolean,
-  tracklist: Schema.optional(Schema.Array(QueueTracklistEntry)),
-  wide: Schema.optional(Schema.NullOr(Schema.Boolean)),
+  tracklist: Schema.optionalKey(Schema.Array(QueueTracklistEntry)),
+  wide: Schema.optionalKey(Schema.NullOr(Schema.Boolean)),
 })
 
 const ScrubberControl = Html.component({
@@ -227,79 +327,22 @@ const ScrubberControl = Html.component({
   view: (h) => {
     const { currentTime, duration, trackId, preview, isOpen, tracklist, wide } = h.props
     const enabled = Number.isFinite(duration) && duration > 0
-    const position = scrubberProgress(wide === true ? 0 : currentTime, duration)
     const desktopTime = wide === false ? 0 : currentTime
-    const curve = scrubberCurve(position)
-    const chapters = scrubberChapters(tracklist, duration)
-    const previewChapter = preview ? chapterAtTime(tracklist, preview.seconds) : null
+    const touchTime = wide === true ? 0 : currentTime
 
-    const path = (d: string, className: string) =>
-      h
-        .el('path')
-        .attr('d', d)
-        .attr('fill', 'none')
-        .attr('stroke-linecap', 'square')
-        .attr('class', className)
-
-    const hill = h.div
-      .key(`${trackId}:${String(isOpen)}`)
-      .class('hill-scrubber sm:hidden')
-      .attr('data-disabled', String(!enabled))
-      .style({
-        '--scrub-x': `${(preview?.pointerRatio ?? curve.x / 320) * 100}%`,
-        '--playhead-x': `${(curve.x / 320) * 100}%`,
-        '--chapter-cuts': chapterCuts(chapters, (ratio) => (56 + ratio * 208) / 320),
-      })
-
-    const mounted = isOpen ? hill.onMount(TrackScrubberGesture({ trackId })) : hill
+    const touchProps = tracklist
+      ? {
+          currentTime: touchTime,
+          duration,
+          trackId,
+          preview,
+          tracklist,
+          active: isOpen && enabled,
+        }
+      : { currentTime: touchTime, duration, trackId, preview, active: isOpen && enabled }
 
     return h.div.class('player-scrubber').children(
-      mounted.children(
-        preview &&
-          h.div
-            .class('hill-scrubber-preview')
-            .attr('aria-hidden', 'true')
-            .children(
-              previewChapter &&
-                h.span.class('hill-scrubber-preview-track').children(previewChapter.title),
-              previewChapter?.artist &&
-                h.span.class('hill-scrubber-preview-artist').children(previewChapter.artist),
-              h.span.class('hill-scrubber-preview-time').children(time(preview.seconds)),
-              h.span
-                .class('hill-scrubber-preview-delta')
-                .children(formatScrubberDelta(preview.seconds, preview.referenceSeconds, duration)),
-              h.span
-                .class('hill-scrubber-preview-mode')
-                .children(preview.fine ? 'Fine seeking' : 'Hold to fine-seek'),
-            ),
-        h
-          .el('svg')
-          .attr('class', 'hill-scrubber-art')
-          .attr('viewBox', '0 0 320 64')
-          .attr('preserveAspectRatio', 'none')
-          .attr('aria-hidden', 'true')
-          .children(
-            path(curve.track, 'hill-scrubber-track'),
-            path(curve.played, 'hill-scrubber-played'),
-          ),
-        h.div.class('hill-scrubber-thumb').attr('aria-hidden', 'true'),
-        h.input
-          .attr('type', 'range')
-          .attr('min', '0')
-          .attr('max', String(enabled ? duration : 0))
-          .attr('step', '0.1')
-          .value(String(position * (enabled ? duration : 0)))
-          .disabled(!enabled)
-          .on('input', ({ value }) =>
-            PlayerProviderMessage.RequestedSeek({ seconds: Number(value) }),
-          )
-          .attr('aria-label', 'Playback position')
-          .attr(
-            'aria-valuetext',
-            `${formatScrubberTime(wide === true ? 0 : currentTime, duration)} of ${formatScrubberTime(duration, duration)}`,
-          )
-          .class('hill-scrubber-input'),
-      ),
+      TouchScrubber(h, { props: touchProps }),
       DesktopScrubber(h, {
         props: tracklist
           ? { currentTime: desktopTime, duration, tracklist }

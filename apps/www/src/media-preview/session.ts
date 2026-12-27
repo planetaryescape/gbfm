@@ -1,11 +1,10 @@
 import { isPrivateMediaPath } from '@gbfm/core/media-preview'
-import { Data, Option, Schema } from 'effect'
-
-const PreviewResponse = Schema.Struct({
-  sessionUrl: Schema.String,
-  grant: Schema.String,
-  expiresAt: Schema.Number,
-})
+import {
+  PreviewResponse,
+  previewRefreshDelay,
+  validatePreviewSession,
+} from '@gbfm/core/media-preview-policy'
+import { Data, Effect, Redacted, Schema } from 'effect'
 
 /** Only the reserved private namespace opts into credentialed media requests. */
 export const isPrivateMedia = (value: string): boolean => {
@@ -71,33 +70,23 @@ export const createPreviewSession = (
       })
 
       if (!response.ok) throw new Error('Preview denied')
-      const parsed = Schema.decodeUnknownOption(PreviewResponse)(await response.json())
+
+      const parsed = await Effect.runPromise(
+        Schema.decodeUnknownEffect(PreviewResponse)(await response.json()),
+      )
+
+      const grant = await Effect.runPromise(validatePreviewSession(url, parsed, dependencies.now()))
 
       if (controller.signal.aborted) return { ok: false }
-
-      if (Option.isNone(parsed)) throw new Error('Invalid preview response')
-      const grant = parsed.value
-      const endpoint = new URL(grant.sessionUrl)
-      const media = new URL(url)
-
-      if (
-        endpoint.origin !== media.origin ||
-        endpoint.pathname !== '/preview-session' ||
-        endpoint.search !== '' ||
-        endpoint.hash !== '' ||
-        !Number.isFinite(grant.expiresAt) ||
-        grant.expiresAt <= dependencies.now()
-      )
-        throw new Error('Invalid preview response')
 
       if (!PreviewState.$is('RequestingGrant')(state)) return { ok: false }
       state = PreviewState.InstallingCredentials({ pending: state.pending })
 
-      const installed = await dependencies.fetch(endpoint.href, {
+      const installed = await dependencies.fetch(grant.sessionUrl, {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ grant: grant.grant }),
+        body: JSON.stringify({ grant: Redacted.value(grant.grant) }),
         signal: controller.signal,
       })
 
@@ -111,7 +100,7 @@ export const createPreviewSession = (
           () => {
             void refresh()
           },
-          Math.max(5_000, grant.expiresAt - dependencies.now() - 180_000),
+          previewRefreshDelay(grant.expiresAt, dependencies.now()),
         ),
       })
 

@@ -41,6 +41,13 @@ const frozen = () =>
     message: 'Managed published music associations are frozen.',
   })
 
+const selfRemoval = () =>
+  new EditorialToolError({
+    code: 'invalid_input',
+    message:
+      'Coauthor edits must retain your own user ID; removing your own authorship or transferring ownership is not supported by this tool.',
+  })
+
 const make = Effect.gen(function* () {
   const db = yield* Database
   const authorization = yield* McpAuthorization
@@ -207,6 +214,8 @@ const make = Effect.gen(function* () {
 
       return yield* authoringConflict()
     }
+
+    if (!input.creatorIds.includes(actor.userId)) return yield* selfRemoval()
 
     yield* validateCreatorUserIds(db, input.creatorIds, 'Choose existing post coauthors.').pipe(
       Effect.mapError((error) =>

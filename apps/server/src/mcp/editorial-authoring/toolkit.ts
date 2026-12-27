@@ -28,7 +28,7 @@ export const EditorialAuthoringToolkit = Toolkit.make(
     .annotate(Tool.Strict, true),
   Tool.make('set_editorial_coauthors', {
     description:
-      'Replace up to 50 unique existing user coauthors on your authored editorial, published or unpublished, preserving body, title, slug, description, tags, music, artwork, type and publication state. You must currently be a listed author; admin role alone does not grant access to unowned private posts. Requires posts:read and creator:write, latest get_post expectedVersion and a new UUIDv4 requestId. Exact retries replay the original result for 24 hours; changed retries and stale versions conflict; expired retries never write. No publication, body or artwork edits.',
+      'Replace up to 50 unique existing user coauthors on your authored editorial, published or unpublished, preserving body, title, slug, description, tags, music, artwork, type and publication state. You must currently be a listed author and the replacement creatorIds must retain your own user ID; self-removal or ownership transfer is rejected with invalid_input before any write or receipt. Admin role alone does not grant access to unowned private posts. Requires posts:read and creator:write, latest get_post expectedVersion and a new UUIDv4 requestId. Exact retries replay the original result for 24 hours; changed retries and stale versions conflict; expired retries never write. No publication, body or artwork edits.',
     parameters: SetEditorialCoauthorsInput,
     success: EditorialAuthoringResult,
     failure: EditorialToolError,

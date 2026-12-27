@@ -761,6 +761,116 @@ test('editorial coauthor management validates users, guards ownership, preserves
   expect(h.errorText(expired.body)).toContain('expired')
 }, 60_000)
 
+test('editorial coauthor self-removal is rejected before DML while retaining the acting author', async () => {
+  await using h = await harness()
+
+  const postId = await h.seedEditorial({
+    draft: true,
+    title: 'Safe coauthor post',
+    content: 'Coauthor body sentinel',
+    extraCreatorIds: ['collab'],
+  })
+
+  const initialVersion = await h.version(postId)
+  const [beforePost] = await h.db.select().from(postsTable).where(eq(postsTable.id, postId))
+
+  if (!beforePost) throw new Error('Missing seeded editorial')
+
+  const beforeCreators = await h.db
+    .select()
+    .from(postCreators)
+    .where(eq(postCreators.postId, postId))
+
+  const beforeReceipts = await h.db.select().from(editorialOperations)
+
+  const selfRemovalInput = {
+    requestId: crypto.randomUUID(),
+    postId,
+    expectedVersion: initialVersion,
+    creatorIds: ['collab'],
+  }
+
+  for (const attempt of [selfRemovalInput, selfRemovalInput]) {
+    const rejected = await h.callWithToken('set_editorial_coauthors', attempt, h.owner)
+
+    expect(rejected.status).toBe(200)
+    expect(rejected.body).toMatchObject({ result: { isError: true } })
+    const text = h.errorText(rejected.body)
+    expect(text).toContain('invalid_input')
+    expect(text).toContain('retain your own user ID')
+    expect(text).toContain('ownership')
+  }
+
+  expect(await h.db.select().from(postsTable).where(eq(postsTable.id, postId))).toEqual([
+    beforePost,
+  ])
+  expect(await h.db.select().from(postCreators).where(eq(postCreators.postId, postId))).toEqual(
+    beforeCreators,
+  )
+  expect(await h.db.select().from(editorialOperations)).toEqual(beforeReceipts)
+  expect(beforeReceipts).toEqual([])
+
+  const outsider = await h.callWithToken(
+    'set_editorial_coauthors',
+    {
+      requestId: crypto.randomUUID(),
+      postId,
+      expectedVersion: initialVersion,
+      creatorIds: ['collab'],
+    },
+    h.other,
+  )
+
+  expect(outsider.body).toMatchObject({ result: { isError: true } })
+  expect(h.errorText(outsider.body)).toContain('not_found')
+  expect(h.errorText(outsider.body)).not.toContain('retain your own user ID')
+  expect(await h.db.select().from(postsTable).where(eq(postsTable.id, postId))).toEqual([
+    beforePost,
+  ])
+  expect(await h.db.select().from(editorialOperations)).toEqual([])
+
+  expect(
+    await guardedPostUpdate(h.db, beforePost, 'owner', { title: 'Browser bump' }, undefined, []),
+  ).toHaveLength(1)
+
+  const stale = await h.callWithToken(
+    'set_editorial_coauthors',
+    { ...selfRemovalInput, requestId: crypto.randomUUID() },
+    h.owner,
+  )
+
+  expect(stale.body).toMatchObject({ result: { isError: true } })
+  expect(h.errorText(stale.body)).toContain('conflict')
+  expect(h.errorText(stale.body)).not.toContain('retain your own user ID')
+  expect(await h.db.select().from(editorialOperations)).toEqual([])
+
+  const validInput = {
+    requestId: crypto.randomUUID(),
+    postId,
+    expectedVersion: await h.version(postId),
+    creatorIds: ['owner', 'banned-collab'],
+  }
+
+  const applied = h.command(
+    (await h.callWithToken('set_editorial_coauthors', validInput, h.owner)).body,
+  )
+
+  expect(applied.post).toMatchObject({
+    postId,
+    creatorIds: ['banned-collab', 'owner'],
+    draft: true,
+  })
+  expect(
+    (await h.db.select().from(postCreators).where(eq(postCreators.postId, postId)))
+      .map((row) => row.creatorId)
+      .toSorted(),
+  ).toEqual(['banned-collab', 'owner'])
+  expect(
+    h.command((await h.callWithToken('set_editorial_coauthors', validInput, h.owner)).body),
+  ).toEqual(applied)
+  expect(await h.db.select().from(editorialOperations)).toHaveLength(1)
+})
+
 test('micro canonical music attachment validates public targets, preserves fields/state and replays/conflicts', async () => {
   await using h = await harness()
 

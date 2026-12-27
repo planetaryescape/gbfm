@@ -6,7 +6,7 @@ changing existing post body tools or creating new scopes:
 | Tool | Scopes | Behavior |
 | --- | --- | --- |
 | `set_published_editorial_tags` | `posts:read`, `creator:write` | Replaces up to 20 tags on an owned published editorial; preserves body, title, slug, description, music, coauthors, artwork, type and publication state. |
-| `set_editorial_coauthors` | `posts:read`, `creator:write` | Replaces up to 50 unique existing user coauthors on an owned editorial, draft or published; preserves all other fields and state. |
+| `set_editorial_coauthors` | `posts:read`, `creator:write` | Replaces up to 50 unique existing user coauthors on an owned editorial, draft or published while retaining the acting author; preserves all other fields and state. Self-removal or ownership transfer rejects with `invalid_input` after ownership/version checks and before any write or receipt. |
 | `set_micro_music` | `posts:read`, `micros:publish` | Replaces the primary canonical public album/track/playlist association on an owned micro, or clears it with both fields null; preserves all other fields and state. |
 
 Every mutation requires `get_post`'s `expectedVersion` and a UUIDv4 `requestId`.
@@ -34,25 +34,25 @@ never writes, and revocation rolls back the entire post/relations/receipt batch.
 
 ## Parent integration recipe
 
-For production registration, use the metadata-only subset:
+For production registration, use the full toolkit:
 
 ```ts
 import {
-  EditorialMetadataHandlersLive,
-  EditorialMetadataToolkit,
+  EditorialAuthoringHandlersLive,
+  EditorialAuthoringToolkit,
 } from '@/mcp/editorial-authoring/toolkit'
 ```
 
-`EditorialMetadataToolkit` contains only `set_published_editorial_tags` and
-`set_micro_music`, and `EditorialMetadataHandlersLive` provides its service and
-MCP authorization layer. Existing route composition supplies the shared
-`Database`, `EditorialMcpConfig`, `McpOperationStore` (for unrelated operation
-families), object store and per-request `CommandAuthority` services.
+`EditorialAuthoringToolkit` contains all three tools, including the safe
+`set_editorial_coauthors` boundary, and `EditorialAuthoringHandlersLive` provides
+its service and MCP authorization layer. Existing route composition supplies the
+shared `Database`, `EditorialMcpConfig`, `McpOperationStore` (for unrelated
+operation families), object store and per-request `CommandAuthority` services.
 
-`EditorialAuthoringToolkit` and `EditorialAuthoringHandlersLive` retain the full
-three-tool contract, including `set_editorial_coauthors`, for controlled review
-only. Do not register `set_editorial_coauthors` in production until the product
-decision on self-removal versus deliberate ownership transfer is explicitly
-approved. There is no automatic live ownership transfer and no confirmation
-shortcut. Do not add the compatibility combined `CreatorToolkit`; these wire
-names are distinct.
+`set_editorial_coauthors` may add or remove other coauthors but requires the
+acting author's user ID to remain in the replacement `creatorIds`. Self-removal
+or ownership transfer is rejected with a clear typed `invalid_input` error after
+current ownership and expected-version checks, before any membership, post
+revision, or receipt write. The metadata-only subset exports remain available,
+but parent production registration uses the full toolkit. Do not add the
+compatibility combined `CreatorToolkit`; these wire names are distinct.

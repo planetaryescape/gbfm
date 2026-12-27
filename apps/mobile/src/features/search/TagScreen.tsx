@@ -1,4 +1,5 @@
 import { useAtomRefresh, useAtomValue } from '@effect/atom-react'
+import { Match } from 'effect'
 import { AsyncResult } from 'effect/reactivity'
 import { useRouter } from 'expo-router'
 import { useState } from 'react'
@@ -68,49 +69,54 @@ export function TagScreen({ tag }: { readonly tag: string }) {
         <>
           <TextTabs tabs={tabs} selected={selected} onSelect={setChosen} />
           <View>
-            {selected === 'mixes' ? (
-              <ResultView result={mixes} onRetry={refreshMixes}>
-                {(items) =>
-                  items.length > 0 ? (
-                    <MixList mixes={items} />
-                  ) : (
-                    <EmptyState title={`No mixes tagged “${label}” yet`} />
-                  )
-                }
-              </ResultView>
-            ) : selected === 'tweets' ? (
-              <ResultView result={tweets} onRetry={refreshTweets}>
-                {(items) =>
-                  items.length > 0 ? (
-                    items.map((tweet) => (
-                      <TweetLineRow
-                        key={tweet.id}
-                        tweet={tweet}
-                        onPress={() => router.push(routes.tweet(tweet.slug))}
-                      />
-                    ))
-                  ) : (
-                    <EmptyState title={`No tweets tagged “${label}” yet`} />
-                  )
-                }
-              </ResultView>
-            ) : (
-              <ResultView result={editorials} onRetry={refreshEditorials}>
-                {(items) =>
-                  items.length > 0 ? (
-                    items.map(({ id, slug, title, creators }) => (
-                      <ListRow
-                        key={id}
-                        title={title}
-                        detail={creators.map((creator) => creator.name).join(', ')}
-                        onPress={() => router.push(routes.editorial(slug))}
-                      />
-                    ))
-                  ) : (
-                    <EmptyState title={`No editorial tagged “${label}” yet`} />
-                  )
-                }
-              </ResultView>
+            {Match.value(selected).pipe(
+              Match.when('mixes', () => (
+                <ResultView result={mixes} onRetry={refreshMixes}>
+                  {(items) =>
+                    items.length > 0 ? (
+                      <MixList mixes={items} />
+                    ) : (
+                      <EmptyState title={`No mixes tagged “${label}” yet`} />
+                    )
+                  }
+                </ResultView>
+              )),
+              Match.when('tweets', () => (
+                <ResultView result={tweets} onRetry={refreshTweets}>
+                  {(items) =>
+                    items.length > 0 ? (
+                      items.map((tweet) => (
+                        <TweetLineRow
+                          key={tweet.id}
+                          tweet={tweet}
+                          onPress={() => router.push(routes.tweet(tweet.slug))}
+                        />
+                      ))
+                    ) : (
+                      <EmptyState title={`No tweets tagged “${label}” yet`} />
+                    )
+                  }
+                </ResultView>
+              )),
+              Match.when('editorial', () => (
+                <ResultView result={editorials} onRetry={refreshEditorials}>
+                  {(items) =>
+                    items.length > 0 ? (
+                      items.map(({ id, slug, title, creators }) => (
+                        <ListRow
+                          key={id}
+                          title={title}
+                          detail={creators.map((creator) => creator.name).join(', ')}
+                          onPress={() => router.push(routes.editorial(slug))}
+                        />
+                      ))
+                    ) : (
+                      <EmptyState title={`No editorial tagged “${label}” yet`} />
+                    )
+                  }
+                </ResultView>
+              )),
+              Match.exhaustive,
             )}
           </View>
         </>

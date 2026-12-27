@@ -14,12 +14,11 @@ export const listedMixes = (
   const known = catalogue.filter((mix) => wanted.has(mix.slug))
   const found = new Set(known.map((mix) => mix.slug))
 
-  return [
-    ...known,
-    ...hits
-      .filter((hit) => !found.has(hit.slug))
-      .map(({ id, slug, title }) => ({ id, slug, title: title ?? slug, content: '' })),
-  ]
+  for (const { id, slug, title } of hits) {
+    if (!found.has(slug)) known.push({ id, slug, title: title ?? slug, content: '' })
+  }
+
+  return known
 }
 
 export const mixesTagged = <Mix extends { readonly tags: ReadonlyArray<string> | null }>(

@@ -1,6 +1,16 @@
-import { Effect, Fiber, Predicate, Redacted } from 'effect'
+import { RegistryContext, useAtomValue } from '@effect/atom-react'
+import { Effect, Fiber, Option, Predicate, Redacted } from 'effect'
+import * as Atom from 'effect/reactivity/Atom'
 import { randomUUID } from 'expo-crypto'
-import { type Dispatch, type RefObject, useCallback, useEffect, useReducer, useRef } from 'react'
+import {
+  type Dispatch,
+  type RefObject,
+  useCallback,
+  useContext,
+  useEffect,
+  useReducer,
+  useRef,
+} from 'react'
 
 import { getHttpClient } from '@/api/client'
 import {
@@ -12,7 +22,8 @@ import {
   type FavoritesConnection,
 } from '@/api/favorites'
 import { env } from '@/env'
-import { useAuthStore } from '@/store/auth'
+import { membershipScope, writeMembership } from '@/store/membership'
+import { useSession } from '@/store/useSession'
 
 import { dismissFavoriteNoticeAfterDelay } from './favoriteNotice'
 import {
@@ -27,6 +38,7 @@ import {
 } from './favoriteState'
 
 const REQUEST_TIMEOUT = '15 seconds'
+const noVersion = Atom.make(0)
 
 const connect = (sessionToken: string) =>
   getHttpClient.pipe(
@@ -56,6 +68,7 @@ const forkLoad = (
   sessionToken: string,
   track: FavoriteTrack,
   observed: RefObject<ObservedMembership | null>,
+  owns: () => boolean,
 ) => {
   dispatch(FavoriteEvent.LoadStarted({ key }))
 
@@ -63,10 +76,13 @@ const forkLoad = (
     withConnection(sessionToken, (connection) => loadFavorite(connection, track)).pipe(
       Effect.match({
         onSuccess: ({ favorite, revision }) => {
+          if (!owns()) return
           observed.current = { key, revision, requestId: null }
           dispatch(FavoriteEvent.Loaded({ key, favorite }))
         },
-        onFailure: (error) => dispatch(FavoriteEvent.Failed({ key, error })),
+        onFailure: (error) => {
+          if (owns()) dispatch(FavoriteEvent.Failed({ key, error }))
+        },
       }),
     ),
   )
@@ -89,17 +105,25 @@ type ObservedMembership = {
 }
 
 export function useTrackFavorite(track: FavoriteTrack) {
-  const accountId = useAuthStore((state) => state.user?.id ?? null)
-  const sessionToken = useAuthStore((state) => state.sessionToken)
+  const registry = useContext(RegistryContext)
+  const session = useSession()
+  const accountId = session?.identity
+  const sessionToken = session ? Redacted.value(session.token) : null
+  const version = useAtomValue(session ? membershipScope(session).version : noVersion)
   const [state, dispatch] = useReducer(reduceFavorite, '', initialFavoriteState)
   const loadFiber = useRef<Fiber.Fiber<void> | null>(null)
   const pendingSave = useRef<PendingSave | null>(null)
   const observed = useRef<ObservedMembership | null>(null)
+  const stateSession = useRef(session)
 
   const { id: trackId, type: trackType, slug: trackSlug } = track
   const key = accountId && sessionToken ? favoriteKey(accountId, trackId) : null
-  const status = key ? statusFor(state, key) : null
-  const notice = state.key === key ? state.notice : null
+  const status = key
+    ? stateSession.current === session
+      ? statusFor(state, key)
+      : FavoriteStatus.Loading()
+    : null
+  const notice = stateSession.current === session && state.key === key ? state.notice : null
 
   useEffect(() => {
     if (!notice || !key) return undefined
@@ -114,7 +138,9 @@ export function useTrackFavorite(track: FavoriteTrack) {
   }, [key, notice])
 
   useEffect(() => {
-    if (!key || !sessionToken) return undefined
+    if (!key || !sessionToken || !session || pendingSave.current) return undefined
+    let active = true
+    stateSession.current = session
 
     loadFiber.current = forkLoad(
       dispatch,
@@ -126,23 +152,34 @@ export function useTrackFavorite(track: FavoriteTrack) {
         slug: trackSlug,
       },
       observed,
+      () => active && registry.get(membershipScope(session).active),
     )
 
     return () => {
+      active = false
       interrupt(loadFiber.current)
-      interrupt(pendingSave.current?.fiber)
       loadFiber.current = null
+    }
+  }, [key, sessionToken, trackId, trackType, trackSlug, version, session, registry])
+
+  useEffect(
+    () => () => {
+      interrupt(pendingSave.current?.fiber)
       pendingSave.current = null
       observed.current = null
-    }
-  }, [key, sessionToken, trackId, trackType, trackSlug])
+    },
+    [key, sessionToken, trackId, trackType, trackSlug],
+  )
 
   const press = useCallback(() => {
-    if (!key || !sessionToken || !status) return
+    if (!key || !sessionToken || !session || !status) return
+    const owns = () => registry.get(membershipScope(session).active)
+
+    if (!owns()) return
 
     if (FavoriteStatus.$is('LoadFailed')(status)) {
       interrupt(loadFiber.current)
-      loadFiber.current = forkLoad(dispatch, key, sessionToken, track, observed)
+      loadFiber.current = forkLoad(dispatch, key, sessionToken, track, observed, owns)
 
       return
     }
@@ -161,22 +198,36 @@ export function useTrackFavorite(track: FavoriteTrack) {
 
     observed.current = { ...observation, requestId: mutation.requestId }
     const owner = Symbol('favorite-save')
+    const ownsSave = () => owns() && pendingSave.current?.owner === owner
     pendingSave.current = { key, owner, fiber: null }
     dispatch(FavoriteEvent.SaveStarted({ key }))
 
     const fiber = Effect.runFork(
-      withConnection(sessionToken, (connection) =>
-        saveFavorite(connection, track, target, mutation),
+      writeMembership(
+        registry,
+        session,
+        `audio:${trackId}`,
+        withConnection(sessionToken, (connection) =>
+          saveFavorite(connection, track, target, mutation),
+        ),
       ).pipe(
         Effect.match({
-          onSuccess: ({ favorite, revision }) => {
+          onSuccess: (answer) => {
+            if (!ownsSave()) return
+            if (Option.isNone(answer)) {
+              loadFiber.current = forkLoad(dispatch, key, sessionToken, track, observed, owns)
+
+              return
+            }
+            const { favorite, revision } = answer.value
             observed.current = { key, revision, requestId: null }
             dispatch(FavoriteEvent.Saved({ key, favorite }))
           },
           onFailure: (error) => {
+            if (!ownsSave()) return
             if (Predicate.isTagged(error, 'FavoriteConflict')) {
               observed.current = null
-              loadFiber.current = forkLoad(dispatch, key, sessionToken, track, observed)
+              loadFiber.current = forkLoad(dispatch, key, sessionToken, track, observed, owns)
             } else dispatch(FavoriteEvent.Failed({ key, error }))
           },
         }),
@@ -189,7 +240,7 @@ export function useTrackFavorite(track: FavoriteTrack) {
     )
 
     if (pendingSave.current?.owner === owner) pendingSave.current = { key, owner, fiber }
-  }, [key, sessionToken, track, status])
+  }, [key, sessionToken, track, status, session, registry, trackId])
 
   const favorite = trackFavoriteFor(status)
 

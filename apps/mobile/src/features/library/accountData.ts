@@ -20,8 +20,13 @@ type Change<Value> = {
 export const createAccountAtoms = <Value>(
   load: Effect.Effect<Value, LibraryError>,
   active: Atom.Atom<boolean> = Atom.make(true),
+  version?: Atom.Atom<number>,
 ) => {
-  const loader = Atom.make((get) => (get(active) ? Atom.make(load) : null))
+  const loader = Atom.make((get) => {
+    if (version) get(version)
+
+    return get(active) ? Atom.make(load) : null
+  })
 
   const source = Atom.make((get): AsyncResult.AsyncResult<Value, LibraryError> => {
     const current = get(loader)

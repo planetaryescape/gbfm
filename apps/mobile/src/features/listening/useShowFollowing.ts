@@ -1,29 +1,47 @@
-import { useAtomRefresh, useAtomValue } from '@effect/atom-react'
+import { RegistryContext, useAtomRefresh, useAtomValue } from '@effect/atom-react'
 import { Effect, Exit } from 'effect'
 import { AsyncResult } from 'effect/reactivity'
 import * as Atom from 'effect/reactivity/Atom'
 import { randomUUID } from 'expo-crypto'
-import { useRouter } from 'expo-router'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useFocusEffect, useRouter } from 'expo-router'
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { Alert } from 'react-native'
 
 import { getFollowing, saveFollowing } from '@/api/showFollowing'
 import { haptics } from '@/feedback/haptics'
 import { routes } from '@/navigation/routes'
-import { useSession } from '@/store/useSession'
+import { membershipScope, writeMembership } from '@/store/membership'
+import { useSession, type Session } from '@/store/useSession'
+
+const signedOut = Atom.make(Effect.succeed(false))
+const followingFamily = Atom.family(
+  ({ session, showId }: { readonly session: Session; readonly showId: string }) =>
+    Atom.make((get) => {
+      const scope = membershipScope(session)
+      get(scope.version)
+
+      return get(scope.active) ? getFollowing(showId, session.token) : Effect.succeed(false)
+    }),
+)
 
 export const useShowFollowing = (showId: string, title: string) => {
   const session = useSession()
   const router = useRouter()
+  const registry = useContext(RegistryContext)
 
   const atom = useMemo(
-    () =>
-      session ? Atom.make(getFollowing(showId, session.token)) : Atom.make(Effect.succeed(false)),
+    () => (session ? followingFamily({ session, showId }) : signedOut),
     [session, showId],
   )
 
   const result = useAtomValue(atom)
   const refresh = useAtomRefresh(atom)
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!AsyncResult.isInitial(registry.get(atom))) refresh()
+    }, [atom, registry, refresh]),
+  )
 
   const lifetime = useRef<{
     readonly scope: typeof atom
@@ -52,7 +70,7 @@ export const useShowFollowing = (showId: string, title: string) => {
 
   const current = change?.scope === atom ? change : null
   const following = current?.following ?? AsyncResult.getOrElse(result, () => false)
-  const busy = current?.saving === true || AsyncResult.isInitial(result)
+  const busy = current?.saving === true || AsyncResult.isWaiting(result)
   const unavailable = current === null && AsyncResult.isFailure(result)
 
   const toggle = useCallback(() => {
@@ -83,20 +101,24 @@ export const useShowFollowing = (showId: string, title: string) => {
     void haptics.tap()
     setChange({ scope: atom, following: target, saving: true })
     void Effect.runPromiseExit(
-      saveFollowing({ showId, following: target, requestId: randomUUID() }, session.token),
+      writeMembership(
+        registry,
+        session,
+        `show:${showId}`,
+        saveFollowing({ showId, following: target, requestId: randomUUID() }, session.token),
+      ),
       { signal: owner.controller.signal },
     ).then((exit) => {
       if (pending.current === owner.controller) pending.current = null
 
-      if (owner.controller.signal.aborted || lifetime.current !== owner) return
-      const saved = Exit.isSuccess(exit)
-      setChange((latest) =>
-        latest?.scope === atom
-          ? saved
-            ? { scope: atom, following: target, saving: false }
-            : null
-          : latest,
+      if (
+        owner.controller.signal.aborted ||
+        lifetime.current !== owner ||
+        !registry.get(membershipScope(session).active)
       )
+        return
+      const saved = Exit.isSuccess(exit)
+      setChange((latest) => (latest?.scope === atom ? null : latest))
 
       if (saved) return
       refresh()
@@ -105,7 +127,7 @@ export const useShowFollowing = (showId: string, title: string) => {
         'Check your connection and try again.',
       )
     })
-  }, [atom, busy, current, following, refresh, result, router, session, showId, title])
+  }, [atom, busy, current, following, refresh, result, router, session, showId, title, registry])
 
   return { following, busy, unavailable, toggle }
 }

@@ -566,11 +566,13 @@ test('production MCP HTTP route discovers, describes and executes mix edit tools
 
   try {
     const listed = Schema.decodeUnknownSync(Listing)(await (await rpc('tools/list', {})).json())
-    expect(listed.result.tools.map(({ name }) => name)).toEqual([
-      'get_mix_for_edit',
-      'update_mix_content',
-      'get_draft_mix',
-    ])
+    const listedNames = listed.result.tools.map(({ name }) => name)
+
+    expect(listedNames).toEqual(
+      expect.arrayContaining(['get_mix_for_edit', 'update_mix_content', 'get_draft_mix']),
+    )
+    expect(listedNames).not.toContain('prepare_mix_audio_upload')
+    expect(listedNames).not.toContain('create_draft_mix')
 
     const updateTool = listed.result.tools.find(({ name }) => name === 'update_mix_content')
     expect(updateTool?.description).toContain('immediately change live pages')

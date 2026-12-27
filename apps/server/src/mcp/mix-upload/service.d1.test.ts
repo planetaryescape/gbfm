@@ -407,22 +407,33 @@ test('production MCP composition discovers scope-filtered tools and prepares a 1
 
   try {
     const listing = Schema.decodeUnknownSync(Listing)(await (await rpc('tools/list', {})).json())
-    expect(listing.result.tools.map(({ name }) => name)).toEqual([
-      'get_mix_for_edit',
-      'update_mix_content',
-      'prepare_mix_audio_upload',
-      'create_draft_mix',
-      'get_draft_mix',
-    ])
+    const listingNames = listing.result.tools.map(({ name }) => name)
+
+    expect(listingNames).toEqual(
+      expect.arrayContaining([
+        'get_mix_for_edit',
+        'update_mix_content',
+        'prepare_mix_audio_upload',
+        'create_draft_mix',
+        'get_draft_mix',
+      ]),
+    )
+    expect(listingNames).not.toContain('create_micro_post')
+    expect(listingNames).not.toContain('unpublish_content')
 
     const reader = Schema.decodeUnknownSync(Listing)(
       await (await rpc('tools/list', {}, f.readonly.tokens.access_token)).json(),
     )
 
-    expect(reader.result.tools.map(({ name }) => name)).toEqual([
-      'get_mix_for_edit',
-      'get_draft_mix',
-    ])
+    const readerNames = reader.result.tools.map(({ name }) => name)
+
+    expect(readerNames).toEqual(
+      expect.arrayContaining(['get_mix_for_edit', 'get_draft_mix', 'list_creator_drafts']),
+    )
+    expect(readerNames).not.toContain('update_mix_content')
+    expect(readerNames).not.toContain('prepare_mix_audio_upload')
+    expect(readerNames).not.toContain('create_draft_mix')
+    expect(readerNames).not.toContain('update_creator_metadata')
     const args = { ...uploadInput(), fileSize: 153_599_999 }
     const response = await rpc('tools/call', { name: 'prepare_mix_audio_upload', arguments: args })
     expect(response.status).toBe(200)

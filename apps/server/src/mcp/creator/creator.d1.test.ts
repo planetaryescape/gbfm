@@ -29,10 +29,11 @@ import { EditorialMcpConfig } from '@/mcp/editorial'
 import { loadEditorialSnapshot } from '@/mcp/editorial-music/snapshot'
 import { EditorialMcpSettings, projectPost } from '@/mcp/model'
 import { McpOperationStore, createMcpOperationStore, type JsonValue } from '@/mcp/operations/store'
-import { composeMcpToolkits, EditorialToolkit } from '@/mcp/server'
+import { composeMcpToolkits } from '@/mcp/server'
 import { McpWireResponse, makeMcpWireResponse } from '@/mcp/wire-response'
 import { AudioService, AudioServiceLayer } from '@/services/audio.service'
 import { ConfigService } from '@/services/config.service'
+import { CreatorPostCommandsLayer } from '@/services/creator-command/post-command'
 import {
   CreatorCommandService,
   CreatorCommandServiceLayer,
@@ -51,12 +52,18 @@ import {
   CreateMicroPostInput,
   CreatorCommandResult,
   DeleteContentInput,
+  ListCreatorDraftsResult,
   PublishEditorialInput,
   UnpublishContentInput,
   UpdateCreatorMetadataInput,
   UpdateMicroPostInput,
 } from './contracts'
-import { CreatorToolkit, CreatorToolHandlersLayer } from './toolkit'
+import {
+  CreatorLifecycleHandlersLive,
+  CreatorLifecycleToolkit,
+  PublishingToolHandlersLayer,
+  PublishingToolkit,
+} from './toolkit'
 
 const harness = async () => {
   const fixture = await createEditorialOAuthFixture()
@@ -76,12 +83,17 @@ const harness = async () => {
   await fixture.db.update(oauthResource).set({ allowedScopes: JSON.stringify(scopes) })
   const clientId = await fixture.register(scopes.join(' '))
 
-  const tokens = Schema.decodeUnknownSync(OAuthTokens)(
-    await (
-      await fixture.exchange(clientId, await fixture.authorize(clientId, 'owner', scopes.join(' ')))
-    ).json(),
-  )
+  const tokenFor = async (actorId: string, granted = scopes) =>
+    Schema.decodeUnknownSync(OAuthTokens)(
+      await (
+        await fixture.exchange(
+          clientId,
+          await fixture.authorize(clientId, actorId, granted.join(' ')),
+        )
+      ).json(),
+    )
 
+  const tokens = await tokenFor('owner')
   const principal = await Effect.runPromise(fixture.service.verify(tokens.access_token))
 
   const authority = await Effect.runPromise(
@@ -94,9 +106,11 @@ const harness = async () => {
 
   const database = Layer.succeed(Database, fixture.db)
 
+  const operationStore = Layer.succeed(McpOperationStore, createMcpOperationStore(fixture.database))
+
   const service = CreatorCommandServiceLayer.pipe(
     Layer.provide(McpAuthorizationLive.pipe(Layer.provide(database))),
-    Layer.provide(Layer.succeed(McpOperationStore, createMcpOperationStore(fixture.database))),
+    Layer.provide(operationStore),
     Layer.provide(
       Layer.succeed(
         EditorialMcpConfig,
@@ -174,21 +188,35 @@ const harness = async () => {
 
   const services = Layer.mergeAll(
     base,
+    operationStore,
     PostServiceLayer.pipe(Layer.provide(base)),
     EditorialOAuthLive.pipe(Layer.provide(base)),
     AuthLive.pipe(Layer.provide(email), Layer.provide(base)),
   )
 
+  const handlers = Layer.mergeAll(
+    PublishingToolHandlersLayer.pipe(
+      Layer.provide(CreatorPostCommandsLayer),
+      Layer.provide(McpAuthorizationLive),
+    ),
+    CreatorLifecycleHandlersLive,
+  )
+
   // Disposable HTTP composition only; the shared production registry remains P1-owned.
   const app = HttpRouter.toWebHandler(
-    makeMcpRoutes(
-      composeMcpToolkits(EditorialToolkit, CreatorToolkit),
-      CreatorToolHandlersLayer.pipe(Layer.provide(service)),
-    ).pipe(Layer.provide(services), Layer.provide(HttpServer.layerServices)),
+    makeMcpRoutes(composeMcpToolkits(PublishingToolkit, CreatorLifecycleToolkit), handlers).pipe(
+      Layer.provide(services),
+      Layer.provide(HttpServer.layerServices),
+    ),
     { disableLogger: true },
   )
 
-  const call = async (name: string, input: JsonValue, rpcId: string | number = 1) => {
+  const call = async (
+    name: string,
+    input: JsonValue,
+    rpcId: string | number = 1,
+    accessToken = tokens.access_token,
+  ) => {
     const response = await app.handler(
       new Request(fixture.config.mcp.resourceUrl, {
         method: 'POST',
@@ -198,7 +226,7 @@ const harness = async () => {
           'mcp-protocol-version': '2026-07-28',
           'mcp-method': 'tools/call',
           'mcp-name': name,
-          authorization: `Bearer ${Redacted.value(tokens.access_token)}`,
+          authorization: `Bearer ${Redacted.value(accessToken)}`,
         },
         body: JSON.stringify({
           jsonrpc: '2.0',
@@ -229,11 +257,49 @@ const harness = async () => {
     }
   }
 
+  const listTools = async (accessToken = tokens.access_token) => {
+    const response = await app.handler(
+      new Request(fixture.config.mcp.resourceUrl, {
+        method: 'POST',
+        headers: {
+          accept: 'application/json, text/event-stream',
+          'content-type': 'application/json',
+          'mcp-protocol-version': '2026-07-28',
+          'mcp-method': 'tools/list',
+          authorization: `Bearer ${Redacted.value(accessToken)}`,
+        },
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 1,
+          method: 'tools/list',
+          params: {
+            _meta: {
+              'io.modelcontextprotocol/protocolVersion': '2026-07-28',
+              'io.modelcontextprotocol/clientCapabilities': {},
+            },
+          },
+        }),
+      }),
+    )
+
+    const body: unknown = await response.json()
+
+    return Schema.decodeUnknownSync(
+      Schema.Struct({
+        result: Schema.Struct({
+          tools: Schema.Array(Schema.Struct({ name: Schema.String, description: Schema.String })),
+        }),
+      }),
+    )(body).result.tools
+  }
+
   return {
     fixture,
     run,
     runBrowser,
     call,
+    listTools,
+    tokenFor,
     clientId,
     [Symbol.asyncDispose]: async () => {
       await app.dispose()
@@ -1555,4 +1621,421 @@ test('post deletion rolls back its stamp and owned relations on storage failure,
       Effect.result(Effect.flatMap(CreatorCommandService, (s) => s.deleteContent(input))),
     ),
   ).toMatchObject({ failure: { code: 'access_denied' } })
+}, 20_000)
+
+test('family lifecycle toolkit lists authored draft mixes and shows with bounded pagination and review URLs', async () => {
+  await using h = await harness()
+  const baseTime = 1_700_000_000_000
+  const mixA = crypto.randomUUID()
+  const mixB = crypto.randomUUID()
+  const publishedMix = crypto.randomUUID()
+  const foreignMix = crypto.randomUUID()
+  const showId = crypto.randomUUID()
+
+  const ownerTools = await h.listTools()
+  expect(ownerTools.map(({ name }) => name)).toEqual(
+    expect.arrayContaining([
+      'create_micro_post',
+      'update_micro_post',
+      'reply_to_micro_post',
+      'quote_micro_post',
+      'publish_editorial',
+      'list_creator_drafts',
+      'update_creator_metadata',
+      'unpublish_content',
+      'delete_content',
+    ]),
+  )
+  expect(ownerTools.every(({ description }) => description.length > 0)).toBe(true)
+  const readerToken = await h.tokenFor('owner', ['creator:read', 'offline_access'])
+  expect((await h.listTools(readerToken.access_token)).map(({ name }) => name)).toEqual([
+    'list_creator_drafts',
+  ])
+
+  await h.fixture.db.insert(audioTable).values([
+    {
+      id: mixA,
+      slug: 'mix-a',
+      title: 'Draft Mix A',
+      description: 'Description A',
+      content: 'private body A',
+      type: 'mix',
+      url: 'https://cdn.example.test/private/a.mp3',
+      draft: true,
+      revision: 2,
+      createdAt: new Date(baseTime),
+      updatedAt: new Date(baseTime),
+    },
+    {
+      id: mixB,
+      slug: 'mix-b',
+      title: 'Draft Mix B',
+      content: 'private body B',
+      type: 'mix',
+      url: 'https://cdn.example.test/private/b.mp3',
+      draft: true,
+      revision: 5,
+      createdAt: new Date(baseTime),
+      updatedAt: new Date(baseTime + 2000),
+    },
+    {
+      id: publishedMix,
+      slug: 'published-mix',
+      title: 'Published Mix',
+      content: 'private body C',
+      type: 'mix',
+      url: 'https://cdn.example.test/private/c.mp3',
+      draft: false,
+      revision: 1,
+      createdAt: new Date(baseTime),
+      updatedAt: new Date(baseTime + 3000),
+    },
+    {
+      id: foreignMix,
+      slug: 'foreign-mix',
+      title: 'Foreign Mix',
+      content: 'private body D',
+      type: 'mix',
+      url: 'https://cdn.example.test/private/d.mp3',
+      draft: true,
+      revision: 3,
+      createdAt: new Date(baseTime),
+      updatedAt: new Date(baseTime + 4000),
+    },
+  ])
+  await h.fixture.db.insert(audioCreators).values([
+    { audioId: mixA, creatorId: 'owner' },
+    { audioId: mixB, creatorId: 'owner' },
+    { audioId: publishedMix, creatorId: 'owner' },
+    { audioId: foreignMix, creatorId: 'other' },
+  ])
+  await h.fixture.db.insert(showsTable).values({
+    id: showId,
+    slug: 'show-a',
+    title: 'Draft Show A',
+    description: null,
+    content: 'private show body',
+    thumbnailUrl: 'https://cdn.example.test/private/show.jpg',
+    draft: true,
+    revision: 4,
+    createdAt: new Date(baseTime),
+    updatedAt: new Date(baseTime + 1000),
+  })
+  await h.fixture.db.insert(showCreators).values({ showId, creatorId: 'owner' })
+
+  const decode = Schema.decodeUnknownSync(
+    Schema.Struct({ result: Schema.Struct({ structuredContent: ListCreatorDraftsResult }) }),
+  )
+
+  const list = async (input: JsonValue = {}, token?: Redacted.Redacted) => {
+    const response = await h.call('list_creator_drafts', input, 1, token)
+
+    return decode(response.body).result.structuredContent
+  }
+
+  const all = await list()
+  expect(all.endpoint).toMatchObject({
+    resourceUrl: h.fixture.config.mcp.resourceUrl,
+    frontendUrl: h.fixture.config.urls.frontend,
+  })
+  expect(
+    all.drafts.map(({ kind, targetId, title, revision, updatedAt }) => ({
+      kind,
+      targetId,
+      title,
+      revision,
+      updatedAt,
+    })),
+  ).toEqual([
+    {
+      kind: 'mix',
+      targetId: mixB,
+      title: 'Draft Mix B',
+      revision: 5,
+      updatedAt: new Date(baseTime + 2000).toISOString(),
+    },
+    {
+      kind: 'show',
+      targetId: showId,
+      title: 'Draft Show A',
+      revision: 4,
+      updatedAt: new Date(baseTime + 1000).toISOString(),
+    },
+    {
+      kind: 'mix',
+      targetId: mixA,
+      title: 'Draft Mix A',
+      revision: 2,
+      updatedAt: new Date(baseTime).toISOString(),
+    },
+  ])
+  const mixReview = new URL('/new/mix', h.fixture.config.urls.frontend)
+  mixReview.searchParams.set('edit', 'mix-b')
+  expect(all.drafts[0]?.reviewUrl).toBe(mixReview.href)
+  const showReview = new URL('/new/show', h.fixture.config.urls.frontend)
+  showReview.searchParams.set('edit', 'show-a')
+  expect(all.drafts[1]?.reviewUrl).toBe(showReview.href)
+  expect(all.pagination).toEqual({ limit: 20, offset: 0, hasMore: false })
+
+  const serialized = JSON.stringify(all)
+  expect(serialized).not.toContain('private body')
+  expect(serialized).not.toContain('private show body')
+  expect(serialized).not.toContain('cdn.example.test')
+
+  const firstMix = await list({ kind: 'mix', limit: 1, offset: 0 })
+  expect(firstMix.drafts.map(({ targetId }) => targetId)).toEqual([mixB])
+  expect(firstMix.pagination).toEqual({ limit: 1, offset: 0, hasMore: true })
+  const secondMix = await list({ kind: 'mix', limit: 1, offset: 1 })
+  expect(secondMix.drafts.map(({ targetId }) => targetId)).toEqual([mixA])
+  expect(secondMix.pagination).toEqual({ limit: 1, offset: 1, hasMore: false })
+  expect((await list({ kind: 'show' })).drafts.map(({ targetId }) => targetId)).toEqual([showId])
+
+  const otherRead = await h.tokenFor('other', ['creator:read', 'offline_access'])
+  expect((await list({}, otherRead.access_token)).drafts.map(({ targetId }) => targetId)).toEqual([
+    foreignMix,
+  ])
+  expect((await h.call('list_creator_drafts', { kind: 'mix', admin: true })).body).toMatchObject({
+    result: { isError: true },
+  })
+}, 20_000)
+
+test('lifecycle HTTP edits show metadata, unpublishes mixes and deletes shows with exact receipts', async () => {
+  await using h = await harness()
+  const baseTime = 1_700_200_000_000
+  const draftShowId = crypto.randomUUID()
+  const publishedShowId = crypto.randomUUID()
+  const publishedMixId = crypto.randomUUID()
+
+  await h.fixture.db.insert(showsTable).values([
+    {
+      id: draftShowId,
+      slug: 'lifecycle-show',
+      title: 'Original Show',
+      description: 'Original show description',
+      content: 'Show body',
+      draft: true,
+      revision: 4,
+      createdAt: new Date(baseTime),
+      updatedAt: new Date(baseTime),
+    },
+    {
+      id: publishedShowId,
+      slug: 'published-show',
+      title: 'Published Show',
+      content: '',
+      draft: false,
+      revision: 0,
+      createdAt: new Date(baseTime),
+      updatedAt: new Date(baseTime),
+    },
+  ])
+  await h.fixture.db.insert(showCreators).values([
+    { showId: draftShowId, creatorId: 'owner' },
+    { showId: publishedShowId, creatorId: 'owner' },
+  ])
+  await h.fixture.db.insert(audioTable).values({
+    id: publishedMixId,
+    slug: 'lifecycle-mix',
+    title: 'Published Mix',
+    description: 'Mix description',
+    content: 'Mix body',
+    type: 'mix',
+    url: 'https://cdn.example.test/lifecycle.mp3',
+    thumbnailUrl: 'https://cdn.example.test/artwork/cover.jpg',
+    bannerImageUrl: 'https://cdn.example.test/artwork/banner.jpg',
+    draft: false,
+    revision: 7,
+    createdAt: new Date(baseTime),
+    updatedAt: new Date(baseTime),
+  })
+  await h.fixture.db.insert(audioCreators).values({
+    audioId: publishedMixId,
+    creatorId: 'owner',
+  })
+
+  const decode = Schema.decodeUnknownSync(
+    Schema.Struct({ result: Schema.Struct({ structuredContent: CreatorCommandResult }) }),
+  )
+
+  const command = async (name: string, input: JsonValue, token?: Redacted.Redacted) =>
+    decode((await h.call(name, input, 1, token)).body).result.structuredContent
+
+  const errorText = async (name: string, input: JsonValue, token?: Redacted.Redacted) =>
+    Schema.decodeUnknownSync(
+      Schema.Struct({
+        result: Schema.Struct({
+          isError: Schema.Literal(true),
+          content: Schema.Array(Schema.Struct({ text: Schema.String })),
+        }),
+      }),
+    )((await h.call(name, input, 1, token)).body).result.content[0]?.text
+
+  const update = {
+    requestId: crypto.randomUUID(),
+    kind: 'show',
+    targetId: draftShowId,
+    expectedRevision: 4,
+    title: 'Renamed Show',
+  }
+
+  const updated = await command('update_creator_metadata', update)
+  expect(updated).toMatchObject({
+    status: 'applied',
+    replayed: false,
+    target: { kind: 'show', targetId: draftShowId, revision: 5, state: 'unpublished' },
+  })
+
+  const [showRow] = await h.fixture.db
+    .select()
+    .from(showsTable)
+    .where(eq(showsTable.id, draftShowId))
+
+  expect(showRow).toMatchObject({
+    title: 'Renamed Show',
+    description: 'Original show description',
+    content: 'Show body',
+    draft: true,
+    revision: 5,
+  })
+  expect(showRow?.lastOperationId).toHaveLength(36)
+  expect(await command('update_creator_metadata', update)).toMatchObject({
+    target: updated.target,
+    replayed: true,
+  })
+  expect(
+    await errorText('update_creator_metadata', { ...update, title: 'Changed payload' }),
+  ).toContain('conflict')
+  expect(
+    await errorText('update_creator_metadata', {
+      ...update,
+      requestId: crypto.randomUUID(),
+    }),
+  ).toContain('conflict')
+  expect(
+    await errorText('update_creator_metadata', {
+      requestId: crypto.randomUUID(),
+      kind: 'show',
+      targetId: publishedShowId,
+      expectedRevision: 0,
+      title: 'Published target',
+    }),
+  ).toContain('not_found')
+
+  const cleared = await command('update_creator_metadata', {
+    requestId: crypto.randomUUID(),
+    kind: 'show',
+    targetId: draftShowId,
+    expectedRevision: 5,
+    description: null,
+  })
+
+  expect(cleared.target).toMatchObject({ kind: 'show', revision: 6, state: 'unpublished' })
+  expect(
+    (
+      await h.fixture.db
+        .select({ description: showsTable.description, title: showsTable.title })
+        .from(showsTable)
+        .where(eq(showsTable.id, draftShowId))
+    )[0],
+  ).toEqual({ description: null, title: 'Renamed Show' })
+
+  const readOnly = await h.tokenFor('owner', ['creator:read', 'offline_access'])
+  expect(
+    await errorText(
+      'update_creator_metadata',
+      {
+        requestId: crypto.randomUUID(),
+        kind: 'show',
+        targetId: draftShowId,
+        expectedRevision: 6,
+        title: 'Denied',
+      },
+      readOnly.access_token,
+    ),
+  ).toContain('access_denied')
+
+  const unpublish = {
+    requestId: crypto.randomUUID(),
+    target: { kind: 'mix', targetId: publishedMixId, expectedRevision: 7 },
+  }
+
+  const unpublished = await command('unpublish_content', unpublish)
+  expect(unpublished).toMatchObject({
+    status: 'applied',
+    replayed: false,
+    target: { kind: 'mix', targetId: publishedMixId, revision: 8, state: 'unpublished' },
+  })
+
+  const [mixRow] = await h.fixture.db
+    .select()
+    .from(audioTable)
+    .where(eq(audioTable.id, publishedMixId))
+
+  expect(mixRow).toMatchObject({
+    draft: true,
+    revision: 8,
+    url: 'https://cdn.example.test/lifecycle.mp3',
+    thumbnailUrl: 'https://cdn.example.test/artwork/cover.jpg',
+    bannerImageUrl: 'https://cdn.example.test/artwork/banner.jpg',
+  })
+  expect(await command('unpublish_content', unpublish)).toMatchObject({
+    target: unpublished.target,
+    replayed: true,
+  })
+  expect(
+    await errorText('unpublish_content', {
+      ...unpublish,
+      requestId: crypto.randomUUID(),
+    }),
+  ).toContain('conflict')
+  const publishOnly = await h.tokenFor('owner', ['content:publish', 'offline_access'])
+  expect(
+    await errorText(
+      'unpublish_content',
+      { ...unpublish, requestId: crypto.randomUUID() },
+      publishOnly.access_token,
+    ),
+  ).toContain('access_denied')
+
+  const deletion = {
+    requestId: crypto.randomUUID(),
+    target: { kind: 'show', targetId: draftShowId, expectedRevision: 6 },
+  }
+
+  const deleted = await command('delete_content', deletion)
+  expect(deleted).toMatchObject({
+    status: 'applied',
+    replayed: false,
+    target: { kind: 'show', targetId: draftShowId, revision: 7, state: 'deleted' },
+  })
+  expect(
+    await h.fixture.db.select().from(showsTable).where(eq(showsTable.id, draftShowId)),
+  ).toEqual([])
+  expect(
+    await h.fixture.db.select().from(showCreators).where(eq(showCreators.showId, draftShowId)),
+  ).toEqual([])
+  expect(await command('delete_content', deletion)).toMatchObject({
+    target: deleted.target,
+    replayed: true,
+  })
+  expect(
+    await errorText('delete_content', {
+      ...deletion,
+      requestId: crypto.randomUUID(),
+    }),
+  ).toContain('not_found')
+  const deleteOnly = await h.tokenFor('owner', ['content:delete', 'offline_access'])
+  expect(
+    await errorText(
+      'delete_content',
+      {
+        requestId: crypto.randomUUID(),
+        target: { kind: 'show', targetId: publishedShowId, expectedRevision: 0 },
+      },
+      deleteOnly.access_token,
+    ),
+  ).toContain('access_denied')
+  expect(
+    await h.fixture.db.select().from(showsTable).where(eq(showsTable.id, publishedShowId)),
+  ).toHaveLength(1)
 }, 20_000)

@@ -146,7 +146,7 @@ export const CreatorCommandResult = Schema.Struct({
       kind: CreatorKind,
       targetId: ContentId,
       revision: CreatorRevision,
-      state: Schema.Literals(['unpublished', 'deleted']),
+      state: Schema.Literals(['published', 'unpublished', 'deleted']),
     }),
   ]),
 })

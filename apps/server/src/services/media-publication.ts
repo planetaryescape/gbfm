@@ -27,6 +27,14 @@ interface MediaFields {
 
 const urlFields = ['url', 'thumbnailUrl', 'bannerImageUrl', 'image'] as const
 
+interface RewrittenMediaFields {
+  url?: string
+  thumbnailUrl?: string
+  bannerImageUrl?: string
+  image?: string
+  content?: string
+}
+
 const parser = unified().use(remarkParse).use(remarkGfm).use(remarkDirective)
 
 function visit(root: Root | RootContent, fn: (node: RootContent) => void): void {
@@ -176,12 +184,13 @@ export const makeMediaPublication = (
       copies.set(destination, source)
     }
 
-    const rewritten: { -readonly [K in keyof MediaFields]?: MediaFields[K] } = {}
+    const rewritten: RewrittenMediaFields = {}
 
     for (const field of urlFields) {
       const url = next[field]
+      const replacement = url ? replacements.get(url) : undefined
 
-      if (url && replacements.has(url)) rewritten[field] = replacements.get(url)
+      if (url && replacement !== undefined) rewritten[field] = replacement
     }
 
     if (next.content !== undefined && next.content !== null) {

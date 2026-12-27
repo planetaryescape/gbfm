@@ -1,4 +1,4 @@
-import { and, eq, exists, inArray, or, sql, type SQL } from 'drizzle-orm'
+import { and, eq, exists, inArray, isNull, or, sql, type SQL } from 'drizzle-orm'
 
 import { audioArtists, audioCreators, audioTable, type InsertAudio } from '@/db/audio.schema'
 import { user } from '@/db/auth.schema'
@@ -8,6 +8,8 @@ import { showCreators, showsTable, type InsertShow } from '@/db/show.schema'
 import { entityLabelsTable, labelsTable } from '@/db/tags.schema'
 import { uploadAssetsTable } from '@/db/upload-asset.schema'
 import { canonicalContentTags } from '@/lib/content-tags'
+
+import { pendingCreatorUploadAssetGuard, type CreatorUploadAsset } from './media-assets'
 
 /** Audio/show writers share one persisted CAS and one physical attempt for every relation write. */
 export const buildCreatorUpdate = (
@@ -26,6 +28,7 @@ export const buildCreatorUpdate = (
     readonly creatorIds?: ReadonlyArray<string> | undefined
     readonly artistIds?: ReadonlyArray<string> | undefined
     readonly assetKeys?: ReadonlyArray<string> | undefined
+    readonly uploadAssets?: ReadonlyArray<CreatorUploadAsset> | undefined
   },
 ) => {
   const table = kind === 'audio' ? audioTable : showsTable
@@ -51,6 +54,15 @@ export const buildCreatorUpdate = (
     ),
     options.guard,
     options.liveGuard,
+    ...(options.uploadAssets?.map((asset) =>
+      pendingCreatorUploadAssetGuard(db, {
+        ownerId: actorId,
+        targetTable: kind === 'audio' ? 'audio' : 'shows',
+        targetId: previous.id,
+        asset,
+        now: options.now.getTime(),
+      }),
+    ) ?? []),
   )
 
   const winner = exists(
@@ -208,6 +220,34 @@ export const buildCreatorUpdate = (
             inArray(uploadAssetsTable.key, [...options.assetKeys]),
             eq(uploadAssetsTable.userId, actorId),
             eq(uploadAssetsTable.status, 'uploaded'),
+            authorized,
+          ),
+        )
+        .getSQL(),
+    )
+  }
+
+  for (const asset of options.uploadAssets ?? []) {
+    writes.push(
+      db
+        .update(uploadAssetsTable)
+        .set({
+          status: 'attached',
+          attachedToTable: kind === 'show' ? 'shows' : 'audio',
+          attachedToId: previous.id,
+          updatedAt: options.now,
+        })
+        .where(
+          and(
+            eq(uploadAssetsTable.id, asset.assetId),
+            eq(uploadAssetsTable.userId, actorId),
+            eq(uploadAssetsTable.key, asset.key),
+            eq(uploadAssetsTable.bucket, asset.bucket),
+            eq(uploadAssetsTable.assetType, asset.assetType),
+            eq(uploadAssetsTable.expectedSize, asset.expectedSize),
+            eq(uploadAssetsTable.status, 'pending'),
+            isNull(uploadAssetsTable.attachedToTable),
+            isNull(uploadAssetsTable.attachedToId),
             authorized,
           ),
         )

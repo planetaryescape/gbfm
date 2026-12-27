@@ -1,9 +1,12 @@
 # Creator commands — C1, C2, C4
 
-Work in progress for #539, #540 and #542. Seven candidate tools are implemented
-and exercised locally; none is registered in the central production toolkit.
-Durable private-media publication remains blocked. None of
-these issues is complete.
+Work in progress for #539, #540 and #542. `PublishingToolkit` (five publishing
+tools) and `CreatorLifecycleToolkit` (the four draft/lifecycle tools) are
+registered by the central composition; the combined `CreatorToolkit` remains a
+compatibility export. Ten additional authoring tools live in the locally verified
+`CreatorAuthoringToolkit` and await parent registration. Durable private-media
+publication and copy recovery run through the shared creator command seams.
+None of these issues is complete.
 
 Initial prerequisite: PR #568 at
 `8dbd4f4863ddab00238f955913ca064629e7b321`. Adopted P1's named command foundation
@@ -18,21 +21,60 @@ auto-merge is authorized.
 
 ## Capability mapping
 
-| Issue   | Selected tool             | Input and authority                                                                                                                   |
-| ------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| C1 #539 | `list_creator_drafts`     | Bounded owned mix/show draft metadata; `creator:read`; no admin-wide listing, bodies or media URLs                                    |
-| C1 #539 | `update_creator_metadata` | UUID request identity, canonical target and expected persisted revision; `creator:write`; title/description only                      |
-| C2 #540 | `create_micro_post`       | UUID request identity and bounded canonical content; separately consented `micros:publish`; public side effect                        |
-| Tweet edits | `update_micro_post` | Owner-only title/body/tag edits at the same URL; `posts:read` + `micros:publish`, observed PostVersion, atomic CAS and retry receipt; no publication or thread changes |
-| C2 #540 | `reply_to_micro_post`     | Above plus canonical parent ID; public focus/root/full ancestor path checked at apply; server derives thread fields                   |
-| C4 #542 | `publish_editorial`       | Canonical post ID, expected shared post version and UUID request identity; target write authority plus `content:publish`              |
-| C4 #542 | `unpublish_content`       | Explicit post/micro/mix/show target and corresponding post version or creator revision; target write authority plus `content:publish` |
-| C4 #542 | `delete_content`          | Same version-bound target; target write authority plus separate `content:delete`; no implicit cascade                                 |
+| Issue       | Selected tool             | Input and authority                                                                                                                                                    |
+| ----------- | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| C1 #539     | `list_creator_drafts`     | Bounded owned mix/show draft metadata; `creator:read`; no admin-wide listing, bodies or media URLs                                                                     |
+| C1 #539     | `update_creator_metadata` | UUID request identity, canonical target and expected persisted revision; `creator:write`; title/description only                                                       |
+| C2 #540     | `create_micro_post`       | UUID request identity and bounded canonical content; separately consented `micros:publish`; public side effect                                                         |
+| Tweet edits | `update_micro_post`       | Owner-only title/body/tag edits at the same URL; `posts:read` + `micros:publish`, observed PostVersion, atomic CAS and retry receipt; no publication or thread changes |
+| C2 #540     | `reply_to_micro_post`     | Above plus canonical parent ID; public focus/root/full ancestor path checked at apply; server derives thread fields                                                    |
+| C4 #542     | `publish_editorial`       | Canonical post ID, expected shared post version and UUID request identity; target write authority plus `content:publish`                                               |
+| C4 #542     | `unpublish_content`       | Explicit post/micro/mix/show target and corresponding post version or creator revision; target write authority plus `content:publish`                                  |
+| C4 #542     | `delete_content`          | Same version-bound target; target write authority plus separate `content:delete`; no implicit cascade                                                                  |
 
 All require a live creator-class account and current ownership; admin role alone
 does not bypass ownership. Target-specific scope combinations, enabled discovery
 and registry wiring remain P1-owned. Existing grants are not upgraded. A request
 receipt is not authority to expose private state or apply another command.
+
+## Toolkit integration
+
+- `PublishingToolkit` + `PublishingToolHandlersLayer` expose `create_micro_post`,
+  `update_micro_post`, `reply_to_micro_post`, `quote_micro_post` and
+  `publish_editorial`. The handlers layer requires `CreatorPostCommandsLayer` and
+  `McpAuthorizationLive` provided by the composition root.
+- `CreatorLifecycleToolkit` + `CreatorLifecycleHandlersLive` expose
+  `list_creator_drafts`, `update_creator_metadata`, `unpublish_content` and
+  `delete_content`. The live layer provides `CreatorCommandServiceLayer` and
+  `McpAuthorizationLive`; the route composition still supplies Database,
+  ConfigService, McpOperationStore, EditorialMcpConfig, CommandAuthority and the
+  object store.
+- `CreatorLifecycleHandlersLayer` is the service-dependent raw layer for callers
+  that already construct `CreatorCommandService`.
+- `CreatorAuthoringToolkit` + `CreatorAuthoringHandlersLive` expose
+  `update_mix_metadata`, `publish_mix`, `replace_mix_audio`,
+  `prepare_artwork_upload`, `replace_mix_artwork`, `create_show`,
+  `get_show_for_edit`, `update_show_metadata`, `publish_show` and
+  `replace_show_artwork`. The live layer provides the authoring service and
+  authorization; existing composition supplies Database, ConfigService,
+  McpOperationStore, ObjectStoreClient, AudioService, ShowService,
+  EditorialMcpConfig and CommandAuthority.
+
+Register the family toolkits together without registering the combined
+`CreatorToolkit`, because wire names must be unique. Required scopes are
+`creator:read` / `creator:write` for metadata and show reads, `content:publish`
+for explicit publication, and `assets:upload` for audio/artwork upload and
+replacement workflows. No raw media replacement URLs are accepted; replacements
+must reference exact staged upload preparations and verified owned objects.
+
+## Remaining creator capability gaps
+
+Release authoring remains blocked on the release schema decision: `releases` has no
+persisted revision or operation marker and `ReleaseService` create/update lack
+operation-store receipts. Adding those tools needs approved shared schema and
+service changes outside this lane. Durable private-media publication and copy
+recovery apply through the shared creator command seams; storage cleanup and
+deletion of replaced private originals remain unimplemented infrastructure work.
 
 ## Persistence and compatibility
 

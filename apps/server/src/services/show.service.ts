@@ -25,11 +25,25 @@ import {
 import { requireCreatorOrAdmin } from '@/lib/authorization'
 import { MdxService, validateCanonicalContent } from '@/lib/mdx'
 import { createPaginationMetadata, type PaginationMetadata } from '@/lib/pagination'
+import type { OperationResult } from '@/mcp/operations/store'
 import { ConfigService } from '@/services/config.service'
 import {
   deleteCreatorBrowserShow,
   saveCreatorBrowserUpdate,
 } from '@/services/creator-command/browser-save'
+import type {
+  CreatorAuthoringOperationOptions,
+  CreatorAuthoringTarget,
+} from '@/services/creator-command/operation'
+import {
+  createShowOperation,
+  publishShowOperation,
+  replaceShowArtworkOperation,
+  updateShowMetadataOperation,
+  type ShowArtworkReplacement,
+  type ShowCreateData,
+  type ShowMetadataPatch,
+} from '@/services/creator-command/show-authoring'
 import {
   makeMediaPublication,
   type MediaActor,
@@ -82,6 +96,36 @@ export interface ShowService {
     userId: string,
     userRole: string,
   ) => Effect.Effect<SelectMdxCompiledShow, DatabaseError | NotFoundError | UnauthorizedError>
+  readonly getByIdForEdit: (
+    id: string,
+    userId: string,
+    userRole: string,
+  ) => Effect.Effect<SelectMdxCompiledShow, DatabaseError | NotFoundError | UnauthorizedError>
+  readonly createOperation: (
+    data: ShowCreateData,
+    actorId: string,
+    operation: CreatorAuthoringOperationOptions,
+  ) => Effect.Effect<OperationResult, DatabaseError | S3Error>
+  readonly updateMetadataOperation: (
+    target: CreatorAuthoringTarget,
+    userId: string,
+    patch: ShowMetadataPatch,
+    expectedRevision: number,
+    operation: CreatorAuthoringOperationOptions,
+  ) => Effect.Effect<OperationResult, DatabaseError | S3Error>
+  readonly publishShowOperation: (
+    target: CreatorAuthoringTarget,
+    userId: string,
+    expectedRevision: number,
+    operation: CreatorAuthoringOperationOptions,
+  ) => Effect.Effect<OperationResult, DatabaseError | S3Error>
+  readonly replaceArtworkOperation: (
+    target: CreatorAuthoringTarget,
+    userId: string,
+    replacement: ShowArtworkReplacement,
+    expectedRevision: number,
+    operation: CreatorAuthoringOperationOptions,
+  ) => Effect.Effect<OperationResult, DatabaseError | S3Error>
   readonly create: (
     data: InsertShow,
     hostIds: Array<string>,
@@ -678,6 +722,88 @@ export const ShowServiceLayer = Layer.effect(
             return show
           }).pipe(Effect.provideService(MdxService, mdx)),
         ).pipe(Effect.withSpan('show.getBySlugForEdit', { attributes: { slug } })),
+      getByIdForEdit: (id, userId, userRole) =>
+        provideDb(
+          Effect.gen(function* () {
+            const rows = yield* Effect.tryPromise({
+              try: () =>
+                db
+                  .select({ slug: showsTable.slug })
+                  .from(showsTable)
+                  .where(eq(showsTable.id, id))
+                  .limit(1),
+              catch: (error) =>
+                new DatabaseError({
+                  message: `Failed to fetch show: ${getErrorMessage(error)}`,
+                  operation: 'select',
+                  table: 'shows',
+                }),
+            })
+
+            const row = rows[0]
+
+            if (!row)
+              return yield* new NotFoundError({
+                message: 'Show not found',
+                resource: 'show',
+                id,
+              })
+
+            const show = yield* getBySlugEffect(row.slug, true)
+            yield* requireCreatorOrAdmin('show', show.id, userId, userRole)
+
+            return show
+          }).pipe(Effect.provideService(MdxService, mdx)),
+        ).pipe(Effect.withSpan('show.getByIdForEdit', { attributes: { id } })),
+      createOperation: (data, actorId, operation) =>
+        createShowOperation({ db, actorId, data, operation }).pipe(
+          Effect.withSpan('show.createOperation'),
+        ),
+      updateMetadataOperation: (target, userId, patch, expectedRevision, operation) =>
+        updateShowMetadataOperation({
+          db,
+          store,
+          media,
+          target,
+          userId,
+          patch,
+          expectedRevision,
+          operation,
+        }).pipe(
+          Effect.withSpan('show.updateMetadataOperation', {
+            attributes: { target: 'id' in target ? target.id : target.slug },
+          }),
+        ),
+      publishShowOperation: (target, userId, expectedRevision, operation) =>
+        publishShowOperation({
+          db,
+          store,
+          media,
+          target,
+          userId,
+          expectedRevision,
+          operation,
+        }).pipe(
+          Effect.withSpan('show.publishShowOperation', {
+            attributes: { target: 'id' in target ? target.id : target.slug },
+          }),
+        ),
+      replaceArtworkOperation: (target, userId, replacement, expectedRevision, operation) =>
+        replaceShowArtworkOperation({
+          db,
+          store,
+          media,
+          config,
+          target,
+          userId,
+          replacement,
+          expectedRevision,
+          operation,
+        }).pipe(
+          Effect.withSpan('show.replaceArtworkOperation', {
+            attributes: { target: 'id' in target ? target.id : target.slug },
+          }),
+        ),
       create: (data, hostIds, actor) =>
         provideDb(createEffect(data, hostIds, media, actor)).pipe(Effect.withSpan('show.create')),
       update: (slug, userId, userRole, data) =>

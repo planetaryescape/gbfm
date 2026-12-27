@@ -47,8 +47,16 @@ import type {
   OperationResult,
 } from '@/mcp/operations/store'
 import { ConfigService } from '@/services/config.service'
+import {
+  publishAudioMixOperation,
+  replaceAudioMediaOperation,
+  updateAudioMetadataOperation,
+  type AudioMediaReplacement,
+  type AudioMetadataPatch,
+} from '@/services/creator-command/audio-authoring'
 import { saveCreatorBrowserUpdate } from '@/services/creator-command/browser-save'
 import { buildCreatorUpdate } from '@/services/creator-command/guarded-update'
+import type { CreatorAuthoringOperationOptions } from '@/services/creator-command/operation'
 import {
   attachedMediaUrls,
   makeMediaPublication,
@@ -236,6 +244,26 @@ export interface AudioService {
     content: string,
     expectedRevision: number,
     operation: AudioContentOperationOptions,
+  ) => Effect.Effect<OperationResult, DatabaseError | S3Error>
+  readonly updateMetadataOperation: (
+    target: AudioEditTarget,
+    userId: string,
+    patch: AudioMetadataPatch,
+    expectedRevision: number,
+    operation: CreatorAuthoringOperationOptions,
+  ) => Effect.Effect<OperationResult, DatabaseError | S3Error>
+  readonly publishMixOperation: (
+    target: AudioEditTarget,
+    userId: string,
+    expectedRevision: number,
+    operation: CreatorAuthoringOperationOptions,
+  ) => Effect.Effect<OperationResult, DatabaseError | S3Error>
+  readonly replaceMediaOperation: (
+    target: AudioEditTarget,
+    userId: string,
+    replacement: AudioMediaReplacement,
+    expectedRevision: number,
+    operation: CreatorAuthoringOperationOptions,
   ) => Effect.Effect<OperationResult, DatabaseError | S3Error>
   readonly trackPlay: (
     id: string,
@@ -1225,6 +1253,59 @@ export const AudioServiceLayer = Layer.effect(
           Effect.provideService(ConfigService, config),
           Effect.withSpan('audio.updateContentOperation', {
             attributes: { type, target: 'id' in target ? target.id : target.slug },
+          }),
+        ),
+      updateMetadataOperation: (target, userId, patch, expectedRevision, operation) =>
+        provideDb(
+          updateAudioMetadataOperation({
+            db,
+            config,
+            store,
+            media,
+            target,
+            userId,
+            patch,
+            expectedRevision,
+            operation,
+          }),
+        ).pipe(
+          Effect.withSpan('audio.updateMetadataOperation', {
+            attributes: { target: 'id' in target ? target.id : target.slug },
+          }),
+        ),
+      publishMixOperation: (target, userId, expectedRevision, operation) =>
+        provideDb(
+          publishAudioMixOperation({
+            db,
+            config,
+            store,
+            media,
+            target,
+            userId,
+            expectedRevision,
+            operation,
+          }),
+        ).pipe(
+          Effect.withSpan('audio.publishMixOperation', {
+            attributes: { target: 'id' in target ? target.id : target.slug },
+          }),
+        ),
+      replaceMediaOperation: (target, userId, replacement, expectedRevision, operation) =>
+        provideDb(
+          replaceAudioMediaOperation({
+            db,
+            config,
+            store,
+            media,
+            target,
+            userId,
+            replacement,
+            expectedRevision,
+            operation,
+          }),
+        ).pipe(
+          Effect.withSpan('audio.replaceMediaOperation', {
+            attributes: { target: 'id' in target ? target.id : target.slug },
           }),
         ),
       trackPlay: (id, clientIp) =>

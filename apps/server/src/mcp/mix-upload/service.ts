@@ -8,6 +8,11 @@ import { Database } from '@/db/layer'
 import { showCreators } from '@/db/show.schema'
 import { validateCanonicalContent } from '@/lib/mdx'
 import { ConfigService } from '@/services/config.service'
+import {
+  pendingUploadAssetApplied,
+  pendingUploadAssetInsert,
+  resolveStagedUpload,
+} from '@/services/creator-command/media-assets'
 import { ObjectStoreClient } from '@/services/storage/object-store-client'
 import { PENDING_ASSET_EXPIRY_SECONDS, sanitizeKeySegment } from '@/services/upload-policy'
 
@@ -17,11 +22,7 @@ import { EndpointIdentity, McpToolError } from '../contracts'
 import { CreatorCommandResult } from '../creator/contracts'
 import { checkCreatorResponse, creatorResultFits, requireCreatorWire } from '../creator/wire'
 import { EditorialMcpConfig } from '../editorial'
-import {
-  McpOperationStore,
-  type OperationLookupResult,
-  type OperationOutcome,
-} from '../operations/store'
+import { McpOperationStore, type OperationOutcome } from '../operations/store'
 import {
   CreateDraftMixInput,
   DraftMixResult,
@@ -161,15 +162,27 @@ const make = Effect.gen(function* () {
 
             return {
               statements: [
-                ctx.prepare(sql`INSERT INTO upload_assets
-                  (id,user_id,key,bucket,asset_type,status,expected_size,created_at,updated_at,expires_at)
-                  SELECT ${assetId},${authorized.actor.userId},${key},${receipt.bucket},
-                    'audio','pending',${input.fileSize},${now},${now},
-                    ${now + PENDING_ASSET_EXPIRY_SECONDS * 1000}
-                  WHERE ${ctx.fence} AND ${authorized.guard()}`),
+                ctx.prepare(
+                  pendingUploadAssetInsert({
+                    assetId,
+                    ownerId: authorized.actor.userId,
+                    key,
+                    bucket: receipt.bucket,
+                    assetType: 'audio',
+                    expectedSize: input.fileSize,
+                    now,
+                    expiresAt: now + PENDING_ASSET_EXPIRY_SECONDS * 1000,
+                    fence: ctx.fence,
+                    liveGuard: authorized.guard(),
+                  }),
+                ),
               ],
-              assertApplied: sql`${ctx.fence} AND ${authorized.guard()} AND EXISTS
-                (SELECT 1 FROM upload_assets WHERE id=${assetId} AND user_id=${authorized.actor.userId})`,
+              assertApplied: pendingUploadAssetApplied({
+                assetId,
+                ownerId: authorized.actor.userId,
+                fence: ctx.fence,
+                liveGuard: authorized.guard(),
+              }),
               outcome: {
                 result: receipt,
                 revision: null,
@@ -255,14 +268,14 @@ const make = Effect.gen(function* () {
           now,
           authorize: authorized.authorize,
           prepare: async () => {
-            const upload = parseUploadReceipt(
-              await operations.lookup({
-                key: authorized.key('prepare_mix_audio_upload', input.upload.requestId),
-                normalizedInput: input.upload,
-                now,
-                authorize: authorized.authorize,
-              }),
-            )
+            const upload = await resolveStagedUpload({
+              operations,
+              store: storage,
+              key: authorized.key('prepare_mix_audio_upload', input.upload.requestId),
+              normalizedInput: input.upload,
+              now,
+              authorize: authorized.authorize,
+            })
 
             if (upload.status !== 'ready') return upload
 
@@ -282,14 +295,6 @@ const make = Effect.gen(function* () {
             }
 
             const receipt = upload.receipt
-            const object = await storage.headObject(receipt.bucket, receipt.key)
-
-            if (
-              !object ||
-              object.size !== receipt.fileSize ||
-              object.metadata['artwork-receipt'] !== receipt.assetId
-            )
-              return { status: 'invalid_input' }
             const id = crypto.randomUUID()
             const next = { kind: 'mix', targetId: id, revision: 0, state: 'unpublished' }
 
@@ -397,19 +402,6 @@ const make = Effect.gen(function* () {
 
   return { prepare, create, get }
 })
-
-const parseUploadReceipt = (result: OperationLookupResult) => {
-  if (result.status === 'miss') return { status: 'not_found' as const }
-
-  if (result.status === 'unavailable') return { status: 'unavailable' as const }
-
-  if (result.status !== 'replayed') return { status: 'invalid_input' as const }
-  const receipt = Schema.decodeUnknownResult(MixAudioReceipt)(result.outcome.result)
-
-  if (Result.isFailure(receipt)) return { status: 'unavailable' as const }
-
-  return { status: 'ready' as const, receipt: receipt.success }
-}
 
 export class MixUploadService extends Context.Service<
   MixUploadService,

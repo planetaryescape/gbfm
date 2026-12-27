@@ -48,6 +48,14 @@ const toFullUser = (user: typeof BetterAuthUser.Type): SessionUser => ({
   updatedAt: user.updatedAt,
 })
 
+const loginFailure = (status: number) => {
+  if (status === 401) return 'That email and password do not match.'
+
+  if (status === 429) return 'Too many attempts. Wait a minute and try again.'
+
+  return 'Unable to sign in right now.'
+}
+
 export const loginWithClient = Effect.fn('loginWithClient')(function* (
   connection: { readonly httpClient: HttpClient.HttpClient; readonly baseUrl: string },
   credentials: LoginRequest,
@@ -60,7 +68,7 @@ export const loginWithClient = Effect.fn('loginWithClient')(function* (
   const response = yield* connection.httpClient.execute(request)
 
   if (response.status < 200 || response.status >= 300) {
-    return yield* new LoginFailed({ message: `Login failed with status ${response.status}` })
+    return yield* new LoginFailed({ message: loginFailure(response.status) })
   }
 
   const data = yield* response.json.pipe(

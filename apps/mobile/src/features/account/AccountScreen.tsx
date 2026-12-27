@@ -1,74 +1,52 @@
 import { useRouter } from 'expo-router'
-import { Text, View } from 'react-native'
+import { View } from 'react-native'
 
-import { SettingsScreen } from '@/components/Profile/SettingsScreen'
+import { ScrollScreen } from '@/components/ScrollScreen'
 import { SettingsRow, SettingsSection } from '@/components/SettingsGroup'
+import { routes } from '@/navigation/routes'
 import { SpotifyConnectionState, useSpotifyConnection } from '@/spotify/connection'
 import { useAuthStore } from '@/store/auth'
-import { useColorSchemePreference } from '@/store/preferences'
-import { useThemeColors } from '@/theme/colors'
 
-const appearanceLabels = { system: 'System', light: 'Light', dark: 'Dark' }
+import { AccountHeader, SignedOutHeader } from './AccountHeader'
+import { AppearanceRow } from './AppearanceRow'
+import { useClose } from './useClose'
+import { useSignOut } from './useSignOut'
+
+const spotifyStatus = SpotifyConnectionState.$match({
+  Bootstrapping: () => 'Checking',
+  Connecting: () => 'Connecting',
+  Connected: () => 'Connected',
+  Disconnected: () => 'Not connected',
+})
 
 export function AccountScreen() {
   const user = useAuthStore((state) => state.user)
-  const preference = useColorSchemePreference()
-  const connection = useSpotifyConnection((state) => state)
+  const connection = useSpotifyConnection(spotifyStatus)
   const router = useRouter()
-  const colors = useThemeColors()
-
-  const spotifyStatus = SpotifyConnectionState.$match(connection, {
-    Bootstrapping: () => 'Checking…',
-    Connecting: () => 'Connecting…',
-    Connected: () => 'Connected',
-    Disconnected: () => 'Not connected',
-  })
+  const signOut = useSignOut(useClose())
 
   return (
-    <SettingsScreen topInset>
-      <View style={{ gap: 8 }}>
-        <Text
-          accessibilityRole='header'
-          maxFontSizeMultiplier={1.5}
-          style={{ color: colors.accent, fontWeight: '600', fontSize: 26 }}>
-          Settings
-        </Text>
-        <Text style={{ color: colors.muted, fontSize: 13, lineHeight: 20 }}>
-          Your account, preferences and connected apps.
-        </Text>
-      </View>
-      <SettingsSection title='Account'>
+    <ScrollScreen hasHeader={false}>
+      <View style={{ gap: 12, paddingTop: 28 }}>
+        {user ? <AccountHeader user={user} /> : <SignedOutHeader />}
+        <SettingsSection>
+          <AppearanceRow />
+          {user ? <SettingsRow title='Emails' onPress={() => router.push(routes.emails)} /> : null}
+          <SettingsRow
+            title='Spotify'
+            value={connection}
+            onPress={() => router.push(routes.spotify)}
+          />
+        </SettingsSection>
+        <SettingsSection>
+          <SettingsRow title='Help and legal' onPress={() => router.push(routes.help)} />
+        </SettingsSection>
         {user ? (
-          <SettingsRow
-            title={user.name}
-            detail={user.username ? `@${user.username}` : 'Account details and sign out'}
-            onPress={() => router.push('/settings/account')}
-          />
-        ) : (
-          <SettingsRow
-            title='Sign in'
-            detail='Access your account and writing tools.'
-            onPress={() => router.push('/sign-in')}
-          />
-        )}
-      </SettingsSection>
-      <SettingsSection title='Preferences'>
-        <SettingsRow
-          title='Appearance'
-          value={appearanceLabels[preference]}
-          onPress={() => router.push('/settings/appearance')}
-        />
-      </SettingsSection>
-      <SettingsSection title='Connections'>
-        <SettingsRow
-          title='Spotify'
-          value={spotifyStatus}
-          onPress={() => router.push('/settings/spotify')}
-        />
-      </SettingsSection>
-      <SettingsSection title='App'>
-        <SettingsRow title='About & help' onPress={() => router.push('/settings/about')} />
-      </SettingsSection>
-    </SettingsScreen>
+          <SettingsSection>
+            <SettingsRow title='Sign out' destructive onPress={signOut} />
+          </SettingsSection>
+        ) : null}
+      </View>
+    </ScrollScreen>
   )
 }

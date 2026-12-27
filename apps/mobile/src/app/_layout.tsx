@@ -19,6 +19,8 @@ import * as globalStyles from '../global.css'
 
 installNativeDiskCache()
 
+export const unstable_settings = { anchor: '(tabs)' }
+
 void SplashScreen.preventAutoHideAsync()
 
 void globalStyles

@@ -63,7 +63,7 @@ type NowPlayingContextValue = {
   readonly duration: number
   readonly queue: PlaybackSnapshot['queue']
   readonly queueNotice: QueueNotice | null
-  readonly loadAndPlay: (track: Track) => void
+  readonly loadAndPlay: (track: Track, startAt?: number) => void
   readonly enqueue: (track: Track) => void
   readonly enqueueAll: (tracks: ReadonlyArray<Track>) => void
   readonly playAll: (tracks: ReadonlyArray<Track>) => void
@@ -363,14 +363,18 @@ export function NowPlayingProvider({ children }: PropsWithChildren) {
   )
 
   const loadAndPlay = useCallback(
-    (nextTrack: Track) => {
+    (nextTrack: Track, startAt?: number) => {
       if (isPrivateAudio(nextTrack.url) && !previewAllowed) {
         showPrivateAudioUnavailable()
 
         return
       }
 
-      runTrackPlayback([nextTrack], (playback) => playback.playTrack(queueTrack(nextTrack)))
+      runTrackPlayback([nextTrack], (playback) =>
+        startAt === undefined
+          ? playback.playTrack(queueTrack(nextTrack))
+          : playback.playTrackAt(queueTrack(nextTrack), startAt),
+      )
     },
     [previewAllowed, queueTrack, runTrackPlayback],
   )

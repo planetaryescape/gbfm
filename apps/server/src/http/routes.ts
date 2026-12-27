@@ -39,6 +39,7 @@ import { SpotifyHandlersLive } from '@/http/spotify.handlers'
 import { UploadHandlersLive } from '@/http/upload.handlers'
 import { UserHandlersLive } from '@/http/user.handlers'
 import { Auth } from '@/lib/auth'
+import { AuthRateLimitStorageUnavailable } from '@/lib/auth-rate-limit-error'
 import { LocalRouteTracingLive, localRequestMiddleware } from '@/lib/local-request-tracing'
 import { ActorMiddlewareLive } from '@/middleware/actor.impl'
 import { AuthMiddlewareLive } from '@/middleware/auth.impl'
@@ -85,8 +86,24 @@ const betterAuthRoute = HttpRouter.add('*', '/auth/*', (request) =>
     const auth = yield* Auth
     const webRequest = yield* HttpServerRequest.toWeb(request)
 
-    const webResponse = yield* Effect.promise(() =>
-      Promise.resolve(auth.handler(prepareAuthRequest(webRequest))),
+    const webResponse = yield* Effect.tryPromise({
+      try: () => Promise.resolve(auth.handler(prepareAuthRequest(webRequest))),
+      catch: (error) => {
+        if (error instanceof AuthRateLimitStorageUnavailable) return error
+        throw error
+      },
+    }).pipe(
+      Effect.catchTag('AuthRateLimitStorageUnavailable', (error) =>
+        Effect.gen(function* () {
+          yield* Effect.logWarning('auth.rate_limit.storage_unavailable', {
+            stage: 'rate_limit.consume',
+            dependency: 'd1',
+            outcome: 'unavailable',
+          })
+
+          return Response.json(error.body, { status: error.statusCode, headers: error.headers })
+        }),
+      ),
     )
 
     return HttpServerResponse.fromWeb(webResponse)

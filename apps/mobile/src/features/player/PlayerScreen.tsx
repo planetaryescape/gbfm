@@ -1,166 +1,120 @@
-import { useRouter } from 'expo-router'
-import { Pressable, ScrollView, Text, View } from 'react-native'
+import { Stack } from 'expo-router'
+import { View } from 'react-native'
+import { GestureHandlerRootView } from 'react-native-gesture-handler'
+import Animated, { interpolate, useAnimatedStyle, useSharedValue } from 'react-native-reanimated'
 
 import { useNowPlaying } from '@/audio/NowPlayingProvider'
-import { CachedImage } from '@/components/CachedImage'
-import { HillScrubber } from '@/components/NowPlaying/HillScrubber'
-import { MixTracklist } from '@/components/NowPlaying/MixTracklist'
-import { NowPlayingTitle } from '@/components/NowPlaying/NowPlayingTitle'
-import { PlayerSheetHeader } from '@/components/NowPlaying/PlayerSheetHeader'
-import { QueueSheet } from '@/components/NowPlaying/QueueSheet'
+import { GlassRoundButton } from '@/components/GlassButton'
+import { EmptyState } from '@/components/MessageState'
 import { Screen } from '@/components/Screen'
-import { StationSpinner } from '@/components/StationSpinner'
-import { Glyph } from '@/icons/Glyph'
-import { useThemeColors, withAlpha } from '@/theme/colors'
-import { radii } from '@/theme/shape'
+import { spacing } from '@/theme/shape'
 
-export function PlayerScreen() {
-  const {
-    track,
-    isPlaying,
-    isBuffering,
-    currentTime,
-    duration,
-    togglePlayback,
-    seekTo,
-    skipNext,
-    skipPrevious,
-    queue,
-  } = useNowPlaying()
+import { canOpenTracklist } from './mixTracks'
+import { PlayerFooter } from './PlayerFooter'
+import { PlayerHeader } from './PlayerHeader'
+import { PlayerStage } from './PlayerStage'
+import { SaveNotice } from './SaveNotice'
+import { Scrubber } from './Scrubber'
+import { TracklistView } from './TracklistView'
+import { TransportControls } from './TransportControls'
+import { useCollapsePlayer } from './useCollapsePlayer'
+import { usePlayerMenu } from './usePlayerMenu'
+import { type PlayerMix, usePlayerMix } from './usePlayerMix'
+import { useTracklistTransition } from './useTracklistTransition'
+import { useTrackSkip } from './useTrackSkip'
 
-  const router = useRouter()
-  const colors = useThemeColors()
+const page = {
+  flex: 1,
+  width: '100%',
+  maxWidth: 560,
+  alignSelf: 'center',
+  paddingHorizontal: spacing.page,
+} as const
 
-  const canSkipPrev = queue.currentIndex > 0
-  const canSkipNext = queue.currentIndex >= 0 && queue.currentIndex + 1 < queue.tracks.length
-  const displayTrack = track ?? queue.current
+function Player({ mix, onCollapse }: { readonly mix: PlayerMix; readonly onCollapse: () => void }) {
+  const { currentTime, duration, seekTo } = useNowPlaying()
+  const skip = useTrackSkip(mix.tracks)
+  const menu = usePlayerMenu(mix)
+  const hasTracklist = canOpenTracklist(mix.mixTracks)
+  const transition = useTracklistTransition(hasTracklist)
+  const { open, progress, setOpen } = transition
+  const footerHeight = useSharedValue(0)
+
+  const controlsStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: progress.get() * footerHeight.get() }],
+  }))
+
+  const footerStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(progress.get(), [0, 0.4], [1, 0], 'clamp'),
+  }))
 
   return (
-    <Screen>
-      <PlayerSheetHeader onClose={() => router.back()} />
+    <View style={page} onAccessibilityEscape={() => (open ? setOpen(false) : onCollapse())}>
+      <Stack.Screen options={{ gestureEnabled: !open }} />
+      <PlayerHeader
+        title={mix.mixTitle}
+        isPrivate={mix.isPrivate}
+        items={menu.items}
+        onCollapse={onCollapse}
+      />
+      <PlayerStage mix={mix} transition={transition} overlap={footerHeight}>
+        <TracklistView
+          mixTracks={mix.mixTracks}
+          currentIndex={mix.currentIndex}
+          duration={duration}
+          open={open}
+          onJump={skip.jumpTo}
+          onRetry={mix.retry}
+        />
+      </PlayerStage>
+      <Animated.View style={controlsStyle}>
+        <SaveNotice notice={menu.notice} />
+        <Scrubber
+          key={mix.track.id}
+          currentTime={currentTime}
+          duration={duration}
+          onSeek={seekTo}
+        />
+        <TransportControls
+          canGoBack={skip.canGoBack}
+          canGoNext={skip.canGoNext}
+          onBack={skip.goBack}
+          onNext={skip.goNext}
+        />
+      </Animated.View>
+      <Animated.View
+        accessibilityElementsHidden={open}
+        importantForAccessibility={open ? 'no-hide-descendants' : 'auto'}
+        pointerEvents={open ? 'none' : 'auto'}
+        onLayout={({ nativeEvent }) => footerHeight.set(nativeEvent.layout.height)}
+        style={footerStyle}>
+        <PlayerFooter
+          nextTitle={mix.nextTitle}
+          onOpenTracklist={hasTracklist ? () => setOpen(true) : null}
+        />
+      </Animated.View>
+    </View>
+  )
+}
 
-      {!displayTrack ? (
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
-          <Text style={{ color: colors.text, fontSize: 16, textAlign: 'center' }}>
-            Nothing playing yet. Pick a mix from Home to get started.
-          </Text>
-        </View>
-      ) : (
-        <ScrollView
-          contentContainerStyle={{ paddingHorizontal: 28, paddingTop: 8, paddingBottom: 48 }}
-          showsVerticalScrollIndicator={false}>
-          <View style={{ width: '100%', maxWidth: 340, alignSelf: 'center', gap: 24 }}>
-            <View
-              style={{
-                aspectRatio: 1,
-                borderRadius: radii.artwork,
-                overflow: 'hidden',
-                borderWidth: 1,
-                borderColor: withAlpha(colors.accent, 0.2),
-                backgroundColor: colors.surface,
-                shadowColor: colors.shadow,
-                shadowOffset: { width: 0, height: 8 },
-                shadowOpacity: 0.25,
-                shadowRadius: 16,
-                elevation: 6,
-              }}>
-              {displayTrack.thumbnailUrl ? (
-                <CachedImage
-                  uri={displayTrack.thumbnailUrl}
-                  targetWidth={720}
-                  style={{ width: '100%', height: '100%' }}
-                  resizeMode='cover'
-                />
-              ) : (
-                <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-                  <Glyph name='sleeve' size={48} color={withAlpha(colors.muted, 0.6)} />
-                </View>
-              )}
+export function PlayerScreen() {
+  const mix = usePlayerMix()
+  const collapse = useCollapsePlayer()
+
+  return (
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <Screen>
+        {mix ? (
+          <Player mix={mix} onCollapse={collapse} />
+        ) : (
+          <View style={page}>
+            <View style={{ alignItems: 'flex-end', paddingVertical: 10 }}>
+              <GlassRoundButton symbol='collapse' label='Close player' onPress={collapse} />
             </View>
-
-            <NowPlayingTitle track={displayTrack} />
-
-            <HillScrubber
-              key={displayTrack.id}
-              currentTime={currentTime}
-              duration={duration}
-              onSeek={seekTo}
-            />
-
-            <View
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: 40,
-              }}>
-              <Pressable
-                accessibilityRole='button'
-                accessibilityLabel='Previous track'
-                disabled={!canSkipPrev}
-                hitSlop={12}
-                onPress={skipPrevious}
-                style={({ pressed }) => ({
-                  width: 44,
-                  height: 44,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  opacity: !canSkipPrev ? 0.35 : pressed ? 0.6 : 1,
-                })}>
-                <Glyph name='previous' size={26} color={colors.accent} />
-              </Pressable>
-
-              <Pressable
-                accessibilityRole='button'
-                accessibilityLabel={isBuffering ? 'Loading' : isPlaying ? 'Pause' : 'Play'}
-                onPress={togglePlayback}
-                style={({ pressed }) => ({
-                  width: 72,
-                  height: 72,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  borderRadius: radii.round,
-                  backgroundColor: colors.controls.primary,
-                  opacity: pressed ? 0.85 : 1,
-                })}>
-                {isBuffering ? (
-                  <StationSpinner size='large' color={colors.controls.primaryForeground} />
-                ) : (
-                  <Glyph
-                    name={isPlaying ? 'pause' : 'play'}
-                    size={30}
-                    color={colors.controls.primaryForeground}
-                  />
-                )}
-              </Pressable>
-
-              <Pressable
-                accessibilityRole='button'
-                accessibilityLabel='Next track'
-                disabled={!canSkipNext}
-                hitSlop={12}
-                onPress={skipNext}
-                style={({ pressed }) => ({
-                  width: 44,
-                  height: 44,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  opacity: !canSkipNext ? 0.35 : pressed ? 0.6 : 1,
-                })}>
-                <Glyph name='next' size={26} color={colors.accent} />
-              </Pressable>
-            </View>
-
-            <QueueSheet />
-            <MixTracklist
-              track={displayTrack}
-              currentTime={currentTime}
-              duration={duration}
-              onSeek={seekTo}
-            />
+            <EmptyState title='Nothing playing' detail='Pick a mix from Home to start listening.' />
           </View>
-        </ScrollView>
-      )}
-    </Screen>
+        )}
+      </Screen>
+    </GestureHandlerRootView>
   )
 }

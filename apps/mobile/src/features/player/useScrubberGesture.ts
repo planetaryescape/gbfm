@@ -16,7 +16,7 @@ type Pointer = {
 
 const inset = 7
 
-export function useHillScrubberGesture(options: Options) {
+export function useScrubberGesture(options: Options) {
   const latest = useRef(options)
   const drag = useRef<{ origin: number; width: number; duration: number } | null>(null)
   const width = useRef(0)
@@ -75,6 +75,7 @@ export function useHillScrubberGesture(options: Options) {
 
   return {
     position,
+    dragging: preview !== null,
     adjustBy: (increment: number) => {
       if (!Number.isFinite(options.duration) || options.duration <= 0) return
       drag.current = null

@@ -26,11 +26,25 @@ export const getTweetsPage = (offset: number) =>
     return { tweets: result.data, hasMore: result.pagination.hasMore }
   })
 
-export const getTweetScreen = (slug: string) =>
+export const getTweetScreen = (slug: string, part?: 'main') =>
   Effect.gen(function* () {
     const post = yield* getPostApiClient
 
-    return yield* post.getMicroPostScreen({ params: { slug }, query: {} })
+    return yield* post.getMicroPostScreen({ params: { slug }, query: { part } })
+  })
+
+export const getRepliesPage = (slug: string, offset: number) =>
+  Effect.gen(function* () {
+    const post = yield* getPostApiClient
+    const result = yield* post.getMicroPostReplies({
+      params: { parentSlug: slug },
+      query: { limit: 100, offset },
+    })
+
+    return {
+      items: result.data,
+      nextOffset: result.pagination.hasMore ? offset + result.data.length : null,
+    }
   })
 
 export const getTweetTags = Effect.gen(function* () {

@@ -4,7 +4,7 @@ import { expect, test } from 'vitest'
 
 import { user } from '@/db/auth.schema'
 import { mcpOperations } from '@/db/mcp-operation.schema'
-import { musicAlbumsTable, musicEntityLinksTable } from '@/db/music-entity.schema'
+import { musicAlbumsTable, musicEntityLinksTable, musicLabelsTable } from '@/db/music-entity.schema'
 import { oauthResource } from '@/db/oauth.schema'
 import { seedMusicLookups } from '@/db/seed-music-lookups'
 import { LinkEditResult } from '@/mcp/link-edit/contracts'
@@ -64,7 +64,39 @@ const result = Schema.decodeUnknownSync(
   Schema.Struct({ result: Schema.Struct({ structuredContent: LinkEditResult }) }),
 )
 
-test('production attachment uses admin consent, canonical links and original durable revisions without enabling removal', async () => {
+test('catalogue-only consent admits bounded manual creation beyond the read budget and rejects oversized writes', async () => {
+  await using h = await fixture()
+
+  const input = {
+    requestId: crypto.randomUUID(),
+    name: 'Disposable catalogue label',
+    slug: 'disposable-catalogue-label',
+    content: 'x'.repeat(20_000),
+  }
+
+  const created = await h.call('create_label', input, h.admin.access_token)
+  expect(created.status).toBe(200)
+  expect(created.body).toMatchObject({
+    result: { structuredContent: { result: { status: 'applied' } } },
+  })
+  expect(await h.db.select().from(musicLabelsTable)).toMatchObject([
+    { name: input.name, content: input.content },
+  ])
+  expect((await h.call('create_label', input, h.admin.access_token)).body).toMatchObject({
+    result: { structuredContent: { result: { status: 'replayed' } } },
+  })
+
+  const oversized = await h.call(
+    'create_label',
+    { ...input, requestId: crypto.randomUUID(), content: '\u0001'.repeat(60_000) },
+    h.admin.access_token,
+  )
+
+  expect(oversized.status).toBe(413)
+  expect(await h.db.select().from(musicLabelsTable)).toHaveLength(1)
+}, 30_000)
+
+test('production link lifecycle uses admin consent, canonical links and original durable revisions', async () => {
   await using h = await fixture()
 
   const listing = Schema.decodeUnknownSync(
@@ -78,8 +110,8 @@ test('production attachment uses admin consent, canonical links and original dur
   ).result.tools.map((tool) => tool.name)
 
   expect(names).toContain('attach_music_link')
-  expect(names).not.toContain('reject_music_link')
-  expect(names).not.toContain('remove_music_link')
+  expect(names).toContain('reject_music_link')
+  expect(names).toContain('remove_music_link')
   expect(
     listing(await (await h.rpc('tools/list', {})).json()).result.tools.map((tool) => tool.name),
   ).not.toContain('attach_music_link')

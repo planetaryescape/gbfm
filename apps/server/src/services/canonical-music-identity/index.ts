@@ -17,6 +17,7 @@ import type {
   ImportProviderMusicEntity,
   ImportProviderMusicEntityLazy,
   MusicIdentityAuthorization,
+  ResolvePreparedMusicSource,
   ResolveMusicSource,
 } from './contract'
 import { buildEntityOperations } from './entity-operations'
@@ -775,6 +776,36 @@ export const CanonicalMusicIdentityLayer = Layer.effect(
       )
     }
 
+    const resolvePreparedSource = Effect.fnUntraced(function* (input: ResolvePreparedMusicSource) {
+      if (Option.isNone(yield* Effect.serviceOption(CanonicalImportPersistence)))
+        return yield* storageError('import', 'Guarded import persistence is required')
+
+      if (input.source.sourceEntityType !== input.entityType)
+        return yield* new MusicIdentityInvalidSnapshot({ message: 'Source type mismatch' })
+
+      return yield* resolvePrepared(
+        input.source,
+        input.loadSnapshot.pipe(
+          Effect.flatMap((snapshot) =>
+            parseMusicSource(snapshot.sourceUrl, input.entityType).pipe(
+              Effect.flatMap((source) =>
+                snapshot.entityType === input.entityType &&
+                source.sourceKey === input.source.sourceKey &&
+                snapshot.title.trim().length > 0
+                  ? Effect.succeed(snapshotResult(snapshot, source))
+                  : Effect.fail(
+                      new MusicIdentityInvalidSnapshot({ message: 'Snapshot identity mismatch' }),
+                    ),
+              ),
+            ),
+          ),
+        ),
+        undefined,
+        input.entityType,
+        input.authorize,
+      )
+    }, withSafeTypedSpan('musicIdentity.resolvePreparedSource'))
+
     const importProviderEntity = (input: ImportProviderMusicEntity) =>
       Effect.gen(function* () {
         if (!input.snapshot.title.trim()) {
@@ -887,6 +918,7 @@ export const CanonicalMusicIdentityLayer = Layer.effect(
     )
 
     return {
+      resolvePreparedSource,
       resolveSource,
       importProviderEntity,
       importProviderEntityLazy,

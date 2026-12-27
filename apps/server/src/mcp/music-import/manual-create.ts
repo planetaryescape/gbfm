@@ -4,30 +4,54 @@ import { Context, Effect, Layer, Option, Result, Schema } from 'effect'
 
 import { Database } from '@/db/layer'
 import { validateCanonicalContent } from '@/lib/mdx'
+import { CommandAuthority } from '@/mcp/command-authority'
 import { McpToolError } from '@/mcp/contracts'
 import { McpOperationStore } from '@/mcp/operations/store'
 import { musicCreateStatements, type MusicCreate } from '@/services/music-entity/create-statements'
 
-import { MusicImportExecutionAuthority } from './execution-authority'
-
-const reference = Schema.Struct({
-  entityType: Schema.Literals(['artist', 'album', 'track', 'label']),
-  entityId: Schema.String.check(Schema.isUUID(4)),
-})
+import { MusicImportCommands } from './commands'
+import { ManualCreateReference } from './contracts'
 
 const makeWriter = Effect.gen(function* () {
-  const authority = yield* MusicImportExecutionAuthority
   const operations = yield* McpOperationStore
+  const commands = yield* MusicImportCommands
   const db = yield* Database
 
   const execute = Effect.fn('MusicManualCreate.execute')(function* (
     raw: Schema.Json,
     resource: McpResourceUrl,
-    intent: { readonly liveGuard: SQL; readonly now: number },
+    now: number,
   ) {
     const services = yield* Effect.context()
-    const prepared = yield* authority.check(raw, resource)
+    const available = yield* Effect.serviceOption(CommandAuthority)
+
+    if (Option.isNone(available))
+      return yield* new McpToolError({
+        code: 'access_denied',
+        message: 'Music command authority required.',
+      })
+
+    if (!Number.isSafeInteger(now) || now < 0 || !Number.isSafeInteger(now + 86_400_000))
+      return yield* new McpToolError({
+        code: 'invalid_input',
+        message: 'Invalid music creation time.',
+      })
+
+    const authority = available.value
+    const initial = yield* authority.checkpoint(['catalogue:write'])
+    let liveGuard: SQL = initial.liveGuard
+    const prepared = yield* commands.prepare(raw, resource)
     const { command, receiptScope } = prepared
+
+    if (
+      receiptScope.actorId !== initial.actorId ||
+      receiptScope.clientId !== initial.clientId ||
+      receiptScope.resource !== initial.resource
+    )
+      return yield* new McpToolError({
+        code: 'access_denied',
+        message: 'Music creation authority mismatch.',
+      })
 
     if (command.operation === 'import_music_url') {
       return yield* new McpToolError({
@@ -108,21 +132,46 @@ const makeWriter = Effect.gen(function* () {
         operations.execute({
           key: receiptScope,
           normalizedInput,
-          now: intent.now,
+          now,
           authorize: async (outcome) => {
-            const allowed = await Effect.runPromiseWith(services)(
-              authority.check(raw, resource).pipe(Effect.result),
-            )
+            const [allowed, checked] = await Promise.all([
+              Effect.runPromiseWith(services)(commands.prepare(raw, resource).pipe(Effect.result)),
+              Effect.runPromiseWith(services)(
+                authority.checkpoint(['catalogue:write']).pipe(Effect.result),
+              ),
+            ])
 
             if (Result.isFailure(allowed)) {
-              if (allowed.failure.code === 'unavailable')
-                throw new Error('Music authority unavailable')
+              if (allowed.failure.code === 'unavailable') throw allowed.failure
 
               return false
             }
 
+            if (Result.isFailure(checked)) {
+              if (checked.failure.code === 'access_denied') return false
+
+              throw checked.failure
+            }
+
+            const freshScope = allowed.success.receiptScope
+            const fresh = checked.success
+
+            if (
+              fresh.actorId !== initial.actorId ||
+              fresh.clientId !== initial.clientId ||
+              fresh.resource !== initial.resource ||
+              freshScope.actorId !== receiptScope.actorId ||
+              freshScope.clientId !== receiptScope.clientId ||
+              freshScope.resource !== receiptScope.resource ||
+              freshScope.operation !== receiptScope.operation ||
+              freshScope.requestId !== receiptScope.requestId
+            )
+              return false
+
+            liveGuard = fresh.liveGuard
+
             if (!outcome) return true
-            const target = Schema.decodeUnknownOption(reference)(outcome.access)
+            const target = Schema.decodeUnknownOption(ManualCreateReference)(outcome.access)
 
             if (Option.isNone(target) || target.value.entityType !== create.entityType) return false
 
@@ -137,16 +186,16 @@ const makeWriter = Effect.gen(function* () {
 
             return Boolean(
               await db.get(
-                sql`SELECT 1 FROM ${table} WHERE id = ${target.value.entityId} AND ${intent.liveGuard}`,
+                sql`SELECT 1 FROM ${table} WHERE id = ${target.value.entityId} AND (${liveGuard})`,
               ),
             )
           },
           build: (context) => ({
             ...musicCreateStatements(
-              { ...context, fence: sql`(${context.fence}) AND (${intent.liveGuard})` },
+              { ...context, fence: sql`(${context.fence}) AND (${liveGuard})` },
               create,
               id,
-              intent.now,
+              now,
             ),
             outcome: {
               result: {

@@ -304,7 +304,10 @@ test('production registry save_mixes enforces scopes, accepts bounded large batc
     await fixture.db.select().from(savedMixesTable).where(eq(savedMixesTable.userId, 'reader')),
   ).toHaveLength(200)
   expect(
-    await fixture.db.select().from(savedMixesTable).where(eq(savedMixesTable.url, mixcloudCanonicalUrl)),
+    await fixture.db
+      .select()
+      .from(savedMixesTable)
+      .where(eq(savedMixesTable.url, mixcloudCanonicalUrl)),
   ).toEqual([])
   expect(await h.receiptCount()).toBe(1)
 }, 30_000)

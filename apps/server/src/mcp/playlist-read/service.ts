@@ -7,7 +7,10 @@ import {
   musicPlaylistTracksTable,
   musicTracksTable,
 } from '@/db/music-entity.schema'
-import { getPublicPlaylistEffect } from '@/services/music-entity/playlist.service'
+import {
+  getPublicPlaylistEffect,
+  getPublicPlaylistsPageEffect,
+} from '@/services/music-entity/playlist.service'
 
 import { McpAuthorization, McpAuthorizationLive } from '../authorization'
 import { EditorialToolError, EndpointIdentity } from '../contracts'
@@ -17,8 +20,10 @@ import {
   CompareResult,
   ExportDocument,
   ExportResult,
+  type ListPlaylistsInput,
   type PlaylistInput,
   type PlaylistPageInput,
+  PlaylistListResult,
   PlaylistResult,
   PlaylistTracksResult,
 } from './contracts'
@@ -216,6 +221,48 @@ const makeReads = Effect.gen(function* () {
     return yield* bound({ endpoint, playlist: yield* playlist(input.playlistId) })
   })
 
+  const listPlaylists = Effect.fn('PlaylistRead.listPlaylists')(function* (
+    input: typeof ListPlaylistsInput.Type,
+  ) {
+    yield* authorization.catalogue
+
+    const limit = input.limit ?? 20
+    const offset = input.offset ?? 0
+
+    const page = yield* getPublicPlaylistsPageEffect({ limit, offset }).pipe(
+      Effect.provideService(Database, db),
+      Effect.catchTag('DatabaseError', () => Effect.fail(unavailable())),
+    )
+
+    const providerLinks = yield* links(
+      'playlist',
+      page.rows.map((row) => row.id),
+    )
+
+    const playlists = yield* Schema.decodeUnknownEffect(
+      Schema.Array(PlaylistResult.fields.playlist),
+    )(
+      page.rows.map((row) => ({
+        playlistId: row.id,
+        title: row.title,
+        slug: row.slug,
+        description: row.description,
+        coverImageUrl: row.coverImageUrl,
+        publishedAt: row.publishedAt?.toISOString(),
+        revision: row.revision,
+        links: providerLinks
+          .filter((link) => link.entityId === row.id)
+          .map(({ platform, url }) => ({ platform, url })),
+      })),
+    ).pipe(Effect.mapError(unavailable))
+
+    return yield* Schema.decodeUnknownEffect(PlaylistListResult)({
+      endpoint,
+      playlists,
+      pagination: { limit, offset, total: page.total, hasMore: offset + limit < page.total },
+    }).pipe(Effect.mapError(unavailable), Effect.flatMap(bound))
+  })
+
   const getPlaylistTracks = Effect.fn('PlaylistRead.getPlaylistTracks')(function* (
     input: typeof PlaylistPageInput.Type,
   ) {
@@ -300,7 +347,7 @@ const makeReads = Effect.gen(function* () {
     }).pipe(Effect.mapError(unavailable), Effect.flatMap(bound))
   })
 
-  return { getPlaylist, getPlaylistTracks, comparePlaylists, exportPlaylist }
+  return { listPlaylists, getPlaylist, getPlaylistTracks, comparePlaylists, exportPlaylist }
 })
 
 export class PlaylistReadService extends Context.Service<

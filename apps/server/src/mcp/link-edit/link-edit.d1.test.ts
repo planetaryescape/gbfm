@@ -22,10 +22,14 @@ import {
 } from '../command-authority'
 import { McpToolError } from '../contracts'
 import { createMcpOperationStore, McpOperationStoreLayer } from '../operations/store'
-import { makeMcpLayer } from '../server'
+import { composeMcpToolkits, makeMcpLayer } from '../server'
 import { LinkEditResult } from './contracts'
 import { applyMusicLink } from './executor'
-import { LinkEditHandlersLayer, LinkEditToolkit } from './toolkit'
+import {
+  LinkEditHandlersLayer,
+  MusicLinkAttachmentToolkit,
+  MusicLinkLifecycleToolkit,
+} from './toolkit'
 
 const fixture = async () => {
   const resource = await createMigratedD1Database()
@@ -384,7 +388,10 @@ test('actual MCP wire publishes object schemas and applies/replays/rejects/remov
   const f = await fixture()
 
   const app = HttpRouter.toWebHandler(
-    makeMcpLayer([], LinkEditToolkit).pipe(
+    makeMcpLayer(
+      [],
+      composeMcpToolkits(MusicLinkAttachmentToolkit, MusicLinkLifecycleToolkit),
+    ).pipe(
       Layer.provide(LinkEditHandlersLayer),
       Layer.provide(f.layer),
       Layer.provide(HttpServer.layerServices),

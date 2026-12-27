@@ -380,3 +380,26 @@ The label-writer proof must also show no music_label_creators row is added
 by MCP create_label, audit attribution survives, and a demoted creator gains no
 release-management authority from that create. Existing browser/PAT label creation
 must retain its current behavior.
+
+## Manual create transport export
+
+`toolkit.ts` exports `MusicManualCreateToolkit` with the registered
+`create_artist`, `create_album`, `create_track` and `create_label` tools, the
+`MusicManualCreateResult` contract in `contracts.ts`, and
+`MusicManualCreateHandlersLive`. The handler composes the existing command
+preparation/domain create statements, `McpAuthorizationLive`, `Database`,
+`McpOperationStore` and `EditorialMcpConfig`; it requires the route's live
+`CommandAuthority` and `McpActor` and the existing `catalogue:write` scope.
+No new scope, schema or migration is requested.
+
+`manual-create.ts` no longer accepts a caller-supplied SQL guard or timestamp.
+It resolves a fresh `CommandAuthority.checkpoint(['catalogue:write'])`, checks
+that the prepared receipt scope matches the checkpoint identity, refreshes that
+authority and command preparation before prepare/replay, and fences every create
+statement with the refreshed live SQL guard. Controlled-guard tests remain
+coverage of the supplied guard boundary; the protocol test uses the actual OAuth
+route and checks replay, changed-payload conflict, credits, label audit-only
+attribution and token revocation. The parent registry/policy and catalogue-only
+request budget remain parent-owned; the request-budget review must cover larger
+manual artist/album payloads (for example many long artistNames) permitted by
+the 256 KiB command schema.

@@ -51,6 +51,13 @@ export type ImportProviderMusicEntity = {
   readonly artworkDelivery: ArtworkDelivery
 }
 
+export type ResolvePreparedMusicSource = {
+  readonly source: ParsedMusicSource
+  readonly entityType: 'track' | 'playlist'
+  readonly authorize: MusicIdentityAuthorization
+  readonly loadSnapshot: Effect.Effect<ProviderMusicSnapshot, MusicIdentityError>
+}
+
 export type ImportProviderMusicEntityLazy<E, R> = {
   readonly entityType: CanonicalMusicEntityType
   readonly sourceUrl: string
@@ -174,6 +181,9 @@ export type AnyResolvedMusicEntity = {
 }[CanonicalMusicEntityType]
 
 export interface CanonicalMusicIdentityService {
+  readonly resolvePreparedSource: (
+    input: ResolvePreparedMusicSource,
+  ) => Effect.Effect<AnyResolvedMusicEntity, MusicIdentityError>
   readonly resolveSource: (
     input: ResolveMusicSource,
   ) => Effect.Effect<AnyResolvedMusicEntity, MusicIdentityError>

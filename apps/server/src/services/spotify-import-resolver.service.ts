@@ -1,10 +1,8 @@
-import { LINK_STATUS } from '@gbfm/core/status'
-import { eq } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import { Context, Effect, Layer } from 'effect'
 
 import { Database, type DatabaseClient } from '@/db/layer'
 import {
-  musicEntityLinksTable,
   musicPlaylistsTable,
   musicTracksTable,
   type SelectMusicPlaylist,
@@ -13,7 +11,15 @@ import { DatabaseError, getErrorMessage } from '@/errors'
 import type { SpotifyImportPlaylist, SpotifyImportTrack } from '@/services/spotify.service'
 import { toSlug } from '@/services/to-slug'
 
-import { findEntityIdBySpotifyUrl, uniqueSlug } from './music-entity/shared'
+import { MusicIdentityBusy, MusicIdentityInvalidSnapshot } from './canonical-music-identity/errors'
+import { parseMusicSource } from './canonical-music-identity/music-source'
+import {
+  CanonicalMusicIdentityRepository,
+  ClaimResult,
+  type EntityRecord,
+} from './canonical-music-identity/repository'
+import { uniqueSlug } from './music-entity/shared'
+import type { ScrapedLink } from './music-link-scraper.service'
 
 export type SpotifyImportEntityType = 'track' | 'playlist'
 
@@ -43,59 +49,183 @@ export class SpotifyImportResolver extends Context.Service<
   SpotifyImportResolverContract
 >()('SpotifyImportResolver') {}
 
+const resolveCanonicalImport = Effect.fnUntraced(function* (input: {
+  readonly db: DatabaseClient
+  readonly entityType: SpotifyImportEntityType
+  readonly url: string
+  readonly externalId: string
+  readonly record: (id: string) => EntityRecord
+  readonly linkMetadata: ScrapedLink['metadata']
+  readonly slug: () => Promise<string>
+}) {
+  const source = yield* parseMusicSource(input.url, input.entityType)
+
+  if (source.platform !== 'spotify' || source.externalId !== input.externalId)
+    return yield* new MusicIdentityInvalidSnapshot({ message: 'Spotify import source mismatch' })
+
+  const repository = new CanonicalMusicIdentityRepository(input.db)
+  const table = sql.identifier(input.entityType === 'track' ? 'music_tracks' : 'music_playlists')
+  const owner = crypto.randomUUID()
+  let owned = false
+
+  for (let attempt = 0; attempt < 40; attempt++) {
+    yield* repository.lookup(source)
+    const claim = yield* repository.claim(source, owner, new Date(), 30_000)
+
+    if (ClaimResult.$is('resolved')(claim)) {
+      if (claim.reference.entityType !== input.entityType)
+        return yield* new MusicIdentityInvalidSnapshot({
+          message: 'Spotify import type mismatch',
+        })
+
+      const target = yield* Effect.tryPromise({
+        try: () => input.db.get(sql`SELECT 1 FROM ${table} WHERE id=${claim.reference.entityId}`),
+        catch: (cause) =>
+          new DatabaseError({
+            message: `Failed to read Spotify identity: ${getErrorMessage(cause)}`,
+            operation: 'select',
+            table: input.entityType === 'track' ? 'music_tracks' : 'music_playlists',
+          }),
+      })
+
+      if (!target)
+        return yield* new MusicIdentityInvalidSnapshot({
+          message: 'Spotify import target is unavailable',
+        })
+
+      return { entityId: claim.reference.entityId, created: false }
+    }
+
+    if (ClaimResult.$is('owned')(claim)) {
+      owned = true
+      break
+    }
+
+    yield* Effect.sleep('25 millis')
+  }
+
+  if (!owned) return yield* new MusicIdentityBusy({ retryAfterMs: 30_000 })
+
+  return yield* Effect.gen(function* () {
+    const candidates = yield* repository.legacyCandidates(source, input.entityType)
+
+    let existing: string | undefined
+
+    for (const candidate of candidates) {
+      const parsed = yield* parseMusicSource(candidate.url, input.entityType).pipe(
+        Effect.catchTag('MusicSourceInvalid', () => Effect.succeed(undefined)),
+      )
+
+      if (!parsed || parsed.sourceKey !== source.sourceKey) continue
+
+      const target = yield* Effect.tryPromise({
+        try: () => input.db.get(sql`SELECT 1 FROM ${table} WHERE id=${candidate.entityId}`),
+        catch: (cause) =>
+          new DatabaseError({
+            message: `Failed to read Spotify identity: ${getErrorMessage(cause)}`,
+            operation: 'select',
+            table: input.entityType === 'track' ? 'music_tracks' : 'music_playlists',
+          }),
+      })
+
+      if (target) {
+        existing = candidate.entityId
+        break
+      }
+    }
+
+    if (existing !== undefined) {
+      const now = new Date()
+
+      const adopted = yield* repository.commit({
+        ownedSources: [source],
+        allSources: [source],
+        reference: { entityType: input.entityType, entityId: existing },
+        links: [],
+        ownerToken: owner,
+        scrapedAt: now,
+        now,
+      })
+
+      if (!adopted) return yield* new MusicIdentityBusy({ retryAfterMs: 30_000 })
+
+      return { entityId: existing, created: false }
+    }
+
+    const entityId = crypto.randomUUID()
+    const record = input.record(entityId)
+
+    const slug = yield* Effect.tryPromise({
+      try: input.slug,
+      catch: (cause) =>
+        new DatabaseError({
+          message: `Failed to allocate Spotify slug: ${getErrorMessage(cause)}`,
+          operation: 'select',
+          table: input.entityType === 'track' ? 'music_tracks' : 'music_playlists',
+        }),
+    })
+
+    const now = new Date()
+
+    const committed = yield* repository.commit({
+      ownedSources: [source],
+      allSources: [source],
+      reference: { entityType: input.entityType, entityId },
+      entity: record,
+      slug,
+      links: [
+        {
+          platform: 'spotify',
+          url: source.canonicalUrl,
+          scrapedAt: now,
+          metadata: input.linkMetadata,
+        },
+      ],
+      ownerToken: owner,
+      scrapedAt: now,
+      now,
+    })
+
+    if (!committed) return yield* new MusicIdentityBusy({ retryAfterMs: 30_000 })
+
+    return { entityId, created: true }
+  }).pipe(Effect.tapError(() => repository.release([source.sourceKey], owner)))
+})
+
 export const resolveSpotifyTrack = async (
   db: DatabaseClient,
   track: SpotifyImportTrack,
 ): Promise<ResolvedSpotifyTrack> => {
-  const existingTrackId = await findEntityIdBySpotifyUrl(db, 'track', track.trackUrl)
-
-  if (existingTrackId) return { trackId: existingTrackId, created: false }
-
-  const trackId = crypto.randomUUID()
-
-  const slug = await uniqueSlug(
-    db,
-    musicTracksTable,
-    toSlug(`${track.artistNames.join(' ')} ${track.title}`),
+  const result = await Effect.runPromise(
+    resolveCanonicalImport({
+      db,
+      entityType: 'track',
+      url: track.trackUrl,
+      externalId: track.spotifyTrackId,
+      record: (entityId) => ({
+        entityType: 'track',
+        entityId,
+        title: track.title,
+        artistNames: track.artistNames,
+        artists: [],
+        imageUrl: track.albumImageUrl ?? undefined,
+        trackNumber: track.trackNumber ?? undefined,
+      }),
+      linkMetadata: {
+        spotifyTrackId: track.spotifyTrackId,
+        durationMs: track.durationMs,
+        previewUrl: track.previewUrl,
+        albumName: track.albumName,
+        albumSpotifyId: track.albumSpotifyId,
+        discoveredBy: 'spotify',
+        confidence: 'exact_source',
+      },
+      slug: () =>
+        uniqueSlug(db, musicTracksTable, toSlug(`${track.artistNames.join(' ')} ${track.title}`)),
+    }),
   )
 
-  const now = new Date()
-
-  await db.batch([
-    db
-      .insert(musicEntityLinksTable)
-      .values({
-        entityType: 'track',
-        entityId: trackId,
-        platform: 'spotify',
-        url: track.trackUrl,
-        status: LINK_STATUS.VERIFIED,
-        metadata: {
-          spotifyTrackId: track.spotifyTrackId,
-          durationMs: track.durationMs,
-          previewUrl: track.previewUrl,
-          albumName: track.albumName,
-          albumSpotifyId: track.albumSpotifyId,
-        },
-      })
-      .onConflictDoNothing(),
-    db.insert(musicTracksTable).values({
-      id: trackId,
-      title: track.title,
-      artistNames: track.artistNames,
-      coverImageUrl: track.albumImageUrl,
-      trackNumber: track.trackNumber,
-      slug,
-      createdAt: now,
-      updatedAt: now,
-    }),
-  ])
-
-  const resolvedTrackId = await findEntityIdBySpotifyUrl(db, 'track', track.trackUrl)
-
-  if (!resolvedTrackId) throw new Error('Unable to resolve Spotify track identity')
-
-  return { trackId: resolvedTrackId, created: resolvedTrackId === trackId }
+  return { trackId: result.entityId, created: result.created }
 }
 
 export const resolveSpotifyPlaylist = async (
@@ -104,59 +234,35 @@ export const resolveSpotifyPlaylist = async (
   coverImageUrl: string | null,
   curatorId: string | null | undefined,
 ): Promise<SelectMusicPlaylist> => {
-  const existingPlaylistId = await findEntityIdBySpotifyUrl(db, 'playlist', playlist.playlistUrl)
-
-  if (existingPlaylistId) {
-    const rows = await db
-      .select()
-      .from(musicPlaylistsTable)
-      .where(eq(musicPlaylistsTable.id, existingPlaylistId))
-      .limit(1)
-
-    const existing = rows[0]
-
-    if (!existing) throw new Error('Spotify playlist link references no playlist')
-
-    return existing
-  }
-
-  const id = crypto.randomUUID()
-  const slug = await uniqueSlug(db, musicPlaylistsTable, toSlug(playlist.title))
-  const now = new Date()
-
-  await db.batch([
-    db
-      .insert(musicEntityLinksTable)
-      .values({
+  const result = await Effect.runPromise(
+    resolveCanonicalImport({
+      db,
+      entityType: 'playlist',
+      url: playlist.playlistUrl,
+      externalId: playlist.spotifyPlaylistId,
+      record: (entityId) => ({
         entityType: 'playlist',
-        entityId: id,
-        platform: 'spotify',
-        url: playlist.playlistUrl,
-        status: LINK_STATUS.VERIFIED,
-        metadata: { spotifyPlaylistId: playlist.spotifyPlaylistId },
-      })
-      .onConflictDoNothing(),
-    db.insert(musicPlaylistsTable).values({
-      id,
-      title: playlist.title,
-      description: playlist.description,
-      coverImageUrl: coverImageUrl ?? playlist.coverImageUrl,
-      curatorId: curatorId ?? null,
-      slug,
-      createdAt: now,
-      updatedAt: now,
-      revision: 0,
+        entityId,
+        title: playlist.title,
+        artistNames: [],
+        artists: [],
+        description: playlist.description ?? undefined,
+        imageUrl: coverImageUrl ?? playlist.coverImageUrl ?? undefined,
+        curatorId: curatorId ?? null,
+      }),
+      linkMetadata: {
+        spotifyPlaylistId: playlist.spotifyPlaylistId,
+        discoveredBy: 'spotify',
+        confidence: 'exact_source',
+      },
+      slug: () => uniqueSlug(db, musicPlaylistsTable, toSlug(playlist.title)),
     }),
-  ])
-
-  const resolvedPlaylistId = await findEntityIdBySpotifyUrl(db, 'playlist', playlist.playlistUrl)
-
-  if (!resolvedPlaylistId) throw new Error('Unable to resolve Spotify playlist identity')
+  )
 
   const rows = await db
     .select()
     .from(musicPlaylistsTable)
-    .where(eq(musicPlaylistsTable.id, resolvedPlaylistId))
+    .where(eq(musicPlaylistsTable.id, result.entityId))
     .limit(1)
 
   const resolved = rows[0]

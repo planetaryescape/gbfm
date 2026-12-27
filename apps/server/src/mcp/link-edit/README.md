@@ -110,3 +110,15 @@ OAuth auth-code/token authority; D1 enforces its SQL binding limit on execution.
 No production or remote D1 is used. Full server tests, bun precommit and
 independent Sol actual-PR review are required before handoff; production-route
 OAuth composition and cross-lane proof remain P1's responsibility.
+
+## Lifecycle transport export
+
+`toolkit.ts` exports `MusicLinkLifecycleToolkit` containing the existing
+`reject_music_link` and `remove_music_link` tools without changing their contracts
+or `LinkEditHandlersLayer`. The parent registry now composes
+`MusicLinkAttachmentToolkit` and `MusicLinkLifecycleToolkit`, which reuse
+`LinkEditHandlersLayer`, the existing `catalogue:write` scope and durable
+receipts. The lifecycle wire test exercises the composed attach/lifecycle
+exports. `discover_music_links` and `refresh_music_links` remain unavailable and
+unregistered because no admitted transport exists; legacy scraper paths are not
+wrapped.

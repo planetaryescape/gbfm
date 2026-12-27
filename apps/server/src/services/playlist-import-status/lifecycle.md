@@ -1,8 +1,15 @@
-# Specialized lifecycle — not activated
+# Specialized lifecycle — not activated for providers
 
-This layer depends on PR595's corrected helper head42632b1, on the exact named
-b1b3345 prerequisite. It introduces no schema, second ledger, raw provider data,
-queue send, scheduler, runtime registration or provider admission.
+This layer consumes schema0025 and `0101_playlist_worker_authority.sql`. It
+introduces no second ledger, raw provider data, runtime registration or provider
+admission. `makePlaylistImportStatusLifecycle` accepts either request-scoped
+`CommandAuthority` or the persisted worker authority resolved from
+`playlist_worker_authorities`; the worker variant also binds all reads/mutations
+to that stored operationId. Outbox dispatch is an executable library effect
+requiring Database and PlaylistEnrichmentQueue; it is not yet wired to a runtime
+scheduler and sends only operation/fence-linked jobs after loading persisted
+accepted intent. Worker provider execution remains fail-closed pending Terra's
+typed provider contract.
 
 `playlistImportAcceptanceStatement({ ctx, authority })` attaches generation1
 importing state to the same pending common receipt, using SQL database time for
@@ -34,8 +41,34 @@ capabilities are not extended.
 - `pruneTerminal` clears terminal target references only after receipt TTL, and
   preserves safe aggregate outcomes. It never prunes an inflight worker.
 
-P1 still owns real queue/scheduler composition and durable worker authority.
-Workers without reconstructible genuine authority must fail before providers.
-Per-item progress/cursor/terminal outcomes must join guarded canonical persistence;
-that seam is NOT implemented by a standalone progress setter here. PL2 still
-owns parent deletion and consumes PR595 only after P1 names serial adoption.
+`recordImportProgress`, `failImport`, `recordEnrichmentProgress` and
+`completeEnrichment` enforce the physical UUID/generation/phase/DB-time lease
+fence, monotonic counters, pinned totals and exact completion/partial aggregate
+proofs. Worker authority is durable and revocable via live OAuth consent,
+account role/ban, client/resource state, resource allowed scopes, grant
+revocation and optional session expiry; no token or secret is stored.
+
+P1 still owns scheduler/runtime composition. Accepted command identity is
+immutable in `playlist_import_accepted_intents` and loaded from D1 after crash;
+verified principals always carry explicit verified-or-null session binding, and
+acceptance rejects absent identity. Workers without reconstructible genuine
+authority fail before providers. Item intent statements, progress/cursor and
+membership plans are guarded by both the parent worker fence and Terra's supplied
+child physical-operation fence; coupled outcomes use the physical child attempt
+marker instead of accepting any old completed row. `spotify-track-adapter.ts`
+executes the actual Terra guarded Spotify refresh coupled seam for resolved track
+items and proves rollback/replay/revocation without activating unfinished MCP
+provider tools. `provider-orchestrator.ts` adds the bounded Spotify playlist
+import orchestrator over the frozen bounded snapshot and guarded import
+contracts: it persists the first snapshot version before cursor advancement,
+passes the exact version on retry and across pages, enforces accepted source
+identity, budgets provider calls per invocation, preserves durable item intents,
+and commits item/membership/progress/cursor DML in the same child-fenced batch.
+Non-preserve playlist metadata staged artwork recovery is proven against real
+`MusicImportArtwork`; track items truthfully preserve artwork. Worker queue
+selection runs the import orchestrator only for persisted import/importing state
+and fails closed for sync/enrichment; scheduler outbox dispatch uses the same
+selection so unsupported dispatches do not enter retry loops. Sync execution,
+durable provider-attempt counting beyond per-invocation budget, and production
+deployment/activation remain gaps. PL2 still owns parent deletion and consumes
+PR595 only after P1 names serial adoption.

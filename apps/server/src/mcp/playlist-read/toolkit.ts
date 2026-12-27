@@ -7,7 +7,9 @@ import {
   CompareInput,
   CompareResult,
   ExportResult,
+  ListPlaylistsInput,
   PlaylistInput,
+  PlaylistListResult,
   PlaylistPageInput,
   PlaylistResult,
   PlaylistTracksResult,
@@ -15,6 +17,20 @@ import {
 import { PlaylistReadService } from './service'
 
 export const PlaylistReadToolkit = Toolkit.make(
+  Tool.make('list_playlists', {
+    description:
+      'List published GBFM playlists with bounded pagination. Default 20, max 50; offset max 10000. Newest first then playlist ID. Excludes unpublished, future and other private playlists; returns verified HTTP(S) provider links only. Requires catalogue:read; no provider calls or writes.',
+    parameters: ListPlaylistsInput,
+    success: PlaylistListResult,
+    failure: EditorialToolError,
+    failureMode: 'return',
+  })
+    .annotate(McpPermission, { scopes: ['catalogue:read'] })
+    .annotate(Tool.Readonly, true)
+    .annotate(Tool.Destructive, false)
+    .annotate(Tool.Idempotent, true)
+    .annotate(Tool.OpenWorld, false)
+    .annotate(Tool.Strict, true),
   Tool.make('get_playlist', {
     description:
       'Read a published GBFM playlist by GBFM ID. No private/Spotify-account access; no import or enrichment. Missing, unpublished and future playlists all return not_found. Requires catalogue:read.',
@@ -78,6 +94,7 @@ export const PlaylistReadHandlersLayer = PlaylistReadToolkit.toLayer(
     const reads = yield* PlaylistReadService
 
     return {
+      list_playlists: reads.listPlaylists,
       get_playlist: reads.getPlaylist,
       get_playlist_tracks: reads.getPlaylistTracks,
       compare_playlists: reads.comparePlaylists,

@@ -882,11 +882,19 @@ test('R3 public reads compose with persisted listener OAuth and legacy drafts wi
     'list_published_posts',
     'get_show',
     'list_show_episodes',
+    'list_public_shows',
+    'list_public_audio',
+    'list_public_collections',
+    'get_public_release',
     'search_catalogue',
     'get_mix',
     'get_public_profile',
     'get_public_collection',
+    'list_public_djs',
+    'get_public_profile_details',
     'read_micro_thread',
+    'generate_mix_qr_pdf',
+    'generate_show_qr_pdf',
   ]
 
   const newCalls = [
@@ -1113,10 +1121,12 @@ test('R3 public reads compose with persisted listener OAuth and legacy drafts wi
         [
           'admin:read',
           'assets:upload',
+          'catalogue:delete',
           'catalogue:import',
           'catalogue:inspect',
           'catalogue:read',
           'catalogue:write',
+          'content:delete',
           'content:publish',
           'content:read',
           'creator:read',
@@ -1124,14 +1134,21 @@ test('R3 public reads compose with persisted listener OAuth and legacy drafts wi
           'drafts:write',
           'favorites:read',
           'favorites:write',
+          'featured:read',
+          'featured:write',
+          'listening:delete',
+          'listening:publish',
           'listening:read',
           'listening:write',
           'micros:publish',
           'newsletter:read',
           'newsletter:write',
+          'playlists:delete',
           'playlists:publish',
           'playlists:write',
           'posts:read',
+          'profile:read',
+          'profile:write',
           'providers:read',
           'reminders:read',
           'reminders:write',
@@ -1429,7 +1446,9 @@ test('independent catalogue module composes with live OAuth and owned draft serv
       results.filter(
         (result) =>
           Schema.decodeUnknownSync(
-            Schema.Struct({ result: Schema.Struct({ isError: Schema.optional(Schema.Boolean) }) }),
+            Schema.Struct({
+              result: Schema.Struct({ isError: Schema.optionalKey(Schema.Boolean) }),
+            }),
           )(result).result.isError,
       ),
     ).toHaveLength(1)

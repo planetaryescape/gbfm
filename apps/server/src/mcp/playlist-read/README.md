@@ -4,14 +4,15 @@ Issue #533. Initial integration base: PR #568 exact
 `8dbd4f4863ddab00238f955913ca064629e7b321`. This branch does not combine sibling
 schema or music-read branches. P1 owns central registration and the later combined head.
 
-## Four selected tools
+## Five selected tools
 
-All four require `catalogue:read` and recheck the current account/grant. They read
+All five require `catalogue:read` and recheck the current account/grant. They read
 published **GBFM** playlists, even for an admin or playlist owner. They neither
 read a Spotify account nor import, enrich, publish, enqueue or call providers.
 
 | Tool                  | Input                                   | Result and limit                                                                      |
 | --------------------- | --------------------------------------- | ------------------------------------------------------------------------------------- |
+| `list_playlists`      | optional `limit`/`offset`               | Default 20, max 50, offset 0–10000; public-only pages with deterministic order and verified links |
 | `get_playlist`        | `playlistId`                            | Explicit public header, revision, verified HTTP(S) provider links                     |
 | `get_playlist_tracks` | `playlistId`, optional `limit`/`offset` | Default 50, max 100, offset 0–10000; ordered memberships and exact membership count   |
 | `compare_playlists`   | `leftPlaylistId`, `rightPlaylistId`     | At most 500 memberships each; intersection/differences by existing GBFM track ID only |
@@ -71,7 +72,11 @@ cross-playlist transaction or replace PL2's still-pending all-writer fencing.
   canonical catalogue timestamp policy.
 
 The public HTTP list/detail/tracks handlers and the public rich-content playlist
-resolver use this source of truth. Private browser responses are `private,
+resolver use this source of truth. `getPublicPlaylistsPageEffect` adds the
+authoritative SQL-bounded public page capability used by MCP `list_playlists`,
+reusing the same publication predicate, deterministic `createdAt DESC, id ASC`
+ordering and safe verified-link materialization while leaving the existing
+unpaged browser list response unchanged. Private browser responses are `private,
 no-store`. The tracks endpoint now returns 404 for unavailable/unknown parents,
 not an indistinguishable successful empty array; the API declares that error.
 Existing raw identity/import service reads remain internal and unfiltered so
@@ -93,7 +98,8 @@ persisted OAuth consent/tokens and migrated D1. It changes allowed scopes only
 in disposable fixtures. Production allowedScopes remain unchanged.
 
 Checks cover public/owned/cross-owner/admin/banned reads, exact publication
-instant and next millisecond, shared rich-content refusal, 100/101 snapshot
+instant and next millisecond, public list pagination/visibility and verified
+links, shared rich-content refusal, 100/101 snapshot
 members, caller revision, track/album evidence timestamps, deterministic tied
 positions/gaps/counts, 500/501 comparison limits, empty/deleted tracks, export
 round trips, multibyte file limits, escaped MCP envelope limits, discovery/scope

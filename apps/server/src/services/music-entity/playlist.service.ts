@@ -1,4 +1,5 @@
-import { and, asc, desc, eq, isNotNull, lte, or, sql } from 'drizzle-orm'
+import type { D1PreparedStatement } from '@cloudflare/workers-types'
+import { and, asc, count, desc, eq, isNotNull, lte, or, sql, type SQL } from 'drizzle-orm'
 import { Clock, Effect, Predicate, Result, Schema } from 'effect'
 
 import { user } from '@/db/auth.schema'
@@ -10,25 +11,32 @@ import {
   musicPlaylistTracksTable,
   musicTracksTable,
 } from '@/db/music-entity.schema'
-import { ConflictError, DatabaseError, getErrorMessage, ValidationError } from '@/errors'
+import {
+  ConflictError,
+  DatabaseError,
+  getErrorMessage,
+  NotFoundError,
+  ValidationError,
+} from '@/errors'
 import { CommandAuthority } from '@/mcp/command-authority'
 import { McpToolError } from '@/mcp/contracts'
-import { McpOperationStore, type OperationPreparation } from '@/mcp/operations/store'
+import { prepareOperationStatement } from '@/mcp/operations/persistence'
+import {
+  McpOperationStore,
+  type OperationContext,
+  type OperationPreparation,
+} from '@/mcp/operations/store'
 import {
   decodePlaylistCommand,
   type LocalPlaylistCommand,
   playlistCommandScopes,
 } from '@/mcp/playlist-edit/contracts'
 import { planPlaylistChanges, type PlaylistState } from '@/mcp/playlist-edit/planner'
+import { playlistImportRetirementStatements } from '@/services/playlist-import-status/statements'
 import { toSlug } from '@/services/to-slug'
 
 import { loadPlaylistEditSnapshot } from './playlist-snapshot'
-import {
-  deleteIdentitiesForEntity,
-  deleteLinksForEntity,
-  requireInserted,
-  requireOne,
-} from './shared'
+import { requireInserted, requireOne } from './shared'
 
 export interface CreatePlaylistInput {
   title: string
@@ -151,6 +159,48 @@ export const getPublicPlaylistEffect = (id: string, capturedNow?: Date) =>
       revision: row.revision,
     })),
   )
+
+/** Bounded public playlist listing. Keeps the browser list unpaged while sharing its
+ * publication predicate and deterministic order for public MCP pagination.
+ */
+export const getPublicPlaylistsPageEffect = Effect.fn('playlist.publicPage')(function* (input: {
+  readonly limit: number
+  readonly offset: number
+  readonly capturedNow?: Date
+}) {
+  const db = yield* Database
+  const now = input.capturedNow ?? new Date(yield* Clock.currentTimeMillis)
+
+  const [totals, rows] = yield* Effect.tryPromise({
+    try: () =>
+      db.batch([
+        db.select({ total: count() }).from(musicPlaylistsTable).where(publicPlaylistPredicate(now)),
+        db
+          .select({
+            id: musicPlaylistsTable.id,
+            title: musicPlaylistsTable.title,
+            slug: musicPlaylistsTable.slug,
+            description: musicPlaylistsTable.description,
+            coverImageUrl: musicPlaylistsTable.coverImageUrl,
+            publishedAt: musicPlaylistsTable.publishedAt,
+            revision: musicPlaylistsTable.revision,
+          })
+          .from(musicPlaylistsTable)
+          .where(publicPlaylistPredicate(now))
+          .orderBy(desc(musicPlaylistsTable.createdAt), asc(musicPlaylistsTable.id))
+          .limit(input.limit)
+          .offset(input.offset),
+      ]),
+    catch: () =>
+      new DatabaseError({
+        message: 'Could not list public playlists',
+        operation: 'select',
+        table: 'music_playlists',
+      }),
+  })
+
+  return { rows, total: totals[0]?.total ?? 0 }
+})
 
 /** Complete bounded R2 evidence at a trusted captured instant; no actor override or provider work.
  * Track/album timestamps are returned, NOT filtered: evidence qualification belongs to R2.
@@ -650,31 +700,119 @@ export const updatePlaylistEffect = (id: string, data: Partial<CreatePlaylistInp
     return yield* requireOne(rows, 'MusicPlaylist', id)
   }).pipe(Effect.withSpan('musicEntity.updatePlaylist', { attributes: { id } }))
 
-export const deletePlaylistEffect = (id: string) =>
-  Effect.gen(function* () {
-    const db = yield* Database
+export interface PlaylistDeleteStatementsInput {
+  readonly playlistId: string
+  readonly attemptId: string
+  readonly now: number
+  readonly prepare: (statement: SQL) => D1PreparedStatement
+  readonly fence: SQL
+  readonly liveGuard: SQL
+  readonly expectedRevision?: number
+  readonly assert?: (predicate: SQL) => D1PreparedStatement
+}
 
-    const rows = yield* Effect.tryPromise({
-      try: () =>
-        (async () => {
-          const [, , rows] = await db.batch([
-            deleteIdentitiesForEntity(db, 'playlist', id),
-            deleteLinksForEntity(db, 'playlist', id),
-            db
-              .delete(musicPlaylistsTable)
-              .where(eq(musicPlaylistsTable.id, id))
-              .returning({ id: musicPlaylistsTable.id }),
-          ])
+/** Shared guarded playlist deletion and import-status retirement statements.
+ * MCP supplies receipt/authority/live guards and expectedRevision; the existing
+ * browser service supplies neutral legacy guards and lets handler auth remain
+ * its authority boundary instead of inventing MCP principals.
+ */
+export const buildPlaylistDeleteStatements = (input: PlaylistDeleteStatementsInput) => {
+  const { playlistId, attemptId, now, prepare, fence, liveGuard, expectedRevision } = input
 
-          return rows
-        })(),
-      catch: (e) =>
-        new DatabaseError({
-          message: `Failed to delete playlist: ${getErrorMessage(e)}`,
-          operation: 'delete',
-          table: 'music_playlists',
-        }),
+  const parentWinner = sql`EXISTS (SELECT 1 FROM music_playlists
+    WHERE id = ${playlistId} AND last_operation_id = ${attemptId})`
+
+  const guard = sql`(${fence}) AND (${liveGuard}) AND (${parentWinner})`
+
+  const parentStatement =
+    expectedRevision === undefined
+      ? sql`UPDATE music_playlists SET last_operation_id = ${attemptId}
+          WHERE id = ${playlistId} AND (${fence}) AND (${liveGuard})`
+      : sql`UPDATE music_playlists SET revision = revision + 1, last_operation_id = ${attemptId}
+          WHERE id = ${playlistId} AND revision = ${expectedRevision}
+            AND revision < ${Number.MAX_SAFE_INTEGER}
+            AND (${fence}) AND (${liveGuard})`
+
+  const retirementContext: OperationContext = {
+    attemptId,
+    operationId: attemptId,
+    fence,
+    prepare,
+    assert: input.assert ?? ((predicate) => prepare(sql`SELECT 1 WHERE ${predicate}`)),
+  }
+
+  const statements: Array<D1PreparedStatement> = [
+    prepare(parentStatement),
+    ...playlistImportRetirementStatements({
+      playlistId,
+      ctx: retirementContext,
+      parentWinner,
+      liveGuard,
+      now,
+    }),
+    prepare(
+      sql`DELETE FROM music_entity_links
+        WHERE entity_type = 'playlist' AND entityId = ${playlistId} AND (${guard})`,
+    ),
+    prepare(
+      sql`DELETE FROM music_source_identities
+        WHERE entity_type = 'playlist' AND entity_id = ${playlistId} AND (${guard})`,
+    ),
+  ]
+
+  if (input.assert) statements.push(input.assert(guard))
+
+  statements.push(prepare(sql`DELETE FROM music_playlists WHERE id = ${playlistId} AND (${guard})`))
+
+  const applied = sql`(${fence}) AND (${liveGuard})
+    AND changes() = 1
+    AND NOT EXISTS (SELECT 1 FROM music_playlists WHERE id = ${playlistId})
+    AND NOT EXISTS (SELECT 1 FROM playlist_import_statuses WHERE playlist_id = ${playlistId})
+    AND NOT EXISTS (SELECT 1 FROM music_entity_links
+      WHERE entity_type = 'playlist' AND entityId = ${playlistId})
+    AND NOT EXISTS (SELECT 1 FROM music_source_identities
+      WHERE entity_type = 'playlist' AND entity_id = ${playlistId})`
+
+  return {
+    statements,
+    applied,
+    guard,
+    parentWinner,
+    revision: expectedRevision === undefined ? null : expectedRevision + 1,
+  }
+}
+
+export const deletePlaylistEffect = Effect.fn('musicEntity.deletePlaylist')(function* (id: string) {
+  const db = yield* Database
+  const now = yield* Clock.currentTimeMillis
+
+  yield* Effect.annotateCurrentSpan({ id })
+
+  const plan = buildPlaylistDeleteStatements({
+    playlistId: id,
+    attemptId: crypto.randomUUID(),
+    now,
+    prepare: (statement) => prepareOperationStatement(db.$client, statement),
+    fence: sql`true`,
+    liveGuard: sql`true`,
+  })
+
+  const results = yield* Effect.tryPromise({
+    try: () => db.$client.batch(plan.statements),
+    catch: (e) =>
+      new DatabaseError({
+        message: `Failed to delete playlist: ${getErrorMessage(e)}`,
+        operation: 'delete',
+        table: 'music_playlists',
+      }),
+  })
+
+  if ((results.at(-1)?.meta.changes ?? 0) === 0)
+    return yield* new NotFoundError({
+      message: 'MusicPlaylist not found',
+      resource: 'MusicPlaylist',
+      id,
     })
 
-    yield* requireOne(rows, 'MusicPlaylist', id)
-  }).pipe(Effect.withSpan('musicEntity.deletePlaylist', { attributes: { id } }))
+  return undefined
+})

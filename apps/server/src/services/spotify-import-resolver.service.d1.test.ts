@@ -8,6 +8,7 @@ import {
   musicEntityTypesTable,
   musicPlaylistsTable,
   musicPlatformsTable,
+  musicSourceIdentitiesTable,
   musicTracksTable,
 } from '@/db/music-entity.schema'
 import type { SpotifyImportPlaylist, SpotifyImportTrack } from '@/services/spotify.service'
@@ -17,6 +18,7 @@ import { withTestLayer } from '@/test/effect'
 import {
   SpotifyImportResolver,
   SpotifyImportResolverLocalLayer,
+  resolveSpotifyTrack,
 } from './spotify-import-resolver.service'
 
 const CONCURRENCY = 20
@@ -36,26 +38,26 @@ const getTestResolver = () =>
   )
 
 const spotifyTrack = {
-  spotifyTrackId: 'spotify-concurrent-track',
+  spotifyTrackId: 'SpotifyConcurrentTrack',
   title: 'Concurrent Spotify Track',
   artistNames: ['Concurrent Artist'],
   artistSpotifyIds: ['spotify-concurrent-artist'],
   albumName: 'Concurrent Album',
   albumSpotifyId: 'spotify-concurrent-album',
   albumImageUrl: null,
-  trackUrl: 'https://open.spotify.com/track/spotify-concurrent-track',
+  trackUrl: 'https://open.spotify.com/track/SpotifyConcurrentTrack',
   previewUrl: null,
   durationMs: 120_000,
   trackNumber: 1,
 } satisfies SpotifyImportTrack
 
 const spotifyPlaylist = {
-  spotifyPlaylistId: 'spotify-concurrent-playlist',
+  spotifyPlaylistId: 'SpotifyConcurrentPlaylist',
   title: 'Concurrent Spotify Playlist',
   description: null,
   coverImageUrl: null,
   ownerName: 'Concurrent Owner',
-  playlistUrl: 'https://open.spotify.com/playlist/spotify-concurrent-playlist',
+  playlistUrl: 'https://open.spotify.com/playlist/SpotifyConcurrentPlaylist',
   tracks: [],
 } satisfies SpotifyImportPlaylist
 
@@ -68,6 +70,109 @@ beforeAll(async () => {
 })
 
 describe('D1 concurrent Spotify import resolution', () => {
+  test('rejects a mismatched provider identity before claiming or writing', async () => {
+    const track = {
+      ...spotifyTrack,
+      spotifyTrackId: 'MismatchId',
+      trackUrl: 'https://open.spotify.com/track/DifferentId',
+    }
+
+    await expect(resolveSpotifyTrack(db, track)).rejects.toThrow()
+
+    const identities = await db
+      .select()
+      .from(musicSourceIdentitiesTable)
+      .where(eq(musicSourceIdentitiesTable.sourceKey, 'spotify:track:DifferentId'))
+
+    expect(identities).toHaveLength(0)
+  })
+
+  test('reuses a legacy link with an equivalent normalized Spotify URL', async () => {
+    const track = {
+      ...spotifyTrack,
+      spotifyTrackId: 'LegacyTrack',
+      trackUrl: 'https://open.spotify.com/track/LegacyTrack',
+    }
+
+    await db
+      .insert(musicTracksTable)
+      .values({ id: 'legacy-track', title: 'Legacy', slug: 'legacy-track' })
+    await db.insert(musicEntityLinksTable).values({
+      entityType: 'track',
+      entityId: 'legacy-track',
+      platform: 'spotify',
+      url: `${track.trackUrl}?si=legacy`,
+      status: 'verified',
+    })
+
+    expect(await resolveSpotifyTrack(db, track)).toEqual({
+      trackId: 'legacy-track',
+      created: false,
+    })
+
+    const identity = await db
+      .select()
+      .from(musicSourceIdentitiesTable)
+      .where(eq(musicSourceIdentitiesTable.sourceKey, 'spotify:track:LegacyTrack'))
+
+    expect(identity).toMatchObject([{ state: 'resolved', entityId: 'legacy-track' }])
+
+    const records = await db
+      .select()
+      .from(musicTracksTable)
+      .where(eq(musicTracksTable.id, 'legacy-track'))
+
+    expect(records).toMatchObject([{ revision: 1 }])
+  })
+
+  test('prefers the resolved canonical source over a conflicting legacy link', async () => {
+    const track = {
+      ...spotifyTrack,
+      spotifyTrackId: 'CanonicalOwner',
+      trackUrl: 'https://open.spotify.com/track/CanonicalOwner',
+    }
+
+    const canonical = await resolveSpotifyTrack(db, track)
+
+    await db
+      .insert(musicTracksTable)
+      .values({ id: 'conflicting-track', title: 'Conflict', slug: 'conflicting-track' })
+    await db.insert(musicEntityLinksTable).values({
+      entityType: 'track',
+      entityId: 'conflicting-track',
+      platform: 'spotify',
+      url: track.trackUrl,
+      status: 'verified',
+    })
+
+    expect(await resolveSpotifyTrack(db, track)).toEqual({
+      trackId: canonical.trackId,
+      created: false,
+    })
+  })
+
+  test('independent resolver instances converge through the canonical source claim', async () => {
+    const track = {
+      ...spotifyTrack,
+      spotifyTrackId: 'IndependentTrack',
+      trackUrl: 'https://open.spotify.com/track/IndependentTrack',
+    }
+
+    const results = await Promise.all(
+      Array.from({ length: 8 }, () => resolveSpotifyTrack(db, track)),
+    )
+
+    expect(new Set(results.map((result) => result.trackId)).size).toBe(1)
+    expect(results.filter((result) => result.created)).toHaveLength(1)
+
+    const links = await db
+      .select()
+      .from(musicEntityLinksTable)
+      .where(eq(musicEntityLinksTable.url, track.trackUrl))
+
+    expect(links).toHaveLength(1)
+  })
+
   test('20 concurrent track resolutions for one Spotify URL create exactly one track', async () => {
     const resolver = await getTestResolver()
 

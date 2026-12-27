@@ -19,20 +19,29 @@ import type { CanonicalMusicEntityType } from '@/services/canonical-music-identi
 import { ConfigService } from '@/services/config.service'
 import { S3Service } from '@/services/s3.service'
 
-interface ImportArtworkRequest {
+export interface ImportArtworkRequest {
   readonly key: OperationKey
   readonly normalizedInput: JsonValue
   readonly sourceKey: string
   readonly checkpoint: (
     type?: CanonicalMusicEntityType,
   ) => Effect.Effect<CommandCheckpoint, McpToolError>
+  readonly resolveSourceArtwork?: (input: {
+    readonly sourceKey: string
+    readonly entityType: CanonicalMusicEntityType
+  }) => Effect.Effect<string | null, McpToolError>
 }
 
 export const MusicImportIoBudget = Context.Reference<number>('gbfm/MusicImportIoBudget', {
   defaultValue: () => 12000,
 })
 
-const tables = { artist: 'music_artists', album: 'music_albums', track: 'music_tracks' }
+const tables = {
+  artist: 'music_artists',
+  album: 'music_albums',
+  track: 'music_tracks',
+  playlist: 'music_playlists',
+}
 
 interface ArtworkDiagnostic {
   readonly step:
@@ -114,9 +123,7 @@ const makeArtwork = Effect.gen(function* () {
       authorize: async (stage?: ArtworkStage) => {
         if (
           stage &&
-          (stage.sourceIdentityKey !== input.sourceKey ||
-            stage.original.entityType === 'playlist' ||
-            stage.original.entityType === 'label')
+          (stage.sourceIdentityKey !== input.sourceKey || stage.original.entityType === 'label')
         )
           return false
 
@@ -136,7 +143,7 @@ const makeArtwork = Effect.gen(function* () {
         if (!stage) return true
         const type = stage.original.entityType
 
-        if (type === 'playlist' || type === 'label') return false
+        if (type === 'label') return false
 
         return Boolean(
           await db.get(
@@ -219,7 +226,7 @@ const makeArtwork = Effect.gen(function* () {
       const work = Effect.gen(function* () {
         const type = stage.original.entityType
 
-        if (type === 'playlist' || type === 'label') return yield* unavailable()
+        if (type === 'label') return yield* unavailable()
         const table = sql.identifier(tables[type])
         const column = sql.identifier(type === 'artist' ? 'imageUrl' : 'coverImageUrl')
 
@@ -267,7 +274,22 @@ const makeArtwork = Effect.gen(function* () {
               return undefined
             }
 
-            if (!target.url) {
+            yield* observed(input.checkpoint(type), {
+              step: 'checkpoint',
+              dependency: 'authorization',
+              reason: 'other',
+            })
+
+            const candidate = input.resolveSourceArtwork
+              ? yield* bounded(
+                  input.resolveSourceArtwork({ sourceKey: input.sourceKey, entityType: type }),
+                  { step: 'source_fetch', dependency: 'provider', reason: 'other' },
+                )
+              : null
+
+            const sourceArtwork = candidate ?? target.url
+
+            if (!sourceArtwork) {
               stage = yield* transition({ phase: 'failed', failureCode: 'source_unavailable' })
 
               return undefined
@@ -282,7 +304,7 @@ const makeArtwork = Effect.gen(function* () {
             const image = yield* bounded(
               fetchImportMusicArtwork(
                 fetcher,
-                target.url,
+                sourceArtwork,
                 new URL(
                   `${config.urls.bucketRouter}/user-content/music/${type}/${stage.original.entityId}/`,
                 ),

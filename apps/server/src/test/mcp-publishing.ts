@@ -1,7 +1,10 @@
 import { PostId } from '@gbfm/core/editorial-mcp'
+import { eq } from 'drizzle-orm'
 import { Effect, Layer, Redacted, Schema } from 'effect'
 
+import { user } from '@/db/auth.schema'
 import { Database } from '@/db/layer'
+import { musicLabelCreatorsTable, musicLabelsTable } from '@/db/music-entity.schema'
 import { oauthResource } from '@/db/oauth.schema'
 import { CreatorCommandResult } from '@/mcp/creator/contracts'
 import { loadEditorialSnapshot } from '@/mcp/editorial-music/snapshot'
@@ -22,11 +25,16 @@ interface RpcParameters {
   readonly arguments?: Schema.Json
 }
 
-export const publishingFixture = async () => {
+export const publishingFixture = async (
+  scopes = 'posts:read drafts:write micros:publish content:publish offline_access',
+  options: { readonly admin?: boolean } = {},
+) => {
   const fixture = await createEditorialOAuthFixture()
-  const scopes = 'posts:read drafts:write micros:publish content:publish offline_access'
   const client = await fixture.register(scopes)
   await fixture.db.update(oauthResource).set({ allowedScopes: JSON.stringify(scopes.split(' ')) })
+
+  if (options.admin)
+    await fixture.db.update(user).set({ role: 'admin' }).where(eq(user.id, 'owner'))
 
   const tokens = async (scope: string, actor = 'owner') =>
     Schema.decodeUnknownSync(OAuthTokens)(
@@ -36,6 +44,7 @@ export const publishingFixture = async () => {
   const publisher = await tokens(scopes)
   const reader = await tokens('posts:read drafts:write offline_access')
   const objects = new Map<string, string>()
+  const receipts = new Map<string, string>()
   const copies: Array<{ source: string; destination: string }> = []
 
   const hooks: StorageHooks = {}
@@ -45,7 +54,8 @@ export const publishingFixture = async () => {
   const storage: ObjectStoreClient = {
     provider: 'r2',
     putObject: unexpected,
-    presignPutObject: unexpected,
+    presignPutObject: async ({ key, expiresInSeconds }) =>
+      `https://upload.example.test/${encodeURIComponent(key)}?expires=${expiresInSeconds}`,
     deleteObject: unexpected,
     listObjects: unexpected,
     listBuckets: unexpected,
@@ -58,7 +68,13 @@ export const publishingFixture = async () => {
       await hooks.beforeHead?.(key)
       const body = objects.get(key)
 
-      return body === undefined ? null : { size: body.length, metadata: {} }
+      if (body === undefined) return null
+      const receipt = receipts.get(key)
+
+      return {
+        size: body.length,
+        metadata: receipt === undefined ? {} : { 'artwork-receipt': receipt },
+      }
     },
     copyObject: async (_bucket, source, destination) => {
       await hooks.beforeCopy?.(destination)
@@ -66,9 +82,30 @@ export const publishingFixture = async () => {
 
       if (body === undefined) throw new Error('Missing test source')
       objects.set(destination, body)
+      const receipt = receipts.get(source)
+
+      if (receipt !== undefined) receipts.set(destination, receipt)
       copies.push({ source, destination })
       await hooks.afterCopy?.(destination)
     },
+  }
+
+  const stageUpload = (key: string, body: string, receipt: string) => {
+    objects.set(key, body)
+    receipts.set(key, receipt)
+  }
+
+  const seedLabel = async (ownerId = 'owner', id = crypto.randomUUID()) => {
+    await fixture.db.insert(musicLabelsTable).values({
+      id,
+      name: `Label ${id}`,
+      slug: `label-${id}`,
+      content: '',
+      publishedAt: new Date(0),
+    })
+    await fixture.db.insert(musicLabelCreatorsTable).values({ labelId: id, creatorId: ownerId })
+
+    return id
   }
 
   const config = Layer.succeed(ConfigService, {
@@ -161,6 +198,8 @@ export const publishingFixture = async () => {
     objects,
     copies,
     hooks,
+    stageUpload,
+    seedLabel,
     rpc,
     call,
     result,

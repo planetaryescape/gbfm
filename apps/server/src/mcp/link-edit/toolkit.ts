@@ -58,6 +58,11 @@ export const LinkEditToolkit = Toolkit.make(
 
 export const MusicLinkAttachmentToolkit = Toolkit.make(LinkEditToolkit.tools.attach_music_link)
 
+export const MusicLinkLifecycleToolkit = Toolkit.make(
+  LinkEditToolkit.tools.reject_music_link,
+  LinkEditToolkit.tools.remove_music_link,
+)
+
 const apply = Effect.fn('LinkEdit.tool')(function* (
   input: typeof ReleaseLinkInput.Type | typeof AttachLinkInput.Type,
   change:

@@ -16,7 +16,7 @@ import type {
 } from '@cloudflare/workers-types'
 import { resolveRequestId } from '@gbfm/core/observability/request-id'
 import * as Sentry from '@sentry/cloudflare'
-import { Effect, Layer, Predicate, Redacted, Schema, Tracer } from 'effect'
+import { Effect, Layer, Match, Redacted, Schema, Tracer } from 'effect'
 import { FetchHttpClient } from 'effect/http'
 
 import { DatabaseLayer, makeDatabaseClient } from '@/db/layer'
@@ -26,6 +26,8 @@ import type { SpotifyImportResolverDurableObject } from '@/durable-objects/spoti
 import { DatabaseError, getErrorMessage } from '@/errors'
 import { createWebHandler } from '@/http/routes'
 import { localTracer, traceLocalRequest } from '@/lib/local-request-tracing'
+import { MusicImportArtworkLayer } from '@/mcp/music-import/artwork'
+import { McpArtworkStoreLayer } from '@/mcp/operations/staged-store'
 import { McpOperationStoreLayer } from '@/mcp/operations/store'
 import { regenerateSitemap } from '@/routes/redirect/seo/sitemap.service'
 import { reportScheduledFailure, withSitemapCheckIn } from '@/runtime/scheduled-monitor'
@@ -43,6 +45,7 @@ import {
   AdminTelemetryServiceLive,
   AnalyticsEngineConfig,
 } from '@/services/admin-telemetry.service'
+import { BoundedSpotifySnapshotsLayer } from '@/services/canonical-music-identity/spotify-bounded-transport'
 import { CloudflareEmailTransportLayer } from '@/services/cloudflare-email.adapter'
 import {
   ConfigService,
@@ -61,6 +64,16 @@ import {
   PlaylistEnrichmentJob,
   PlaylistEnrichmentQueueLayer,
 } from '@/services/playlist-enrichment-queue'
+import {
+  PlaylistStatusWorkerNotEnabled,
+  dispatchPlaylistEnrichmentOutbox,
+} from '@/services/playlist-import-status/outbox'
+import { PlaylistTrackEnrichmentLive } from '@/services/playlist-import-status/track-enrichment-adapter'
+import { processPlaylistStatusWorkerJob } from '@/services/playlist-import-status/worker-entrypoint'
+import {
+  settleWorkerQueueMessage,
+  type WorkerQueueOutcomeLog,
+} from '@/services/playlist-import-status/worker-outcome'
 import { cleanupExpiredQrPdfs } from '@/services/qr-cache-cleanup'
 import { QRCodeServiceLayer } from '@/services/qrcode.service'
 import { processReminderJob, queryDueReminders } from '@/services/reminder-processor'
@@ -422,6 +435,20 @@ const reminderQueueLive = (env: ApiEnv) => ReminderQueueLayer(env.REMINDERS)
 const playlistEnrichmentQueueLive = (env: ApiEnv) =>
   PlaylistEnrichmentQueueLayer(env.PLAYLIST_ENRICHMENT)
 
+const playlistStatusServicesLive = (env: ApiEnv) => {
+  const appAndArtwork = MusicImportArtworkLayer.pipe(
+    Layer.provideMerge(appServicesLive(env)),
+    Layer.provide(McpArtworkStoreLayer(env.DB)),
+  )
+
+  const snapshots = BoundedSpotifySnapshotsLayer.pipe(
+    Layer.provideMerge(appAndArtwork),
+    Layer.provide(FetchHttpClient.layer),
+  )
+
+  return PlaylistTrackEnrichmentLive.pipe(Layer.provideMerge(snapshots))
+}
+
 const enqueueDueReminders = Effect.gen(function* () {
   const dueReminders = yield* queryDueReminders
   const reminderQueue = yield* ReminderQueue
@@ -493,8 +520,21 @@ const runMaintenanceSweep = (env: ApiEnv) =>
         Effect.asVoid,
       ),
     ),
+    Effect.andThen(
+      dispatchPlaylistEnrichmentOutbox({ limit: 10, implementation: 'selected' }).pipe(
+        Effect.tapError((error) => reportScheduledFailure('playlist-status-outbox', error)),
+        Effect.tap((report) =>
+          Effect.logInfo('[worker.scheduled] playlist status outbox finished', report),
+        ),
+        Effect.catch((error) =>
+          Effect.logError('[worker.scheduled] playlist status outbox failed', { error }),
+        ),
+        Effect.asVoid,
+      ),
+    ),
     // oxlint-disable-next-line effecttsgo/strict-effect-provide -- Scheduled dispatch is an Effect application entry point.
     Effect.provide(appServicesLive(env)),
+    Effect.asVoid,
   )
 
 // Claims a reminder with a guarded UPDATE from PENDING or FAILED. FAILED is
@@ -506,9 +546,32 @@ const processReminderMessage = (env: ApiEnv, job: ReminderJob) =>
     Effect.provide(appServicesLive(env)),
   )
 
-const processPlaylistEnrichmentMessage = (env: ApiEnv, payload: PlaylistEnrichmentJob) =>
+const processPlaylistStatusMessage = (env: ApiEnv, payload: PlaylistEnrichmentJob) =>
   Effect.gen(function* () {
     const job = yield* Schema.decodeUnknownEffect(PlaylistEnrichmentJob)(payload)
+
+    if (job.operationId === undefined) return yield* new PlaylistStatusWorkerNotEnabled()
+
+    const result = yield* processPlaylistStatusWorkerJob({
+      operationId: job.operationId,
+      dispatchAttempts: job.dispatchAttempts ?? null,
+    })
+
+    return yield* Effect.logInfo('[worker.queue] Playlist status job finished', {
+      status: result.status,
+      phase: 'phase' in result ? (result.phase ?? null) : null,
+    })
+    // oxlint-disable-next-line effecttsgo/strict-effect-provide -- Queue dispatch is an Effect application entry point.
+  }).pipe(Effect.provide(playlistStatusServicesLive(env)))
+
+const processLegacyPlaylistEnrichmentMessage = (env: ApiEnv, payload: PlaylistEnrichmentJob) =>
+  Effect.gen(function* () {
+    const job = yield* Schema.decodeUnknownEffect(PlaylistEnrichmentJob)(payload)
+
+    if (job.operationId !== undefined) return yield* new PlaylistStatusWorkerNotEnabled()
+
+    if (job.playlistId === undefined) return yield* new PlaylistStatusWorkerNotEnabled()
+
     const music = yield* MusicEntityService
     const startedAt = Date.now()
 
@@ -516,14 +579,38 @@ const processPlaylistEnrichmentMessage = (env: ApiEnv, payload: PlaylistEnrichme
       ? music.syncPlaylistLinks(job.playlistId)
       : music.enrichPlaylistLinks(job.playlistId)
 
-    yield* Effect.logInfo('[worker.queue] Playlist link enrichment finished', {
+    return yield* Effect.logInfo('[worker.queue] Playlist link enrichment finished', {
       ...result,
       durationMs: Date.now() - startedAt,
     })
     // oxlint-disable-next-line effecttsgo/strict-effect-provide -- Queue dispatch is an Effect application entry point.
   }).pipe(Effect.provide(appServicesLive(env)))
 
+type LegacyPlaylistEnrichmentError = Effect.Error<
+  ReturnType<typeof processLegacyPlaylistEnrichmentMessage>
+>
+
+type StatusPlaylistEnrichmentError = Effect.Error<ReturnType<typeof processPlaylistStatusMessage>>
+
+type PlaylistEnrichmentError = LegacyPlaylistEnrichmentError | StatusPlaylistEnrichmentError
+
+const processPlaylistEnrichmentMessage = (
+  env: ApiEnv,
+  payload: PlaylistEnrichmentJob,
+): Effect.Effect<void, PlaylistEnrichmentError> =>
+  payload.operationId !== undefined
+    ? processPlaylistStatusMessage(env, payload)
+    : processLegacyPlaylistEnrichmentMessage(env, payload)
+
 type ApiQueueJob = ReminderJob | PlaylistEnrichmentJob
+
+const logWorkerQueueOutcome = (entry: WorkerQueueOutcomeLog) =>
+  Match.value(entry.level).pipe(
+    Match.when('info', () => Effect.logInfo(entry.message, entry.fields)),
+    Match.when('warning', () => Effect.logWarning(entry.message, entry.fields)),
+    Match.when('error', () => Effect.logError(entry.message, entry.fields)),
+    Match.exhaustive,
+  )
 
 const instrumentedWorker = Sentry.withSentry<ApiEnv, ApiQueueJob>(workerSentryOptions, {
   async fetch(request: Request, env: ApiEnv, ctx: ExecutionContext): Promise<Response> {
@@ -617,22 +704,19 @@ const instrumentedWorker = Sentry.withSentry<ApiEnv, ApiQueueJob>(workerSentryOp
   async queue(batch: MessageBatch<ApiQueueJob>, env: ApiEnv): Promise<void> {
     for (const message of batch.messages) {
       const job = message.body
+      const isPlaylistJob = '_tag' in job
 
-      const exit =
-        '_tag' in job
-          ? await Effect.runPromiseExit(processPlaylistEnrichmentMessage(env, job))
-          : await Effect.runPromiseExit(processReminderMessage(env, job))
+      const exit = isPlaylistJob
+        ? await Effect.runPromiseExit(processPlaylistEnrichmentMessage(env, job))
+        : await Effect.runPromiseExit(processReminderMessage(env, job))
 
-      if (Predicate.isTagged('Success')(exit)) {
-        message.ack()
-      } else {
-        await Effect.runPromise(
-          Effect.logError('[worker.queue] Job failed; requesting retry', {
-            jobType: '_tag' in job ? 'playlist_enrichment' : 'reminder',
-          }),
-        )
-        message.retry()
-      }
+      await settleWorkerQueueMessage({
+        jobType: isPlaylistJob ? 'playlist_enrichment' : 'reminder',
+        exit,
+        ack: () => message.ack(),
+        retry: () => message.retry(),
+        log: (entry) => Effect.runPromise(logWorkerQueueOutcome(entry)),
+      })
     }
   },
 })

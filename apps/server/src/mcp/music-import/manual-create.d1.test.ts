@@ -1,5 +1,5 @@
 import { McpPrincipal, McpResourceUrl } from '@gbfm/core/editorial-mcp'
-import { eq, sql } from 'drizzle-orm'
+import { type SQL, eq, sql } from 'drizzle-orm'
 import { Effect, Layer, Result, Schema } from 'effect'
 import { beforeAll, expect, test } from 'vitest'
 
@@ -15,13 +15,14 @@ import {
 import { oauthClient } from '@/db/oauth.schema'
 import { entityLabelsTable } from '@/db/tags.schema'
 import { McpActor, McpAuthorizationLive } from '@/mcp/authorization'
+import { CommandAuthority } from '@/mcp/command-authority'
+import { McpToolError } from '@/mcp/contracts'
 import { McpOperationStoreLayer } from '@/mcp/operations/store'
 import { createLabelEffect } from '@/services/music-entity/label.service'
 import { db } from '@/test/d1'
 import { withTestLayer } from '@/test/effect'
 
 import { MusicImportCommandsLayer } from './commands'
-import { MusicImportExecutionAuthorityLayer, MusicImportLiveGrant } from './execution-authority'
 import { MusicManualCreate, MusicManualCreateLayer } from './manual-create'
 
 const now = 1_800_000_000_000
@@ -38,31 +39,42 @@ const database = Layer.succeed(Database, db)
 
 const authorization = McpAuthorizationLive.pipe(Layer.provide(database))
 
-const authority = MusicImportExecutionAuthorityLayer.pipe(
-  Layer.provide(MusicImportCommandsLayer.pipe(Layer.provide(authorization))),
-  Layer.provide(authorization),
-  Layer.provide(Layer.succeed(MusicImportLiveGrant, { reverify: () => Effect.succeed(principal) })),
-  Layer.provide(Layer.succeed(McpActor, principal)),
-)
+const commands = MusicImportCommandsLayer.pipe(Layer.provide(authorization))
 
 const writer = MusicManualCreateLayer.pipe(
-  Layer.provide(authority),
+  Layer.provide(commands),
   Layer.provide(McpOperationStoreLayer(db.$client)),
   Layer.provide(database),
 )
 
-// Controlled authority guard, not production OAuth SQL. The production adapter
-// is P1-owned and remains a separate composed integration prerequisite.
+// Controlled authority guard, not production OAuth SQL. Real OAuth composition is
+// exercised by the protocol suite.
 const liveGuard = sql`EXISTS (SELECT 1 FROM user WHERE id = ${principal.userId} AND role = 'admin' AND coalesce(banned,0) = 0)
   AND EXISTS (SELECT 1 FROM oauth_client WHERE client_id = ${principal.clientId} AND coalesce(disabled,0) = 0)`
+
+const commandAuthority = (guard: SQL) =>
+  Layer.succeed(CommandAuthority, {
+    checkpoint: (scopes) =>
+      Effect.gen(function* () {
+        if (scopes.length !== 1 || scopes[0] !== 'catalogue:write')
+          return yield* new McpToolError({ code: 'access_denied', message: 'Fixture denied.' })
+
+        return {
+          actorId: principal.userId,
+          clientId: principal.clientId,
+          resource,
+          liveGuard: guard,
+        }
+      }),
+  })
 
 const execute = (raw: Schema.Json, at = now, guard = liveGuard) =>
   Effect.runPromise(
     withTestLayer(
-      Effect.flatMap(MusicManualCreate, (service) =>
-        service.execute(raw, resource, { now: at, liveGuard: guard }),
+      Effect.flatMap(MusicManualCreate, (service) => service.execute(raw, resource, at)).pipe(
+        Effect.provideService(McpActor, principal),
       ),
-      writer,
+      Layer.merge(writer, commandAuthority(guard)),
     ),
   )
 
@@ -242,10 +254,10 @@ test('MCP label creation is audit-only while the existing browser create retains
 
   const denied = await Effect.runPromise(
     withTestLayer(
-      Effect.flatMap(MusicManualCreate, (service) =>
-        service.execute(label, resource, { now, liveGuard }),
+      Effect.flatMap(MusicManualCreate, (service) => service.execute(label, resource, now)).pipe(
+        Effect.provideService(McpActor, principal),
       ),
-      writer,
+      Layer.merge(writer, commandAuthority(liveGuard)),
     ).pipe(Effect.result),
   )
 

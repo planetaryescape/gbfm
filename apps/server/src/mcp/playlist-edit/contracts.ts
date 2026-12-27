@@ -1,5 +1,5 @@
 import type { McpScope } from '@gbfm/core/editorial-mcp'
-import { Schema } from 'effect'
+import { Match, Schema } from 'effect'
 
 const Id = Schema.NonEmptyString.check(Schema.isMaxLength(200))
 
@@ -92,16 +92,38 @@ export const UnpublishPlaylist = Schema.Struct({
   ...target,
 })
 
+export const DeletePlaylist = Schema.Struct({
+  operation: Schema.Literal('delete_playlist'),
+  ...target,
+})
+
+export const deletePlaylistScopes: ReadonlyArray<McpScope> = ['playlists:write', 'playlists:delete']
+
 export const AddPlaylistTrackFromUrl = Schema.Struct({
   operation: Schema.Literal('add_playlist_track_from_url'),
   ...target,
   url: Url,
 })
 
+export const ImportPlaylistFromUrl = Schema.Struct({
+  operation: Schema.Literal('import_playlist_from_url'),
+  requestId: RequestId,
+  url: Url,
+  itemLimit: Schema.optionalKey(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 500 }))),
+  overwritePolicy: Schema.optionalKey(Schema.Literals(['preserve', 'replace_members'])),
+})
+
 export const SyncPlaylistLinks = Schema.Struct({
   operation: Schema.Literal('sync_playlist_links'),
   ...target,
 })
+
+export const playlistProviderCommandScopes: ReadonlyArray<McpScope> = [
+  'playlists:write',
+  'catalogue:write',
+  'catalogue:import',
+  'providers:read',
+]
 
 /** Provider-free desired-state planning; URL-add and sync need the import owner's contract. */
 export const LocalPlaylistCommand = Schema.Union([
@@ -130,18 +152,19 @@ export const PreviewPlaylistChanges = Schema.Struct({
   command: PlaylistCommand,
 })
 
-export const playlistCommandScopes = (command: PlaylistCommand): ReadonlyArray<McpScope> => {
-  switch (command.operation) {
-    case 'publish_playlist':
-    case 'unpublish_playlist':
-      return ['playlists:write', 'playlists:publish']
-    case 'add_playlist_track_from_url':
-    case 'sync_playlist_links':
-      return ['playlists:write', 'catalogue:write', 'catalogue:import', 'providers:read']
-    default:
-      return ['playlists:write']
-  }
-}
+export const playlistCommandScopes = (command: PlaylistCommand): ReadonlyArray<McpScope> =>
+  Match.value(command.operation).pipe(
+    Match.when('publish_playlist', () => ['playlists:write', 'playlists:publish'] as const),
+    Match.when('unpublish_playlist', () => ['playlists:write', 'playlists:publish'] as const),
+    Match.when('add_playlist_track_from_url', () => playlistProviderCommandScopes),
+    Match.when('sync_playlist_links', () => playlistProviderCommandScopes),
+    Match.when('create_playlist', () => ['playlists:write'] as const),
+    Match.when('update_playlist', () => ['playlists:write'] as const),
+    Match.when('add_playlist_tracks', () => ['playlists:write'] as const),
+    Match.when('remove_playlist_tracks', () => ['playlists:write'] as const),
+    Match.when('reorder_playlist_tracks', () => ['playlists:write'] as const),
+    Match.exhaustive,
+  )
 
 /** Use at every incoming boundary: never strip a hidden publication/actor field silently. */
 export const decodePlaylistCommand = Schema.decodeUnknownEffect(PlaylistCommand, {
@@ -179,4 +202,87 @@ export const PlaylistPreviewResult = Schema.Struct({
   changed: Schema.Boolean,
   before: Schema.NullOr(PlannedState),
   after: PlannedState,
+})
+
+export const PlaylistDeleteResult = Schema.Struct({
+  playlistId: Id,
+  deleted: Schema.Literal(true),
+  revision: PlaylistRevision,
+  operationId: Schema.String,
+  replayed: Schema.Boolean,
+})
+
+export const PlaylistUrlAddResult = Schema.Struct({
+  ...PlaylistCommandResult.fields,
+  trackId: Id,
+  trackDisposition: Schema.Literals(['created', 'reused']),
+  importOperationId: Schema.String,
+  acceptanceOperationId: Schema.String,
+  completion: Schema.Literal('completed'),
+})
+
+const OperationId = Schema.String.check(Schema.isPattern(/^[a-f0-9]{64}$/))
+
+const Count = Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER }))
+
+const StatusAttemptId = Schema.String.check(Schema.isUUID(4))
+
+export const playlistImportStatusScopes: ReadonlyArray<McpScope> = [
+  'catalogue:write',
+  'catalogue:import',
+]
+
+export const PlaylistImportStatusInput = Schema.Struct({ operationId: OperationId })
+
+export const PlaylistProviderAcceptanceResult = Schema.Struct({
+  operationId: OperationId,
+  status: Schema.Literal('accepted'),
+  replayed: Schema.Boolean,
+  mode: Schema.Literals(['import', 'sync']),
+  sourceKey: Schema.NonEmptyString.check(Schema.isMaxLength(300)),
+  playlistId: Schema.NullOr(Id),
+  playlistRevision: Schema.NullOr(PlaylistRevision),
+})
+
+export const PlaylistImportStatusResult = Schema.Struct({
+  operationId: OperationId,
+  phase: Schema.Literals([
+    'importing',
+    'enrichment_pending',
+    'enriching',
+    'completed',
+    'partial',
+    'failed',
+    'interrupted',
+    'retired',
+  ]),
+  revision: PlaylistRevision,
+  playlistId: Schema.NullOr(Id),
+  playlistRevision: Schema.NullOr(PlaylistRevision),
+  importedProcessed: Count,
+  importFailed: Count,
+  importedTotal: Schema.NullOr(Count),
+  enrichmentProcessed: Count,
+  enrichmentFailed: Count,
+  enrichmentTotal: Schema.NullOr(Count),
+  failureCode: Schema.NullOr(
+    Schema.Literals([
+      'provider_unavailable',
+      'source_changed',
+      'authority_denied',
+      'target_changed',
+      'status_unavailable',
+      'interrupted',
+    ]),
+  ),
+  terminalAt: Schema.NullOr(Count),
+  dispatchState: Schema.Literals(['none', 'pending', 'sent']),
+  dispatchAttempts: Count,
+  nextDispatchAt: Schema.NullOr(Count),
+  dispatchedAt: Schema.NullOr(Count),
+  attemptId: Schema.NullOr(StatusAttemptId),
+  generation: Count,
+  leaseUntil: Schema.NullOr(Count),
+  cursorPosition: Schema.NullOr(Count),
+  cursorTrackId: Schema.NullOr(StatusAttemptId),
 })

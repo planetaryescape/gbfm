@@ -12,6 +12,7 @@
     "./utils/slug": "./src/utils/slug.ts",
     "./api": "./src/api/index.ts",
     "./media-preview": "./src/media-preview.ts",
+    "./media-preview-policy": "./src/media-preview-policy.ts",
     "./reader-swipe": "./src/reader-swipe.ts",
     "./observability/request-id": "./src/observability/request-id.ts",
     "./observability/local-loki": "./src/observability/local-loki.ts",

@@ -229,4 +229,63 @@ describe('playlist desired-state contract (not a command executor)', () => {
       ).rejects.toBeDefined()
     }
   })
+  it('maps every playlist command operation to its exact required scopes', async () => {
+    const cases = [
+      {
+        input: {
+          operation: 'create_playlist',
+          requestId,
+          metadata: {
+            title: 'New playlist',
+            slug: 'new-playlist',
+            description: null,
+            coverImageUrl: null,
+          },
+        },
+        scopes: ['playlists:write'],
+      },
+      {
+        input: { operation: 'update_playlist', ...target, metadata: { title: 'Updated' } },
+        scopes: ['playlists:write'],
+      },
+      {
+        input: { operation: 'add_playlist_tracks', ...target, trackIds: ['a'] },
+        scopes: ['playlists:write'],
+      },
+      {
+        input: { operation: 'remove_playlist_tracks', ...target, trackIds: ['a'] },
+        scopes: ['playlists:write'],
+      },
+      {
+        input: { operation: 'reorder_playlist_tracks', ...target, trackIds: ['a', 'b'] },
+        scopes: ['playlists:write'],
+      },
+      {
+        input: { operation: 'publish_playlist', ...target },
+        scopes: ['playlists:write', 'playlists:publish'],
+      },
+      {
+        input: { operation: 'unpublish_playlist', ...target },
+        scopes: ['playlists:write', 'playlists:publish'],
+      },
+      {
+        input: {
+          operation: 'add_playlist_track_from_url',
+          ...target,
+          url: 'https://open.spotify.com/track/existing',
+        },
+        scopes: ['playlists:write', 'catalogue:write', 'catalogue:import', 'providers:read'],
+      },
+      {
+        input: { operation: 'sync_playlist_links', ...target },
+        scopes: ['playlists:write', 'catalogue:write', 'catalogue:import', 'providers:read'],
+      },
+    ] as const
+
+    for (const scenario of cases) {
+      const command = await Effect.runPromise(decodePlaylistCommand(scenario.input))
+
+      expect(playlistCommandScopes(command)).toEqual(scenario.scopes)
+    }
+  })
 })

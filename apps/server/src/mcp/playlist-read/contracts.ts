@@ -7,10 +7,15 @@ const Id = Schema.NonEmptyString.check(Schema.isMaxLength(200))
 /** GBFM IDs only, never a Spotify account/playlist URI. */
 export const PlaylistInput = Schema.Struct({ playlistId: Id })
 
+export const ListPlaylistsInput = Schema.Struct({
+  limit: Schema.optionalKey(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 50 }))),
+  offset: Schema.optionalKey(Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 10_000 }))),
+})
+
 export const PlaylistPageInput = Schema.Struct({
   ...PlaylistInput.fields,
-  limit: Schema.optional(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 100 }))),
-  offset: Schema.optional(Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 10_000 }))),
+  limit: Schema.optionalKey(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 100 }))),
+  offset: Schema.optionalKey(Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 10_000 }))),
 })
 
 export const CompareInput = Schema.Struct({ leftPlaylistId: Id, rightPlaylistId: Id })
@@ -47,6 +52,17 @@ export const PlaylistEntry = Schema.Struct({
 export const PlaylistResult = Schema.Struct({
   endpoint: EndpointIdentity,
   playlist: PublicPlaylist,
+})
+
+export const PlaylistListResult = Schema.Struct({
+  endpoint: EndpointIdentity,
+  playlists: Schema.Array(PublicPlaylist),
+  pagination: Schema.Struct({
+    limit: Schema.Int,
+    offset: Schema.Int,
+    total: Schema.Int,
+    hasMore: Schema.Boolean,
+  }),
 })
 
 export const PlaylistTracksResult = Schema.Struct({

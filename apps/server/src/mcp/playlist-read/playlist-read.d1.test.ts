@@ -33,6 +33,7 @@ import {
   CompareResult,
   ExportDocument,
   ExportResult,
+  PlaylistListResult,
   PlaylistResult,
   PlaylistTracksResult,
 } from './contracts'
@@ -101,17 +102,19 @@ const api = createTestWebHandler(
 )
 
 const Envelope = Schema.Struct({
-  result: Schema.optional(
+  result: Schema.optionalKey(
     Schema.Struct({
-      isError: Schema.optional(Schema.Boolean),
-      structuredContent: Schema.optional(Schema.Unknown),
-      content: Schema.optional(
-        Schema.Array(Schema.Struct({ type: Schema.String, text: Schema.optional(Schema.String) })),
+      isError: Schema.optionalKey(Schema.Boolean),
+      structuredContent: Schema.optionalKey(Schema.Unknown),
+      content: Schema.optionalKey(
+        Schema.Array(
+          Schema.Struct({ type: Schema.String, text: Schema.optionalKey(Schema.String) }),
+        ),
       ),
-      tools: Schema.optional(Schema.Array(Schema.Struct({ name: Schema.String }))),
+      tools: Schema.optionalKey(Schema.Array(Schema.Struct({ name: Schema.String }))),
     }),
   ),
-  error: Schema.optional(Schema.Unknown),
+  error: Schema.optionalKey(Schema.Unknown),
 })
 
 let reader: Redacted.Redacted
@@ -317,11 +320,59 @@ test('actual public API and persisted OAuth enforce one playlist publication pol
     'export_playlist',
     'get_playlist',
     'get_playlist_tracks',
+    'list_playlists',
   ])
   expect((await rpc('', {}, wrongScope, 'tools/list')).body?.result?.tools).toEqual([])
   expect(failureCode(await rpc('get_playlist', { playlistId: 'left' }, wrongScope))).toBe(
     'access_denied',
   )
+})
+
+test('public playlist list applies bounded public-only pagination and safe provider links', async () => {
+  const full = Schema.decodeUnknownSync(PlaylistListResult)(
+    (await rpc('list_playlists', {})).body?.result?.structuredContent,
+  )
+
+  expect(full.pagination).toEqual({ limit: 20, offset: 0, total: 4, hasMore: false })
+  expect(full.playlists.map((playlist) => playlist.playlistId).sort()).toEqual([
+    'empty',
+    'large',
+    'left',
+    'right',
+  ])
+  expect(full.playlists.find((playlist) => playlist.playlistId === 'left')?.links).toEqual([
+    { platform: 'spotify', url: 'https://open.spotify.com/playlist/existing' },
+  ])
+
+  const first = Schema.decodeUnknownSync(PlaylistListResult)(
+    (await rpc('list_playlists', { limit: 2, offset: 0 })).body?.result?.structuredContent,
+  )
+
+  const second = Schema.decodeUnknownSync(PlaylistListResult)(
+    (await rpc('list_playlists', { limit: 2, offset: 2 })).body?.result?.structuredContent,
+  )
+
+  const beyond = Schema.decodeUnknownSync(PlaylistListResult)(
+    (await rpc('list_playlists', { limit: 2, offset: 4 })).body?.result?.structuredContent,
+  )
+
+  expect(first.pagination).toEqual({ limit: 2, offset: 0, total: 4, hasMore: true })
+  expect(second.pagination).toEqual({ limit: 2, offset: 2, total: 4, hasMore: false })
+  expect(first.playlists.map((playlist) => playlist.playlistId)).toHaveLength(2)
+  expect(second.playlists.map((playlist) => playlist.playlistId)).toHaveLength(2)
+  expect([...first.playlists, ...second.playlists].map((playlist) => playlist.playlistId)).toEqual(
+    full.playlists.map((playlist) => playlist.playlistId),
+  )
+  expect(beyond).toMatchObject({
+    playlists: [],
+    pagination: { limit: 2, offset: 4, total: 4, hasMore: false },
+  })
+
+  const invalid = await rpc('list_playlists', { limit: 51 })
+  expect(invalid.body?.error ?? invalid.body?.result?.isError).toBeTruthy()
+  const invalidOffset = await rpc('list_playlists', { offset: 10_001 })
+  expect(invalidOffset.body?.error ?? invalidOffset.body?.result?.isError).toBeTruthy()
+  expect(failureCode(await rpc('list_playlists', {}, wrongScope))).toBe('access_denied')
 })
 
 test('pages, comparison and portable export retain stable identity/positions, never infer recording equality', async () => {

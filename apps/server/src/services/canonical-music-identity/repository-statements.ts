@@ -1,5 +1,6 @@
+import type { D1PreparedStatement } from '@cloudflare/workers-types'
 import { LINK_STATUS } from '@gbfm/core/status'
-import type { SQL } from 'drizzle-orm'
+import { sql, type SQL } from 'drizzle-orm'
 import { SQLiteSyncDialect } from 'drizzle-orm/sqlite-core'
 import { Schema } from 'effect'
 
@@ -303,6 +304,27 @@ export const completionStatement = (
       ...guard.values,
     )
 }
+
+export const sourceClaimStatements = (input: {
+  readonly source: ParsedMusicSource
+  readonly ownerToken: string
+  readonly leaseExpiresAt: Date
+  readonly now: Date
+  readonly guard: SQL
+  readonly prepare: (statement: SQL) => D1PreparedStatement
+}): ReadonlyArray<D1PreparedStatement> => [
+  input.prepare(sql`INSERT INTO music_source_identities
+    (source_key,platform,source_entity_type,external_id,canonical_url,state,owner_token,lease_expires_at,created_at,updated_at)
+    SELECT ${input.source.sourceKey},${input.source.platform},${input.source.sourceEntityType},${input.source.externalId},${input.source.canonicalUrl},'resolving',${input.ownerToken},${input.leaseExpiresAt.getTime()},${input.now.getTime()},${input.now.getTime()}
+    WHERE (${input.guard})
+      AND NOT EXISTS (SELECT 1 FROM music_source_identities WHERE source_key=${input.source.sourceKey})
+    ON CONFLICT DO NOTHING`),
+  input.prepare(sql`UPDATE music_source_identities
+    SET owner_token=${input.ownerToken},lease_expires_at=${input.leaseExpiresAt.getTime()},updated_at=${input.now.getTime()}
+    WHERE source_key=${input.source.sourceKey}
+      AND state='resolving' AND lease_expires_at < ${input.now.getTime()}
+      AND (${input.guard})`),
+]
 
 export const entityExistenceGuard = (reference: EntityReference) => ({
   sql: `EXISTS (SELECT 1 FROM ${entityTable(reference.entityType)} WHERE id = ?)`,

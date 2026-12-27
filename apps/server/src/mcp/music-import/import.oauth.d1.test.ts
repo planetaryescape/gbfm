@@ -419,16 +419,25 @@ test.concurrent('composed OAuth discovery, exact source import, original receipt
   expect(readTools).not.toContain('import_music_url')
   expect(readTools).not.toContain('get_music_import_status')
   expect(readTools).not.toContain('attach_music_link')
+  expect(readTools).not.toContain('apply_metadata_changes')
   expect(adminTools.filter((name) => !readTools.includes(name)).sort()).toEqual([
+    'apply_metadata_changes',
     'attach_music_link',
-    'check_music_link_health',
+    'create_album',
+    'create_artist',
+    'create_label',
+    'create_track',
     'find_apple_music_candidates',
     'get_music_import_status',
+    'get_playlist_import_status',
     'import_music_url',
     'preview_metadata_changes',
+    'reject_music_link',
+    'remove_music_link',
     'set_artist_aliases',
     'set_recording_credits',
   ])
+  expect(readTools).not.toContain('get_playlist_import_status')
 
   const lookup = {
     name: 'find_apple_music_candidates',

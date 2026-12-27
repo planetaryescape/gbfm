@@ -77,7 +77,11 @@ export function useTweetComposer({
   const latest = useRef<{ readonly storageKey: string; readonly draft: TweetDraft } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
-  const [remotePublished, setRemotePublished] = useState<boolean | null>(null)
+  const [remoteStatus, setRemoteStatus] = useState<{
+    readonly owner: typeof owner
+    readonly published: boolean
+  } | null>(null)
+  const remotePublished = remoteStatus?.owner === owner ? remoteStatus.published : null
   const [loads] = useState(createComposerLoadOwner)
   const editable = Predicate.isTagged(publication, 'Writable')
   const cleanupPending = Predicate.isTagged(publication, 'CleanupPending')
@@ -101,7 +105,7 @@ export function useTweetComposer({
     const work = attempt.run(
       request,
       ({ draft: loaded, published }) => {
-        setRemotePublished(published)
+        setRemoteStatus({ owner, published })
         if (!stored) accept(loaded)
         else setError(null)
       },
@@ -159,18 +163,17 @@ export function useTweetComposer({
     )
   }
 
-  const restore = useEffectEvent((principal: string, key: string) => {
-    if (identity === principal && storageKey === key) load()
+  const restore = useEffectEvent((expected: typeof owner) => {
+    if (owner === expected) load()
   })
 
   useEffect(() => {
-    setRemotePublished(null)
-    restore(identity, storageKey)
+    restore(owner)
 
     return () => {
       loads.cancel()
     }
-  }, [loads, identity, storageKey, sessionToken])
+  }, [loads, owner])
 
   const change = (next: TweetDraft) => {
     if (!session.available()) return false

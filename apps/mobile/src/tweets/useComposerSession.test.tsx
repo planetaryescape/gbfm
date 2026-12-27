@@ -20,7 +20,10 @@ test('token rotation cancels a same-account request without accepting its late c
   let signal: AbortSignal | undefined
   let accepted = false
   function Harness({ token }: { readonly token: string }) {
-    current = useComposerSession('account', 'account/edit/draft', token)
+    const session = useComposerSession('account', 'account/edit/draft', token)
+    useEffect(() => {
+      current = session
+    })
 
     return null
   }
@@ -29,9 +32,9 @@ test('token rotation cancels a same-account request without accepting its late c
     await act(async () => mounted.render(createElement(Harness, { token: 'first' })))
     if (!current) throw new Error('Composer not mounted')
     const previous = current
-    let pending: Promise<unknown> | null = null
+    const pending: Array<Promise<unknown>> = []
     await act(async () => {
-      pending = previous.run(
+      const started = previous.run(
         Effect.promise(
           (requestSignal) =>
             new Promise<void>((resolve) => {
@@ -43,6 +46,7 @@ test('token rotation cancels a same-account request without accepting its late c
           accepted = true
         },
       )
+      if (started) pending.push(started)
     })
     await act(async () => mounted.render(createElement(Harness, { token: 'rotated' })))
     expect(signal?.aborted).toBe(true)
@@ -50,7 +54,7 @@ test('token rotation cancels a same-account request without accepting its late c
     expect(current.available()).toBe(true)
     expect(current.owner).not.toBe(previous.owner)
     finish?.()
-    await pending
+    await Promise.all(pending)
     expect(accepted).toBe(false)
   } finally {
     await act(async () => mounted.unmount())

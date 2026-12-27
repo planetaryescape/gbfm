@@ -32,8 +32,10 @@ test('pages beyond 100, gates duplicates, retries the same offset, and cancels r
   const second = fixture()
   function Harness({ load }: { readonly load: typeof first.load }) {
     const pages = usePagedItems(load)
-    useEffect(pages.refresh, [pages.refresh])
-    current = pages
+    useEffect(() => pages.refresh(), [pages.refresh])
+    useEffect(() => {
+      current = pages
+    })
 
     return null
   }
@@ -68,9 +70,17 @@ test('pages beyond 100, gates duplicates, retries the same offset, and cancels r
     expect(current.items.at(-1)).toEqual({ id: '100' })
     await act(async () => current?.loadMore())
     expect(first.requests[3]?.offset).toBe(103)
+    const previous = current
     await act(async () => mounted.render(createElement(Harness, { load: second.load })))
     expect(first.requests[3]?.signal.aborted).toBe(true)
     expect(current.items).toEqual([])
+    await act(async () => {
+      previous.loadMore()
+      previous.refresh()()
+    })
+    expect(first.requests).toHaveLength(4)
+    expect(second.requests).toHaveLength(1)
+    expect(second.requests[0]?.signal.aborted).toBe(false)
     await act(async () =>
       first.requests[3]?.finish({ items: [{ id: 'private-first-account' }], nextOffset: null }),
     )

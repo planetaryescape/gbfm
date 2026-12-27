@@ -15,25 +15,35 @@ type PageState<Item> = {
 export function usePagedItems<Item extends { readonly id: string }, Failure>(
   load: (offset: number) => Effect.Effect<ItemsPage<Item>, Failure>,
 ) {
-  const owner = useMemo<{
+  const identity = useMemo(() => ({ load }), [load])
+  const current = useRef<{
+    readonly identity: typeof identity
     controller: AbortController | null
     state: PageState<Item>
-  }>(
-    () => ({
+  } | null>(null)
+  const [snapshot, setSnapshot] = useState<{
+    readonly identity: typeof identity
+    readonly state: PageState<Item>
+  } | null>(null)
+
+  useEffect(() => {
+    const owner = {
+      identity,
       controller: null,
       state: { items: [], nextOffset: 0, phase: 'loading' },
-    }),
-    [load],
-  )
-  const current = useRef(owner)
-  current.current = owner
-  const [, render] = useState(0)
+    } satisfies NonNullable<typeof current.current>
+    current.current = owner
 
-  useEffect(() => () => owner.controller?.abort(), [owner])
+    return () => {
+      current.current?.controller?.abort()
+      current.current = null
+    }
+  }, [identity])
 
   const request = useCallback(
     (reset: boolean) => {
-      if (current.current !== owner) return
+      const owner = current.current
+      if (!owner || owner.identity !== identity) return
       if (reset) owner.controller?.abort()
       else if (owner.controller || owner.state.nextOffset === null) return
       const offset = reset ? 0 : owner.state.nextOffset
@@ -47,8 +57,8 @@ export function usePagedItems<Item extends { readonly id: string }, Failure>(
         nextOffset: offset,
         phase: offset === 0 ? 'loading' : 'loading-more',
       }
-      render((value) => value + 1)
-      void Effect.runPromiseExit(load(offset).pipe(Effect.timeout('15 seconds')), {
+      setSnapshot({ identity, state: owner.state })
+      void Effect.runPromiseExit(identity.load(offset).pipe(Effect.timeout('15 seconds')), {
         signal: controller.signal,
       }).then((exit) => {
         if (controller.signal.aborted || current.current !== owner) return
@@ -73,20 +83,27 @@ export function usePagedItems<Item extends { readonly id: string }, Failure>(
             nextOffset: offset,
             phase: offset === 0 ? 'failed' : 'more-failed',
           }
-        render((value) => value + 1)
+        setSnapshot({ identity, state: owner.state })
       })
     },
-    [load, owner],
+    [identity],
   )
 
   const refresh = useCallback(() => {
     request(true)
+    const owner = current.current
 
     return () => {
+      if (owner?.identity !== identity) return
       owner.controller?.abort()
       owner.controller = null
     }
-  }, [request, owner])
+  }, [request, identity])
 
-  return { ...owner.state, refresh, loadMore: () => request(false) }
+  const state: PageState<Item> =
+    snapshot?.identity === identity
+      ? snapshot.state
+      : { items: [], nextOffset: 0, phase: 'loading' }
+
+  return { ...state, refresh, loadMore: () => request(false) }
 }

@@ -94,6 +94,22 @@ export const LinkReadToolkit = Toolkit.make(
   ),
 )
 
+export const StoredLinkReadToolkit = Toolkit.make(
+  LinkReadToolkit.tools.get_music_links,
+  LinkReadToolkit.tools.find_platform_equivalent,
+  LinkReadToolkit.tools.find_missing_platform_links,
+  LinkReadToolkit.tools.compare_music_sources,
+)
+
+export const StoredLinkReadHandlersLayer = StoredLinkReadToolkit.toLayer(
+  Effect.map(LinkReadService, (service) => ({
+    get_music_links: service.getMusicLinks,
+    find_platform_equivalent: service.findPlatformEquivalent,
+    find_missing_platform_links: service.findMissingPlatformLinks,
+    compare_music_sources: service.compareMusicSources,
+  })),
+)
+
 export const LinkReadHandlersLayer = LinkReadToolkit.toLayer(
   Effect.gen(function* () {
     const service = yield* LinkReadService

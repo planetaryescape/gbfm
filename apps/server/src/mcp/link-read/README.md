@@ -49,6 +49,11 @@ a single oversized stored link ID cannot be made to fit by pagination.
 
 ## Health egress: truthful unavailable boundary
 
+The production registry composes `StoredLinkReadToolkit` and its handlers, which
+omit `check_music_link_health`. The full `LinkReadToolkit` remains available for
+controlled-adapter tests. Do not register its health tool until an approved
+transport is installed and verified. No unavailable placeholder is advertised.
+
 `LinkHealthEgress` is a required trusted adapter, **not an implemented DNS-pinned transport**.
 Compose `LinkHealthUnavailable` until the integration owner supplies and verifies one.
 The unavailable adapter produces `provider_unavailable/transport_unavailable`; no network is
@@ -65,9 +70,9 @@ Controlled-adapter tests prove policy/deadline behavior, **not safe live egress*
 
 ## Integration recipe
 
-Compose `LinkReadToolkit` with other toolkits using P1's duplicate-checked composition.
-Provide `LinkReadHandlersLayer`, `LinkReadServiceLayer`, R1 `MusicReadServiceLayer`, Database,
-configuration and explicitly selected egress layer. P1's HTTP boundary filters discovery by
+Compose `StoredLinkReadToolkit` with other toolkits using P1's duplicate-checked composition.
+Provide `StoredLinkReadHandlersLayer`, `LinkReadServiceLayer`, R1 `MusicReadServiceLayer`, Database,
+configuration and `LinkHealthUnavailable` until trusted egress is available. P1's HTTP boundary filters discovery by
 `McpPermission`; the bare test MCP server exposes the supplied toolkit, while handlers enforce
 scopes independently. Persisted OAuth/combined-route proof remains P1's integration obligation.
 

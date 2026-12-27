@@ -1,6 +1,9 @@
 import type { D1Database, D1PreparedStatement } from '@cloudflare/workers-types'
 
-export const observedD1 = (database: D1Database) => {
+export const observedD1 = (
+  database: D1Database,
+  afterExecute?: (query: string) => Promise<void>,
+) => {
   const queries: Array<string> = []
   let active = 0
   let maxActive = 0
@@ -11,7 +14,11 @@ export const observedD1 = (database: D1Database) => {
     maxActive = Math.max(maxActive, active)
 
     try {
-      return await run()
+      const result = await run()
+
+      if (afterExecute) await afterExecute(query)
+
+      return result
     } finally {
       active -= 1
     }

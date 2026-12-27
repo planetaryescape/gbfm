@@ -73,7 +73,7 @@ export const mobileMenu = (
                 .class('player-drag-surface')
                 .onMount(TrackMenuDrag({ active: model.menuOpen && model.menuSettled }))
                 .children(
-                  h.span.class('player-drag-grip').attr('aria-hidden', 'true'),
+                  h.span.class('menu-grip').attr('aria-hidden', 'true'),
                   dialog
                     .close(h.button.attr('type', 'button').class('sr-only'))
                     .children('Close menu'),

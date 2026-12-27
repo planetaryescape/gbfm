@@ -6,6 +6,7 @@ import { NavigationEvents, NavigationMessage } from './domain'
 import { NavigationReady, TrackMenuDrag } from './gestures'
 import { isActiveNavLink, nextScrollState, visibleNavigationLinks } from './links'
 import { StationNavigation } from './station-navigation'
+import { navigationStyles } from './styles'
 
 const props = {
   url: 'https://goosebumps.fm/about',
@@ -61,6 +62,25 @@ describe('StationNavigation', () => {
       scene.props(props)
       assert.lengthOf(scene.all(Locator.attr('aria-label', 'Checking account')), 0)
       assert.isAbove(scene.all(Locator.text('Log in')).length, 0)
+    }),
+  )
+
+  it.effect('keeps the mobile menu drag grip visible with its scoped menu style', () =>
+    Effect.gen(function* () {
+      const scene = yield* Scene.make(StationNavigation, props)
+      scene.expectMount(NavigationReady())
+      scene.expectMount(TrackMenuDrag({ active: false }))
+      const grip = Locator.attr('class', 'menu-grip')
+      assert.lengthOf(scene.all(grip), 1)
+      assert.lengthOf(scene.all(Locator.attr('class', 'player-drag-grip')), 0)
+      assert.lengthOf(
+        scene.all(Locator.inside(Locator.attr('class', 'player-drag-surface'), grip)),
+        1,
+      )
+      assert.include(navigationStyles, '.station-navigation .menu-sheet .menu-grip')
+      assert.include(navigationStyles, 'width: 2.5rem;')
+      assert.include(navigationStyles, 'height: 0.25rem;')
+      assert.include(navigationStyles, 'opacity: 0.35;')
     }),
   )
 

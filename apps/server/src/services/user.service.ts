@@ -1,7 +1,6 @@
-import { and, asc, count, desc, eq, like, notInArray, or, sql } from 'drizzle-orm'
-import { Context, Effect, Layer } from 'effect'
+import { and, asc, eq, like, or, sql } from 'drizzle-orm'
+import { Context, Effect, Layer, Schema } from 'effect'
 
-import { audioArtists, audioCreators, audioTable } from '@/db/audio.schema'
 import {
   SOCIAL_LINK_PLATFORMS,
   type SocialLinkPlatform,
@@ -16,10 +15,27 @@ import {
   updateEmailPreferences as updateEmailPreferencesRepo,
 } from '@/repositories/email-preferences.repository'
 
-import { listArtistDjs } from './dj-artists'
-
 function isSocialLinkPlatform(value: string): value is SocialLinkPlatform {
   return SOCIAL_LINK_PLATFORMS.some((platform) => platform === value)
+}
+
+const PublicDjRow = Schema.Struct({
+  kind: Schema.Literals(['user', 'artist']),
+  id: Schema.String,
+  name: Schema.String,
+  username: Schema.NullOr(Schema.String),
+  image: Schema.NullOr(Schema.String),
+  bio: Schema.NullOr(Schema.String),
+  mixCount: Schema.Int,
+})
+
+export type PublicDjDirectoryEntry = typeof PublicDjRow.Type
+
+export type CreatorSearchCandidate = {
+  readonly userId: string
+  readonly displayName: string
+  readonly username: string | null
+  readonly image: string | null
 }
 
 // Service interface
@@ -115,6 +131,29 @@ export interface UserService {
       bio: string | null
       mixCount: number
     }>,
+    DatabaseError
+  >
+
+  readonly listDjsPage: (options: {
+    readonly limit: number
+    readonly offset: number
+  }) => Effect.Effect<
+    {
+      readonly data: Array<PublicDjDirectoryEntry>
+      readonly hasMore: boolean
+    },
+    DatabaseError
+  >
+
+  readonly searchCreatorCandidates: (options: {
+    readonly query: string
+    readonly limit: number
+    readonly offset: number
+  }) => Effect.Effect<
+    {
+      readonly data: Array<CreatorSearchCandidate>
+      readonly hasMore: boolean
+    },
     DatabaseError
   >
 
@@ -331,49 +370,160 @@ const replaceUserSocialLinksEffect = (
     )
   })
 
-const listDjsEffect = () =>
-  Effect.gen(function* () {
-    const db = yield* Database
-    const mixCountExpr = count(audioTable.id)
+const publicDjDirectoryQuery = (page?: { readonly limit: number; readonly offset: number }) => {
+  const paging = page ? sql`LIMIT ${page.limit + 1} OFFSET ${page.offset}` : sql``
 
-    const rows = yield* Effect.tryPromise({
-      try: () =>
-        db
-          .select({
-            id: userTable.id,
-            name: userTable.name,
-            username: userTable.username,
-            image: userTable.image,
-            bio: userTable.bio,
-            mixCount: mixCountExpr,
-          })
-          .from(userTable)
-          .innerJoin(audioCreators, eq(audioCreators.creatorId, userTable.id))
-          .innerJoin(audioTable, eq(audioTable.id, audioCreators.audioId))
-          .where(
-            and(
-              eq(userTable.banned, false),
-              eq(audioTable.draft, false),
-              notInArray(audioTable.id, db.select({ id: audioArtists.audioId }).from(audioArtists)),
-            ),
-          )
-          .groupBy(userTable.id, userTable.name, userTable.username, userTable.image, userTable.bio)
-          .orderBy(desc(mixCountExpr), asc(userTable.name)),
-      catch: (error) =>
+  return sql`
+    SELECT * FROM (
+      SELECT
+        'user' AS "kind",
+        u.id AS "id",
+        u.name AS "name",
+        u.username AS "username",
+        u.image AS "image",
+        u.bio AS "bio",
+        COUNT(a.id) AS "mixCount"
+      FROM user u
+      INNER JOIN audio_creators c ON c.creatorId = u.id
+      INNER JOIN audio a ON a.id = c.audioId
+      WHERE u.banned = 0
+        AND a.draft = 0
+        AND NOT EXISTS (
+          SELECT 1 FROM audio_artists aa WHERE aa.audio_id = a.id
+        )
+      GROUP BY u.id, u.name, u.username, u.image, u.bio
+      UNION ALL
+      SELECT
+        'artist' AS "kind",
+        ma.id AS "id",
+        ma.name AS "name",
+        ma.slug AS "username",
+        ma.imageUrl AS "image",
+        ma.bio AS "bio",
+        COUNT(a.id) AS "mixCount"
+      FROM music_artists ma
+      LEFT JOIN audio_artists aa ON aa.artist_id = ma.id
+      LEFT JOIN audio a
+        ON a.id = aa.audio_id AND a.draft = 0 AND a.type = 'mix'
+      WHERE ma.publishedAt IS NOT NULL
+        AND EXISTS (
+          SELECT 1
+          FROM audio_artists dx
+          INNER JOIN audio da ON da.id = dx.audio_id
+          WHERE dx.artist_id = ma.id AND da.type = 'mix'
+        )
+        AND NOT EXISTS (
+          SELECT 1
+          FROM user ux
+          INNER JOIN audio_creators cx ON cx.creatorId = ux.id
+          INNER JOIN audio ax ON ax.id = cx.audioId
+          WHERE ux.username = ma.slug
+            AND ux.banned = 0
+            AND ax.draft = 0
+            AND NOT EXISTS (
+              SELECT 1 FROM audio_artists aax WHERE aax.audio_id = ax.id
+            )
+        )
+      GROUP BY ma.id, ma.name, ma.slug, ma.imageUrl, ma.bio
+    ) AS d
+    ORDER BY
+      "mixCount" DESC,
+      "name" ASC,
+      CASE WHEN "kind" = 'user' THEN 0 ELSE 1 END ASC,
+      "id" ASC
+    ${paging}
+  `
+}
+
+const readPublicDjDirectory = Effect.fn('user.readPublicDjDirectory')(function* (page?: {
+  readonly limit: number
+  readonly offset: number
+}) {
+  const db = yield* Database
+
+  const rows = yield* Effect.tryPromise({
+    try: () => db.all(publicDjDirectoryQuery(page)),
+    catch: (error) =>
+      new DatabaseError({
+        message: `Failed to list DJ directory: ${getErrorMessage(error)}`,
+        operation: 'select',
+        table: 'user',
+      }),
+  })
+
+  return yield* Schema.decodeUnknownEffect(Schema.Array(PublicDjRow))(rows).pipe(
+    Effect.mapError(
+      (error) =>
         new DatabaseError({
-          message: `Failed to list djs: ${getErrorMessage(error)}`,
+          message: `Failed to decode DJ directory: ${getErrorMessage(error)}`,
           operation: 'select',
           table: 'user',
         }),
-    })
+    ),
+  )
+})
 
-    const artists = yield* listArtistDjs()
-    const usernames = new Set(rows.map((row) => row.username))
+const listDjsEffect = () =>
+  Effect.gen(function* () {
+    const rows = yield* readPublicDjDirectory()
 
-    return [...rows, ...artists.filter((artist) => !usernames.has(artist.username))].toSorted(
-      (left, right) => right.mixCount - left.mixCount || left.name.localeCompare(right.name),
-    )
+    return rows
+      .map(({ kind: _kind, ...entry }) => entry)
+      .toSorted(
+        (left, right) => right.mixCount - left.mixCount || left.name.localeCompare(right.name),
+      )
   })
+
+const listDjsPageEffect = Effect.fn('user.listDjsPage')(function* (limit: number, offset: number) {
+  const rows = yield* readPublicDjDirectory({ limit, offset })
+
+  return { data: rows.slice(0, limit), hasMore: rows.length > limit }
+})
+
+const searchCreatorCandidatesEffect = Effect.fn('user.searchCreatorCandidates')(function* (
+  query: string,
+  limit: number,
+  offset: number,
+) {
+  const db = yield* Database
+  const needle = query.toLowerCase()
+
+  const rows = yield* Effect.tryPromise({
+    try: () =>
+      db
+        .select({
+          userId: userTable.id,
+          displayName: userTable.name,
+          username: userTable.username,
+          image: userTable.image,
+        })
+        .from(userTable)
+        .where(
+          and(
+            eq(userTable.banned, false),
+            or(
+              sql`instr(lower(${userTable.name}), ${needle}) > 0`,
+              sql`instr(lower(coalesce(${userTable.username}, '')), ${needle}) > 0`,
+            ),
+          ),
+        )
+        .orderBy(
+          asc(sql`lower(${userTable.name})`),
+          asc(sql`lower(coalesce(${userTable.username}, ''))`),
+          asc(userTable.id),
+        )
+        .limit(limit + 1)
+        .offset(offset),
+    catch: (error) =>
+      new DatabaseError({
+        message: `Failed to search creator candidates: ${getErrorMessage(error)}`,
+        operation: 'select',
+        table: 'user',
+      }),
+  })
+
+  return { data: rows.slice(0, limit), hasMore: rows.length > limit }
+})
 
 const updateUserEmailPreferencesEffect = (
   userId: string,
@@ -428,6 +578,9 @@ export const UserServiceLayer = Layer.effect(
           Effect.withSpan('user.replaceSocialLinks'),
         ),
       listDjs: () => provideDb(listDjsEffect()).pipe(Effect.withSpan('user.listDjs')),
+      listDjsPage: ({ limit, offset }) => provideDb(listDjsPageEffect(limit, offset)),
+      searchCreatorCandidates: ({ query, limit, offset }) =>
+        provideDb(searchCreatorCandidatesEffect(query, limit, offset)),
       getUserEmailPreferences: (userId) =>
         provideDb(getUserEmailPreferencesEffect(userId)).pipe(
           Effect.withSpan('user.getEmailPreferences'),

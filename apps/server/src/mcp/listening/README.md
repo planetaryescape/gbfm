@@ -16,6 +16,7 @@ change OAuth/consent, or activate production scopes.
 | `get_collection` | `GetCollectionInput` -> `CollectionDetailResult` | `listening:read` | Owned detail; missing and foreign IDs return `not_found` |
 | `list_collection_mixes` | `CollectionMixesInput` -> `CollectionMixesResult` | `listening:read` | Owned collection members; bounded pagination |
 | `save_mix` | `SaveMixInput` -> original command result | read + write | Private create, duplicate preserves state |
+| `save_mixes` | `SaveMixesInput` -> original batch receipt | read + write | Bounded 1-200 private saves; canonical first occurrence wins, duplicates preserve state |
 | `update_listening_notes` | `UpdateListeningNotesInput` -> original command result | read + write | Owned mix revision CAS; published edits share visibility |
 | `update_listening_title` | `UpdateListeningTitleInput` -> original command result | read + write | Owned mix revision CAS; published edits share visibility |
 | `set_listening_status` | `SetListeningStatusInput` -> original command result | read + write | Owned mix revision CAS |
@@ -53,7 +54,12 @@ SQL, never accept an owner ID, and return the same `not_found` for absent and
 other-owner IDs. Collection member pages are bounded like list pages and include
 only the actor's mixes, including private notes and versions.
 
-Private creates remain private. Editing an owned published mix title, notes or
+Private creates remain private. `save_mixes` commits one bounded 1-200 item batch
+through the same durable receipt as the other commands: inputs are canonicalized
+without provider preview/fetch, caller order is preserved, existing saves and
+later duplicate canonical URLs stay unchanged, and existing title/notes/status/
+visibility are never overwritten. All inserts, the winner assertion and the
+receipt commit or roll back in one D1 batch. Editing an owned published mix title, notes or
 status is allowed with `listening:write` and explicit warnings that the edit
 changes live public pages; publication state is preserved and revisions still
 guard every write. Published collection metadata edits follow the same rule.
@@ -112,7 +118,7 @@ delete-grant separation, scope loss and token revocation against receipt
 disclosure. A deliberately stale checkpoint exercises all commands' live SQL
 guards after persisted scope removal, proving zero new receipts or mutations.
 Only the disposable resource policy enables listening scopes for these tests.
-`commands.protocol.d1.test.ts` composes all sixteen capabilities locally and
+`commands.protocol.d1.test.ts` composes all seventeen capabilities locally and
 rejects excess arguments on every command with `Tool.Strict`. P1 must still prove
 composition with persisted OAuth grants, consent, revocation and its central
 registry at the final integrated head. No production policy, notifications,

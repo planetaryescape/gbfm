@@ -23,6 +23,7 @@ import {
   collectionDeleteClaimQuery,
   collectionDeleteQuery,
   insertCollectionQuery,
+  insertSavedMixQuery,
   membershipClaimQuery,
   membershipMutationQuery,
   mixDeleteClaimQuery,
@@ -264,28 +265,17 @@ export const saveListeningMixes = Effect.fn('Listening.save')(function* (
 
   // D1 has a bound-parameter limit: each small insert is one statement in an atomic batch.
   const statements = sources.map((source) =>
-    db
-      .insert(mixes)
-      .select(
-        db
-          .select({
-            id: sql<string>`${crypto.randomUUID()}`.as('id'),
-            userId: sql<string>`${source.userId}`.as('user_id'),
-            url: sql<string>`${source.url}`.as('url'),
-            platform: sql<string>`${source.platform}`.as('platform'),
-            embedUrl: sql<string | null>`${source.embedUrl}`.as('embed_url'),
-            title: sql<string>`${source.title}`.as('title'),
-            notes: sql<string>`''`.as('notes'),
-            status: sql<string>`'to-listen'`.as('status'),
-            published: sql<boolean>`0`.as('published'),
-            revision: sql<number>`1`.as('revision'),
-            lastOperationId: sql<string | null>`NULL`.as('last_operation_id'),
-            createdAt: sql<number>`${Date.now()}`.as('created_at'),
-          })
-          .from(user)
-          .where(and(eq(user.id, userId), liveGuard)),
-      )
-      .onConflictDoNothing({ target: [mixes.userId, mixes.url] }),
+    insertSavedMixQuery(db, {
+      id: crypto.randomUUID(),
+      actorId: userId,
+      url: source.url,
+      platform: source.platform,
+      embedUrl: source.embedUrl,
+      title: source.title,
+      marker: null,
+      createdAt: Date.now(),
+      guard: liveGuard,
+    }),
   )
 
   const [first, ...rest] = statements

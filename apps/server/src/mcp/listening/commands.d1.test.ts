@@ -1,4 +1,4 @@
-import { and, eq, sql } from 'drizzle-orm'
+import { and, eq, inArray, sql } from 'drizzle-orm'
 import { Clock, Effect, Layer, Result, Schema } from 'effect'
 import { TestClock } from 'effect/testing'
 import { beforeAll, expect, test } from 'vitest'
@@ -74,6 +74,16 @@ const save = (url: string, requestId = crypto.randomUUID()) =>
     return yield* commands.saveMix({ requestId, url, title: 'Original title' })
   })
 
+const saveMixes = (
+  items: ReadonlyArray<{ readonly url: string; readonly title: string }>,
+  requestId = crypto.randomUUID(),
+) =>
+  Effect.gen(function* () {
+    const commands = yield* ListeningCommandService
+
+    return yield* commands.saveMixes({ requestId, items })
+  })
+
 beforeAll(async () => {
   await db
     .insert(user)
@@ -104,6 +114,266 @@ test('commands fail closed when no request-scoped credential authority is provid
       .where(eq(mixes.url, 'https://soundcloud.com/l1-command/no-authority')),
   ).toEqual([])
 })
+
+test('save_mixes commits one full-batch receipt, preserves duplicate order and rejects changed retries and bounds', async () => {
+  const requestId = crypto.randomUUID()
+  const urlA = 'https://soundcloud.com/l1-command/batch-first'
+  const urlB = 'https://www.youtube.com/watch?v=BATCHYT0001'
+  const firstItem = { url: `${urlA}/`, title: '  First batch title  ' }
+  const duplicateItem = { url: urlA, title: 'Later duplicate title' }
+  const youtubeItem = { url: urlB, title: 'YouTube batch' }
+  const batch = saveMixes([firstItem, duplicateItem, youtubeItem], requestId)
+  const [first, second] = await Promise.all([run(batch), run(batch)])
+
+  expect(first).toEqual({ accepted: 3, unique: 2, duplicates: 1 })
+  expect(second).toEqual(first)
+
+  const rows = await db
+    .select()
+    .from(mixes)
+    .where(and(eq(mixes.userId, owner), inArray(mixes.url, [urlA, urlB])))
+
+  expect(rows).toHaveLength(2)
+  expect(rows.find((row) => row.url === urlA)).toMatchObject({
+    title: 'First batch title',
+    notes: '',
+    status: 'to-listen',
+    published: false,
+    revision: 1,
+  })
+  expect(rows.find((row) => row.url === urlB)?.title).toBe('YouTube batch')
+  expect(JSON.stringify(first)).not.toContain('First batch title')
+
+  for (const changedItems of [
+    [{ ...firstItem, title: 'Changed title' }, duplicateItem, youtubeItem],
+    [duplicateItem, firstItem, youtubeItem],
+  ])
+    expect((await denied(saveMixes(changedItems, requestId))).code).toBe('conflict')
+
+  const beforeInvalid = await db.get(sql`select count(*) as receipts from mcp_operations`)
+
+  for (const items of [
+    [],
+    Array.from({ length: 201 }, (_, index) => ({
+      url: `https://soundcloud.com/l1-command/oversize-${index}`,
+      title: `Oversize ${index}`,
+    })),
+    [{ url: 'https://soundcloud.com/l1-command/blank-title', title: '   ' }],
+    [{ url: 'https://soundcloud.com/l1-command', title: 'Missing slug' }],
+    [{ url: 'https://evil.example/l1-command/bad', title: 'Unsupported host' }],
+  ])
+    expect((await denied(saveMixes(items))).code).toBe('invalid_input')
+
+  const longUrl = `https://soundcloud.com/${'a'.repeat(200)}/${'b'.repeat(200)}`
+
+  const oversized = Array.from({ length: 200 }, () => ({
+    url: longUrl,
+    title: '€'.repeat(300),
+  }))
+
+  expect((await denied(saveMixes(oversized))).code).toBe('invalid_input')
+  expect(await db.get(sql`select count(*) as receipts from mcp_operations`)).toEqual(beforeInvalid)
+  expect(
+    await db
+      .select()
+      .from(mixes)
+      .where(eq(mixes.url, 'https://soundcloud.com/l1-command/blank-title')),
+  ).toEqual([])
+  expect(
+    await db
+      .select()
+      .from(mixes)
+      .where(eq(mixes.url, 'https://soundcloud.com/l1-command/oversize-0')),
+  ).toEqual([])
+
+  const maxItems = Array.from({ length: 200 }, (_, index) => ({
+    url: `https://soundcloud.com/l1-command/max-${index}`,
+    title: `Max ${index}`,
+  }))
+
+  expect(await run(saveMixes(maxItems))).toEqual({ accepted: 200, unique: 200, duplicates: 0 })
+  expect(
+    await db
+      .select({ url: mixes.url })
+      .from(mixes)
+      .where(
+        and(
+          eq(mixes.userId, owner),
+          inArray(mixes.url, [
+            'https://soundcloud.com/l1-command/max-0',
+            'https://soundcloud.com/l1-command/max-199',
+          ]),
+        ),
+      ),
+  ).toHaveLength(2)
+}, 30_000)
+
+test('save_mixes preserves existing rows, isolates owners and denies replay after target deletion', async () => {
+  const existingUrl = 'https://soundcloud.com/l1-command/batch-existing'
+  const newUrl = 'https://soundcloud.com/l1-command/batch-new'
+  const existing = await run(save(existingUrl))
+
+  const noted = await run(
+    Effect.gen(function* () {
+      return yield* (yield* ListeningCommandService).updateListeningNotes({
+        requestId: crypto.randomUUID(),
+        mixId: existing.mixId,
+        expectedVersion: existing.version,
+        notes: 'Keep existing notes',
+      })
+    }),
+  )
+
+  const listened = await run(
+    Effect.gen(function* () {
+      return yield* (yield* ListeningCommandService).setListeningStatus({
+        requestId: crypto.randomUUID(),
+        mixId: existing.mixId,
+        expectedVersion: noted.version,
+        status: 'listened',
+      })
+    }),
+  )
+
+  const batchRequest = crypto.randomUUID()
+
+  const batch = await run(
+    saveMixes(
+      [
+        { url: existingUrl, title: 'Must not overwrite' },
+        { url: newUrl, title: 'New batch save' },
+      ],
+      batchRequest,
+    ),
+  )
+
+  expect(batch).toEqual({ accepted: 2, unique: 2, duplicates: 0 })
+
+  const [ownerExisting] = await db
+    .select()
+    .from(mixes)
+    .where(and(eq(mixes.userId, owner), eq(mixes.url, existingUrl)))
+
+  const [ownerNew] = await db
+    .select()
+    .from(mixes)
+    .where(and(eq(mixes.userId, owner), eq(mixes.url, newUrl)))
+
+  expect(ownerExisting).toMatchObject({
+    title: 'Original title',
+    notes: 'Keep existing notes',
+    status: 'listened',
+    published: false,
+    revision: 3,
+  })
+  expect(ownerNew?.title).toBe('New batch save')
+
+  const ownerRowBeforeOther = await db
+    .select()
+    .from(mixes)
+    .where(and(eq(mixes.userId, owner), eq(mixes.url, existingUrl)))
+
+  expect(
+    await run(
+      saveMixes([
+        { url: existingUrl, title: 'Other owner copy' },
+        { url: newUrl, title: 'Other owner new' },
+      ]),
+      actor(other),
+    ),
+  ).toEqual({ accepted: 2, unique: 2, duplicates: 0 })
+  expect(
+    await db
+      .select()
+      .from(mixes)
+      .where(and(eq(mixes.userId, owner), eq(mixes.url, existingUrl))),
+  ).toEqual(ownerRowBeforeOther)
+  expect(
+    await db
+      .select()
+      .from(mixes)
+      .where(and(eq(mixes.userId, other), eq(mixes.url, existingUrl))),
+  ).toMatchObject([{ title: 'Other owner copy' }])
+
+  expect(
+    await run(
+      saveMixes(
+        [
+          { url: existingUrl, title: 'Must not overwrite' },
+          { url: newUrl, title: 'New batch save' },
+        ],
+        batchRequest,
+      ),
+    ),
+  ).toEqual(batch)
+
+  if (!ownerNew) throw new Error('Expected new batch row')
+
+  await run(
+    Effect.gen(function* () {
+      return yield* (yield* ListeningCommandService).deleteSavedMix({
+        requestId: crypto.randomUUID(),
+        mixId: ownerNew.id,
+        expectedVersion: 'revision:1',
+      })
+    }),
+  )
+  expect(
+    (
+      await denied(
+        saveMixes(
+          [
+            { url: existingUrl, title: 'Must not overwrite' },
+            { url: newUrl, title: 'New batch save' },
+          ],
+          batchRequest,
+        ),
+      )
+    ).code,
+  ).toBe('access_denied')
+  expect(listened.version).toBe('revision:3')
+}, 30_000)
+
+test('save_mixes rolls back full batch and receipt when session authority expires mid-batch', async () => {
+  const requestId = crypto.randomUUID()
+  const firstUrl = 'https://soundcloud.com/l1-command/session-batch-first'
+  const secondUrl = 'https://soundcloud.com/l1-command/session-batch-second'
+  const before = await db.get(sql`select count(*) as receipts from mcp_operations`)
+
+  await db.run(sql`CREATE TRIGGER l1_test_batch_session_loss AFTER INSERT ON saved_mixes
+    WHEN NEW.last_operation_id IS NOT NULL BEGIN
+      UPDATE session SET expires_at = 0 WHERE user_id = NEW.user_id;
+    END`)
+
+  try {
+    expect(
+      (
+        await denied(
+          saveMixes(
+            [
+              { url: firstUrl, title: 'First session batch' },
+              { url: secondUrl, title: 'Second session batch' },
+            ],
+            requestId,
+          ),
+        )
+      ).code,
+    ).toBe('conflict')
+    expect(
+      await db
+        .select()
+        .from(mixes)
+        .where(inArray(mixes.url, [firstUrl, secondUrl])),
+    ).toEqual([])
+    expect(await db.get(sql`select count(*) as receipts from mcp_operations`)).toEqual(before)
+  } finally {
+    await db.run(sql`DROP TRIGGER l1_test_batch_session_loss`)
+    await db
+      .update(session)
+      .set({ expiresAt: new Date(Date.now() + 3_600_000) })
+      .where(eq(session.id, `${owner}-session`))
+  }
+}, 30_000)
 
 test('six commands preserve private state, original replay and CAS across split notes/status edits', async () => {
   const requestId = crypto.randomUUID()

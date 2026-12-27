@@ -15,7 +15,7 @@ import { McpOperationStoreLayer } from '../operations/store'
 import { composeMcpToolkits, makeMcpLayer } from '../server'
 import { ListeningCommandToolHandlersLayer, ListeningCommandToolkit } from './command-tools'
 import { ListeningCommandServiceLive } from './commands'
-import { SavedMixCommandResult } from './contracts'
+import { SavedMixCommandResult, SavedMixesCommandResult } from './contracts'
 import { ListeningReadServiceLive } from './reads'
 import { listeningTestSessionAuthority } from './test-session'
 import { ListeningToolHandlersLayer, ListeningToolkit } from './tools'
@@ -137,7 +137,7 @@ const rpc = async (method: string, params: Schema.Json) => {
   return envelope.result
 }
 
-test('all sixteen capabilities discover and commands reject owner/publication excess at tools/call', async () => {
+test('all seventeen capabilities discover and commands reject owner/publication excess at tools/call', async () => {
   const listing = Schema.decodeUnknownSync(
     Schema.Struct({ tools: Schema.Array(Schema.Struct({ name: Schema.String })) }),
   )(await rpc('tools/list', {}))
@@ -152,6 +152,7 @@ test('all sixteen capabilities discover and commands reject owner/publication ex
     'list_collections',
     'list_saved_mixes',
     'save_mix',
+    'save_mixes',
     'set_collection_membership',
     'set_collection_published',
     'set_listening_published',
@@ -176,6 +177,26 @@ test('all sixteen capabilities discover and commands reject owner/publication ex
       name: 'save_mix',
       arguments: saveCommand.arguments,
       excesses: [{ published: true }, { userId: 'victim' }],
+    },
+    {
+      name: 'save_mixes',
+      arguments: {
+        requestId: crypto.randomUUID(),
+        items: [{ url: 'https://soundcloud.com/l1-protocol/mixes', title: 'Private batch' }],
+      },
+      excesses: [
+        { published: true },
+        { userId: 'victim' },
+        {
+          items: [
+            {
+              url: 'https://soundcloud.com/l1-protocol/mixes-nested',
+              title: 'Private batch',
+              published: true,
+            },
+          ],
+        },
+      ],
     },
     {
       name: 'create_collection',
@@ -284,6 +305,23 @@ test('all sixteen capabilities discover and commands reject owner/publication ex
 
   expect(saved.version).toBe('revision:1')
   expect(Object.keys(saved).sort()).toEqual(['mixId', 'version'])
+
+  const savedBatch = Schema.decodeUnknownSync(
+    Schema.Struct({ structuredContent: SavedMixesCommandResult }),
+  )(
+    await rpc('tools/call', {
+      name: 'save_mixes',
+      arguments: {
+        requestId: crypto.randomUUID(),
+        items: [
+          { url: 'https://soundcloud.com/l1-protocol/batch', title: 'Batch one' },
+          { url: 'https://soundcloud.com/l1-protocol/batch', title: 'Batch duplicate' },
+        ],
+      },
+    }),
+  ).structuredContent
+
+  expect(savedBatch).toEqual({ accepted: 2, unique: 1, duplicates: 1 })
 })
 
 test('publish-only grants cannot discover deletion tools whose permission requires listening:delete', () => {
@@ -297,6 +335,7 @@ test('publish-only grants cannot discover deletion tools whose permission requir
 
   const scopesFor = (name: string) => permissions.find((item) => item.name === name)?.scopes
 
+  expect(scopesFor('save_mixes')).toEqual(['listening:read', 'listening:write'])
   expect(scopesFor('set_listening_published')).toEqual([
     'listening:read',
     'listening:write',

@@ -1,5 +1,5 @@
 import type { McpScope } from '@gbfm/core/editorial-mcp'
-import { and, eq, sql } from 'drizzle-orm'
+import { and, eq, inArray, sql, type SQL } from 'drizzle-orm'
 import { Clock, Context, Effect, Layer, Match, Option, Result, Schema } from 'effect'
 
 import { Database } from '@/db/layer'
@@ -14,6 +14,7 @@ import {
   collectionDeleteClaimQuery,
   collectionDeleteQuery,
   insertCollectionQuery,
+  markSavedMixQuery,
   maximumRevision,
   membershipClaimQuery,
   membershipMutationQuery,
@@ -44,7 +45,9 @@ import {
   type DeleteSavedMixInput,
   SavedMixCommandResult,
   SavedMixDeletedResult,
+  SavedMixesCommandResult,
   type SaveMixInput,
+  SaveMixesInput,
   type SetCollectionMembershipInput,
   type SetCollectionPublishedInput,
   type SetListeningPublishedInput,
@@ -94,6 +97,11 @@ const Access = Schema.Struct({
 type Preparation =
   | { readonly status: 'ready' }
   | { readonly status: 'conflict' | 'not_found' | 'invalid_input' | 'unavailable' }
+
+const SavedMixesAccess = Schema.Struct({
+  batch: Schema.Literal('save_mixes'),
+  count: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 200 })),
+})
 
 const failure = (code: typeof McpToolError.Type.code) =>
   new McpToolError({
@@ -276,6 +284,7 @@ const makeCommands = Effect.gen(function* () {
     normalizedInput: JsonValue,
     build: (context: OperationContext, actorId: string) => AtomicOperationPlan,
     prepare?: (actorId: string) => Effect.Effect<Preparation>,
+    accessCheck?: (access: JsonValue, liveGuard: SQL) => Effect.Effect<boolean, McpToolError>,
   ) {
     const actor = yield* checkpoint(operation)
     const now = yield* Clock.currentTimeMillis
@@ -303,6 +312,8 @@ const makeCommands = Effect.gen(function* () {
                 return false
 
               if (!outcome) return true
+
+              if (accessCheck) return yield* accessCheck(outcome.access, current.liveGuard)
 
               const decoded = yield* Effect.result(
                 Schema.decodeUnknownEffect(Access)(outcome.access),
@@ -475,6 +486,114 @@ const makeCommands = Effect.gen(function* () {
     )
 
     return yield* decodeMixResult(value)
+  })
+
+  const saveMixes = Effect.fn('ListeningMcp.saveMixes')(function* (
+    input: typeof SaveMixesInput.Type,
+  ) {
+    const actor = yield* checkpoint('save_mixes')
+
+    const parsed = yield* Schema.decodeUnknownEffect(SaveMixesInput, {
+      onExcessProperty: 'error',
+    })(input).pipe(Effect.mapError(() => failure('invalid_input')))
+
+    const now = yield* Clock.currentTimeMillis
+
+    const normalized = yield* Effect.forEach(parsed.items, (item) =>
+      Effect.gen(function* () {
+        const source = yield* parseListeningSource(item.url).pipe(
+          Effect.mapError(() => failure('invalid_input')),
+        )
+
+        const title = item.title.trim()
+
+        if (!title) return yield* failure('invalid_input')
+
+        return { url: source.url, platform: source.platform, embedUrl: source.embedUrl, title }
+      }),
+    )
+
+    const unique: Array<(typeof normalized)[number]> = []
+    const seen = new Set<string>()
+
+    for (const item of normalized) {
+      if (seen.has(item.url)) continue
+
+      seen.add(item.url)
+      unique.push(item)
+    }
+
+    const result = yield* Schema.decodeUnknownEffect(SavedMixesCommandResult)({
+      accepted: normalized.length,
+      unique: unique.length,
+      duplicates: normalized.length - unique.length,
+    }).pipe(Effect.mapError(() => failure('unavailable')))
+
+    const urlChunks: Array<Array<string>> = []
+
+    for (let index = 0; index < unique.length; index += 25)
+      urlChunks.push(unique.slice(index, index + 25).map((item) => item.url))
+
+    const value = yield* execute(
+      'save_mixes',
+      parsed.requestId,
+      { items: normalized.map((item) => ({ url: item.url, title: item.title })) },
+      (ctx, actorId) => ({
+        statements: unique.map((item) =>
+          ctx.prepare(
+            markSavedMixQuery(db, {
+              id: crypto.randomUUID(),
+              actorId,
+              url: item.url,
+              platform: item.platform,
+              embedUrl: item.embedUrl,
+              title: item.title,
+              marker: ctx.attemptId,
+              createdAt: now,
+              guard: ctx.fence,
+            }).getSQL(),
+          ),
+        ),
+        assertApplied: sql`${ctx.fence} AND (select count(*) from saved_mixes where user_id=${actorId} and last_operation_id=${ctx.attemptId}) = ${unique.length}`,
+        outcome: {
+          result,
+          revision: null,
+          access: { batch: 'save_mixes', count: unique.length },
+        },
+      }),
+      undefined,
+      (access, liveGuard) =>
+        Effect.gen(function* () {
+          const decoded = yield* Effect.result(Schema.decodeUnknownEffect(SavedMixesAccess)(access))
+
+          if (Result.isFailure(decoded)) return false
+
+          if (decoded.success.count !== unique.length) return false
+
+          let matched = 0
+
+          for (const chunk of urlChunks) {
+            const rows = yield* Effect.tryPromise({
+              try: () =>
+                db
+                  .select({ url: mixes.url })
+                  .from(mixes)
+                  .where(
+                    and(eq(mixes.userId, actor.actorId), inArray(mixes.url, chunk), liveGuard),
+                  ),
+              catch: () => failure('unavailable'),
+            })
+
+            matched += rows.length
+          }
+
+          return matched === unique.length
+        }),
+    )
+
+    return yield* Schema.decodeUnknownEffect(SavedMixesCommandResult)(value).pipe(
+      Effect.mapError(() => failure('unavailable')),
+    )
   })
 
   const updateMix = Effect.fn('ListeningMcp.updateMix')(function* (
@@ -885,6 +1004,7 @@ const makeCommands = Effect.gen(function* () {
 
   return {
     saveMix,
+    saveMixes,
     createCollection,
     updateCollection,
     setCollectionMembership,

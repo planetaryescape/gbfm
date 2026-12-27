@@ -67,6 +67,53 @@ const collectionOverflowForMix = (mixId: string): SQL =>
 
 type Guarded = { readonly guard: SQL }
 
+type SavedMixPlatform = 'youtube' | 'spotify' | 'soundcloud' | 'mixcloud'
+
+interface SavedMixInsertInput extends Guarded {
+  readonly id: string
+  readonly actorId: string
+  readonly url: string
+  readonly platform: SavedMixPlatform
+  readonly embedUrl: string | null
+  readonly title: string
+  readonly marker: string | null
+  readonly createdAt: number
+}
+
+const insertSavedMixSelect = (db: DatabaseClient, input: SavedMixInsertInput) =>
+  db.insert(mixes).select(
+    db
+      .select({
+        id: sql<string>`${input.id}`.as('id'),
+        userId: sql<string>`${input.actorId}`.as('user_id'),
+        url: sql<string>`${input.url}`.as('url'),
+        platform: sql<string>`${input.platform}`.as('platform'),
+        embedUrl: sql<string | null>`${input.embedUrl}`.as('embed_url'),
+        title: sql<string>`${input.title}`.as('title'),
+        notes: sql<string>`''`.as('notes'),
+        status: sql<string>`'to-listen'`.as('status'),
+        published: sql<boolean>`0`.as('published'),
+        revision: sql<number>`1`.as('revision'),
+        lastOperationId: sql<string | null>`${input.marker}`.as('last_operation_id'),
+        createdAt: sql<number>`${input.createdAt}`.as('created_at'),
+      })
+      .from(user)
+      .where(and(eq(user.id, input.actorId), input.guard)),
+  )
+
+export const insertSavedMixQuery = (db: DatabaseClient, input: SavedMixInsertInput) =>
+  insertSavedMixSelect(db, input).onConflictDoNothing({ target: [mixes.userId, mixes.url] })
+
+export const markSavedMixQuery = (
+  db: DatabaseClient,
+  input: SavedMixInsertInput & { readonly marker: string },
+) =>
+  insertSavedMixSelect(db, input).onConflictDoUpdate({
+    target: [mixes.userId, mixes.url],
+    set: { lastOperationId: input.marker },
+    setWhere: input.guard,
+  })
+
 export const updateMixQuery = (
   db: DatabaseClient,
   input: Guarded & {

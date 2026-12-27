@@ -186,6 +186,9 @@ test('central owned reads and membership commands isolate grants and owners unde
   const privateNames = [
     'list_saved_mixes',
     'list_collections',
+    'get_saved_mix',
+    'get_collection',
+    'list_collection_mixes',
     'list_favorites',
     'list_show_subscriptions',
     'list_music_reminders',
@@ -196,6 +199,7 @@ test('central owned reads and membership commands isolate grants and owners unde
 
   const reminderCommands = [
     'create_music_reminder',
+    'update_music_reminder',
     'reschedule_music_reminder',
     'cancel_music_reminder',
   ]
@@ -220,7 +224,9 @@ test('central owned reads and membership commands isolate grants and owners unde
         ...membershipCommands,
         ...reminderCommands,
         'save_mix',
+        'save_mixes',
         'update_listening_notes',
+        'update_listening_title',
         'set_listening_status',
         'create_collection',
         'update_collection',

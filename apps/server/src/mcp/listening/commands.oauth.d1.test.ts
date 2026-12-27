@@ -62,6 +62,14 @@ test('persisted listener OAuth authority fences every command and rechecks origi
 
   const createInput = { requestId: crypto.randomUUID(), title: 'Private collection' }
 
+  const batchInput = {
+    requestId: crypto.randomUUID(),
+    items: [
+      { url: 'https://soundcloud.com/oauth-listener/batch', title: 'Private batch' },
+      { url: 'https://soundcloud.com/oauth-listener/batch', title: 'Duplicate batch' },
+    ],
+  }
+
   const saved = await run(
     Effect.gen(function* () {
       return yield* (yield* ListeningCommandService).saveMix(saveInput)
@@ -125,6 +133,7 @@ test('persisted listener OAuth authority fences every command and rechecks origi
 
     return [
       commands.saveMix({ ...saveInput, requestId: crypto.randomUUID() }).pipe(Effect.asVoid),
+      commands.saveMixes({ ...batchInput, requestId: crypto.randomUUID() }).pipe(Effect.asVoid),
       commands
         .createCollection({ requestId: crypto.randomUUID(), title: 'Cannot create' })
         .pipe(Effect.asVoid),
@@ -214,11 +223,41 @@ test('persisted listener OAuth authority fences every command and rechecks origi
     )[0],
   ).toMatchObject({ title: createInput.title, description: '', published: false, revision: 1 })
   expect(await fixture.db.select().from(memberships)).toEqual([])
+  expect(
+    await fixture.db
+      .select()
+      .from(mixes)
+      .where(eq(mixes.url, 'https://soundcloud.com/oauth-listener/batch')),
+  ).toEqual([])
 
   await fixture.db.update(oauthAccessToken).set({ scopes: JSON.stringify(principal.scopes) })
   expect(await run(replay)).toEqual(created)
+
+  const batch = await run(
+    Effect.gen(function* () {
+      return yield* (yield* ListeningCommandService).saveMixes(batchInput)
+    }),
+  )
+
+  expect(batch).toEqual({ accepted: 2, unique: 1, duplicates: 1 })
+  expect(
+    await run(
+      Effect.gen(function* () {
+        return yield* (yield* ListeningCommandService).saveMixes(batchInput)
+      }),
+    ),
+  ).toEqual(batch)
   await fixture.db.update(oauthAccessToken).set({ revoked: new Date() })
   expect((await run(replay.pipe(Effect.flip))).code).toBe('access_denied')
+  expect(
+    (
+      await run(
+        Effect.gen(function* () {
+          return yield* (yield* ListeningCommandService).saveMixes(batchInput)
+        }).pipe(Effect.flip),
+      )
+    ).code,
+  ).toBe('access_denied')
 }, 30_000)
 
 test('persisted publish and delete grants allow lifecycle transitions, deletion fanout and post-transition replay', async () => {

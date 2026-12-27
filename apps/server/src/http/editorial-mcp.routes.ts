@@ -273,7 +273,8 @@ export const makeMcpRoutes = <Tools extends Record<string, Tool.Any>, ROut, E, R
 
                         if (
                           principal.scopes.includes('drafts:write') ||
-                          principal.scopes.includes('creator:write')
+                          principal.scopes.includes('creator:write') ||
+                          principal.scopes.includes('listening:write')
                         )
                           maximumRequestBytes = MAX_MCP_JSON_BYTES
 

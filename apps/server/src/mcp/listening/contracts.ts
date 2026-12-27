@@ -1,4 +1,9 @@
-import { SavedMix, ListeningCollection, ListeningVersion } from '@gbfm/api/listening'
+import {
+  ListeningCollection,
+  ListeningVersion,
+  SavedMix,
+  SaveMixesInput as ListeningSaveMixesPayload,
+} from '@gbfm/api/listening'
 import { Schema } from 'effect'
 
 export { ListeningVersion } from '@gbfm/api/listening'
@@ -86,6 +91,18 @@ export const SaveMixInput = Schema.Struct({
   requestId,
   url: Schema.NonEmptyString.check(Schema.isMaxLength(2048)),
   title,
+})
+
+/** Same 1-200 item bulk shape as HTTP POST /api/listening/mixes plus one retry identity. */
+export const SaveMixesInput = Schema.Struct({
+  requestId,
+  items: ListeningSaveMixesPayload.fields.items,
+})
+
+export const SavedMixesCommandResult = Schema.Struct({
+  accepted: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 200 })),
+  unique: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 200 })),
+  duplicates: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 199 })),
 })
 
 /** Notes edit cannot replace title, status or publication state. */

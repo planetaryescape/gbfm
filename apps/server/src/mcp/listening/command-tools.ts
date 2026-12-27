@@ -12,7 +12,9 @@ import {
   DeleteSavedMixInput,
   SavedMixCommandResult,
   SavedMixDeletedResult,
+  SavedMixesCommandResult,
   SaveMixInput,
+  SaveMixesInput,
   SetCollectionMembershipInput,
   SetCollectionPublishedInput,
   SetListeningPublishedInput,
@@ -29,6 +31,20 @@ export const ListeningCommandToolkit = Toolkit.make(
       'Save a supported external mix privately. Existing saves retain their title, notes, status and visibility. Reuse the same requestId only for the same intent.',
     parameters: SaveMixInput,
     success: SavedMixCommandResult,
+    failure: McpToolError,
+    failureMode: 'return',
+  })
+    .annotate(McpPermission, { scopes: ['listening:read', 'listening:write'] })
+    .annotate(Tool.Readonly, false)
+    .annotate(Tool.Destructive, false)
+    .annotate(Tool.Idempotent, true)
+    .annotate(Tool.OpenWorld, false)
+    .annotate(Tool.Strict, true),
+  Tool.make('save_mixes', {
+    description:
+      'Save 1–200 explicitly supplied external mix URL/title pairs privately in one full-batch command. Requires listening:read and listening:write. Canonicalizes supplied URLs without previewing or fetching providers. One UUIDv4 requestId identifies the whole batch; identical retries within 24 hours replay the original receipt, changed input conflicts, and expired keys never execute again. Existing saves keep their original title, notes, status and visibility; duplicate canonical URLs in caller order keep the first save or existing row unchanged. Reports accepted supplied entries, unique canonical URLs and within-batch duplicate count. All inserts and the receipt commit or roll back together; success is durable batch acceptance, not provider verification, delivery or publication.',
+    parameters: SaveMixesInput,
+    success: SavedMixesCommandResult,
     failure: McpToolError,
     failureMode: 'return',
   })
@@ -186,6 +202,7 @@ export const ListeningCommandToolHandlersLayer = ListeningCommandToolkit.toLayer
 
     return {
       save_mix: commands.saveMix,
+      save_mixes: commands.saveMixes,
       update_listening_notes: commands.updateListeningNotes,
       update_listening_title: commands.updateListeningTitle,
       set_listening_status: commands.setListeningStatus,

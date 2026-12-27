@@ -1,52 +1,45 @@
-import { Text, View } from 'react-native'
+import { View } from 'react-native'
 
+import { AppText } from '@/components/AppText'
+import { Button } from '@/components/Button'
 import { StationSpinner } from '@/components/StationSpinner'
 import { useThemeColors } from '@/theme/colors'
-
-import { ReaderButton } from './ReaderButton'
+import { spacing } from '@/theme/shape'
 
 export function CaughtUp({
-  height,
+  width,
   state,
   onRetry,
-  onTop,
 }: {
-  readonly height: number
+  readonly width: number
   readonly state: 'end' | 'loading' | 'failed'
   readonly onRetry: () => void
-  readonly onTop: () => void
 }) {
   const colors = useThemeColors()
 
   return (
-    <View style={{ height, alignItems: 'center', justifyContent: 'center', gap: 16, padding: 24 }}>
+    <View
+      style={{
+        width,
+        flex: 1,
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 12,
+        padding: spacing.page,
+      }}>
       {state === 'loading' ? (
-        <StationSpinner size='large' color={colors.accent} />
+        <StationSpinner size='large' color={colors.dim} />
       ) : (
         <>
-          <Text
-            style={{
-              color: colors.strong,
-              fontWeight: '600',
-              fontSize: 18,
-              textAlign: 'center',
-            }}>
+          <AppText variant='section' style={{ textAlign: 'center' }}>
             {state === 'end' ? "You've reached the first tweet" : "Couldn't load older tweets"}
-          </Text>
-          <Text
-            style={{
-              color: colors.muted,
-              fontSize: 13,
-              textAlign: 'center',
-            }}>
+          </AppText>
+          <AppText tone='dim' style={{ textAlign: 'center' }}>
             {state === 'end'
               ? 'That is everything. Go listen to something.'
               : 'Check your connection.'}
-          </Text>
-          <ReaderButton
-            label={state === 'end' ? 'Back to latest' : 'Retry'}
-            onPress={state === 'end' ? onTop : onRetry}
-          />
+          </AppText>
+          {state === 'failed' ? <Button label='Try again' onPress={onRetry} /> : null}
         </>
       )}
     </View>

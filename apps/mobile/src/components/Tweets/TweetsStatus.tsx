@@ -1,45 +1,52 @@
-import { Pressable, Text, View } from 'react-native'
+import { View } from 'react-native'
 
-import { StationSpinner } from '@/components/StationSpinner'
+import { LoadingBlock } from '@/components/LoadingRows'
+import { EmptyState, ErrorState } from '@/components/MessageState'
+import { useIsOffline } from '@/store/useIsOffline'
 import { useThemeColors } from '@/theme/colors'
+import { radii, spacing } from '@/theme/shape'
 
 type Props =
   | { readonly kind: 'loading' }
   | { readonly kind: 'empty'; readonly message: string }
   | { readonly kind: 'error'; readonly message: string; readonly onRetry: () => void }
 
-export function TweetsStatus(props: Props) {
+function LoadingTweet() {
   const colors = useThemeColors()
 
   return (
     <View
-      style={{
-        flex: 1,
-        minHeight: 240,
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: 16,
-      }}>
+      accessible
+      accessibilityRole='progressbar'
+      accessibilityLabel='Loading'
+      style={{ gap: 14 }}>
+      <View
+        style={{ aspectRatio: 7 / 6, borderRadius: radii.artwork, backgroundColor: colors.fill }}
+      />
+      <LoadingBlock width='46%' height={18} />
+      <LoadingBlock width='30%' height={14} />
+      <LoadingBlock width='92%' height={20} />
+      <LoadingBlock width='64%' height={20} />
+    </View>
+  )
+}
+
+export function TweetsStatus(props: Props) {
+  const offline = useIsOffline()
+
+  return (
+    <View style={{ flex: 1, paddingHorizontal: spacing.page }}>
       {props.kind === 'loading' ? (
-        <StationSpinner size='large' color={colors.accent} />
+        <LoadingTweet />
+      ) : props.kind === 'empty' ? (
+        <EmptyState title={props.message} />
       ) : (
-        <Text style={{ color: colors.muted, fontSize: 14 }}>{props.message}</Text>
+        <ErrorState
+          title={offline ? "You're offline" : props.message}
+          detail={offline ? 'Tweets need a connection.' : 'Check your connection and try again.'}
+          onRetry={props.onRetry}
+        />
       )}
-      {props.kind === 'error' ? (
-        <Pressable
-          accessibilityRole='button'
-          onPress={props.onRetry}
-          style={({ pressed }) => ({
-            borderWidth: 2,
-            borderColor: colors.accent,
-            borderRadius: 4,
-            paddingHorizontal: 20,
-            paddingVertical: 10,
-            opacity: pressed ? 0.7 : 1,
-          })}>
-          <Text style={{ color: colors.accent, fontWeight: '600', fontSize: 14 }}>retry</Text>
-        </Pressable>
-      ) : null}
     </View>
   )
 }

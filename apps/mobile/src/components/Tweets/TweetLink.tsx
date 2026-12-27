@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { Linking, Pressable, Text } from 'react-native'
+import { Linking } from 'react-native'
 
-import { useThemeColors, withAlpha } from '@/theme/colors'
-import { radii } from '@/theme/shape'
+import { AppText } from '@/components/AppText'
+import { Button } from '@/components/Button'
 import { tweetLinkUrl } from '@/tweets/tweetContent'
 
 import { SwipeExclusion } from './SwipeExclusion'
@@ -30,42 +30,18 @@ export function useTweetLink(href: string) {
   return { open, failed }
 }
 
-export function TweetLink({
-  href,
-  label,
-  accessibilityLabel = label,
-}: {
-  readonly href: string
-  readonly label: string
-  readonly accessibilityLabel?: string
-}) {
-  const colors = useThemeColors()
+export function TweetLink({ href, label }: { readonly href: string; readonly label: string }) {
   const { open, failed } = useTweetLink(href)
 
   return (
     <>
       <SwipeExclusion>
-        <Pressable
-          accessibilityRole='link'
-          accessibilityLabel={accessibilityLabel}
-          hitSlop={8}
-          onPress={open}
-          style={({ pressed }) => ({
-            alignSelf: 'flex-start',
-            paddingHorizontal: 10,
-            paddingVertical: 5,
-            borderRadius: radii.control,
-            borderWidth: 1,
-            borderColor: withAlpha(colors.muted, 0.4),
-            opacity: pressed ? 0.6 : 1,
-          })}>
-          <Text style={{ color: colors.text, fontSize: 12 }}>{`${label} ↗`}</Text>
-        </Pressable>
+        <Button role='link' label={label} onPress={() => void open()} />
       </SwipeExclusion>
       {failed ? (
-        <Text accessibilityRole='alert' style={{ color: colors.strong, fontSize: 12 }}>
+        <AppText variant='caption' accessibilityRole='alert'>
           Couldn't open this link. Tap to try again.
-        </Text>
+        </AppText>
       ) : null}
     </>
   )

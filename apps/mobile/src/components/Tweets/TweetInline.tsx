@@ -5,6 +5,7 @@ import { Text, View } from 'react-native'
 import { useThemeColors } from '@/theme/colors'
 import { keyedContent, splitInlineImages, type TweetInline as Inline } from '@/tweets/tweetContent'
 
+import { postText, type PostScale } from './postText'
 import { useInlineSwipeExclusion } from './SwipeExclusion'
 import { useTweetLink } from './TweetLink'
 import { TweetImage } from './TweetMedia'
@@ -22,7 +23,7 @@ function InlineLink({ inline }: { readonly inline: Extract<Inline, { readonly _t
         event.stopPropagation()
         void open()
       }}
-      style={{ color: colors.accent, textDecorationLine: 'underline' }}>
+      style={{ color: colors.tint, textDecorationLine: 'underline' }}>
       <InlineText inlines={inline.children} />
       {failed ? ' (couldn’t open link, tap to retry)' : ''}
     </Text>
@@ -34,9 +35,9 @@ function InlineNode({ inline }: { readonly inline: Inline }) {
 
   return Match.valueTags(inline, {
     Text: ({ value }) => <Text>{value}</Text>,
-    InlineCode: ({ value }) => <Text style={{ backgroundColor: colors.surface }}>{value}</Text>,
+    InlineCode: ({ value }) => <Text style={{ backgroundColor: colors.fill }}>{value}</Text>,
     Strong: ({ children }) => (
-      <Text style={{ fontWeight: '600' }}>
+      <Text style={{ fontWeight: '700' }}>
         <InlineText inlines={children} />
       </Text>
     ),
@@ -64,11 +65,11 @@ const renderInlineText = (inlines: ReadonlyArray<Inline>) => <InlineText inlines
 
 export function TweetInlineContent({
   inlines,
-  size,
+  scale,
   renderText = renderInlineText,
 }: {
   readonly inlines: ReadonlyArray<Inline>
-  readonly size: number
+  readonly scale: PostScale
   readonly renderText?: (inlines: ReadonlyArray<Inline>) => ReactNode
 }) {
   const colors = useThemeColors()
@@ -79,14 +80,7 @@ export function TweetInlineContent({
         item.type === 'image' ? (
           <TweetImage key={key} src={item.image.src} alt={item.image.alt} link={item.link} />
         ) : (
-          <Text
-            key={key}
-            selectable
-            style={{
-              color: colors.strong,
-              fontSize: size,
-              lineHeight: size * 1.45,
-            }}>
+          <Text key={key} selectable style={{ ...postText[scale], color: colors.ink }}>
             {renderText(item.inlines)}
           </Text>
         ),

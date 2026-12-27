@@ -18,7 +18,12 @@ import { withTestLayer } from '@/test/effect'
 import { createTestWebHandler } from '@/test/http-handler'
 import { reminderClock } from '@/test/reminder-clock'
 
-const commandNames = ['create_music_reminder', 'reschedule_music_reminder', 'cancel_music_reminder']
+const commandNames = [
+  'create_music_reminder',
+  'update_music_reminder',
+  'reschedule_music_reminder',
+  'cancel_music_reminder',
+]
 
 const fixture = async (listening = false) => {
   const f = await createEditorialOAuthFixture()

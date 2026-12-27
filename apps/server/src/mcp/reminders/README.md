@@ -3,19 +3,21 @@
 ## MCP command exposure, 2026-11-24
 
 The production registry now composes `ReminderCommandToolkit` and its handlers
-from `command-toolkit.ts`. Create, reschedule and cancel delegate to the existing
-`ReminderCommandService` and its atomic operation receipts. The runtime already
-provides that service with the same D1 binding and operation store used by HTTP
-commands. No schema, scheduler, resource-policy or existing-grant change is made
-by registering these tools.
+from `command-toolkit.ts`. Create, metadata update, reschedule and cancel delegate
+to the existing `ReminderCommandService` and its atomic operation receipts. The
+runtime already provides that service with the same D1 binding and operation
+store used by HTTP commands. No schema, scheduler, resource-policy or
+existing-grant change is made by registering these tools.
 
 Commands require `reminders:write`, independently of `reminders:read`. The
 resource policy must explicitly allow those scopes and the user must grant them.
 Recipient and owner remain actor-derived. Callers must agree a time with the user,
-send explicit UTC and save the exact request identity before calling.
-Reschedule and cancellation retain observed-revision and dispatch-fence semantics.
-Success is a durable command receipt, not proof of email delivery. Existing
-at-least-once delivery and its provider-acceptance crash window remain unchanged.
+send explicit UTC and save the exact request identity before calling. Metadata
+updates preserve omitted fields, allow `notes` and `albumCoverUrl` to be cleared
+with null, and require the observed command revision. Reschedule and cancellation
+retain observed-revision and dispatch-fence semantics. Success is a durable
+command receipt, not proof of email delivery. Existing at-least-once delivery and
+its provider-acceptance crash window remain unchanged.
 
 `http/mcp-reminders.d1.test.ts` verifies the actual production registry and runtime
 through persisted OAuth and migrated local D1: independent consent, listener
@@ -120,7 +122,8 @@ and dispatchState. POST/PUT/DELETE return a bounded original command receipt
 metadata. Clients reload GET after success; a replay intentionally returns its
 original receipt even after a later cancellation. The browser-only metadata
 update intent preserves omitted fields and supports null to clear notes/cover.
-It is not a new registered MCP tool. No PAT capability is added to session routes.
+It is now also registered as `update_music_reminder` through the existing
+command service. No PAT capability is added to session routes.
 
 `http/music-reminders.d1.test.ts` exercises real AuthLive/AuthMiddlewareLive,
 persisted sessions, makeSessionCommandAuthority, atomic receipts and migrated D1.
@@ -140,9 +143,10 @@ dashboard required-field fixture and stable request-ID/observed-revision plumbin
 | Selected capability         | Scope             | Delivery                                                                                                                                                                                        |
 | --------------------------- | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `list_music_reminders`      | `reminders:read`  | Owner-only summary page; default 20, max 50, offset 0–10,000, UTC dates, date/ID order, sentinel `hasMore`, 64 KiB result-payload budget. Listener accounts eligible; admin cannot read others. |
-| `create_music_reminder`     | `reminders:write` | Withheld pending durable create identity and atomic receipt/mutation. Not a registered placeholder.                                                                                             |
-| `reschedule_music_reminder` | `reminders:write` | Withheld pending expected-revision CAS, durable replay and send arbitration.                                                                                                                    |
-| `cancel_music_reminder`     | `reminders:write` | Withheld pending expected-revision CAS, cancellation tombstone/replay and send arbitration.                                                                                                     |
+| `create_music_reminder`     | `reminders:write` | Registered; durable create identity, atomic receipt/mutation, guarded scheduling.                                                                                                              |
+| `update_music_reminder`     | `reminders:write` | Registered; partial metadata edit at observed command revision with original receipt replay and dispatch fence.                                                                                |
+| `reschedule_music_reminder` | `reminders:write` | Registered; expected-revision CAS, durable replay and send arbitration.                                                                                                                        |
+| `cancel_music_reminder`     | `reminders:write` | Registered; expected-revision CAS, cancellation tombstone/replay and send arbitration.                                                                                                         |
 
 Writes must derive recipient from the actor; never accept an arbitrary recipient.
 Read authority is independent of write authority. Command UTC input accepts

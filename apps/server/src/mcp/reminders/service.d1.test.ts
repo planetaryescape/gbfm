@@ -438,6 +438,136 @@ describe('atomic reminder commands on fully migrated D1', () => {
     }
   }
 
+  test('metadata edits preserve omitted fields, clear nulls and retain guarded original receipts', async () => {
+    await using f = await fixture()
+    const seed = create()
+    seed.input.notes = 'Private notes'
+
+    const withCover = {
+      ...seed,
+      input: {
+        ...seed.input,
+        albumCoverUrl: 'https://private.example.test/cover',
+      },
+    }
+
+    const created = await f.run(withCover)
+
+    const edit = {
+      operation: 'update_music_reminder',
+      input: {
+        requestId: crypto.randomUUID(),
+        reminderId: created.reminderId,
+        expectedRevision: 1,
+        musicTitle: 'Edited title',
+        notes: null,
+      },
+    }
+
+    const edited = await f.run(edit)
+
+    expect(edited).toEqual({
+      reminderId: created.reminderId,
+      commandRevision: 2,
+      dispatchState: 'open',
+      reminderDate: new Date(seed.input.reminderDate).toISOString(),
+    })
+    expect(await f.db.select().from(musicReminder)).toMatchObject([
+      {
+        musicTitle: 'Edited title',
+        artistName: seed.input.artistName,
+        musicUrl: seed.input.musicUrl,
+        albumCoverUrl: 'https://private.example.test/cover',
+        notes: null,
+        commandRevision: 2,
+        dispatchState: 'open',
+      },
+    ])
+    expect(JSON.stringify(edited)).not.toContain('Edited title')
+    expect(JSON.stringify(edited)).not.toContain('private.example.test')
+    expect(await f.run(edit)).toEqual(edited)
+    expect(
+      await f.fail({ ...edit, input: { ...edit.input, musicTitle: 'Changed retry' } }),
+    ).toMatchObject({ code: 'conflict' })
+    expect(
+      await f.fail({ ...edit, input: { ...edit.input, requestId: crypto.randomUUID() } }),
+    ).toMatchObject({ code: 'conflict' })
+    expect(
+      await f.fail({
+        operation: 'update_music_reminder',
+        input: {
+          requestId: crypto.randomUUID(),
+          reminderId: created.reminderId,
+          musicTitle: 'Missing revision',
+        },
+      }),
+    ).toMatchObject({ code: 'precondition_required' })
+    expect(
+      await f.fail(
+        {
+          ...edit,
+          input: { ...edit.input, requestId: crypto.randomUUID() },
+        },
+        f.authority('other'),
+      ),
+    ).toMatchObject({ code: 'not_found' })
+
+    const clear = {
+      operation: 'update_music_reminder',
+      input: {
+        requestId: crypto.randomUUID(),
+        reminderId: created.reminderId,
+        expectedRevision: 2,
+        albumCoverUrl: null,
+        reminderDate: '2030-05-06T07:08:09.1Z',
+      },
+    }
+
+    const cleared = await f.run(clear)
+
+    expect(cleared).toMatchObject({
+      commandRevision: 3,
+      dispatchState: 'open',
+      reminderDate: '2030-05-06T07:08:09.100Z',
+    })
+    expect(await f.db.select().from(musicReminder)).toMatchObject([
+      {
+        musicTitle: 'Edited title',
+        albumCoverUrl: null,
+        notes: null,
+        reminderDate: new Date('2030-05-06T07:08:09.100Z'),
+        commandRevision: 3,
+      },
+    ])
+    expect(await f.run(edit)).toEqual(edited)
+
+    await f.db
+      .update(musicReminder)
+      .set({ dispatchState: 'fenced' })
+      .where(eq(musicReminder.id, created.reminderId))
+    expect(
+      await f.fail({
+        operation: 'update_music_reminder',
+        input: {
+          requestId: crypto.randomUUID(),
+          reminderId: created.reminderId,
+          expectedRevision: 3,
+          notes: 'Should not apply',
+        },
+      }),
+    ).toMatchObject({
+      code: 'conflict',
+      message: expect.stringContaining('delivery_may_have_started'),
+    })
+    expect(await f.db.select().from(musicReminder)).toMatchObject([
+      {
+        notes: null,
+        commandRevision: 3,
+        dispatchState: 'fenced',
+      },
+    ])
+  })
+
   test('concurrent create and fresh-layer replay schedule one logical reminder; changed payload conflicts', async () => {
     await using f = await fixture()
     const input = create()

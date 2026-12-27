@@ -10,6 +10,7 @@ import {
   CreateReminderCommandInput,
   ReminderCommandResult,
   RescheduleReminderCommandInput,
+  UpdateReminderCommandInput,
 } from './contracts'
 import { ReminderCommandService } from './service'
 
@@ -32,6 +33,20 @@ export const ReminderCommandToolkit = Toolkit.make(
     description:
       'Move your unsent music reminder to an explicit UTC reminderDate ending in Z. Requires reminders:write, UUIDv4 requestId, reminderId and the commandRevision observed when reading the reminder as expectedRevision. Missing revision requires a read; stale revision conflicts. Never silently refresh a revision and retry old intent. Identical retries within 24 hours replay the original receipt; changed input conflicts and expired keys never execute again. Once delivery may have started, returns conflict rather than promising recall.',
     parameters: RescheduleReminderCommandInput,
+    success: ReminderCommandResult,
+    failure: McpToolError,
+    failureMode: 'return',
+  })
+    .annotate(McpPermission, { scopes: ['reminders:write'] })
+    .annotate(Tool.Readonly, false)
+    .annotate(Tool.Destructive, true)
+    .annotate(Tool.Idempotent, true)
+    .annotate(Tool.OpenWorld, true)
+    .annotate(Tool.Strict, true),
+  Tool.make('update_music_reminder', {
+    description:
+      'Edit metadata on your unsent music reminder. Requires reminders:write, UUIDv4 requestId, reminderId and the commandRevision observed when reading the reminder as expectedRevision. Omit fields to keep them unchanged; notes:null and albumCoverUrl:null clear them; omit reminderDate to keep the current schedule. Included reminderDate must be an explicit calendar-valid UTC instant ending in Z. Missing revision requires a read; stale revision conflicts. Never silently refresh a revision and retry old intent. Identical retries within 24 hours replay the original receipt; changed input conflicts and expired keys never execute again. Once delivery may have started, returns conflict rather than promising recall. Success is a durable receipt, not a fresh metadata read or delivery proof.',
+    parameters: UpdateReminderCommandInput,
     success: ReminderCommandResult,
     failure: McpToolError,
     failureMode: 'return',
@@ -78,6 +93,7 @@ export const ReminderCommandToolHandlersLayer = ReminderCommandToolkit.toLayer(
 
     return {
       create_music_reminder: (input) => execute({ operation: 'create_music_reminder', input }),
+      update_music_reminder: (input) => execute({ operation: 'update_music_reminder', input }),
       reschedule_music_reminder: (input) =>
         execute({ operation: 'reschedule_music_reminder', input }),
       cancel_music_reminder: (input) => execute({ operation: 'cancel_music_reminder', input }),

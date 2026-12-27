@@ -102,6 +102,63 @@ describe('reminder command preparation (not receipt or scheduling acceptance)', 
     }
   })
 
+  test('metadata edits canonicalize omission and nullable clears beside observed revision', async () => {
+    const input = {
+      requestId,
+      reminderId,
+      expectedRevision: 7,
+      musicTitle: 'Updated title',
+      notes: null,
+    }
+
+    const edit = await run('update_music_reminder', input)
+
+    expect(edit.canonicalPayload).toBe(
+      `["update_music_reminder",{"reminderId":"${reminderId}","expectedRevision":7,"musicTitle":"Updated title","notes":null}]`,
+    )
+    expect(
+      (
+        await run('update_music_reminder', {
+          requestId: input.requestId,
+          reminderId: input.reminderId,
+          expectedRevision: input.expectedRevision,
+          musicTitle: input.musicTitle,
+        })
+      ).canonicalPayload,
+    ).not.toBe(edit.canonicalPayload)
+    expect(
+      (
+        await run('update_music_reminder', {
+          ...input,
+          albumCoverUrl: null,
+          reminderDate: '2028-02-29T13:04:05.1Z',
+        })
+      ).canonicalPayload,
+    ).toContain('"reminderDate":"2028-02-29T13:04:05.100Z"')
+    expect(
+      await failure('update_music_reminder', {
+        requestId,
+        reminderId,
+        musicTitle: 'Updated title',
+      }),
+    ).toMatchObject({ code: 'precondition_required' })
+    expect(
+      await failure('update_music_reminder', { requestId, reminderId, expectedRevision: 7 }),
+    ).toMatchObject({ code: 'invalid_input' })
+    expect(
+      await failure('update_music_reminder', { ...input, notes: 'x'.repeat(2001) }),
+    ).toMatchObject({ code: 'invalid_input' })
+
+    for (const fields of [
+      { userId: 'other' },
+      { recipient: 'other@example.test' },
+      { reminderDate: '2028-02-29T13:04:05+00:00' },
+    ])
+      expect(await failure('update_music_reminder', { ...input, ...fields })).toMatchObject({
+        code: 'invalid_input',
+      })
+  })
+
   test('rejects normalized invalid dates, local/offset time, leap seconds and precision loss', async () => {
     for (const reminderDate of [
       '2027-02-29T13:04:05Z',

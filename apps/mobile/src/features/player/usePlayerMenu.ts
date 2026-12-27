@@ -5,6 +5,7 @@ import { Platform, Share } from 'react-native'
 import type { MenuItem } from '@/components/OverflowMenu'
 import { TrackFavorite } from '@/favorites/favoriteState'
 import { useTrackFavorite } from '@/favorites/useTrackFavorite'
+import { signInFor } from '@/navigation/loginIntent'
 import { routes } from '@/navigation/routes'
 import { useClearAuth } from '@/store/auth'
 
@@ -38,7 +39,7 @@ export function usePlayerMenu(mix: PlayerMix) {
     if (TrackFavorite.$is('SignedIn')(favorite))
       void Effect.runPromise(clearAuth().pipe(Effect.ignore))
 
-    router.push(routes.signIn)
+    router.push(signInFor({ kind: 'player-save' }))
   }
 
   const items: ReadonlyArray<MenuItem> = [

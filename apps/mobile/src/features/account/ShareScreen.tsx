@@ -81,13 +81,16 @@ export function ShareScreen() {
     )
 
   const openWithLink = (pathname: typeof routes.newReminder | typeof routes.newPileEntry) =>
-    requireSignIn(() => {
-      if (!share?.url) return
-      leaveFor(finishShare, {
-        pathname,
-        params: { url: share.url, ...(share.title ? { title: share.title } : null) },
-      })
-    })
+    requireSignIn(
+      () => {
+        if (!share?.url) return
+        leaveFor(finishShare, {
+          pathname,
+          params: { url: share.url, ...(share.title ? { title: share.title } : null) },
+        })
+      },
+      { kind: pathname === routes.newPileEntry ? 'share-pile' : 'share-reminder' },
+    )
 
   return (
     <ScrollScreen hasHeader={false}>

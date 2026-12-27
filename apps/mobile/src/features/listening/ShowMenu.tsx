@@ -73,7 +73,7 @@ function PublishedShowMenu({
   readonly show: ShowSummary
   readonly items: ReadonlyArray<MenuItem>
 }) {
-  const { following, busy, unavailable, toggle } = useShowFollowing(show.id, show.title)
+  const { following, busy, unavailable, toggle } = useShowFollowing(show.id, show.title, show.slug)
 
   return (
     <FollowHeader

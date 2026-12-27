@@ -1,12 +1,13 @@
 import { Effect } from 'effect'
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import { type ComponentRef, useRef, useState } from 'react'
-import { type TextInput, View } from 'react-native'
+import { Alert, type TextInput, View } from 'react-native'
 
 import { normalizeEmail } from '@/api/account'
 import { login } from '@/api/auth'
 import { AppText } from '@/components/AppText'
 import { Button } from '@/components/Button'
+import { loginDestination } from '@/navigation/loginIntent'
 import { routes } from '@/navigation/routes'
 import { useSetAuth } from '@/store/auth'
 import { useLoginSubmission } from '@/store/useLoginSubmission'
@@ -26,15 +27,17 @@ export function SignInScreen() {
   const { busy, error, submit } = useLoginSubmission()
   const setAuth = useSetAuth()
   const router = useRouter()
-  const { reply } = useLocalSearchParams<{ reply?: string }>()
+  const params = useLocalSearchParams<{ reply?: string; intent?: string; slug?: string }>()
   const close = useClose()
   const ready = email.trim().length > 0 && password.length > 0 && !busy
 
   const signIn = () => {
     if (!ready) return
     void submit(login({ email: normalizeEmail(email), password }).pipe(Effect.tap(setAuth)), () => {
-      if (reply) router.replace({ pathname: routes.compose, params: { reply } })
-      else close()
+      const destination = loginDestination(params)
+      if (!destination) return close()
+      router.dismissTo(destination.href)
+      if (destination.notice) Alert.alert('Signed in', destination.notice)
     })
   }
 

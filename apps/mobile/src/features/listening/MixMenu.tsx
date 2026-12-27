@@ -8,6 +8,7 @@ import { HeaderOverflowMenu, type MenuItem } from '@/components/OverflowMenu'
 import { FavoriteStatus, TrackFavorite } from '@/favorites/favoriteState'
 import { useTrackFavorite } from '@/favorites/useTrackFavorite'
 import { haptics } from '@/feedback/haptics'
+import { signInFor } from '@/navigation/loginIntent'
 import { routes } from '@/navigation/routes'
 
 import { libraryAction } from './libraryAction'
@@ -38,7 +39,7 @@ const useLibraryItem = (mix: Mix): MenuItem => {
       disabled,
       onPress: () => {
         if (needsSignIn) {
-          router.push(routes.signIn)
+          router.push(signInFor({ kind: 'mix-save', slug: mix.slug }))
 
           return
         }
@@ -47,7 +48,7 @@ const useLibraryItem = (mix: Mix): MenuItem => {
         press()
       },
     }),
-    [disabled, needsSignIn, press, router, title],
+    [disabled, needsSignIn, press, router, title, mix.slug],
   )
 }
 

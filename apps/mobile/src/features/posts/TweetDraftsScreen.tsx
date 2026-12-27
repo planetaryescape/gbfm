@@ -10,6 +10,7 @@ import { LoadingRows } from '@/components/LoadingRows'
 import { EmptyState, ErrorState } from '@/components/MessageState'
 import { OfflineBanner } from '@/components/OfflineBanner'
 import { ScrollScreen } from '@/components/ScrollScreen'
+import { signInFor } from '@/navigation/loginIntent'
 import { routes } from '@/navigation/routes'
 import { useAuthReady } from '@/store/auth'
 import { usePagedItems } from '@/store/usePagedItems'
@@ -87,7 +88,7 @@ export function TweetDraftsScreen() {
         <ScrollScreen>
           {ready ? (
             <EmptyState title='Your private drafts'>
-              <Button label='Sign in' onPress={() => router.push(routes.signIn)} />
+              <Button label='Sign in' onPress={() => router.push(signInFor({ kind: 'drafts' }))} />
             </EmptyState>
           ) : (
             <LoadingRows />

@@ -9,7 +9,7 @@ import { Alert } from 'react-native'
 
 import { getFollowing, saveFollowing } from '@/api/showFollowing'
 import { haptics } from '@/feedback/haptics'
-import { routes } from '@/navigation/routes'
+import { signInFor } from '@/navigation/loginIntent'
 import { membershipScope, writeMembership } from '@/store/membership'
 import { useSession, type Session } from '@/store/useSession'
 
@@ -24,7 +24,7 @@ const followingFamily = Atom.family(
     }),
 )
 
-export const useShowFollowing = (showId: string, title: string) => {
+export const useShowFollowing = (showId: string, title: string, slug: string) => {
   const session = useSession()
   const router = useRouter()
   const registry = useContext(RegistryContext)
@@ -75,7 +75,7 @@ export const useShowFollowing = (showId: string, title: string) => {
 
   const toggle = useCallback(() => {
     if (!session) {
-      router.push(routes.signIn)
+      router.push(signInFor({ kind: 'show-follow', slug }))
 
       return
     }
@@ -127,7 +127,20 @@ export const useShowFollowing = (showId: string, title: string) => {
         'Check your connection and try again.',
       )
     })
-  }, [atom, busy, current, following, refresh, result, router, session, showId, title, registry])
+  }, [
+    atom,
+    busy,
+    current,
+    following,
+    refresh,
+    result,
+    router,
+    session,
+    showId,
+    title,
+    registry,
+    slug,
+  ])
 
   return { following, busy, unavailable, toggle }
 }

@@ -14,6 +14,7 @@ import { SafeAreaView } from 'react-native-screens/experimental'
 
 import { StationSpinner } from '@/components/StationSpinner'
 import { haptics } from '@/feedback/haptics'
+import { signInFor } from '@/navigation/loginIntent'
 import { routes } from '@/navigation/routes'
 import { useAuthStore } from '@/store/auth'
 import { useThemeColors } from '@/theme/colors'
@@ -175,7 +176,9 @@ export function TweetComposer({
         }}
         onSignIn={() =>
           router.push(
-            replyTo ? { pathname: routes.signIn, params: { reply: replyTo } } : routes.signIn,
+            replyTo
+              ? { pathname: routes.signIn, params: { reply: replyTo } }
+              : signInFor({ kind: 'compose' }),
           )
         }
       />

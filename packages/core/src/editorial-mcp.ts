@@ -1,4 +1,4 @@
-import { Schema } from 'effect'
+import { Match, Schema } from 'effect'
 
 import { UserId } from './identity'
 import { canCreatePosts, Role } from './roles'
@@ -111,9 +111,11 @@ export const McpScope = Schema.Literals([
   'providers:read',
   'playlists:write',
   'playlists:publish',
+  'playlists:delete',
   'listening:read',
   'listening:write',
   'listening:publish',
+  'listening:delete',
   'favorites:read',
   'favorites:write',
   'subscriptions:read',
@@ -130,6 +132,10 @@ export const McpScope = Schema.Literals([
   'admin:read',
   'newsletter:read',
   'newsletter:write',
+  'profile:read',
+  'profile:write',
+  'featured:read',
+  'featured:write',
 ])
 
 export type McpScope = typeof McpScope.Type
@@ -155,32 +161,58 @@ export type McpPrincipal = typeof McpPrincipal.Type
 
 export const canAuthorizeMcp = (account: EditorialAccount, scopes: McpScopes) =>
   !account.banned &&
-  scopes.every((scope) => {
-    switch (scope) {
-      case 'catalogue:write':
-      case 'catalogue:import':
-      case 'catalogue:inspect':
-      case 'catalogue:repair':
-      case 'playlists:write':
-      case 'playlists:publish':
-      case 'admin:read':
-      case 'newsletter:read':
-      case 'newsletter:write':
-        return account.role === 'admin'
-      case 'posts:read':
-      case 'drafts:write':
-      case 'creator:read':
-      case 'creator:write':
-      case 'micros:publish':
-      case 'assets:read':
-      case 'assets:upload':
-      case 'content:publish':
-      case 'content:delete':
-        return canCreatePosts(account.role)
-      default:
-        return true
-    }
-  })
+  scopes.every((scope) =>
+    Match.value(scope).pipe(
+      Match.whenOr(
+        'catalogue:write',
+        'catalogue:import',
+        'catalogue:inspect',
+        'catalogue:repair',
+        'playlists:write',
+        'playlists:publish',
+        'playlists:delete',
+        'admin:read',
+        'newsletter:read',
+        'newsletter:write',
+        'featured:read',
+        'featured:write',
+        () => account.role === 'admin',
+      ),
+      Match.whenOr(
+        'posts:read',
+        'drafts:write',
+        'creator:read',
+        'creator:write',
+        'micros:publish',
+        'assets:read',
+        'assets:upload',
+        'content:publish',
+        'content:delete',
+        () => canCreatePosts(account.role),
+      ),
+      Match.whenOr(
+        'offline_access',
+        'catalogue:read',
+        'catalogue:propose',
+        'content:read',
+        'providers:read',
+        'listening:read',
+        'listening:write',
+        'listening:publish',
+        'listening:delete',
+        'favorites:read',
+        'favorites:write',
+        'subscriptions:read',
+        'subscriptions:write',
+        'reminders:read',
+        'reminders:write',
+        'profile:read',
+        'profile:write',
+        () => true,
+      ),
+      Match.exhaustive,
+    ),
+  )
 
 export const EditorialOAuthSettings = Schema.Struct({
   resourceUrl: McpResourceUrl,

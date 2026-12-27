@@ -20,9 +20,20 @@ describe('editorial MCP domain boundaries', () => {
   test('expanded listener grants do not acquire editorial authority or implicit scopes', () => {
     const scopes = Schema.decodeUnknownSync(McpScopes)(['catalogue:read', 'offline_access'])
     const listener = Schema.decodeUnknownSync(EditorialAccount)({ role: 'user', banned: false })
+    const creator = Schema.decodeUnknownSync(EditorialAccount)({ role: 'creator', banned: false })
+    const admin = Schema.decodeUnknownSync(EditorialAccount)({ role: 'admin', banned: false })
     expect(canAuthorizeMcp(listener, scopes)).toBe(true)
     expect(canAuthorizeMcp(listener, ['posts:read'])).toBe(false)
     expect(canAuthorizeMcp(listener, ['catalogue:write'])).toBe(false)
+    expect(canAuthorizeMcp(listener, ['listening:delete'])).toBe(true)
+    expect(canAuthorizeMcp(listener, ['playlists:delete'])).toBe(false)
+    expect(canAuthorizeMcp(creator, ['playlists:delete'])).toBe(false)
+    expect(canAuthorizeMcp(admin, ['playlists:delete'])).toBe(true)
+    expect(canAuthorizeMcp({ ...listener, banned: true }, ['listening:delete'])).toBe(false)
+    expect(canAuthorizeMcp(listener, ['profile:read', 'profile:write'])).toBe(true)
+    expect(canAuthorizeMcp(listener, ['featured:read'])).toBe(false)
+    expect(canAuthorizeMcp(creator, ['featured:write'])).toBe(false)
+    expect(canAuthorizeMcp(admin, ['featured:read', 'featured:write'])).toBe(true)
     expect(
       canAuthorizeMcp(
         Schema.decodeUnknownSync(EditorialAccount)({ role: 'creator', banned: false }),

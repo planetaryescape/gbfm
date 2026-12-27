@@ -6,6 +6,7 @@ import { HttpApiBuilder, HttpApiError } from 'effect/http-api'
 
 import { dieOnDatabaseError as makeDieOnDatabaseError } from '@/http/handler-utils'
 import { omitUndefined } from '@/lib/omit-undefined'
+import { CommandAuthority, makeSessionCommandAuthority } from '@/mcp/command-authority'
 import { ReleaseService } from '@/services/release.service'
 
 const dieOnDatabaseError = makeDieOnDatabaseError('release')
@@ -88,6 +89,7 @@ export const ReleaseHandlersLive = HttpApiBuilder.group(Api, 'release', (handler
         const { tags, streamingLinks, releaseDate, ...updateData } = payload
 
         const svc = yield* ReleaseService
+        const authority = yield* makeSessionCommandAuthority
 
         const release = yield* dieOnDatabaseError(
           svc
@@ -103,8 +105,10 @@ export const ReleaseHandlersLive = HttpApiBuilder.group(Api, 'release', (handler
               }),
             )
             .pipe(
+              Effect.provideService(CommandAuthority, authority),
               Effect.catchTag('NotFoundError', () => new HttpApiError.NotFound()),
               Effect.catchTag('UnauthorizedError', () => new HttpApiError.Unauthorized()),
+              Effect.catchTag('ConflictError', () => new HttpApiError.Conflict()),
               Effect.catchTag('S3Error', () => new HttpApiError.InternalServerError()),
               Effect.catchTag('ValidationError', () => new ValidationHttpError()),
             ),
@@ -117,10 +121,13 @@ export const ReleaseHandlersLive = HttpApiBuilder.group(Api, 'release', (handler
       Effect.gen(function* () {
         const { user } = yield* AuthSession
         const svc = yield* ReleaseService
+        const authority = yield* makeSessionCommandAuthority
         yield* dieOnDatabaseError(
           svc.delete(params.slug, user.id, user.role ?? 'user').pipe(
+            Effect.provideService(CommandAuthority, authority),
             Effect.catchTag('NotFoundError', () => new HttpApiError.NotFound()),
             Effect.catchTag('UnauthorizedError', () => new HttpApiError.Unauthorized()),
+            Effect.catchTag('ConflictError', () => new HttpApiError.Conflict()),
           ),
         )
 

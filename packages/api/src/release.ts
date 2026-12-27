@@ -117,6 +117,7 @@ export const ReleaseGroup = /* @__PURE__ */ (() =>
         payload: UpdateReleaseInput,
         success: CompiledReleaseResponse,
         error: [
+          HttpApiError.Conflict,
           HttpApiError.NotFound,
           HttpApiError.Unauthorized,
           ValidationHttpError,
@@ -128,6 +129,11 @@ export const ReleaseGroup = /* @__PURE__ */ (() =>
       HttpApiEndpoint.delete('deleteReleaseBySlug', '/api/content/releases/:slug', {
         params: { slug: Schema.String },
         success: DeleteReleaseResponse,
-        error: [HttpApiError.NotFound, HttpApiError.Unauthorized, HttpApiError.InternalServerError],
+        error: [
+          HttpApiError.Conflict,
+          HttpApiError.NotFound,
+          HttpApiError.Unauthorized,
+          HttpApiError.InternalServerError,
+        ],
       }).middleware(AuthMiddleware),
     ))()

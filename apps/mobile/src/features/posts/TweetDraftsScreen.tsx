@@ -1,3 +1,4 @@
+import { Match } from 'effect'
 import { Stack, useFocusEffect, useRouter } from 'expo-router'
 import { useCallback } from 'react'
 import { FlatList, View } from 'react-native'
@@ -49,27 +50,30 @@ function AccountDrafts({ session }: { readonly session: Session }) {
           onPress={() => router.push({ pathname: routes.compose, params: { edit: item.slug } })}
         />
       )}
-      ListEmptyComponent={
-        drafts.phase === 'loading' ? (
-          <LoadingRows />
-        ) : drafts.phase === 'failed' ? (
+      ListEmptyComponent={Match.value(drafts.phase).pipe(
+        Match.when('loading', () => <LoadingRows />),
+        Match.when('failed', () => (
           <ErrorState title='Drafts did not load' onRetry={drafts.refresh} />
-        ) : (
+        )),
+        Match.orElse(() => (
           <EmptyState
             title='No account drafts yet'
             detail='Save to drafts from the composer to keep one here.'
           />
-        )
-      }
-      ListFooterComponent={
-        drafts.phase === 'loading-more' ? (
-          <LoadingRows count={1} />
-        ) : drafts.phase === 'more-failed' ? (
+        )),
+      )}
+      ListFooterComponent={Match.value(drafts.phase).pipe(
+        Match.when('loading-more', () => <LoadingRows count={1} />),
+        Match.when('more-failed', () => (
           <ErrorState title='More drafts did not load' onRetry={drafts.loadMore} />
-        ) : drafts.phase === 'ready' && drafts.nextOffset !== null ? (
-          <Button label='More drafts' onPress={drafts.loadMore} />
-        ) : undefined
-      }
+        )),
+        Match.when('ready', () =>
+          drafts.nextOffset !== null ? (
+            <Button label='More drafts' onPress={drafts.loadMore} />
+          ) : undefined,
+        ),
+        Match.orElse(() => undefined),
+      )}
     />
   )
 }

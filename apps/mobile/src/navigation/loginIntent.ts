@@ -1,3 +1,4 @@
+import { Option, Schema } from 'effect'
 import type { Href } from 'expo-router'
 
 import { routes } from './routes'
@@ -7,28 +8,50 @@ export type LoginIntent =
   | { readonly kind: 'show-follow'; readonly slug: string }
   | { readonly kind: 'player-save' | 'share-pile' | 'share-reminder' | 'drafts' | 'compose' }
 
-export const signInFor = (intent: LoginIntent) =>
-  ({
-    pathname: routes.signIn,
-    params: { intent: intent.kind, ...('slug' in intent ? { slug: intent.slug } : {}) },
-  }) satisfies Href
+export const signInFor = (intent: LoginIntent) => {
+  const params: { intent: LoginIntent['kind']; slug?: string } = { intent: intent.kind }
+  if ('slug' in intent) params.slug = intent.slug
 
-const slugOf = (value: unknown) =>
-  typeof value === 'string' && value.length > 0 && value.length <= 256 && !/[\s/\\?#]/.test(value)
-    ? value
-    : null
+  return { pathname: routes.signIn, params } satisfies Href
+}
+
+type RouterLoginParams = {
+  readonly intent?: string | string[]
+  readonly slug?: string | string[]
+  readonly reply?: string | string[]
+}
+
+const continuationSlug = Schema.String.check(
+  Schema.isMinLength(1),
+  Schema.isMaxLength(256),
+  Schema.isPattern(/^[^\s/\\?#]+$/),
+)
+const loginParams = Schema.Struct({
+  intent: Schema.optional(
+    Schema.Literals([
+      'mix-save',
+      'show-follow',
+      'player-save',
+      'share-pile',
+      'share-reminder',
+      'drafts',
+      'compose',
+    ]),
+  ),
+  slug: Schema.optional(continuationSlug),
+  reply: Schema.optional(continuationSlug),
+})
 
 /** Continuations navigate only. Membership writes and shared-content saves still need a tap. */
-export const loginDestination = (params: {
-  readonly intent?: unknown
-  readonly slug?: unknown
-  readonly reply?: unknown
-}): { readonly href: Href; readonly notice: string | null } | null => {
-  const reply = slugOf(params.reply)
+export const loginDestination = (
+  params: RouterLoginParams,
+): { readonly href: Href; readonly notice: string | null } | null => {
+  const parsed = Option.getOrNull(Schema.decodeUnknownOption(loginParams)(params))
+  if (!parsed) return null
+  const { reply, slug } = parsed
   if (reply) return { href: { pathname: routes.compose, params: { reply } }, notice: null }
-  const slug = slugOf(params.slug)
 
-  switch (params.intent) {
+  switch (parsed.intent) {
     case 'mix-save':
       return slug
         ? { href: routes.mix(slug), notice: 'Choose Save to Library from the mix menu to finish.' }

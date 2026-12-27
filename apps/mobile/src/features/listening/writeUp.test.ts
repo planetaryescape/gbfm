@@ -1,4 +1,4 @@
-import type { RichContentBlock, RichContentInline } from '@gbfm/rich-content/schema'
+import { Inline, type RichContentBlock, type RichContentInline } from '@gbfm/rich-content/schema'
 import { Data } from 'effect'
 import { expect, test } from 'vitest'
 
@@ -61,7 +61,7 @@ test('private write-ups project nested mixed content to inert prose, while publi
                   blocks.Paragraph({
                     children: [
                       inlines.Text({ value: 'Listen: ' }),
-                      {
+                      Inline.make({
                         _tag: 'Strong',
                         children: [
                           inlines.Link({
@@ -70,7 +70,7 @@ test('private write-ups project nested mixed content to inert prose, while publi
                             children: [image],
                           }),
                         ],
-                      },
+                      }),
                     ],
                   }),
                 ],

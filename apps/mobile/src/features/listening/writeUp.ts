@@ -37,17 +37,19 @@ const privateInlineText = (inlines: ReadonlyArray<RichContentInline>): string =>
   inlines
     .map((inline): string => {
       if ('children' in inline) return privateInlineText(inline.children)
-      if (inline._tag === 'Image') return inline.alt
-      if (inline._tag === 'Break') return '\n'
-
-      return inline.value
+      return Match.valueTags(inline, {
+        Image: ({ alt }) => alt,
+        Break: () => '\n',
+        Text: ({ value }) => value,
+        InlineCode: ({ value }) => value,
+      })
     })
     .join('')
 
 const privateBlockText = (blocks: ReadonlyArray<RichContentBlock>): string =>
   blocks
-    .map((block): string =>
-      Match.valueTags(block, {
+    .flatMap((block) => {
+      const text = Match.valueTags(block, {
         Paragraph: ({ children }) => privateInlineText(children),
         Heading: ({ children }) => privateInlineText(children),
         Quote: ({ children }) => privateBlockText(children),
@@ -71,9 +73,10 @@ const privateBlockText = (blocks: ReadonlyArray<RichContentBlock>): string =>
             .join('\n'),
         UnavailableEmbed: ({ label }) => label,
         Unsupported: () => 'This content is unavailable in private preview.',
-      }),
-    )
-    .filter((value) => value.length > 0)
+      })
+
+      return text.length > 0 ? [text] : []
+    })
     .join('\n\n')
 
 /** Private previews produce text only, never a media-capable render tree or resource URLs. */

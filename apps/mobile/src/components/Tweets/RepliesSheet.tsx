@@ -1,5 +1,5 @@
 import type { MicroPostScreenResponse } from '@gbfm/api/post'
-import { Data, Effect, Exit } from 'effect'
+import { Data, Effect, Exit, Match } from 'effect'
 import { useFocusEffect, useRouter } from 'expo-router'
 import { useCallback, useState } from 'react'
 import { FlatList, View } from 'react-native'
@@ -118,35 +118,38 @@ function Replies({ slug, onRetry }: { readonly slug: string; readonly onRetry: (
             renderItem={({ item }) => (
               <TweetRow tweet={item} onOpen={(target) => router.replace(routes.tweet(target))} />
             )}
-            ListEmptyComponent={
-              replies.phase === 'loading' ? (
-                <LoadingRows />
-              ) : replies.phase === 'failed' ? (
+            ListEmptyComponent={Match.value(replies.phase).pipe(
+              Match.when('loading', () => <LoadingRows />),
+              Match.when('failed', () => (
                 <TweetsStatus
                   kind='error'
                   message="Replies didn't load"
                   onRetry={replies.refresh}
                 />
-              ) : (
+              )),
+              Match.orElse(() => (
                 <EmptyState title='No replies yet' detail='Write the first one.' />
-              )
-            }
+              )),
+            )}
             onEndReached={() => {
               if (replies.phase === 'ready') replies.loadMore()
             }}
-            ListFooterComponent={
-              replies.phase === 'loading-more' ? (
-                <LoadingRows count={1} />
-              ) : replies.phase === 'more-failed' ? (
+            ListFooterComponent={Match.value(replies.phase).pipe(
+              Match.when('loading-more', () => <LoadingRows count={1} />),
+              Match.when('more-failed', () => (
                 <TweetsStatus
                   kind='error'
                   message="More replies didn't load"
                   onRetry={replies.loadMore}
                 />
-              ) : replies.phase === 'ready' && replies.nextOffset !== null ? (
-                <Button label='More replies' onPress={replies.loadMore} />
-              ) : undefined
-            }
+              )),
+              Match.when('ready', () =>
+                replies.nextOffset !== null ? (
+                  <Button label='More replies' onPress={replies.loadMore} />
+                ) : undefined,
+              ),
+              Match.orElse(() => undefined),
+            )}
           />
         ),
       })}

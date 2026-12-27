@@ -1,4 +1,4 @@
-import { Deferred, Effect, Exit, Fiber, Option, Redacted } from 'effect'
+import { Deferred, Effect, Exit, Fiber, Match, Option, Redacted } from 'effect'
 import * as Atom from 'effect/reactivity/Atom'
 import * as AtomRegistry from 'effect/reactivity/AtomRegistry'
 import { expect, test } from 'vitest'
@@ -127,15 +127,13 @@ test.each(['account', 'rotation', 'signout'])(
             Deferred.succeed(started, undefined).pipe(Effect.andThen(Deferred.await(answer))),
           ).pipe(Effect.forkChild)
           yield* Deferred.await(started)
-          registry
-            .ensureNode(authState)
-            .setInitialValue(
-              replacement === 'account'
-                ? account('second')
-                : replacement === 'rotation'
-                  ? account('first', 'rotated')
-                  : { user: null, sessionToken: null },
-            )
+          registry.ensureNode(authState).setInitialValue(
+            Match.value(replacement).pipe(
+              Match.when('account', () => account('second')),
+              Match.when('rotation', () => account('first', 'rotated')),
+              Match.orElse(() => ({ user: null, sessionToken: null })),
+            ),
+          )
           expect(registry.get(scope.active)).toBe(false)
           yield* Deferred.succeed(answer, true)
           expect(yield* Fiber.join(writing)).toEqual(Option.none())

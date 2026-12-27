@@ -67,6 +67,7 @@ export function QueueList({ tracks, onPlay, onRemove, onMove }: QueueListProps) 
           </SwiftUI.Button>
           <SwiftUI.SwipeActions.Actions edge='trailing'>
             <SwiftUI.Button
+              // oxlint-disable-next-line jsx-a11y/aria-role -- Expo SwiftUI ButtonRole is native, not ARIA; destructive preserves the system delete action.
               role='destructive'
               label='Remove'
               systemImage='trash'

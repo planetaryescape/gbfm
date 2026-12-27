@@ -1,6 +1,6 @@
 import { Match, Schema } from 'effect'
 
-import { UserId } from './identity'
+import { SessionId, UserId } from './identity'
 import { canCreatePosts, Role } from './roles'
 
 const OpaqueIdentity = Schema.NonEmptyString.check(
@@ -156,6 +156,7 @@ export const McpPrincipal = Schema.Struct({
   ...EditorialPrincipal.fields,
   scopes: McpScopes,
   grantId: Schema.optionalKey(OAuthGrantId),
+  sessionId: Schema.optionalKey(Schema.NullOr(SessionId)),
 })
 
 export type McpPrincipal = typeof McpPrincipal.Type

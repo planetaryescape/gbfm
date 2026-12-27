@@ -7,7 +7,7 @@ import {
   OAuthClientId,
   OAuthGrantId,
 } from '@gbfm/core/editorial-mcp'
-import { UserId } from '@gbfm/core/identity'
+import { SessionId, UserId } from '@gbfm/core/identity'
 import { Role } from '@gbfm/core/roles'
 import { and, eq, gt, isNull, notExists, sql } from 'drizzle-orm'
 import { Clock, Context, Effect, Layer, Redacted, Schema } from 'effect'
@@ -45,7 +45,7 @@ const PersistedGrant = Schema.Struct({
   referenceId: OAuthGrantId,
   scopes: Schema.fromJsonString(McpScopes),
   resources: Schema.fromJsonString(Schema.Array(McpResourceUrl)),
-  sessionId: Schema.NullOr(Schema.String),
+  sessionId: Schema.NullOr(SessionId),
   sessionExpiresAt: Schema.NullOr(Schema.Date),
   confirmation: Schema.NullOr(Schema.String),
   clientDisabled: Schema.NullOr(Schema.Boolean),
@@ -150,6 +150,7 @@ const makeEditorialOAuth = Effect.gen(function* () {
       clientId: grant.clientId,
       scopes: grant.scopes,
       grantId: grant.referenceId,
+      sessionId: grant.sessionId,
     }).pipe(Effect.mapError(() => new EditorialOAuthInvalidToken()))
   })
 

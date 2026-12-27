@@ -9,10 +9,12 @@ import {
   EditorialPrincipal,
   EditorialReadScopes,
   EditorialScopes,
+  McpPrincipal,
   McpScopes,
   canAuthorizeMcp,
   McpResourceUrl,
   OAuthClientId,
+  OAuthGrantId,
   PostVersion,
 } from './editorial-mcp'
 
@@ -132,6 +134,32 @@ describe('editorial MCP domain boundaries', () => {
         }),
       ),
     ).toBe(true)
+  })
+
+  test('principal session binding distinguishes absent, null and validated session IDs', () => {
+    const grantId = Schema.decodeUnknownSync(OAuthGrantId)('12345678-1234-4234-8234-123456789012')
+
+    const base = {
+      userId: 'owner',
+      clientId: 'client',
+      scopes: ['posts:read'],
+      grantId,
+    }
+
+    const unbound = Schema.decodeUnknownOption(McpPrincipal)(base)
+    expect(Option.isSome(unbound) && unbound.value.userId).toBe('owner')
+    expect(Option.isSome(unbound) && Object.hasOwn(unbound.value, 'sessionId')).toBe(false)
+    const nullable = Schema.decodeUnknownOption(McpPrincipal)({ ...base, sessionId: null })
+    expect(Option.isSome(nullable) && nullable.value.sessionId).toBeNull()
+    expect(Option.isSome(nullable) && Object.hasOwn(nullable.value, 'sessionId')).toBe(true)
+    const bound = Schema.decodeUnknownOption(McpPrincipal)({ ...base, sessionId: 'owner-session' })
+    expect(Option.isSome(bound) && bound.value.sessionId).toBe('owner-session')
+    expect(
+      Option.isNone(Schema.decodeUnknownOption(McpPrincipal)({ ...base, sessionId: '' })),
+    ).toBe(true)
+    expect(Option.isNone(Schema.decodeUnknownOption(McpPrincipal)({ ...base, sessionId: 7 }))).toBe(
+      true,
+    )
   })
 
   test('draft-write is a separate permission and does not widen read-only contracts', () => {

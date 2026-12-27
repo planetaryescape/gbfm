@@ -478,6 +478,32 @@ describe('editorial OAuth provider on migrated D1', () => {
     ).toHaveProperty('_tag', 'Failure')
   })
 
+  test('verify always supplies a present session binding as verified session ID or explicit null', async () => {
+    await using fixture = await createEditorialOAuthFixture()
+    const clientId = await fixture.register()
+
+    const tokens = Schema.decodeUnknownSync(OAuthTokens)(
+      await (await fixture.exchange(clientId, await fixture.authorize(clientId))).json(),
+    )
+
+    const bound = await Effect.runPromise(fixture.service.verify(tokens.access_token))
+    expect(Object.hasOwn(bound, 'sessionId')).toBe(true)
+    expect(bound.sessionId).toBe('owner-session')
+    expect(bound.grantId).toBeTruthy()
+
+    await fixture.db
+      .update(oauthAccessToken)
+      .set({ sessionId: null })
+      .where(eq(oauthAccessToken.clientId, clientId))
+
+    const unbound = await Effect.runPromise(fixture.service.verify(tokens.access_token))
+    expect(Object.hasOwn(unbound, 'sessionId')).toBe(true)
+    expect(unbound.sessionId).toBeNull()
+    expect(JSON.stringify(Object.keys(unbound).toSorted())).toBe(
+      JSON.stringify(['clientId', 'grantId', 'scopes', 'sessionId', 'userId']),
+    )
+  }, 15_000)
+
   test('impersonated sessions cannot authorize an editorial connection', async () => {
     await using fixture = await createEditorialOAuthFixture()
     const clientId = await fixture.register()

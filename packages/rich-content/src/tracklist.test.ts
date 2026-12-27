@@ -11,6 +11,20 @@ import {
 } from './tracklist'
 
 describe('tracklist timestamps', () => {
+  test('preserves exact Boomkat release links from tracklist Markdown', () => {
+    const url = 'https://boomkat.com/products/tplay-special-extended-edition'
+    const parsed = parseRichContent(`:::tracklist\n- 25:13 [SND - B2 - Tplay](${url})\n:::`)
+    expect(parsed.diagnostics).toEqual([])
+    const entry = parseTracklistEntry(`25:13 SND - B2 - Tplay ${url}`)
+    expect(entry.links).toEqual([url])
+    expect(trackStreamingLinks(entry)).toContainEqual({
+      label: 'Boomkat',
+      href: url,
+      exact: true,
+    })
+    expect(parsed.document.blocks).toEqual([{ _tag: 'Tracklist', tracks: [entry] }])
+  })
+
   test('parses MM:SS, H:MM:SS, bracketed, and dash-separated prefixes with artist/title splits', () => {
     expect(parseTracklistEntry('00:00 Halftribe\tIntro')).toEqual({
       artist: 'Halftribe',

@@ -35,6 +35,7 @@ export const STREAMING_PLATFORMS = [
   },
   { id: 'soundcloud', label: 'SoundCloud', hosts: ['soundcloud.com'], search: null },
   { id: 'tidal', label: 'Tidal', hosts: ['tidal.com'], search: null },
+  { id: 'boomkat', label: 'Boomkat', hosts: ['boomkat.com'], search: null },
 ] as const
 
 export const streamingPlatform = (url: string) => {

@@ -8,6 +8,7 @@ export const AuditEvent = Schema.Struct({
   session: Schema.NonEmptyString,
   tool: Schema.NonEmptyString,
   wrapper: Schema.Boolean,
+  waitKind: Schema.optionalKey(Schema.Literals(['backend', 'human', 'delegated', 'unknown'])),
   outcome: Schema.Literals(['success', 'error', 'cancelled', 'unknown']),
   startMs: Schema.NullOr(Schema.Finite),
   endMs: Schema.NullOr(Schema.Finite),
@@ -66,6 +67,7 @@ const sameEvent = (left: Event, right: Event) =>
   left.session === right.session &&
   left.tool === right.tool &&
   left.wrapper === right.wrapper &&
+  left.waitKind === right.waitKind &&
   left.outcome === right.outcome &&
   left.startMs === right.startMs &&
   left.endMs === right.endMs &&
@@ -153,9 +155,16 @@ export const measureEvents = (events: ReadonlyArray<Event>) => {
 
   const operations = [...unique.values()].filter((event) => !event.wrapper)
   const groups = new Map<string, Array<Event>>()
+  const waitKinds = ['backend', 'human', 'delegated', 'unknown'] as const
 
   for (const event of operations) {
-    const key = JSON.stringify([event.machine, event.harness, event.tool])
+    const key = JSON.stringify([
+      event.machine,
+      event.harness,
+      event.tool,
+      event.waitKind ?? 'unknown',
+    ])
+
     const group = groups.get(key) ?? []
     group.push(event)
     groups.set(key, group)
@@ -172,6 +181,7 @@ export const measureEvents = (events: ReadonlyArray<Event>) => {
           machine: first.machine,
           harness: first.harness,
           tool: first.tool,
+          waitKind: first.waitKind ?? 'unknown',
           ...summarize(group),
         },
       ]
@@ -185,6 +195,10 @@ export const measureEvents = (events: ReadonlyArray<Event>) => {
     wrappersExcluded: unique.size - operations.length,
     ...summarize(operations),
     tools,
+    occupancyByWaitKind: waitKinds.map((kind) => ({
+      kind,
+      ...summarize(operations.filter((event) => (event.waitKind ?? 'unknown') === kind)),
+    })),
     limitations: [
       'sessionOccupancySumMs sums per-session interval unions, not fleet wall time or user wait.',
       'Native duration and timestamp-derived interval metrics have separate definitions.',
@@ -192,6 +206,8 @@ export const measureEvents = (events: ReadonlyArray<Event>) => {
       'Proxy/native duplicates require collector reconciliation; stable identity only removes exact replicas.',
       'Wrapper exclusion is collector-supplied. Unknown nesting is not inferred.',
       'No active-work denominator, causal attribution or model-time estimate is inferred.',
+      'Wait-kind classification is collector-supplied; omitted classification is unknown, not backend.',
+      'Human-input and delegated/model waits are not backend latency or automatic optimization targets.',
     ],
   }
 }

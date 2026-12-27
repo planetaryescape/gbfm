@@ -10,6 +10,7 @@ const event = (
     readonly nativeDurationMs?: number | null
     readonly session?: string
     readonly wrapper?: boolean
+    readonly waitKind?: 'backend' | 'human' | 'delegated' | 'unknown'
     readonly outcome?: 'success' | 'error' | 'cancelled' | 'unknown'
   } = {},
 ) => ({
@@ -118,6 +119,34 @@ describe('tool occupancy accounting', () => {
       calls: 1,
       duplicateRecords: 1,
     })
+  })
+
+  test('keeps human input, backend work, delegated work and unknown waits separate', () => {
+    const result = measureEvents([
+      event('human', 0, 1_000, { waitKind: 'human' }),
+      event('backend', 10, 20, { waitKind: 'backend' }),
+      event('delegated', 10, 50, { waitKind: 'delegated' }),
+      event('unclassified', 40, 60),
+    ])
+
+    expect(result.status).toBe('measured')
+
+    if (result.status !== 'measured') return
+
+    expect(
+      result.occupancyByWaitKind.map(({ kind, calls, intervalSumMs }) => ({
+        kind,
+        calls,
+        intervalSumMs,
+      })),
+    ).toEqual([
+      { kind: 'backend', calls: 1, intervalSumMs: 10 },
+      { kind: 'human', calls: 1, intervalSumMs: 1_000 },
+      { kind: 'delegated', calls: 1, intervalSumMs: 40 },
+      { kind: 'unknown', calls: 1, intervalSumMs: 20 },
+    ])
+    expect(result.sessionOccupancySumMs).toBe(1_000)
+    expect(result.tools.every((tool) => tool.waitKind !== undefined)).toBe(true)
   })
 })
 

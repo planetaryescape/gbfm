@@ -35,6 +35,10 @@ Use distinct identities for genuinely distinct invocations. Conflicting replicas
 fail the audit. Reconcile OpenCode-native versus proxied calls at collection time;
 the analyzer cannot infer whether similar calls are the same execution.
 Outcome is `success`, `error`, `cancelled` or `unknown`.
+Optional `waitKind` is `backend`, `human`, `delegated` or `unknown`.
+The collector assigns it from verified tool semantics, not a loose name match.
+For example, an OpenCode user-input question is human waiting, not a slow search.
+Omitting classification means `unknown`, never assumed backend time.
 Missing times are explicit `null`, never inferred from nearby records.
 The collector marks containers as `wrapper: true` only where nested operations
 are available and excluded to avoid double counting. Unobserved nesting remains
@@ -53,6 +57,9 @@ a coverage limitation, not a guess.
   remain visible. Excluded wrappers and exact duplicate records are counted.
 - Tool groups are ranked by timestamp-derived occupied time, not estimated savings.
   Do not sum their union values to obtain the global session union.
+- `occupancyByWaitKind` keeps backend, human-input, delegated/model and unknown
+  waits separate. Unions across these categories can overlap and must not be
+  added to obtain critical-path time. Human-input hours are not tooling latency.
 
 None of these is automatically **user waiting**. Model generation, other agents,
 user interaction and tool work may overlap. No active-work share can be reported

@@ -2,17 +2,17 @@ import { act, createElement, useLayoutEffect } from 'react'
 import { createRoot } from 'test-renderer'
 import { expect, test } from 'vitest'
 
-import { useHillScrubberGesture } from './useHillScrubberGesture'
+import { useScrubberGesture } from './useScrubberGesture'
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
 
 test('linear dragging previews against the visible rail and seeks once on release, but not on cancellation', async () => {
   const seeks: Array<number> = []
-  let gesture: ReturnType<typeof useHillScrubberGesture> | undefined
+  let gesture: ReturnType<typeof useScrubberGesture> | undefined
   const root = createRoot()
 
   function Harness() {
-    const current = useHillScrubberGesture({
+    const current = useScrubberGesture({
       currentTime: 20,
       duration: 100,
       onSeek: async (seconds) => {
@@ -58,11 +58,11 @@ test('linear dragging previews against the visible rail and seeks once on releas
 
 test('unavailable duration cannot seek and accessibility adjustments clamp to the track', async () => {
   const seeks: Array<number> = []
-  let gesture: ReturnType<typeof useHillScrubberGesture> | undefined
+  let gesture: ReturnType<typeof useScrubberGesture> | undefined
   const root = createRoot()
 
   function Harness({ duration }: { readonly duration: number }) {
-    const current = useHillScrubberGesture({
+    const current = useScrubberGesture({
       currentTime: 95,
       duration,
       onSeek: async (seconds) => {

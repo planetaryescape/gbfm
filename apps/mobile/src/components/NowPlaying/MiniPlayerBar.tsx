@@ -1,163 +1,91 @@
 import { useRouter } from 'expo-router'
 import { NativeTabs } from 'expo-router/native-tabs'
-import { DynamicColorIOS as dynamicColorIOS, Platform, Pressable, Text, View } from 'react-native'
+import { DynamicColorIOS as dynamicColorIOS, Platform, Pressable, View } from 'react-native'
 
 import { useNowPlaying } from '@/audio/NowPlayingProvider'
-import { CachedImage } from '@/components/CachedImage'
+import { AppText } from '@/components/AppText'
 import { StationSpinner } from '@/components/StationSpinner'
-import { Glyph } from '@/icons/Glyph'
+import { Symbol } from '@/components/Symbol'
+import { PlayerArtwork } from '@/features/player/PlayerArtwork'
+import { usePlayerMix } from '@/features/player/usePlayerMix'
+import { routes } from '@/navigation/routes'
 import { darkTokens, lightTokens, useThemeColors } from '@/theme/colors'
-import { radii } from '@/theme/shape'
-
-const artworkRadius = (size: number) => size / 2
-
-const textColor =
-  Platform.OS === 'ios'
-    ? dynamicColorIOS({ dark: darkTokens.ink, light: lightTokens.ink })
-    : darkTokens.ink
-
-function Artwork({
-  url,
-  size,
-  colors,
-}: {
-  url: string | null | undefined
-  size: number
-  colors: ReturnType<typeof useThemeColors>
-}) {
-  if (!url) {
-    return (
-      <View
-        style={{
-          width: size,
-          height: size,
-          borderRadius: artworkRadius(size),
-          backgroundColor: colors.accentSurface,
-        }}
-      />
-    )
-  }
-
-  return (
-    <CachedImage
-      uri={url}
-      targetWidth={160}
-      style={{ width: size, height: size, borderRadius: artworkRadius(size) }}
-      resizeMode='cover'
-    />
-  )
-}
+import { controlHeight, radii } from '@/theme/shape'
 
 export function MiniPlayerBar() {
-  const { track, isPlaying, currentTime, duration, togglePlayback, isBuffering, isLoaded } =
-    useNowPlaying()
-
+  const { isPlaying, isBuffering, isLoaded, togglePlayback } = useNowPlaying()
+  const mix = usePlayerMix()
   const router = useRouter()
   const colors = useThemeColors()
-  const placement = NativeTabs.BottomAccessory.usePlacement()
-  const accent = colors.accent
+  const isInline = NativeTabs.BottomAccessory.usePlacement() === 'inline'
 
-  if (!track) return null
+  if (!mix) return null
 
-  const playGlyph = isPlaying ? 'pause' : 'play'
-  const showSpinner = isBuffering || !isLoaded
+  const ink =
+    Platform.OS === 'ios'
+      ? dynamicColorIOS({ dark: darkTokens.ink, light: lightTokens.ink })
+      : colors.ink
 
-  if (placement === 'inline') {
-    return (
-      <View
-        style={{
-          flex: 1,
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: 8,
-          paddingHorizontal: 10,
-        }}>
-        <Pressable
-          accessibilityRole='button'
-          accessibilityLabel={`Open now playing: ${track.title}`}
-          onPress={() => router.push('/now-playing')}
-          style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <Artwork url={track.thumbnailUrl} size={26} colors={colors} />
-          <Text
-            style={{ flex: 1, color: textColor, fontWeight: '600', fontSize: 12 }}
-            numberOfLines={1}>
-            {track.title}
-          </Text>
-        </Pressable>
-        <Pressable
-          accessibilityRole='button'
-          accessibilityLabel={showSpinner ? 'Loading' : isPlaying ? 'Pause' : 'Play'}
-          hitSlop={8}
-          onPress={togglePlayback}
-          style={{ width: 32, height: 32, alignItems: 'center', justifyContent: 'center' }}>
-          {showSpinner ? (
-            <StationSpinner size='small' color={textColor} />
-          ) : (
-            <Glyph name={playGlyph} size={16} color={textColor} />
-          )}
-        </Pressable>
-      </View>
-    )
-  }
-
-  const creatorNames = track.creators?.map((creator) => creator.name).join(', ')
-  const progress = duration > 0 ? Math.min(currentTime / duration, 1) : 0
+  const isLoading = isBuffering || !isLoaded
+  const name = [mix.title, mix.artist].filter(Boolean).join(', ')
 
   return (
-    <View style={{ flex: 1 }}>
-      <View
+    <View
+      style={{
+        flex: 1,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 4,
+        paddingLeft: 8,
+        paddingRight: 4,
+      }}>
+      <Pressable
+        accessibilityRole='button'
+        accessibilityLabel={`Open player: ${name}`}
+        onPress={() => router.push(routes.player)}
         style={{
           flex: 1,
+          alignSelf: 'stretch',
           flexDirection: 'row',
           alignItems: 'center',
-          gap: 12,
-          paddingHorizontal: 12,
+          gap: 10,
         }}>
-        <Pressable
-          accessibilityRole='button'
-          accessibilityLabel={`Open now playing: ${track.title}`}
-          onPress={() => router.push('/now-playing')}
-          style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <Artwork url={track.thumbnailUrl} size={40} colors={colors} />
-          <View style={{ flex: 1 }}>
-            <Text style={{ color: textColor, fontWeight: '600', fontSize: 14 }} numberOfLines={1}>
-              {track.title}
-            </Text>
-            {creatorNames ? (
-              <Text style={{ color: textColor, opacity: 0.55, fontSize: 11 }} numberOfLines={1}>
-                {creatorNames}
-              </Text>
-            ) : null}
-          </View>
-        </Pressable>
-        <Pressable
-          accessibilityRole='button'
-          accessibilityLabel={showSpinner ? 'Loading' : isPlaying ? 'Pause' : 'Play'}
-          hitSlop={8}
-          onPress={togglePlayback}
-          style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
-          {showSpinner ? (
-            <StationSpinner size='small' color={textColor} />
-          ) : (
-            <Glyph name={playGlyph} size={22} color={textColor} />
-          )}
-        </Pressable>
-      </View>
-      {progress > 0 ? (
-        <View
-          style={{
-            position: 'absolute',
-            bottom: 0,
-            left: 12,
-            right: 12,
-            height: 2,
-            borderRadius: radii.control,
-            overflow: 'hidden',
-            backgroundColor: colors.line,
-          }}>
-          <View style={{ height: '100%', width: `${progress * 100}%`, backgroundColor: accent }} />
-        </View>
-      ) : null}
+        <PlayerArtwork
+          title={mix.track.title}
+          {...mix.artwork}
+          size={isInline ? 28 : 34}
+          radius={radii.round}
+        />
+        <AppText
+          variant='label'
+          numberOfLines={1}
+          maxFontSizeMultiplier={1.3}
+          style={{ flex: 1, color: ink }}>
+          {mix.title}
+          {mix.artist ? (
+            <AppText variant='supporting' maxFontSizeMultiplier={1.3} style={{ color: ink }}>
+              {` ${mix.artist}`}
+            </AppText>
+          ) : null}
+        </AppText>
+      </Pressable>
+      <Pressable
+        accessibilityRole='button'
+        accessibilityLabel={isLoading ? 'Loading' : isPlaying ? 'Pause' : 'Play'}
+        accessibilityState={{ busy: isLoading }}
+        onPress={togglePlayback}
+        style={{
+          width: controlHeight,
+          height: controlHeight,
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}>
+        {isLoading ? (
+          <StationSpinner size='small' color={ink} />
+        ) : (
+          <Symbol name={isPlaying ? 'pause' : 'play'} size={20} color={ink} />
+        )}
+      </Pressable>
     </View>
   )
 }

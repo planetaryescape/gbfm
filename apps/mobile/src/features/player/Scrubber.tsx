@@ -1,13 +1,13 @@
 import { formatScrubberTime, scrubberProgress } from '@gbfm/player'
 import { Effect } from 'effect'
-import type { AccessibilityActionEvent } from 'react-native'
-import { Text, View } from 'react-native'
+import { type AccessibilityActionEvent, View } from 'react-native'
 
+import { AppText } from '@/components/AppText'
 import { haptics } from '@/feedback/haptics'
-import { useThemeColors, withAlpha } from '@/theme/colors'
-import { fonts } from '@/theme/fonts'
+import { useThemeColors } from '@/theme/colors'
+import { controlHeight, radii } from '@/theme/shape'
 
-import { useHillScrubberGesture } from './useHillScrubberGesture'
+import { useScrubberGesture } from './useScrubberGesture'
 
 type Props = {
   readonly currentTime: number
@@ -15,11 +15,20 @@ type Props = {
   readonly onSeek: (seconds: number) => Promise<void>
 }
 
-export function HillScrubber({ currentTime, duration, onSeek }: Props) {
+const increments: ReadonlyMap<string, number> = new Map([
+  ['increment', 15],
+  ['decrement', -15],
+  ['seekForwardFine', 5],
+  ['seekBackwardFine', -5],
+])
+
+const railInset = 7
+
+export function Scrubber({ currentTime, duration, onSeek }: Props) {
   const colors = useThemeColors()
   const enabled = Number.isFinite(duration) && duration > 0
 
-  const gesture = useHillScrubberGesture({
+  const gesture = useScrubberGesture({
     currentTime,
     duration,
     onSeek,
@@ -31,29 +40,19 @@ export function HillScrubber({ currentTime, duration, onSeek }: Props) {
     },
   })
 
-  const position = gesture.position
+  const { position } = gesture
   const progress = scrubberProgress(position, duration)
 
   const adjust = (event: AccessibilityActionEvent) => {
-    if (!enabled) return
-
-    const increments = new Map([
-      ['increment', 15],
-      ['decrement', -15],
-      ['seekForwardFine', 5],
-      ['seekBackwardFine', -5],
-    ])
-
     const increment = increments.get(event.nativeEvent.actionName)
 
-    if (increment === undefined) return
-    gesture.adjustBy(increment)
+    if (enabled && increment !== undefined) gesture.adjustBy(increment)
   }
 
   return (
-    <View style={{ gap: 6 }}>
+    <View>
       <View
-        testID='hill-scrubber'
+        testID='player-scrubber'
         accessible
         accessibilityRole='adjustable'
         accessibilityLabel='Playback position'
@@ -62,7 +61,7 @@ export function HillScrubber({ currentTime, duration, onSeek }: Props) {
         accessibilityValue={{
           min: 0,
           max: enabled ? Math.round(duration) : 0,
-          now: enabled ? Math.round(scrubberProgress(position, duration) * duration) : 0,
+          now: enabled ? Math.round(progress * duration) : 0,
           text: `${formatScrubberTime(position, duration)} of ${formatScrubberTime(duration, duration)}`,
         }}
         accessibilityActions={[
@@ -80,43 +79,35 @@ export function HillScrubber({ currentTime, duration, onSeek }: Props) {
         onResponderRelease={gesture.release}
         onResponderTerminate={gesture.cancel}
         style={{
-          height: 56,
+          height: controlHeight,
           justifyContent: 'center',
-          paddingHorizontal: 7,
-          opacity: enabled ? 1 : 0.4,
+          marginHorizontal: -railInset,
+          paddingHorizontal: railInset,
+          opacity: enabled ? 1 : 0.5,
         }}>
         <View
           pointerEvents='none'
-          style={{ height: 6, borderRadius: 3, backgroundColor: withAlpha(colors.muted, 0.35) }}>
+          style={{
+            height: gesture.dragging ? 8 : 4,
+            borderRadius: radii.round,
+            overflow: 'hidden',
+            backgroundColor: colors.line,
+          }}>
           <View
-            style={{
-              width: `${progress * 100}%`,
-              height: 6,
-              borderRadius: 3,
-              backgroundColor: colors.accent,
-            }}
-          />
-          <View
-            style={{
-              position: 'absolute',
-              left: `${progress * 100}%`,
-              top: -4,
-              marginLeft: -7,
-              width: 14,
-              height: 14,
-              borderRadius: 7,
-              backgroundColor: colors.accent,
-            }}
+            style={{ width: `${progress * 100}%`, height: '100%', backgroundColor: colors.ink }}
           />
         </View>
       </View>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-        <Text style={{ color: colors.muted, fontFamily: fonts.mono, fontSize: 11 }}>
-          {formatScrubberTime(position, duration)}
-        </Text>
-        <Text style={{ color: colors.muted, fontFamily: fonts.mono, fontSize: 11 }}>
-          {formatScrubberTime(duration, duration)}
-        </Text>
+      <View
+        accessibilityElementsHidden
+        importantForAccessibility='no-hide-descendants'
+        style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: -12 }}>
+        <AppText variant='timestamp' tone='dim' maxFontSizeMultiplier={1.6}>
+          {formatScrubberTime(position, position)}
+        </AppText>
+        <AppText variant='timestamp' tone='dim' maxFontSizeMultiplier={1.6}>
+          {enabled ? `-${formatScrubberTime(duration - position, duration - position)}` : '--:--'}
+        </AppText>
       </View>
     </View>
   )

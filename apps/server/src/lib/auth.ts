@@ -17,6 +17,7 @@ import * as authSchema from '@/db/auth.schema'
 import { EMAIL_NOTIFICATION_TYPES } from '@/db/email.schema'
 import { Database, type DatabaseClient } from '@/db/layer'
 import * as oauthSchema from '@/db/oauth.schema'
+import { rethrowAuthRateLimitStorageError } from '@/lib/auth-rate-limit-error'
 import { browserOrigins } from '@/lib/browser-origins'
 import { editorialOAuthPlugins } from '@/lib/editorial-oauth'
 import { editorialOAuthAdapter } from '@/lib/editorial-oauth-adapter'
@@ -71,6 +72,7 @@ const makeAtomicDatabaseRateLimitStorage = (database: DatabaseClient) => ({
         count: oauthSchema.rateLimit.count,
         lastRequest: oauthSchema.rateLimit.lastRequest,
       })
+      .catch(rethrowAuthRateLimitStorageError)
 
     if (!row || row.count <= rule.max) return { allowed: true, retryAfter: null }
 

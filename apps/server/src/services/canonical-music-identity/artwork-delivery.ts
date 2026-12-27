@@ -1,5 +1,5 @@
 import { LINK_STATUS } from '@gbfm/core/status'
-import { Context, Effect, Option, Schema } from 'effect'
+import { Cause, Context, Effect, Option, Schema } from 'effect'
 
 import type { ConfigService } from '@/services/config.service'
 import type { S3Service } from '@/services/s3.service'
@@ -182,9 +182,10 @@ const fetchArtwork = (fetcher: MusicCoverImageFetch, candidateUrl: string) =>
   Effect.gen(function* () {
     if (!isApprovedArtworkUrl(candidateUrl)) return undefined
 
-    const response = yield* Effect.tryPromise(() =>
-      fetcher(candidateUrl, { redirect: 'follow' }),
-    ).pipe(Effect.catch(() => Effect.succeed(undefined)))
+    const response = yield* Effect.tryPromise({
+      try: () => fetcher(candidateUrl, { redirect: 'follow' }),
+      catch: (cause) => new Cause.UnknownError(cause, 'An error occurred in Effect.tryPromise'),
+    }).pipe(Effect.catch(() => Effect.succeed(undefined)))
 
     if (!response || !response.ok || (response.url && !isApprovedArtworkUrl(response.url))) {
       return undefined
@@ -198,9 +199,10 @@ const fetchArtwork = (fetcher: MusicCoverImageFetch, candidateUrl: string) =>
 
     if (Number.isFinite(contentLength) && contentLength > MAX_MUSIC_ARTWORK_SIZE) return undefined
 
-    const bytes = yield* Effect.tryPromise(() => readResponseBody(response)).pipe(
-      Effect.catch(() => Effect.succeed(undefined)),
-    )
+    const bytes = yield* Effect.tryPromise({
+      try: () => readResponseBody(response),
+      catch: (cause) => new Cause.UnknownError(cause, 'An error occurred in Effect.tryPromise'),
+    }).pipe(Effect.catch(() => Effect.succeed(undefined)))
 
     return bytes ? { bytes, contentType } : undefined
   })

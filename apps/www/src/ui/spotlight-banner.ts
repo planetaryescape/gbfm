@@ -1,6 +1,6 @@
 import { Component, Mount, type View } from '@effect/ui'
 import type { Html } from '@effect/ui/html'
-import { Effect, Queue, Schema, Stream } from 'effect'
+import { Cause, Effect, Queue, Schema, Stream } from 'effect'
 
 import { artworkUrl, imageSource, spotlightBannerUrl } from './artwork'
 
@@ -45,7 +45,11 @@ const RevealSpotlightBanner = Mount.make(
             if (status === 'failed')
               return Effect.sync(() => node.setAttribute('data-banner-state', 'failed'))
 
-            return Effect.tryPromise(() => image.decode()).pipe(
+            return Effect.tryPromise({
+              try: () => image.decode(),
+              catch: (cause) =>
+                new Cause.UnknownError(cause, 'An error occurred in Effect.tryPromise'),
+            }).pipe(
               Effect.match({
                 onSuccess: () => {
                   if (image.complete && image.naturalWidth > 0)

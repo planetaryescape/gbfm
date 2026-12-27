@@ -5,7 +5,7 @@ import {
   MembershipStateResponse,
 } from '@gbfm/api/favorites'
 import { Observability } from '@gbfm/observability'
-import { Context, Effect, Layer, Option, Schema } from 'effect'
+import { Cause, Context, Effect, Layer, Option, Schema } from 'effect'
 
 import { MembershipMessage, MembershipTarget } from './domain'
 
@@ -65,7 +65,13 @@ export class LoadMembership extends Command.Service<LoadMembership>()('membershi
               ...args,
               unauthorized: response.status === 401,
             })
-          const body = yield* Effect.tryPromise(() => response.json())
+
+          const body = yield* Effect.tryPromise({
+            try: () => response.json(),
+            catch: (cause) =>
+              new Cause.UnknownError(cause, 'An error occurred in Effect.tryPromise'),
+          })
+
           const state = yield* Schema.decodeUnknownEffect(MembershipStateResponse)(body)
           const active = args.target.kind === 'audio' ? state.favorited : state.subscribed
 
@@ -140,7 +146,13 @@ export class SaveMembership extends Command.Service<SaveMembership>()('membershi
               response.status === 401,
               response.status === 409 || response.status === 410,
             )
-          const bodyResult = yield* Effect.tryPromise(() => response.json())
+
+          const bodyResult = yield* Effect.tryPromise({
+            try: () => response.json(),
+            catch: (cause) =>
+              new Cause.UnknownError(cause, 'An error occurred in Effect.tryPromise'),
+          })
+
           const result = yield* Schema.decodeUnknownEffect(MembershipMutationResult)(bodyResult)
 
           if (

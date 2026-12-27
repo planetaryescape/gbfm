@@ -3,7 +3,7 @@ import { Html } from '@effect/ui/html'
 import { IssueKeyInput } from '@gbfm/api/personal-access-keys'
 import { canAuthorWithKey, canPublishWithKey, KeyId } from '@gbfm/core/personal-access-keys'
 import { isRole } from '@gbfm/core/roles'
-import { Effect, Layer, Predicate, Queue, Redacted, Schema, Stream } from 'effect'
+import { Cause, Effect, Layer, Predicate, Queue, Redacted, Schema, Stream } from 'effect'
 
 import { Principal } from '../../domain/principal'
 import { createIssuanceState } from '../../page/dashboard/page/api-keys/issuance-state'
@@ -216,9 +216,11 @@ export const IssueKey = Mount.makeStream(
                 const secret = lifecycle.secret()
 
                 if (!secret) return
-                yield* Effect.tryPromise(() =>
-                  navigator.clipboard.writeText(Redacted.value(secret)),
-                ).pipe(
+                yield* Effect.tryPromise({
+                  try: () => navigator.clipboard.writeText(Redacted.value(secret)),
+                  catch: (cause) =>
+                    new Cause.UnknownError(cause, 'An error occurred in Effect.tryPromise'),
+                }).pipe(
                   Effect.match({
                     onSuccess: () => {
                       status.textContent = 'Key copied. Store it securely.'

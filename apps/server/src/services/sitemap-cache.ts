@@ -1,4 +1,4 @@
-import { Context, Effect, Layer, Option } from 'effect'
+import { Cause, Context, Effect, Layer, Option } from 'effect'
 
 import { SitemapCacheError } from '@/errors'
 
@@ -30,7 +30,10 @@ export interface SitemapKv {
 
 export const SitemapCacheLayer = (kv: SitemapKv) =>
   Layer.succeed(SitemapCache, {
-    read: Effect.tryPromise(() => kv.get(SITEMAP_KEY, 'json')).pipe(
+    read: Effect.tryPromise({
+      try: () => kv.get(SITEMAP_KEY, 'json'),
+      catch: (cause) => new Cause.UnknownError(cause, 'An error occurred in Effect.tryPromise'),
+    }).pipe(
       Effect.map((stored) =>
         stored
           ? Option.some({ xml: stored.xml, generatedAt: new Date(stored.generatedAt) })

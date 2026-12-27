@@ -1,4 +1,4 @@
-import { Context, Effect, Layer } from 'effect'
+import { Cause, Context, Effect, Layer } from 'effect'
 
 import { getErrorMessage, S3Error } from '@/errors'
 import {
@@ -146,7 +146,10 @@ const deleteFileEffect = (store: ObjectStoreClientType, key: string, bucketName:
   )
 
 const checkExistsEffect = (store: ObjectStoreClientType, key: string, bucketName: string) =>
-  Effect.tryPromise(() => store.headObject(bucketName, key)).pipe(
+  Effect.tryPromise({
+    try: () => store.headObject(bucketName, key),
+    catch: (cause) => new Cause.UnknownError(cause, 'An error occurred in Effect.tryPromise'),
+  }).pipe(
     Effect.map((object) => object !== null),
     Effect.catch(() => Effect.succeed(false)),
     Effect.withSpan('storage.headObject', {

@@ -3,7 +3,7 @@ import { trace } from '@opentelemetry/api'
 import { InMemorySpanExporter, SimpleSpanProcessor } from '@opentelemetry/sdk-trace-base'
 import { NodeTracerProvider } from '@opentelemetry/sdk-trace-node'
 import { and, eq, sql } from 'drizzle-orm'
-import { Effect, Exit, Layer, Result } from 'effect'
+import { Cause, Effect, Exit, Layer, Result } from 'effect'
 import { beforeAll, describe, expect, test } from 'vitest'
 
 import { session, user } from '@/db/auth.schema'
@@ -1770,16 +1770,18 @@ describe('CanonicalMusicIdentity', () => {
           artworkDelivery: 'preserve',
         })
 
-        yield* Effect.tryPromise(() =>
-          db.insert(musicEntityLinksTable).values({
-            entityType: 'playlist',
-            entityId: imported.entity.id,
-            platform: 'other',
-            url: 'https://example.com/curated-playlist',
-            status: 'verified',
-            metadata: { discoveredBy: 'manual' },
-          }),
-        ).pipe(Effect.orDie)
+        yield* Effect.tryPromise({
+          try: () =>
+            db.insert(musicEntityLinksTable).values({
+              entityType: 'playlist',
+              entityId: imported.entity.id,
+              platform: 'other',
+              url: 'https://example.com/curated-playlist',
+              status: 'verified',
+              metadata: { discoveredBy: 'manual' },
+            }),
+          catch: (cause) => new Cause.UnknownError(cause, 'An error occurred in Effect.tryPromise'),
+        }).pipe(Effect.orDie)
 
         return yield* service.refreshEntity({
           entityType: 'playlist',

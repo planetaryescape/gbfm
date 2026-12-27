@@ -2,7 +2,7 @@ import { Api } from '@gbfm/api/api'
 import { AuthSession } from '@gbfm/api/middleware/auth'
 import { buildInviteEmail } from '@gbfm/email/index'
 import { eq } from 'drizzle-orm'
-import { Effect, Result } from 'effect'
+import { Cause, Effect, Result } from 'effect'
 import { HttpServerResponse } from 'effect/http'
 import { HttpApiBuilder, HttpApiError } from 'effect/http-api'
 
@@ -156,18 +156,21 @@ export const InviteHandlersLive = HttpApiBuilder.group(Api, 'invite', (handlers)
 
         if (!targetUser) return yield* new HttpApiError.BadRequest()
 
-        const resetResult = yield* Effect.tryPromise(() =>
-          auth.api.resetPassword({ body: { token, newPassword: password } }),
-        ).pipe(Effect.catch(() => Effect.succeed({ status: false })))
+        const resetResult = yield* Effect.tryPromise({
+          try: () => auth.api.resetPassword({ body: { token, newPassword: password } }),
+          catch: (cause) => new Cause.UnknownError(cause, 'An error occurred in Effect.tryPromise'),
+        }).pipe(Effect.catch(() => Effect.succeed({ status: false })))
 
         if (!resetResult.status) return yield* new HttpApiError.BadRequest()
 
-        const signInResult = yield* Effect.tryPromise(() =>
-          auth.api.signInEmail({
-            body: { email: targetUser.email, password },
-            returnHeaders: true,
-          }),
-        ).pipe(Effect.catch(() => Effect.succeed(null)))
+        const signInResult = yield* Effect.tryPromise({
+          try: () =>
+            auth.api.signInEmail({
+              body: { email: targetUser.email, password },
+              returnHeaders: true,
+            }),
+          catch: (cause) => new Cause.UnknownError(cause, 'An error occurred in Effect.tryPromise'),
+        }).pipe(Effect.catch(() => Effect.succeed(null)))
 
         if (!signInResult) return yield* new HttpApiError.BadRequest()
 

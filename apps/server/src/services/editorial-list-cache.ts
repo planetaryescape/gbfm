@@ -1,4 +1,4 @@
-import { Clock, Context, Effect, Layer, Option } from 'effect'
+import { Cause, Clock, Context, Effect, Layer, Option } from 'effect'
 
 export interface EditorialListQuery {
   readonly limit: number
@@ -81,7 +81,10 @@ export const EditorialListCacheLayer = (
   return Layer.succeed(EditorialListCache, {
     read: Effect.fn('editorialCache.read')(function* (query) {
       return yield* Effect.gen(function* () {
-        const response = yield* Effect.tryPromise(() => storage.match(key(query)))
+        const response = yield* Effect.tryPromise({
+          try: () => storage.match(key(query)),
+          catch: (cause) => new Cause.UnknownError(cause, 'An error occurred in Effect.tryPromise'),
+        })
 
         if (!response) return Option.none<CachedEditorialList>()
         const now = yield* Clock.currentTimeMillis
@@ -95,7 +98,10 @@ export const EditorialListCacheLayer = (
         )
           return Option.none<CachedEditorialList>()
 
-        const body = yield* Effect.tryPromise(() => response.text())
+        const body = yield* Effect.tryPromise({
+          try: () => response.text(),
+          catch: (cause) => new Cause.UnknownError(cause, 'An error occurred in Effect.tryPromise'),
+        })
 
         return Option.some({ body, ageSeconds })
       }).pipe(
@@ -108,19 +114,21 @@ export const EditorialListCacheLayer = (
     }),
     write: Effect.fn('editorialCache.write')(function* (query, body) {
       const now = yield* Clock.currentTimeMillis
-      yield* Effect.tryPromise(() =>
-        storage.put(
-          key(query),
-          new Response(body, {
-            headers: {
-              'content-type': 'application/json',
-              'cache-control': `public, max-age=${MAX_AGE_SECONDS}`,
-              date: new Date(now).toUTCString(),
-              [CACHED_AT_HEADER]: String(now),
-            },
-          }),
-        ),
-      ).pipe(
+      yield* Effect.tryPromise({
+        try: () =>
+          storage.put(
+            key(query),
+            new Response(body, {
+              headers: {
+                'content-type': 'application/json',
+                'cache-control': `public, max-age=${MAX_AGE_SECONDS}`,
+                date: new Date(now).toUTCString(),
+                [CACHED_AT_HEADER]: String(now),
+              },
+            }),
+          ),
+        catch: (cause) => new Cause.UnknownError(cause, 'An error occurred in Effect.tryPromise'),
+      }).pipe(
         Effect.catch(() =>
           Effect.logWarning('Editorial list cache unavailable', { operation: 'write' }),
         ),

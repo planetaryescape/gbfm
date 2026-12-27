@@ -1,4 +1,4 @@
-import { Effect, Result, Schema, Stream } from 'effect'
+import { Cause, Effect, Result, Schema, Stream } from 'effect'
 import { FetchHttpClient } from 'effect/http'
 
 import { SpotifyService } from './spotify.service'
@@ -221,9 +221,10 @@ const loadText = Effect.fn('ListeningImport.loadText')(
     })
 
     if (!response.ok) {
-      yield* Effect.tryPromise(() => response.body?.cancel() ?? Promise.resolve()).pipe(
-        Effect.ignore,
-      )
+      yield* Effect.tryPromise({
+        try: () => response.body?.cancel() ?? Promise.resolve(),
+        catch: (cause) => new Cause.UnknownError(cause, 'An error occurred in Effect.tryPromise'),
+      }).pipe(Effect.ignore)
 
       return yield* fail(`Provider returned HTTP ${response.status}.`)
     }

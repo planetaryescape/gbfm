@@ -1,3 +1,4 @@
+import * as Cause from 'effect/Cause'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import * as Option from 'effect/Option'
@@ -378,7 +379,10 @@ const handleRequest = Effect.fn('CdnRouter.handleRequest')(function* (request: R
   // Decode only to reject reserved-prefix aliases, never to select an R2 object.
   // Existing public keys retain their literal path spelling and fast public path.
   if (!route.key.startsWith('private/') && route.key.includes('%')) {
-    const decoded = yield* Effect.try(() => decodeURIComponent(route.key)).pipe(Effect.option)
+    const decoded = yield* Effect.try({
+      try: () => decodeURIComponent(route.key),
+      catch: (cause) => new Cause.UnknownError(cause, 'An error occurred in Effect.try'),
+    }).pipe(Effect.option)
 
     if (Option.isSome(decoded) && decoded.value.startsWith('private/')) {
       return privateResponse(notFound(), request, env)

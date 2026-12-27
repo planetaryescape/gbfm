@@ -5,6 +5,27 @@ Own that handoff instead of asking the user to diagnose missing tools.
 
 ## Decide what changed
 
+Before implementation and at feature handoff, assess the impact on MCP coverage:
+
+1. Trace affected domain reads, mutations and lifecycle transitions from their
+   callers to authoritative services and persistence. Include HTTP, web and mobile
+   callers, jobs, scripts, storage and external side effects where relevant.
+2. Map user-facing operations to MCP tools and their actual limits. Check discovery
+   and read-for-edit support as well as creation, editing, membership, ordering,
+   publication and deletion where the domain supports them.
+3. Classify operations as covered, partially covered, missing, or intentionally
+   excluded, with reasons. Internal maintenance, authentication secrets and unsafe
+   bulk operations do not need automatic MCP exposure.
+4. Distinguish missing implementation from deployment, resource policy, granted
+   scopes or stale discovery. A backend endpoint, source registration or connected
+   status is not proof of usable MCP support. Reuse authoritative domain services
+   rather than adding MCP-specific business rules or persistence.
+5. Report the coverage delta, contract verification and remaining gaps at handoff.
+   Implement additions within the approved scope; obtain separate approval for
+   production changes or expanded permissions.
+
+## Deployment and access changes
+
 | Change | Required action |
 | --- | --- |
 | Code or tools using already granted scopes | Deploy and refresh tool discovery. No new consent. |

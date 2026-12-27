@@ -67,6 +67,7 @@ import {
   UnavailableObjectStoreClientLayer,
 } from '@/services/storage/object-store-client'
 import { UploadAssetServiceLayer } from '@/services/upload-asset.service'
+import { UploadServiceLayer } from '@/services/upload.service'
 import { UserServiceLayer } from '@/services/user.service'
 
 const DevToolsLive: Layer.Layer<never> = Layer.empty
@@ -195,6 +196,7 @@ export const AppLayer = ({
     qrCodeLive,
     CanonicalMusicIdentityLive,
     MusicEntityLive,
+    UploadServiceLayer.pipe(Layer.provide(BaseServicesLayer)),
   ).pipe(Layer.provide(databaseLive))
 
   return Layer.mergeAll(

@@ -3,7 +3,7 @@ import { FileTooLargeError } from '@gbfm/api/errors'
 import { AuthSession } from '@gbfm/api/middleware/auth'
 import { createPreviewGrant, isPrivateMediaPath, PREVIEW_TTL_MS } from '@gbfm/core/media-preview'
 import { eq } from 'drizzle-orm'
-import { Clock, Effect, Redacted } from 'effect'
+import { Clock, Effect, Layer, Redacted } from 'effect'
 import { HttpServerResponse } from 'effect/http'
 import { HttpApiBuilder, HttpApiError } from 'effect/http-api'
 
@@ -16,42 +16,22 @@ import { showCreators, showsTable } from '@/db/show.schema'
 import { dieOnS3Error as makeDieOnS3Error } from '@/http/handler-utils'
 import { ConfigService } from '@/services/config.service'
 import { attachedMediaUrls } from '@/services/media-publication'
-import { S3Service } from '@/services/s3.service'
-import { UploadAssetService } from '@/services/upload-asset.service'
 import {
-  buildImageObjectKey,
-  buildObjectKey,
-  CHUNK_SIZE,
-  expectedMultipartPartSize,
-  expectedSizeFromKey,
   hasContiguousUploadParts,
   hasValidMultipartParts,
-  matchesCompletedObject,
-  MAX_AUDIO_SIZE,
-  MAX_IMAGE_SIZE,
   ownsUploadKey,
-  PENDING_ASSET_EXPIRY_SECONDS,
-  PRESIGNED_IMAGE_URL_EXPIRY_SECONDS,
-  PRESIGNED_PART_URL_EXPIRY_SECONDS,
   sanitizeKeySegment,
 } from '@/services/upload-policy'
+import {
+  UploadService,
+  UploadServiceLayer,
+  type UploadMultipartServiceError,
+  type UploadTooLargeServiceError,
+} from '@/services/upload.service'
 
 export { expectedMultipartPartSize, matchesCompletedObject } from '@/services/upload-policy'
 
 const dieOnS3Error = makeDieOnS3Error('upload')
-
-// Best-effort: a failure recording lifecycle state must never fail the
-// upload/save request it's attached to (see upload-asset.service.ts's
-// top-of-file comment) -- logged and swallowed rather than dying or
-// propagating, since this table is a future cleanup job's bookkeeping, not
-// part of the upload's own correctness.
-const recordAssetLifecycle = <A>(effect: Effect.Effect<A, { readonly _tag: 'DatabaseError' }>) =>
-  effect.pipe(
-    Effect.asVoid,
-    Effect.catchTag('DatabaseError', (cause) =>
-      Effect.logError('[upload] failed to record upload_assets lifecycle state', cause),
-    ),
-  )
 
 export const assertKeyOwnership = (userId: string, key: string) =>
   ownsUploadKey(userId, key) ? Effect.void : new HttpApiError.BadRequest()
@@ -64,15 +44,28 @@ export const validateMultipartParts = (
   parts: ReadonlyArray<{ partNumber: number; size: number }>,
 ) => (hasValidMultipartParts(expectedSize, parts) ? null : new HttpApiError.BadRequest())
 
-const requireExpectedSize = (userId: string, key: string) => {
-  const expectedSize = expectedSizeFromKey(userId, key)
+const mapTooLargeUploadFailure = <A>(effect: Effect.Effect<A, UploadTooLargeServiceError>) =>
+  dieOnS3Error(
+    effect.pipe(
+      Effect.catchTag('UploadTooLargeError', (error) =>
+        Effect.fail(
+          new FileTooLargeError({
+            message: `File too large. Maximum size is ${error.maxBytes / (1024 * 1024)}MB`,
+            maxBytes: error.maxBytes,
+          }),
+        ),
+      ),
+    ),
+  )
 
-  return expectedSize === null
-    ? Effect.fail(new HttpApiError.BadRequest())
-    : Effect.succeed(expectedSize)
-}
+const mapMultipartUploadFailure = <A>(effect: Effect.Effect<A, UploadMultipartServiceError>) =>
+  dieOnS3Error(
+    effect.pipe(
+      Effect.catchTag('UploadValidationError', () => Effect.fail(new HttpApiError.BadRequest())),
+    ),
+  )
 
-export const UploadHandlersLive = HttpApiBuilder.group(Api, 'upload', (handlers) =>
+const UploadHandlers = HttpApiBuilder.group(Api, 'upload', (handlers) =>
   handlers
     .handle('previewMedia', ({ payload }) =>
       Effect.gen(function* () {
@@ -210,46 +203,9 @@ export const UploadHandlersLive = HttpApiBuilder.group(Api, 'upload', (handlers)
     .handle('presignImage', ({ payload }) =>
       Effect.gen(function* () {
         const { user } = yield* AuthSession
+        const uploadService = yield* UploadService
 
-        if (payload.fileSize > MAX_IMAGE_SIZE) {
-          return yield* new FileTooLargeError({
-            message: `File too large. Maximum size is ${MAX_IMAGE_SIZE / (1024 * 1024)}MB`,
-            maxBytes: MAX_IMAGE_SIZE,
-          })
-        }
-
-        const key = buildImageObjectKey(user.id, payload.fileName, crypto.randomUUID())
-
-        const config = yield* ConfigService
-        const s3Service = yield* S3Service
-
-        const uploadUrl = yield* dieOnS3Error(
-          s3Service.presignPutObject(
-            key,
-            payload.contentType,
-            config.buckets.userContent,
-            PRESIGNED_IMAGE_URL_EXPIRY_SECONDS,
-          ),
-        )
-
-        const uploadAssetService = yield* UploadAssetService
-        yield* recordAssetLifecycle(
-          uploadAssetService.createPending({
-            userId: user.id,
-            key,
-            bucket: config.buckets.userContent,
-            assetType: 'image',
-            expectedSize: payload.fileSize,
-            expiresInSeconds: PENDING_ASSET_EXPIRY_SECONDS,
-          }),
-        )
-
-        return {
-          uploadUrl,
-          publicUrl: `${config.urls.bucketRouter}/user-content/${key}`,
-          key,
-          expiresInSeconds: PRESIGNED_IMAGE_URL_EXPIRY_SECONDS,
-        }
+        return yield* mapTooLargeUploadFailure(uploadService.presignImage(user.id, payload))
       }).pipe(
         Effect.withSpan('api.upload.image.presign', {
           attributes: { fileSize: payload.fileSize },
@@ -259,48 +215,9 @@ export const UploadHandlersLive = HttpApiBuilder.group(Api, 'upload', (handlers)
     .handle('initMultipartUpload', ({ payload }) =>
       Effect.gen(function* () {
         const { user } = yield* AuthSession
+        const uploadService = yield* UploadService
 
-        if (payload.fileSize > MAX_AUDIO_SIZE) {
-          return yield* new FileTooLargeError({
-            message: `File too large. Maximum size is ${MAX_AUDIO_SIZE / (1024 * 1024)}MB`,
-            maxBytes: MAX_AUDIO_SIZE,
-          })
-        }
-
-        const key = buildObjectKey(
-          user.id,
-          payload.fileType,
-          payload.fileName,
-          payload.fileSize,
-          crypto.randomUUID(),
-        )
-
-        const config = yield* ConfigService
-        const s3Service = yield* S3Service
-
-        const upload = yield* dieOnS3Error(
-          s3Service.createMultipartUpload(
-            key,
-            payload.contentType,
-            payload.fileSize,
-            config.buckets.userContent,
-          ),
-        )
-
-        const uploadAssetService = yield* UploadAssetService
-        yield* recordAssetLifecycle(
-          uploadAssetService.createPending({
-            userId: user.id,
-            key: upload.key,
-            bucket: config.buckets.userContent,
-            assetType: 'audio',
-            uploadId: upload.uploadId,
-            expectedSize: payload.fileSize,
-            expiresInSeconds: PENDING_ASSET_EXPIRY_SECONDS,
-          }),
-        )
-
-        return { uploadId: upload.uploadId, key: upload.key, chunkSize: CHUNK_SIZE }
+        return yield* mapTooLargeUploadFailure(uploadService.initMultipartUpload(user.id, payload))
       }).pipe(
         Effect.withSpan('api.upload.multipart.init', {
           attributes: { fileType: payload.fileType, fileSize: payload.fileSize },
@@ -310,43 +227,11 @@ export const UploadHandlersLive = HttpApiBuilder.group(Api, 'upload', (handlers)
     .handle('presignMultipartPart', ({ payload }) =>
       Effect.gen(function* () {
         const { user } = yield* AuthSession
-        const { key, uploadId, partNumber } = payload
+        const uploadService = yield* UploadService
 
-        yield* assertKeyOwnership(user.id, key)
-        const expectedSize = yield* requireExpectedSize(user.id, key)
-
-        // Only partNumber is checked here -- actual byte size can't be
-        // validated at presign time since the client hasn't PUT the bytes
-        // to S3 yet (this just mints the URL). A client can still push an
-        // oversized part straight to S3 after presigning; that garbage
-        // isn't reachable (the object never becomes readable pre-completion)
-        // and completeMultipartUpload below re-validates every part's real
-        // S3-reported size via listMultipartParts + validateMultipartParts,
-        // rejecting the whole upload on any mismatch. Worst case is
-        // billable-but-unreadable storage until the bucket's abort-
-        // incomplete-multipart-upload lifecycle rule reaps it.
-        if (expectedMultipartPartSize(expectedSize, partNumber) === null) {
-          return yield* new HttpApiError.BadRequest()
-        }
-
-        const config = yield* ConfigService
-        const s3Service = yield* S3Service
-
-        const url = yield* dieOnS3Error(
-          s3Service.presignUploadPart(
-            key,
-            uploadId,
-            partNumber,
-            config.buckets.userContent,
-            PRESIGNED_PART_URL_EXPIRY_SECONDS,
-          ),
+        return yield* mapMultipartUploadFailure(
+          uploadService.presignMultipartPart(user.id, payload),
         )
-
-        return {
-          url,
-          partNumber,
-          expiresInSeconds: PRESIGNED_PART_URL_EXPIRY_SECONDS,
-        }
       }).pipe(
         Effect.withSpan('api.upload.multipart.presignPart', {
           attributes: { partNumber: payload.partNumber },
@@ -356,67 +241,11 @@ export const UploadHandlersLive = HttpApiBuilder.group(Api, 'upload', (handlers)
     .handle('completeMultipartUpload', ({ payload }) =>
       Effect.gen(function* () {
         const { user } = yield* AuthSession
-        const { key, uploadId, parts } = payload
+        const uploadService = yield* UploadService
 
-        yield* assertKeyOwnership(user.id, key)
-        const expectedSize = yield* requireExpectedSize(user.id, key)
-
-        const config = yield* ConfigService
-        const s3Service = yield* S3Service
-        const uploadAssetService = yield* UploadAssetService
-
-        const existing = yield* dieOnS3Error(
-          s3Service.getObjectMetadata(key, config.buckets.userContent),
+        return yield* mapMultipartUploadFailure(
+          uploadService.completeMultipartUpload(user.id, payload),
         )
-
-        if (existing) {
-          if (!matchesCompletedObject(expectedSize, existing)) {
-            return yield* new HttpApiError.BadRequest()
-          }
-
-          yield* recordAssetLifecycle(uploadAssetService.markUploaded(key))
-
-          return { url: `${config.urls.bucketRouter}/user-content/${key}`, key }
-        }
-
-        const uploadedParts = yield* dieOnS3Error(
-          s3Service.listMultipartParts(key, uploadId, config.buckets.userContent),
-        )
-
-        const partsError = validateMultipartParts(expectedSize, uploadedParts)
-
-        if (partsError) return yield* partsError
-
-        const submittedByPartNumber = new Map(parts.map((part) => [part.partNumber, part.etag]))
-
-        if (
-          parts.length !== uploadedParts.length ||
-          submittedByPartNumber.size !== uploadedParts.length ||
-          uploadedParts.some((part) => submittedByPartNumber.get(part.partNumber) !== part.etag)
-        ) {
-          return yield* new HttpApiError.BadRequest()
-        }
-
-        yield* dieOnS3Error(
-          s3Service
-            .completeMultipartUpload(key, uploadId, parts, config.buckets.userContent)
-            .pipe(
-              Effect.catchTag('S3Error', (completionError) =>
-                s3Service
-                  .getObjectMetadata(key, config.buckets.userContent)
-                  .pipe(
-                    Effect.flatMap((object) =>
-                      matchesCompletedObject(expectedSize, object)
-                        ? Effect.void
-                        : Effect.fail(completionError),
-                    ),
-                  ),
-              ),
-            ),
-        )
-        yield* recordAssetLifecycle(uploadAssetService.markUploaded(key))
-
-        return { url: `${config.urls.bucketRouter}/user-content/${key}`, key }
       }).pipe(
         Effect.withSpan('api.upload.multipart.complete', {
           attributes: { partCount: payload.parts.length },
@@ -426,36 +255,26 @@ export const UploadHandlersLive = HttpApiBuilder.group(Api, 'upload', (handlers)
     .handle('abortMultipartUpload', ({ payload }) =>
       Effect.gen(function* () {
         const { user } = yield* AuthSession
-        const { key, uploadId } = payload
+        const uploadService = yield* UploadService
 
-        yield* assertKeyOwnership(user.id, key)
-        yield* requireExpectedSize(user.id, key)
-
-        const config = yield* ConfigService
-        const s3Service = yield* S3Service
-        yield* dieOnS3Error(
-          s3Service.abortMultipartUpload(key, uploadId, config.buckets.userContent),
+        return yield* mapMultipartUploadFailure(
+          uploadService.abortMultipartUpload(user.id, payload),
         )
-
-        return { ok: true as const }
       }).pipe(Effect.withSpan('api.upload.multipart.abort')),
     )
     .handle('multipartUploadStatus', ({ query }) =>
       Effect.gen(function* () {
         const { user } = yield* AuthSession
-        const { key, uploadId } = query
+        const uploadService = yield* UploadService
 
-        yield* assertKeyOwnership(user.id, key)
-        yield* requireExpectedSize(user.id, key)
-
-        const config = yield* ConfigService
-        const s3Service = yield* S3Service
-
-        const parts = yield* dieOnS3Error(
-          s3Service.listMultipartParts(key, uploadId, config.buckets.userContent),
+        return yield* mapMultipartUploadFailure(
+          uploadService.multipartUploadStatus(user.id, {
+            key: query.key,
+            uploadId: query.uploadId,
+          }),
         )
-
-        return { parts }
       }).pipe(Effect.withSpan('api.upload.multipart.status')),
     ),
 )
+
+export const UploadHandlersLive = UploadHandlers.pipe(Layer.provide(UploadServiceLayer))

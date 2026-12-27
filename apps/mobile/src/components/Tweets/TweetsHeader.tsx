@@ -11,6 +11,8 @@ import { routes } from '@/navigation/routes'
 import { useThemeColors } from '@/theme/colors'
 import { controlHeight, spacing } from '@/theme/shape'
 
+const emptyMenu: ReadonlyArray<MenuItem> = []
+
 function Title() {
   return (
     <AppText variant='largeTitle' maxFontSizeMultiplier={1.5}>
@@ -20,7 +22,7 @@ function Title() {
 }
 
 export function TweetsHeader({
-  items = [],
+  items = emptyMenu,
   newTweets = false,
 }: {
   readonly items?: ReadonlyArray<MenuItem>

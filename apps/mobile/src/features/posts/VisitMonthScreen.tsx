@@ -142,18 +142,19 @@ function LoadingMonths() {
 }
 
 export function VisitMonthScreen() {
+  const [attempt, setAttempt] = useState(0)
+
+  return <VisitMonth key={attempt} onRetry={() => setAttempt((value) => value + 1)} />
+}
+
+function VisitMonth({ onRetry }: { readonly onRetry: () => void }) {
   const { from, month } = useLocalSearchParams<{ from?: string; month?: string }>()
   const router = useRouter()
   const identity = useAuthIdentity()
   const sessionToken = useAuthStore((auth) => auth.sessionToken)
   const remember = useAtomSet(checkpoints)
   const [state, setState] = useState<MonthsState>(initialState)
-  const [attempt, setAttempt] = useState(0)
   const slug = from ?? null
-  const retry = () => {
-    setState(initialState)
-    setAttempt((value) => value + 1)
-  }
 
   useEffect(() => {
     const controller = new AbortController()
@@ -169,7 +170,7 @@ export function VisitMonthScreen() {
       })
 
     return () => controller.abort()
-  }, [identity, sessionToken, slug, attempt])
+  }, [identity, sessionToken, slug])
 
   const visit = (target: string) => {
     if (identity === null) return
@@ -183,10 +184,10 @@ export function VisitMonthScreen() {
     <View style={{ flex: 1 }}>
       <SheetHeader title='Visit a month' />
       <View style={{ paddingHorizontal: spacing.page }}>
-        <OfflineBanner detail='Months need a connection.' onRetry={retry} />
+        <OfflineBanner detail='Months need a connection.' onRetry={onRetry} />
       </View>
       {MonthsState.$is('Failed')(state) ? (
-        <TweetsStatus kind='error' message="Months didn't load" onRetry={retry} />
+        <TweetsStatus kind='error' message="Months didn't load" onRetry={onRetry} />
       ) : (
         <ScrollView
           contentContainerStyle={{

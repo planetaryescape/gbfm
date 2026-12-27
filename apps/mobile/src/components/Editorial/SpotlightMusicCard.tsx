@@ -6,6 +6,7 @@ import { SwipeExclusion } from '@/components/Tweets/SwipeExclusion'
 import { useThemeColors } from '@/theme/colors'
 import { radii } from '@/theme/shape'
 import type { MusicEmbed } from '@/tweets/postMusic'
+import { keyedContent } from '@/tweets/tweetContent'
 
 export function SpotlightMusicCard({
   block,
@@ -59,9 +60,9 @@ export function SpotlightMusicCard({
       </SwipeExclusion>
       {blurb ? <AppText>{blurb}</AppText> : null}
       {showTracks
-        ? music.tracks.map((track, index) => (
-            <AppText key={`${index}:${track.title}`} variant='supporting'>
-              {track.title}
+        ? keyedContent(music.tracks).map(({ item, key }) => (
+            <AppText key={key} variant='supporting'>
+              {item.title}
             </AppText>
           ))
         : null}

@@ -54,13 +54,7 @@ export const soleMusic = (blocks: ReadonlyArray<RichContentBlock>) => {
   }
 }
 
-export const tweetLead = ({
-  music,
-  richContent,
-}: Pick<Tweet, 'music' | 'richContent'>): {
-  readonly music: TweetMusic | null
-  readonly blocks: ReadonlyArray<RichContentBlock>
-} => {
+export const tweetLead = ({ music, richContent }: Pick<Tweet, 'music' | 'richContent'>) => {
   const blocks = richContent?.blocks ?? []
 
   if (music && !musicIn(blocks).some((block) => block.music.entityId === music.entity.id))

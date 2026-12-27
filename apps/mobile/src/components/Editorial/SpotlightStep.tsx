@@ -20,10 +20,12 @@ import { embedMusic, type MusicEmbed } from '@/tweets/postMusic'
 
 import { SpotlightBlocks } from './SpotlightBlocks'
 
+const emptyLead: ReadonlyArray<RichContentBlock> = []
+
 export function EditorialPageView({
   title,
   blocks,
-  lead = [],
+  lead = emptyLead,
   cover = null,
   position,
   menu,

@@ -3,6 +3,7 @@ import { useFocusEffect } from 'expo-router'
 import { useCallback, useMemo, useState } from 'react'
 
 import { readerAction } from './readerAction'
+import { readerJumpSession } from './readerJumpSession'
 import { ReaderEvent } from './readerState'
 import { readerConnection } from './useTweetReader'
 
@@ -17,37 +18,33 @@ export function useReaderJump({
 }) {
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
-  const lifetime = useMemo<{ active: boolean; pending: AbortController | null }>(
-    () => ({ active: false, pending: null }),
-    [current, sessionToken],
-  )
+  const lifetime = useMemo(() => readerJumpSession(current, sessionToken), [current, sessionToken])
 
   useFocusEffect(
     useCallback(() => {
-      lifetime.active = true
+      const blur = lifetime.focus()
 
       return () => {
-        lifetime.active = false
-        lifetime.pending?.abort()
-        lifetime.pending = null
+        blur()
         setBusy(false)
       }
     }, [lifetime]),
   )
 
   const run = (kind: 'random' | 'reset') => {
-    if (!current || !lifetime.active || lifetime.pending) return
-    const controller = new AbortController()
-    lifetime.pending = controller
+    const request = lifetime.start()
+
+    if (!request) return
+    const { controller } = request
     setBusy(true)
     setNotice(null)
 
-    const work = readerAction(readerConnection(sessionToken), {
+    const work = readerAction(readerConnection(request.sessionToken), {
       kind,
-      current,
+      current: request.current,
       request: 0,
       controller,
-      acceptsResult: (_, owner) => lifetime.active && !owner.signal.aborted,
+      acceptsResult: (_, controller) => lifetime.accepts(controller),
       dispatch: (event) => {
         if (ReaderEvent.$is('Notice')(event)) setNotice(event.message)
       },
@@ -55,8 +52,7 @@ export function useReaderJump({
     })
 
     void Effect.runPromiseExit(work, { signal: controller.signal }).then(() => {
-      if (!lifetime.active || lifetime.pending !== controller) return
-      lifetime.pending = null
+      if (!lifetime.finish(controller)) return
       setBusy(false)
     })
   }

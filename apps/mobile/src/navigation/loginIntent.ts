@@ -1,4 +1,4 @@
-import { Option, Schema } from 'effect'
+import { Match, Option, Schema } from 'effect'
 import type { Href } from 'expo-router'
 
 import { routes } from './routes'
@@ -57,38 +57,36 @@ export const loginDestination = (
 
   if (reply) return { href: { pathname: routes.compose, params: { reply } }, notice: null }
 
-  switch (parsed.intent) {
-    case 'mix-save':
-      return slug
+  return Match.value(parsed.intent).pipe(
+    Match.withReturnType<{ readonly href: Href; readonly notice: string | null } | null>(),
+    Match.when('mix-save', () =>
+      slug
         ? { href: routes.mix(slug), notice: 'Choose Save to Library from the mix menu to finish.' }
-        : null
-    case 'show-follow':
-      return slug
+        : null,
+    ),
+    Match.when('show-follow', () =>
+      slug
         ? {
             href: { pathname: '/show/[slug]', params: { slug } },
             notice: 'Choose Follow on the show to finish.',
           }
-        : null
-    case 'player-save':
-      return {
-        href: routes.player,
-        notice: 'Choose Save to Library from the player menu to finish.',
-      }
-    case 'share-pile':
-      return {
-        href: '/expo-sharing',
-        notice: 'Your share is still waiting. Choose Add to To hear to continue.',
-      }
-    case 'share-reminder':
-      return {
-        href: '/expo-sharing',
-        notice: "Your share is still waiting. Choose Remind me when it's out to continue.",
-      }
-    case 'drafts':
-      return { href: routes.writing, notice: null }
-    case 'compose':
-      return { href: routes.compose, notice: null }
-    default:
-      return null
-  }
+        : null,
+    ),
+    Match.when('player-save', () => ({
+      href: routes.player,
+      notice: 'Choose Save to Library from the player menu to finish.',
+    })),
+    Match.when('share-pile', () => ({
+      href: '/expo-sharing',
+      notice: 'Your share is still waiting. Choose Add to To hear to continue.',
+    })),
+    Match.when('share-reminder', () => ({
+      href: '/expo-sharing',
+      notice: "Your share is still waiting. Choose Remind me when it's out to continue.",
+    })),
+    Match.when('drafts', () => ({ href: routes.writing, notice: null })),
+    Match.when('compose', () => ({ href: routes.compose, notice: null })),
+    Match.when(undefined, () => null),
+    Match.exhaustive,
+  )
 }

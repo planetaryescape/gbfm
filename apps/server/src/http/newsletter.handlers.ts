@@ -17,9 +17,12 @@ import { Database } from '@/db/layer'
 import { newsletterSubscribersTable } from '@/db/newsletter.schema'
 import { DatabaseError, getErrorMessage } from '@/errors'
 import { dieOnDatabaseError as makeDieOnDatabaseError } from '@/http/handler-utils'
-import { globalUnsubscribe } from '@/repositories/email-preferences.repository'
 import { ConfigService } from '@/services/config.service'
 import { EmailDelivery } from '@/services/email-delivery.service'
+import {
+  NewsletterUnsubscribeSelector,
+  NewsletterUnsubscribeService,
+} from '@/services/newsletter-unsubscribe'
 import { SignupProtection } from '@/services/signup-protection'
 
 const dieOnDatabaseError = makeDieOnDatabaseError('newsletter')
@@ -53,6 +56,22 @@ const notifyAdmin = (event: 'subscribed' | 'unsubscribed', email: string) =>
       })
     }
   })
+
+const unsubscribeNewsletter = Effect.fn('NewsletterHandlers.unsubscribe')(function* (
+  token: string,
+) {
+  const service = yield* NewsletterUnsubscribeService
+
+  const outcome = yield* service
+    .unsubscribe(NewsletterUnsubscribeSelector.cases.Token.make({ token }))
+    .pipe(dieOnDatabaseError)
+
+  if (!outcome.subscriber) return yield* new HttpApiError.NotFound()
+
+  if (outcome.transitioned) yield* notifyAdmin('unsubscribed', outcome.subscriber.email)
+
+  return { success: true }
+})
 
 const attemptSubscriptionEmail = (
   build: Effect.Effect<RenderedEmail, EmailRenderError>,
@@ -145,86 +164,7 @@ export const NewsletterHandlersLive = HttpApiBuilder.group(Api, 'newsletter', (h
         return { subscribed: true, email: normalizedEmail }
       }),
     )
-    .handle('unsubscribe', ({ payload }) =>
-      Effect.gen(function* () {
-        const db = yield* Database
-        const clock = yield* Clock.Clock
-        const unsubscribedAt = new Date(yield* clock.currentTimeMillis)
-
-        const result = yield* dieOnDatabaseError(
-          Effect.tryPromise({
-            try: () =>
-              db
-                .update(newsletterSubscribersTable)
-                .set({ unsubscribedAt })
-                .where(
-                  and(
-                    eq(newsletterSubscribersTable.unsubscribeToken, payload.token),
-                    isNull(newsletterSubscribersTable.unsubscribedAt),
-                  ),
-                )
-                .returning({
-                  id: newsletterSubscribersTable.id,
-                  email: newsletterSubscribersTable.email,
-                  userId: newsletterSubscribersTable.userId,
-                }),
-            catch: (cause) =>
-              new DatabaseError({
-                message: `Failed to unsubscribe from newsletter: ${getErrorMessage(cause)}`,
-                operation: 'update',
-                table: 'newsletter_subscribers',
-              }),
-          }),
-        )
-
-        const transitioned = result[0]
-
-        const subscriber =
-          transitioned ??
-          (yield* dieOnDatabaseError(
-            Effect.tryPromise({
-              try: () =>
-                db
-                  .select({
-                    id: newsletterSubscribersTable.id,
-                    email: newsletterSubscribersTable.email,
-                    userId: newsletterSubscribersTable.userId,
-                  })
-                  .from(newsletterSubscribersTable)
-                  .where(eq(newsletterSubscribersTable.unsubscribeToken, payload.token))
-                  .limit(1),
-              catch: (cause) =>
-                new DatabaseError({
-                  message: `Failed to look up newsletter subscriber: ${getErrorMessage(cause)}`,
-                  operation: 'select',
-                  table: 'newsletter_subscribers',
-                }),
-            }),
-          ))[0]
-
-        if (!subscriber) return yield* new HttpApiError.NotFound()
-
-        const subscriberUserId = subscriber.userId
-
-        if (subscriberUserId) {
-          yield* dieOnDatabaseError(
-            Effect.tryPromise({
-              try: () => globalUnsubscribe(subscriberUserId, db),
-              catch: (cause) =>
-                new DatabaseError({
-                  message: `Failed to propagate newsletter unsubscribe: ${getErrorMessage(cause)}`,
-                  operation: 'update',
-                  table: 'user_email_preferences',
-                }),
-            }),
-          )
-        }
-
-        if (transitioned) yield* notifyAdmin('unsubscribed', subscriber.email)
-
-        return { success: true }
-      }),
-    )
+    .handle('unsubscribe', ({ payload }) => unsubscribeNewsletter(payload.token))
     .handle('requestUnsubscribe', ({ payload }) =>
       Effect.gen(function* () {
         const db = yield* Database

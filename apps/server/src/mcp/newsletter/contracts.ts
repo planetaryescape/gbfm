@@ -16,6 +16,8 @@ export const SubscribeToNewsletterInput = Schema.Struct({
   consentConfirmed: Schema.Literal(true),
 })
 
+export const UnsubscribeFromNewsletterInput = Schema.Struct({ email: NewsletterEmail })
+
 export const NewsletterSubscriberResult = Schema.Struct({
   endpoint: EndpointIdentity,
   email: NewsletterEmail,
@@ -25,5 +27,11 @@ export const NewsletterSubscriberResult = Schema.Struct({
 export const SubscribeToNewsletterResult = Schema.Struct({
   ...NewsletterSubscriberResult.fields,
   created: Schema.Boolean,
+  emailDelivery: Schema.Literal('not_requested'),
+})
+
+export const UnsubscribeFromNewsletterResult = Schema.Struct({
+  ...NewsletterSubscriberResult.fields,
+  changed: Schema.Boolean,
   emailDelivery: Schema.Literal('not_requested'),
 })

@@ -2,6 +2,11 @@ import { sql } from 'drizzle-orm'
 import { Clock, Context, Effect, Layer, Schema } from 'effect'
 
 import { Database } from '@/db/layer'
+import {
+  NewsletterUnsubscribeSelector,
+  NewsletterUnsubscribeService,
+  NewsletterUnsubscribeServiceLayer,
+} from '@/services/newsletter-unsubscribe'
 
 import { McpAuthorization, McpAuthorizationLive } from '../authorization'
 import { EndpointIdentity, McpToolError } from '../contracts'
@@ -10,6 +15,8 @@ import {
   type GetNewsletterSubscriberInput,
   NewsletterSubscriberResult,
   type SubscribeToNewsletterInput,
+  UnsubscribeFromNewsletterResult,
+  type UnsubscribeFromNewsletterInput,
 } from './contracts'
 
 const unavailable = () =>
@@ -23,6 +30,7 @@ const makeNewsletter = Effect.gen(function* () {
   const authorization = yield* McpAuthorization
   const clock = yield* Clock.Clock
   const config = yield* EditorialMcpConfig
+  const newsletterUnsubscribe = yield* NewsletterUnsubscribeService
 
   const endpoint = yield* Schema.decodeUnknownEffect(EndpointIdentity)(config).pipe(
     Effect.mapError(unavailable),
@@ -125,7 +133,26 @@ const makeNewsletter = Effect.gen(function* () {
     return { ...result, created: rows.length === 1, emailDelivery: 'not_requested' as const }
   })
 
-  return { getNewsletterSubscriber, subscribeToNewsletter }
+  const unsubscribeFromNewsletter = Effect.fn('NewsletterMcp.unsubscribeFromNewsletter')(function* (
+    input: typeof UnsubscribeFromNewsletterInput.Type,
+  ) {
+    yield* authorize('newsletter:write')
+    const email = input.email.toLowerCase()
+
+    const outcome = yield* newsletterUnsubscribe
+      .unsubscribe(NewsletterUnsubscribeSelector.cases.Email.make({ email }))
+      .pipe(Effect.mapError(unavailable))
+
+    const result = yield* read(email)
+
+    return yield* Schema.decodeUnknownEffect(UnsubscribeFromNewsletterResult)({
+      ...result,
+      changed: outcome.transitioned,
+      emailDelivery: 'not_requested',
+    }).pipe(Effect.mapError(unavailable))
+  })
+
+  return { getNewsletterSubscriber, subscribeToNewsletter, unsubscribeFromNewsletter }
 })
 
 export class NewsletterMcpService extends Context.Service<
@@ -134,5 +161,5 @@ export class NewsletterMcpService extends Context.Service<
 >()('gbfm/mcp/Newsletter') {}
 
 export const NewsletterMcpServiceLayer = Layer.effect(NewsletterMcpService, makeNewsletter).pipe(
-  Layer.provide(McpAuthorizationLive),
+  Layer.provide(Layer.mergeAll(McpAuthorizationLive, NewsletterUnsubscribeServiceLayer)),
 )

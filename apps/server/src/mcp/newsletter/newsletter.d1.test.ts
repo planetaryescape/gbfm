@@ -1,5 +1,5 @@
 import type { OAuthClientId } from '@gbfm/core/editorial-mcp'
-import { eq } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import { Effect, Layer, Logger, Redacted, Schema } from 'effect'
 import { HttpRouter, HttpServer } from 'effect/http'
 import { expect, test } from 'vitest'
@@ -135,6 +135,8 @@ const readName = 'get_newsletter_subscriber'
 
 const writeName = 'subscribe_to_newsletter'
 
+const unsubscribeName = 'unsubscribe_from_newsletter'
+
 const endpoint = {
   environment: 'local',
   resourceUrl: 'https://editorial-test.localhost/mcp',
@@ -191,9 +193,9 @@ test('newsletter scopes require explicit OAuth consent, admin eligibility and li
 
   for (const [token, names] of [
     [reader.access_token, [readName]],
-    [writer.access_token, [writeName]],
+    [writer.access_token, [writeName, unsubscribeName]],
     [neither.access_token, []],
-    [both.access_token, [readName, writeName]],
+    [both.access_token, [readName, writeName, unsubscribeName]],
   ] as const) {
     const response = await rpc(token, 'tools/list', '')
 
@@ -211,6 +213,9 @@ test('newsletter scopes require explicit OAuth consent, admin eligibility and li
       email: 'new@example.com',
       consentConfirmed: true,
     }),
+  ).toMatchObject({ isError: true, content: [{ text: expect.stringContaining('access_denied') }] })
+  expect(
+    await call(reader.access_token, unsubscribeName, { email: 'new@example.com' }),
   ).toMatchObject({ isError: true, content: [{ text: expect.stringContaining('access_denied') }] })
   expect(await call(writer.access_token, readName, { email: 'new@example.com' })).toMatchObject({
     isError: true,
@@ -355,6 +360,263 @@ test('single email operations normalize, avoid duplicate writes and never expose
       .where(eq(newsletterSubscribersTable.email, 'reader@example.com')),
   ).toEqual([{ userId: 'reader', source: 'admin_mcp' }])
   expect(await fixture.db.$count(emailDeliveryLogsTable)).toBe(0)
+}, 30_000)
+
+test('newsletter unsubscribe is guarded, idempotent, propagates linked opt-out and never sends email', async () => {
+  await using context = await setup()
+  const { fixture, issue, call } = context
+  await fixture.db.update(user).set({ role: 'admin' }).where(eq(user.id, 'owner'))
+  await fixture.db.update(oauthResource).set({ allowedScopes: JSON.stringify(scopes.split(' ')) })
+  const client = await fixture.register(scopes)
+  const token = (await issue(client, 'owner', scopes)).access_token
+  await fixture.db.update(user).set({ email: 'person@example.com' }).where(eq(user.id, 'other'))
+  await fixture.db.insert(newsletterSubscribersTable).values([
+    {
+      email: 'person@example.com',
+      userId: 'other',
+      name: 'PRIVATE_NAME',
+      unsubscribeToken: 'PRIVATE_TOKEN',
+    },
+    { email: 'anonymous@example.com', name: 'ANON_NAME', unsubscribeToken: 'ANON_TOKEN' },
+    { email: 'suppressed@example.com' },
+  ])
+  await fixture.db.insert(emailDeliveryLogsTable).values({
+    recipientEmail: 'suppressed@example.com',
+    failureCategory: 'recipient-suppressed',
+    emailType: 'SYSTEM',
+    templateName: 'test',
+    subject: 'PRIVATE_SUBJECT',
+  })
+
+  const first = await call(token, unsubscribeName, { email: ' Person@Example.com ' })
+  expect(first.structuredContent).toEqual({
+    endpoint,
+    email: 'person@example.com',
+    status: 'unsubscribed',
+    changed: true,
+    emailDelivery: 'not_requested',
+  })
+
+  const [firstRow] = await fixture.db
+    .select()
+    .from(newsletterSubscribersTable)
+    .where(eq(newsletterSubscribersTable.email, 'person@example.com'))
+
+  const firstUnsubscribedAt = firstRow?.unsubscribedAt
+  expect(firstUnsubscribedAt).toBeInstanceOf(Date)
+  expect(await fixture.db.select().from(userEmailPreferencesTable)).toMatchObject([
+    {
+      userId: 'other',
+      globalUnsubscribe: true,
+      mixReleaseEnabled: false,
+      promotionalEnabled: false,
+      systemEnabled: false,
+    },
+  ])
+  expect(await fixture.db.$count(emailDeliveryLogsTable)).toBe(1)
+  expect(JSON.stringify(first)).not.toMatch(/PRIVATE_|unsubscribeToken|token/)
+  expect(JSON.stringify(context.logs)).not.toMatch(/person@example|PRIVATE_/)
+
+  const repeat = await call(token, unsubscribeName, { email: 'PERSON@example.com' })
+  expect(repeat.structuredContent).toEqual({
+    endpoint,
+    email: 'person@example.com',
+    status: 'unsubscribed',
+    changed: false,
+    emailDelivery: 'not_requested',
+  })
+  expect(
+    (
+      await fixture.db
+        .select()
+        .from(newsletterSubscribersTable)
+        .where(eq(newsletterSubscribersTable.email, 'person@example.com'))
+    )[0]?.unsubscribedAt,
+  ).toEqual(firstUnsubscribedAt)
+
+  await fixture.db
+    .update(userEmailPreferencesTable)
+    .set({
+      globalUnsubscribe: false,
+      mixReleaseEnabled: true,
+      promotionalEnabled: true,
+      systemEnabled: true,
+    })
+    .where(eq(userEmailPreferencesTable.userId, 'other'))
+  const repaired = await call(token, unsubscribeName, { email: 'person@example.com' })
+  expect(repaired.structuredContent).toMatchObject({
+    status: 'unsubscribed',
+    changed: false,
+    emailDelivery: 'not_requested',
+  })
+  expect((await fixture.db.select().from(userEmailPreferencesTable))[0]?.globalUnsubscribe).toBe(
+    true,
+  )
+  expect(
+    (
+      await fixture.db
+        .select()
+        .from(newsletterSubscribersTable)
+        .where(eq(newsletterSubscribersTable.email, 'person@example.com'))
+    )[0]?.unsubscribedAt,
+  ).toEqual(firstUnsubscribedAt)
+
+  expect(
+    (await call(token, unsubscribeName, { email: 'anonymous@example.com' })).structuredContent,
+  ).toEqual({
+    endpoint,
+    email: 'anonymous@example.com',
+    status: 'unsubscribed',
+    changed: true,
+    emailDelivery: 'not_requested',
+  })
+  expect(await fixture.db.select().from(userEmailPreferencesTable)).toHaveLength(1)
+  expect(
+    (await call(token, unsubscribeName, { email: 'missing@example.com' })).structuredContent,
+  ).toEqual({
+    endpoint,
+    email: 'missing@example.com',
+    status: 'not_subscribed',
+    changed: false,
+    emailDelivery: 'not_requested',
+  })
+  expect(
+    (await call(token, unsubscribeName, { email: 'suppressed@example.com' })).structuredContent,
+  ).toEqual({
+    endpoint,
+    email: 'suppressed@example.com',
+    status: 'suppressed',
+    changed: true,
+    emailDelivery: 'not_requested',
+  })
+  expect(await fixture.db.$count(newsletterSubscribersTable)).toBe(3)
+
+  for (const args of [
+    {},
+    { email: ['a@example.com', 'b@example.com'] },
+    { email: 'a@example.com\nbcc: b@example.com' },
+    { email: 'a@example.com', override: true },
+    { email: 'a@example.com', consentConfirmed: true },
+  ])
+    expect(await call(token, unsubscribeName, args)).toMatchObject({ isError: true })
+
+  expect(await fixture.db.$count(emailDeliveryLogsTable)).toBe(1)
+}, 30_000)
+
+test('concurrent newsletter unsubscribe transitions once and retries preference failures without overwriting opt-out', async () => {
+  await using context = await setup()
+  const { fixture, issue, call } = context
+  await fixture.db.update(user).set({ role: 'admin' }).where(eq(user.id, 'owner'))
+  await fixture.db.update(oauthResource).set({ allowedScopes: JSON.stringify(scopes.split(' ')) })
+  const client = await fixture.register(scopes)
+  const token = (await issue(client, 'owner', scopes)).access_token
+  await fixture.db.update(user).set({ email: 'retry@example.com' }).where(eq(user.id, 'other'))
+  await fixture.db
+    .update(user)
+    .set({ email: 'insert-retry@example.com' })
+    .where(eq(user.id, 'reader'))
+  await fixture.db.insert(newsletterSubscribersTable).values([
+    { email: 'retry@example.com', userId: 'other', unsubscribeToken: 'PRIVATE_TOKEN' },
+    {
+      email: 'insert-retry@example.com',
+      userId: 'reader',
+      unsubscribeToken: 'PRIVATE_INSERT_TOKEN',
+    },
+  ])
+
+  const concurrent = await Promise.all(
+    Array.from({ length: 4 }, () => call(token, unsubscribeName, { email: 'retry@example.com' })),
+  )
+
+  const changed = concurrent.filter(
+    (result) =>
+      Schema.decodeUnknownSync(Schema.Struct({ changed: Schema.Boolean }))(result.structuredContent)
+        .changed,
+  )
+
+  expect(changed).toHaveLength(1)
+
+  for (const result of concurrent)
+    expect(result.structuredContent).toMatchObject({ status: 'unsubscribed' })
+
+  const [row] = await fixture.db
+    .select()
+    .from(newsletterSubscribersTable)
+    .where(eq(newsletterSubscribersTable.email, 'retry@example.com'))
+
+  expect(row?.unsubscribedAt).toBeInstanceOf(Date)
+  expect(await fixture.db.select().from(userEmailPreferencesTable)).toMatchObject([
+    { userId: 'other', globalUnsubscribe: true },
+  ])
+
+  for (const operation of ['UPDATE', 'INSERT'] as const) {
+    const email = operation === 'UPDATE' ? 'retry@example.com' : 'insert-retry@example.com'
+    const userId = operation === 'UPDATE' ? 'other' : 'reader'
+
+    if (operation === 'UPDATE') {
+      await fixture.db
+        .update(userEmailPreferencesTable)
+        .set({
+          globalUnsubscribe: false,
+          mixReleaseEnabled: true,
+          promotionalEnabled: true,
+          systemEnabled: true,
+        })
+        .where(eq(userEmailPreferencesTable.userId, userId))
+    }
+
+    await fixture.db.run(
+      sql.raw(
+        `CREATE TRIGGER reject_preferences BEFORE ${operation} ON user_email_preferences BEGIN SELECT RAISE(ABORT, 'fixture preferences failure'); END`,
+      ),
+    )
+    const failed = await call(token, unsubscribeName, { email })
+    expect(failed).toMatchObject({
+      isError: true,
+      content: [{ text: expect.stringContaining('unavailable') }],
+    })
+    expect(JSON.stringify(failed)).not.toMatch(/SQL|reject_preferences|fixture|PRIVATE_/)
+
+    const failedRow = (
+      await fixture.db
+        .select()
+        .from(newsletterSubscribersTable)
+        .where(eq(newsletterSubscribersTable.email, email))
+    )[0]
+
+    expect(failedRow?.unsubscribedAt).toBeInstanceOf(Date)
+    await fixture.db.run(sql.raw('DROP TRIGGER reject_preferences'))
+    const repaired = await call(token, unsubscribeName, { email })
+    expect(repaired.structuredContent).toMatchObject({
+      status: 'unsubscribed',
+      changed: false,
+      emailDelivery: 'not_requested',
+    })
+
+    const [preferences] = await fixture.db
+      .select()
+      .from(userEmailPreferencesTable)
+      .where(eq(userEmailPreferencesTable.userId, userId))
+
+    expect(preferences).toMatchObject({
+      globalUnsubscribe: true,
+      mixReleaseEnabled: false,
+      promotionalEnabled: false,
+      systemEnabled: false,
+    })
+
+    const repairedRow = (
+      await fixture.db
+        .select()
+        .from(newsletterSubscribersTable)
+        .where(eq(newsletterSubscribersTable.email, email))
+    )[0]
+
+    expect(repairedRow?.unsubscribedAt).toEqual(failedRow?.unsubscribedAt)
+  }
+
+  expect(await fixture.db.$count(emailDeliveryLogsTable)).toBe(0)
+  expect(JSON.stringify(context.logs)).not.toMatch(/PRIVATE_|retry@example|insert-retry@example/)
 }, 30_000)
 
 test('opt-outs and known delivery suppressions block new writes and existing rows are immutable', async () => {

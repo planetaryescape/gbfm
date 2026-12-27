@@ -8,6 +8,8 @@ import {
   NewsletterSubscriberResult,
   SubscribeToNewsletterInput,
   SubscribeToNewsletterResult,
+  UnsubscribeFromNewsletterInput,
+  UnsubscribeFromNewsletterResult,
 } from './contracts'
 import { NewsletterMcpService } from './service'
 
@@ -40,11 +42,26 @@ export const NewsletterToolkit = Toolkit.make(
     .annotate(Tool.Idempotent, true)
     .annotate(Tool.OpenWorld, false)
     .annotate(Tool.Strict, true),
+  Tool.make('unsubscribe_from_newsletter', {
+    description:
+      'Unsubscribe exactly one email from the newsletter. Requires newsletter:write and a current admin. Trims and lowercases email. Preserves the first unsubscribe timestamp, applies the linked account global email opt-out when present, and never reactivates, creates or lists subscribers, sends email or exposes unsubscribe tokens. Repeated and concurrent calls are idempotent; changed reports whether this attempt newly marked the subscriber row unsubscribed, while status reflects current observed state. After uncertainty inspect status before retrying.',
+    parameters: UnsubscribeFromNewsletterInput,
+    success: UnsubscribeFromNewsletterResult,
+    failure: McpToolError,
+    failureMode: 'return',
+  })
+    .annotate(McpPermission, { scopes: ['newsletter:write'] })
+    .annotate(Tool.Readonly, false)
+    .annotate(Tool.Destructive, true)
+    .annotate(Tool.Idempotent, true)
+    .annotate(Tool.OpenWorld, false)
+    .annotate(Tool.Strict, true),
 )
 
 export const NewsletterToolHandlersLayer = NewsletterToolkit.toLayer(
   Effect.map(NewsletterMcpService, (service) => ({
     get_newsletter_subscriber: service.getNewsletterSubscriber,
     subscribe_to_newsletter: service.subscribeToNewsletter,
+    unsubscribe_from_newsletter: service.unsubscribeFromNewsletter,
   })),
 )

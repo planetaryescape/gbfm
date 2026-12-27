@@ -6,11 +6,13 @@
 | --- | --- | --- |
 | `get_newsletter_subscriber` | `newsletter:read` | Supplied normalized email and current status only |
 | `subscribe_to_newsletter` | `newsletter:write` | Same status, whether this attempt created a row, and `emailDelivery: "not_requested"` |
+| `unsubscribe_from_newsletter` | `newsletter:write` | Same status, whether this attempt newly marked the row unsubscribed, and `emailDelivery: "not_requested"` |
 
 Both scopes require a current, unbanned admin at OAuth consent, discovery and
 execution. Neither `admin:read` nor listener `subscriptions:*` grants newsletter
 access. Read and write are independent permissions. There is no list, prefix
-search, bulk operation, account lookup, token retrieval or unsubscribe capability.
+search, bulk operation, account lookup or token retrieval. Unsubscribe operates
+by supplied email and never exposes or accepts unsubscribe tokens.
 Results include the standard MCP endpoint identity so clients can distinguish
 local, preview and production connections.
 
@@ -41,6 +43,20 @@ performed, including on a first successful insert. Public signup retains its
 existing Turnstile, welcome and admin notification behavior without changes.
 Later normal newsletter delivery remains subject to its existing delivery and
 provider rules. This command records membership, not successful delivery.
+
+The shared `NewsletterUnsubscribeService` capability performs the guarded
+`unsubscribedAt` update only when the subscriber row is still active, preserving
+the first timestamp across concurrent and repeated calls. HTTP selects by
+unsubscribe token and MCP selects by normalized email. When the row is linked to
+an account, it applies the existing `globalUnsubscribe` opt-out; a failed
+preference write leaves the subscriber opt-out persisted and a retry repairs
+preferences without moving the timestamp. HTTP sends its first-transition admin
+notification at the handler edge only; MCP sends none. The capability never
+creates subscriber rows, edits preferences for unlinked addresses, sends email,
+returns unsubscribe tokens or reactivates anything. `changed` reports whether
+this attempt transitioned the subscriber row; status remains the current observed
+precedence, so a suppressed subscriber can report `changed: true` with status
+`suppressed`. Invalid or excess fields fail without mutation.
 
 Concurrent/repeated calls cannot create multiple canonical rows or send
 duplicate messages. `created` describes this attempt, not a saved replay receipt.
@@ -82,8 +98,10 @@ flow or revoking the affected grant. Do not delete subscriber data as rollback.
 
 ## Verification
 
-`newsletter.d1.test.ts` uses migrated disposable Miniflare D1 and the real OAuth
-and MCP HTTP seams. It covers role/scope isolation, discovery, cached calls,
-bans and revocation, strict consent/input parsing, normalization, concurrent
-deduplication, unchanged retry rows, opt-outs, suppression history, redacted
-responses, no delivery logs and fail-closed storage loss.
+`newsletter.d1.test.ts` and `newsletter-unsubscribe.d1.test.ts` use migrated
+disposable Miniflare D1 and real service/HTTP seams. They cover role/scope
+isolation, discovery, cached calls, bans and revocation, strict consent/input
+parsing, normalization, concurrent deduplication, unchanged retry rows, both
+email/token selectors, guarded unsubscribe idempotence, typed failure and
+preference-failure retries, opt-outs, suppression history, redacted responses,
+no delivery logs and fail-closed storage loss.

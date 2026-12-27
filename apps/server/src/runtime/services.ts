@@ -40,6 +40,7 @@ import { MusicReminderServiceLayer } from '@/services/music-reminder.service'
 import { MusicBrainzIdentityLive } from '@/services/musicbrainz-identity.service'
 import { NavigationRetentionServiceLayer } from '@/services/navigation-retention.service'
 import { NavigationServiceLayer } from '@/services/navigation.service'
+import { NewsletterUnsubscribeServiceLayer } from '@/services/newsletter-unsubscribe'
 import type { PlaylistEnrichmentQueue } from '@/services/playlist-enrichment-queue'
 import { PostServiceLayer } from '@/services/post.service'
 import { ProfileServiceLayer } from '@/services/profile.service'
@@ -147,6 +148,7 @@ export const AppLayer = ({
     NavigationRetentionServiceLayer,
     spotifyImportResolverLive,
     NavigationServiceLayer,
+    NewsletterUnsubscribeServiceLayer,
     ReminderSignalServiceLayer,
     musicLinkScraperLive,
     AudioServiceLayer.pipe(

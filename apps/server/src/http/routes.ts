@@ -46,6 +46,7 @@ import { IdentityResolverLive } from '@/middleware/optional-auth.impl'
 import { prepareAuthRequest } from '@/routes/user/better-auth.routes'
 import type { AppLayer } from '@/runtime/services'
 import { AppLoggerLive } from '@/services/logger.service'
+import { NewsletterUnsubscribeServiceLayer } from '@/services/newsletter-unsubscribe'
 import { SignupProtection } from '@/services/signup-protection'
 
 type AppServicesLive = Layer.Layer<Layer.Success<ReturnType<typeof AppLayer>>>
@@ -131,7 +132,7 @@ export const createWebHandler = (options: {
         FavoritesHandlersLive,
         MusicRemindersHandlersLive,
         NavigationHandlersLive,
-        NewsletterHandlersLive,
+        NewsletterHandlersLive.pipe(Layer.provide(NewsletterUnsubscribeServiceLayer)),
       ),
     ),
     Layer.provide(FileManagerHandlersLive),

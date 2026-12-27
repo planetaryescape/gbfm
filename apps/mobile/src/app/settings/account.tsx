@@ -2,8 +2,8 @@ import { Stack, useRouter } from 'expo-router'
 
 import { openSettingsLink } from '@/components/Profile/openSettingsLink'
 import { SettingsScreen } from '@/components/Profile/SettingsScreen'
-import { SettingsRow, SettingsSection } from '@/components/Profile/SettingsSection'
 import { SignOutSection } from '@/components/Profile/SignOutSection'
+import { SettingsRow, SettingsSection } from '@/components/SettingsGroup'
 import { useAuthStore } from '@/store/auth'
 
 export default function AccountSettings() {

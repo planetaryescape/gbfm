@@ -2,7 +2,7 @@ import { Stack, useRouter } from 'expo-router'
 
 import { LocalDraftSection } from '@/components/Profile/LocalDraftSection'
 import { SettingsScreen } from '@/components/Profile/SettingsScreen'
-import { SettingsRow, SettingsSection } from '@/components/Profile/SettingsSection'
+import { SettingsRow, SettingsSection } from '@/components/SettingsGroup'
 
 export default function Writing() {
   const router = useRouter()

@@ -3,8 +3,8 @@ import { Stack } from 'expo-router'
 
 import { openSettingsLink } from '@/components/Profile/openSettingsLink'
 import { SettingsScreen } from '@/components/Profile/SettingsScreen'
-import { SettingsRow, SettingsSection } from '@/components/Profile/SettingsSection'
 import { UpdatesSection } from '@/components/Profile/UpdatesSection'
+import { SettingsRow, SettingsSection } from '@/components/SettingsGroup'
 
 export default function AboutSettings() {
   return (

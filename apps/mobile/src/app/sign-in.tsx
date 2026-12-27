@@ -6,6 +6,6 @@ export default function SignInScreen() {
   const router = useRouter()
 
   return (
-    <Login onSignedIn={() => (router.canGoBack() ? router.back() : router.replace('/profile'))} />
+    <Login onSignedIn={() => (router.canGoBack() ? router.back() : router.replace('/account'))} />
   )
 }

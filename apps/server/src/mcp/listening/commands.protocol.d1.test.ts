@@ -1,5 +1,5 @@
 import { McpPrincipal } from '@gbfm/core/editorial-mcp'
-import { Effect, Layer, Schema } from 'effect'
+import { Context, Effect, Layer, Option, Schema } from 'effect'
 import { HttpRouter, HttpServer } from 'effect/http'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 
@@ -7,7 +7,7 @@ import { session, user } from '@/db/auth.schema'
 import { Database } from '@/db/layer'
 import { DatabaseTestLayer, db, d1 } from '@/test/database'
 
-import { McpActor } from '../authorization'
+import { McpActor, McpPermission } from '../authorization'
 import { CommandAuthority } from '../command-authority'
 import { EditorialMcpConfig } from '../editorial'
 import { EditorialMcpSettings } from '../model'
@@ -137,20 +137,28 @@ const rpc = async (method: string, params: Schema.Json) => {
   return envelope.result
 }
 
-test('all eight capabilities discover and every command rejects owner/publication excess at tools/call', async () => {
+test('all sixteen capabilities discover and commands reject owner/publication excess at tools/call', async () => {
   const listing = Schema.decodeUnknownSync(
     Schema.Struct({ tools: Schema.Array(Schema.Struct({ name: Schema.String })) }),
   )(await rpc('tools/list', {}))
 
   expect(listing.tools.map((tool) => tool.name).sort()).toEqual([
     'create_collection',
+    'delete_collection',
+    'delete_saved_mix',
+    'get_collection',
+    'get_saved_mix',
+    'list_collection_mixes',
     'list_collections',
     'list_saved_mixes',
     'save_mix',
     'set_collection_membership',
+    'set_collection_published',
+    'set_listening_published',
     'set_listening_status',
     'update_collection',
     'update_listening_notes',
+    'update_listening_title',
   ])
   const requestId = crypto.randomUUID()
 
@@ -159,48 +167,96 @@ test('all eight capabilities discover and every command rejects owner/publicatio
     arguments: { requestId, url: 'https://soundcloud.com/l1-protocol/mix', title: 'Private' },
   }
 
-  const commands: ReadonlyArray<{ readonly name: string; readonly arguments: Schema.JsonObject }> =
-    [
-      saveCommand,
-      { name: 'create_collection', arguments: { requestId, title: 'Private' } },
-      {
-        name: 'update_listening_notes',
-        arguments: { requestId, mixId: 'missing', expectedVersion: 'revision:1', notes: '' },
+  const commands: ReadonlyArray<{
+    readonly name: string
+    readonly arguments: Schema.JsonObject
+    readonly excesses: ReadonlyArray<Schema.JsonObject>
+  }> = [
+    {
+      name: 'save_mix',
+      arguments: saveCommand.arguments,
+      excesses: [{ published: true }, { userId: 'victim' }],
+    },
+    {
+      name: 'create_collection',
+      arguments: { requestId, title: 'Private' },
+      excesses: [{ published: true }, { userId: 'victim' }],
+    },
+    {
+      name: 'update_listening_notes',
+      arguments: { requestId, mixId: 'missing', expectedVersion: 'revision:1', notes: '' },
+      excesses: [{ published: true }, { userId: 'victim' }],
+    },
+    {
+      name: 'update_listening_title',
+      arguments: { requestId, mixId: 'missing', expectedVersion: 'revision:1', title: 'Private' },
+      excesses: [{ published: true }, { userId: 'victim' }],
+    },
+    {
+      name: 'set_listening_status',
+      arguments: {
+        requestId,
+        mixId: 'missing',
+        expectedVersion: 'revision:1',
+        status: 'listened',
       },
-      {
-        name: 'set_listening_status',
-        arguments: {
-          requestId,
-          mixId: 'missing',
-          expectedVersion: 'revision:1',
-          status: 'listened',
-        },
+      excesses: [{ published: true }, { userId: 'victim' }],
+    },
+    {
+      name: 'set_listening_published',
+      arguments: {
+        requestId,
+        mixId: 'missing',
+        expectedVersion: 'revision:1',
+        published: true,
       },
-      {
-        name: 'update_collection',
-        arguments: {
-          requestId,
-          collectionId: 'missing',
-          expectedVersion: 'revision:1',
-          description: '',
-        },
+      excesses: [{ userId: 'victim' }],
+    },
+    {
+      name: 'delete_saved_mix',
+      arguments: { requestId, mixId: 'missing', expectedVersion: 'revision:1' },
+      excesses: [{ published: true }, { userId: 'victim' }],
+    },
+    {
+      name: 'update_collection',
+      arguments: {
+        requestId,
+        collectionId: 'missing',
+        expectedVersion: 'revision:1',
+        description: '',
       },
-      {
-        name: 'set_collection_membership',
-        arguments: {
-          requestId,
-          collectionId: 'missing',
-          mixId: 'missing',
-          expectedVersion: 'revision:1',
-          included: false,
-        },
+      excesses: [{ published: true }, { userId: 'victim' }],
+    },
+    {
+      name: 'set_collection_published',
+      arguments: {
+        requestId,
+        collectionId: 'missing',
+        expectedVersion: 'revision:1',
+        published: true,
       },
-    ]
-
-  const excesses: ReadonlyArray<Schema.JsonObject> = [{ published: true }, { userId: 'victim' }]
+      excesses: [{ userId: 'victim' }],
+    },
+    {
+      name: 'set_collection_membership',
+      arguments: {
+        requestId,
+        collectionId: 'missing',
+        mixId: 'missing',
+        expectedVersion: 'revision:1',
+        included: false,
+      },
+      excesses: [{ published: true }, { userId: 'victim' }],
+    },
+    {
+      name: 'delete_collection',
+      arguments: { requestId, collectionId: 'missing', expectedVersion: 'revision:1' },
+      excesses: [{ published: true }, { userId: 'victim' }],
+    },
+  ]
 
   for (const command of commands) {
-    for (const excess of excesses) {
+    for (const excess of command.excesses) {
       const response = Schema.decodeUnknownSync(
         Schema.Struct({
           isError: Schema.Boolean,
@@ -228,4 +284,48 @@ test('all eight capabilities discover and every command rejects owner/publicatio
 
   expect(saved.version).toBe('revision:1')
   expect(Object.keys(saved).sort()).toEqual(['mixId', 'version'])
+})
+
+test('publish-only grants cannot discover deletion tools whose permission requires listening:delete', () => {
+  const permissions = Object.values(ListeningCommandToolkit.tools).map((tool) => {
+    const permission = Context.getOption(tool.annotations, McpPermission)
+
+    if (Option.isNone(permission)) throw new Error(`Missing permission for ${tool.name}`)
+
+    return { name: tool.name, scopes: permission.value.scopes }
+  })
+
+  const scopesFor = (name: string) => permissions.find((item) => item.name === name)?.scopes
+
+  expect(scopesFor('set_listening_published')).toEqual([
+    'listening:read',
+    'listening:write',
+    'listening:publish',
+  ])
+  expect(scopesFor('set_collection_published')).toEqual([
+    'listening:read',
+    'listening:write',
+    'listening:publish',
+  ])
+  expect(scopesFor('delete_saved_mix')).toEqual([
+    'listening:read',
+    'listening:write',
+    'listening:delete',
+  ])
+  expect(scopesFor('delete_collection')).toEqual([
+    'listening:read',
+    'listening:write',
+    'listening:delete',
+  ])
+
+  const publishOnly = new Set(['listening:read', 'listening:write', 'listening:publish'])
+
+  const visible = permissions
+    .filter((item) => item.scopes.every((scope) => publishOnly.has(scope)))
+    .map((item) => item.name)
+
+  expect(visible).toContain('set_listening_published')
+  expect(visible).toContain('set_collection_published')
+  expect(visible).not.toContain('delete_saved_mix')
+  expect(visible).not.toContain('delete_collection')
 })

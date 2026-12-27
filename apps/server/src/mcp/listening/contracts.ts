@@ -11,23 +11,48 @@ export const ListeningPageInput = Schema.Struct({
 
 const pagination = Schema.Struct({ limit: Schema.Int, offset: Schema.Int, hasMore: Schema.Boolean })
 
+const id = Schema.NonEmptyString.check(Schema.isMaxLength(200))
+
+export const SavedMixWithVersion = Schema.Struct({ ...SavedMix.fields, version: ListeningVersion })
+
+export const CollectionWithVersion = Schema.Struct({
+  ...ListeningCollection.fields,
+  version: ListeningVersion,
+})
+
 /** Private notes are returned only with listening:read authority. */
 export const SavedMixPage = Schema.Struct({
-  mixes: Schema.Array(Schema.Struct({ ...SavedMix.fields, version: ListeningVersion })),
+  mixes: Schema.Array(SavedMixWithVersion),
   pagination,
 })
 
 /** Collection metadata excludes membership counts and other owners' records. */
 export const CollectionPage = Schema.Struct({
-  collections: Schema.Array(
-    Schema.Struct({ ...ListeningCollection.fields, version: ListeningVersion }),
-  ),
+  collections: Schema.Array(CollectionWithVersion),
+  pagination,
+})
+
+export const GetSavedMixInput = Schema.Struct({ mixId: id })
+
+export const GetCollectionInput = Schema.Struct({ collectionId: id })
+
+export const CollectionMixesInput = Schema.Struct({
+  collectionId: id,
+  limit: Schema.optionalKey(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 50 }))),
+  offset: Schema.optionalKey(Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 10_000 }))),
+})
+
+export const SavedMixDetailResult = Schema.Struct({ mix: SavedMixWithVersion })
+
+export const CollectionDetailResult = Schema.Struct({ collection: CollectionWithVersion })
+
+export const CollectionMixesResult = Schema.Struct({
+  collection: CollectionWithVersion,
+  mixes: Schema.Array(SavedMixWithVersion),
   pagination,
 })
 
 const requestId = Schema.String.check(Schema.isUUID(4))
-
-const id = Schema.NonEmptyString.check(Schema.isMaxLength(200))
 
 const expectedVersion = ListeningVersion
 
@@ -37,6 +62,18 @@ export const SavedMixCommandResult = Schema.Struct({ mixId: id, version: Listeni
 export const CollectionCommandResult = Schema.Struct({
   collectionId: id,
   version: ListeningVersion,
+})
+
+export const SavedMixDeletedResult = Schema.Struct({
+  mixId: id,
+  version: ListeningVersion,
+  deleted: Schema.Literal(true),
+})
+
+export const CollectionDeletedResult = Schema.Struct({
+  collectionId: id,
+  version: ListeningVersion,
+  deleted: Schema.Literal(true),
 })
 
 const title = Schema.NonEmptyString.check(
@@ -59,12 +96,28 @@ export const UpdateListeningNotesInput = Schema.Struct({
   notes: Schema.String.check(Schema.isMaxLength(20_000)),
 })
 
-/** Status edit cannot overwrite notes or publish a saved mix. */
+/** Title edit cannot replace notes, status or publication state. */
+export const UpdateListeningTitleInput = Schema.Struct({
+  requestId,
+  mixId: id,
+  expectedVersion,
+  title,
+})
+
+/** Status edit cannot overwrite notes, title or publication state. */
 export const SetListeningStatusInput = Schema.Struct({
   requestId,
   mixId: id,
   expectedVersion,
   status: SavedMix.fields.status,
+})
+
+/** Explicit publication transition; requires listening:publish authority. */
+export const SetListeningPublishedInput = Schema.Struct({
+  requestId,
+  mixId: id,
+  expectedVersion,
+  published: Schema.Boolean,
 })
 
 /** New collections are private, with no publication parameter. */
@@ -83,11 +136,31 @@ export const UpdateCollectionInput = Schema.Struct({
   description: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(2000))),
 }).check(Schema.makeFilter((input) => input.title !== undefined || input.description !== undefined))
 
-/** Desired membership, both targets owned/private, guarded by collection revision. */
+/** Explicit collection publication transition; requires listening:publish authority. */
+export const SetCollectionPublishedInput = Schema.Struct({
+  requestId,
+  collectionId: id,
+  expectedVersion,
+  published: Schema.Boolean,
+})
+
+/** Desired membership, both targets owned, guarded by collection revision. */
 export const SetCollectionMembershipInput = Schema.Struct({
   requestId,
   collectionId: id,
   mixId: id,
   expectedVersion,
   included: Schema.Boolean,
+})
+
+export const DeleteSavedMixInput = Schema.Struct({
+  requestId,
+  mixId: id,
+  expectedVersion,
+})
+
+export const DeleteCollectionInput = Schema.Struct({
+  requestId,
+  collectionId: id,
+  expectedVersion,
 })

@@ -8,6 +8,7 @@ import { user } from '@/db/auth.schema'
 import { DatabaseLayer } from '@/db/layer'
 import {
   listeningCollectionsTable as collections,
+  listeningMembershipsTable as memberships,
   savedMixesTable as mixes,
 } from '@/db/listening.schema'
 import { DatabaseTestLayer, db } from '@/test/database'
@@ -16,7 +17,13 @@ import { createMigratedD1Database } from '@/test/migrate-d1'
 
 import { McpActor } from '../authorization'
 import { composeMcpToolkits, makeMcpLayer } from '../server'
-import { CollectionPage, SavedMixPage } from './contracts'
+import {
+  CollectionDetailResult,
+  CollectionMixesResult,
+  CollectionPage,
+  SavedMixDetailResult,
+  SavedMixPage,
+} from './contracts'
 import { ListeningReadService, ListeningReadServiceLive } from './reads'
 import { ListeningToolHandlersLayer, ListeningToolkit } from './tools'
 
@@ -152,6 +159,13 @@ beforeAll(async () => {
     })
     await db.insert(collections).values({ id, userId, title: `${id}-collection`, createdAt })
   }
+
+  await db.insert(memberships).values([
+    { collectionId: 'a', mixId: 'a' },
+    { collectionId: 'a', mixId: 'b' },
+    { collectionId: 'c', mixId: 'z' },
+    { collectionId: 'z', mixId: 'z' },
+  ])
 })
 
 test('listener-only protocol reads paginate only the owner, including private notes, with no global counts', async () => {
@@ -185,6 +199,72 @@ test('listener-only protocol reads paginate only the owner, including private no
   expect(JSON.stringify(otherPage)).not.toContain('c-private-note')
 })
 
+test('owner detail and collection member reads isolate owners and paginate members', async () => {
+  const detail = await call('get_saved_mix', { mixId: 'a' })
+  expect(detail.isError).not.toBe(true)
+  expect(Schema.decodeUnknownSync(SavedMixDetailResult)(detail.structuredContent)).toEqual({
+    mix: expect.objectContaining({
+      id: 'a',
+      title: 'a',
+      notes: 'a-private-note',
+      published: false,
+      version: 'revision:1',
+    }),
+  })
+
+  for (const mixId of ['z', 'missing']) {
+    const denied = await call('get_saved_mix', { mixId })
+    expect(denied.isError).toBe(true)
+    expect(JSON.stringify(denied)).toContain('not_found')
+    expect(JSON.stringify(denied)).not.toContain('z-private-note')
+  }
+
+  const collection = await call('get_collection', { collectionId: 'a' })
+  expect(Schema.decodeUnknownSync(CollectionDetailResult)(collection.structuredContent)).toEqual({
+    collection: expect.objectContaining({
+      id: 'a',
+      title: 'a-collection',
+      published: false,
+      ownerName: owner,
+      version: 'revision:1',
+    }),
+  })
+
+  for (const collectionId of ['z', 'missing']) {
+    const denied = await call('get_collection', { collectionId })
+    expect(denied.isError).toBe(true)
+    expect(JSON.stringify(denied)).toContain('not_found')
+    expect(JSON.stringify(denied)).not.toContain('z-collection')
+  }
+
+  const first = await call('list_collection_mixes', { collectionId: 'a', limit: 1 })
+  const firstPage = Schema.decodeUnknownSync(CollectionMixesResult)(first.structuredContent)
+  expect(firstPage.collection).toMatchObject({ id: 'a', version: 'revision:1' })
+  expect(firstPage.mixes.map((mix) => mix.id)).toEqual(['a'])
+  expect(firstPage.mixes[0]?.notes).toBe('a-private-note')
+  expect(firstPage.pagination).toEqual({ limit: 1, offset: 0, hasMore: true })
+
+  const second = await call('list_collection_mixes', { collectionId: 'a', limit: 1, offset: 1 })
+  const secondPage = Schema.decodeUnknownSync(CollectionMixesResult)(second.structuredContent)
+  expect(secondPage.mixes.map((mix) => mix.id)).toEqual(['b'])
+  expect(secondPage.pagination).toEqual({ limit: 1, offset: 1, hasMore: false })
+
+  const crossOwner = await call('list_collection_mixes', { collectionId: 'c' })
+  expect(
+    Schema.decodeUnknownSync(CollectionMixesResult)(crossOwner.structuredContent).mixes,
+  ).toEqual([])
+
+  const foreign = await call('list_collection_mixes', { collectionId: 'z' })
+  expect(foreign.isError).toBe(true)
+  expect(JSON.stringify(foreign)).toContain('not_found')
+  expect(JSON.stringify(foreign)).not.toContain('z-private-note')
+
+  const foreignReader = await call('list_collection_mixes', { collectionId: 'a' }, otherWeb.handler)
+  expect(foreignReader.isError).toBe(true)
+  expect(JSON.stringify(foreignReader)).toContain('not_found')
+  expect(JSON.stringify(foreignReader)).not.toContain('a-private-note')
+})
+
 test('protocol rejects out-of-bounds pages; writes are not exposed', async () => {
   for (const args of [{ limit: 0 }, { limit: 51 }, { offset: -1 }, { offset: 10001 }]) {
     const response = await rpc('tools/call', { name: 'list_saved_mixes', arguments: args })
@@ -201,6 +281,9 @@ test('protocol rejects out-of-bounds pages; writes are not exposed', async () =>
   )(response.result)
 
   expect(tools.tools.map((tool) => tool.name).sort()).toEqual([
+    'get_collection',
+    'get_saved_mix',
+    'list_collection_mixes',
     'list_collections',
     'list_saved_mixes',
   ])

@@ -13,6 +13,7 @@ import {
 import {
   deleteListeningItem,
   editListeningMix,
+  publicListeningCollectionPage,
   setListeningMembership,
   writeListeningCollection,
 } from '@/services/listening.service'
@@ -232,7 +233,7 @@ test('six commands preserve private state, original replay and CAS across split 
   expect(await run(create)).toEqual(created)
 }, 30_000)
 
-test('old include retries never undo newer removal; missing ownership and public targets cannot win CAS', async () => {
+test('old include retries never undo newer removal; foreign writes fail and owned published edits preserve visibility', async () => {
   const saved = await run(save('https://soundcloud.com/l1-command/membership'))
   const foreign = await run(save('https://soundcloud.com/l1-command/foreign'), actor(other))
 
@@ -273,14 +274,13 @@ test('old include retries never undo newer removal; missing ownership and public
   expect((await denied(membership(true, included.version))).code).toBe('conflict')
   expect(
     (await denied(membership(true, removed.version, crypto.randomUUID(), foreign.mixId))).code,
-  ).toBe('conflict')
+  ).toBe('not_found')
   const noop = await run(membership(false, removed.version))
   expect(noop.version).toBe('revision:4')
   await db
     .update(mixes)
     .set({ published: true, revision: 2, lastOperationId: null })
     .where(eq(mixes.id, saved.mixId))
-  expect((await denied(membership(true, noop.version))).code).toBe('conflict')
   expect(
     (
       await denied(
@@ -289,17 +289,50 @@ test('old include retries never undo newer removal; missing ownership and public
             requestId: crypto.randomUUID(),
             mixId: saved.mixId,
             expectedVersion: 'revision:2',
-            notes: 'Cannot publish',
+            notes: 'Foreign edit',
+          })
+        }),
+        actor(other),
+      )
+    ).code,
+  ).toBe('not_found')
+  expect(
+    (
+      await denied(
+        Effect.gen(function* () {
+          return yield* (yield* ListeningCommandService).updateListeningNotes({
+            requestId: crypto.randomUUID(),
+            mixId: saved.mixId,
+            expectedVersion: 'revision:1',
+            notes: 'Stale edit',
           })
         }),
       )
     ).code,
   ).toBe('conflict')
-  expect((await db.select().from(mixes).where(eq(mixes.id, saved.mixId)))[0]?.notes).toBe('')
+
+  const publishedEdit = await run(
+    Effect.gen(function* () {
+      return yield* (yield* ListeningCommandService).updateListeningNotes({
+        requestId: crypto.randomUUID(),
+        mixId: saved.mixId,
+        expectedVersion: 'revision:2',
+        notes: 'Published edit',
+      })
+    }),
+  )
+
+  expect(publishedEdit.version).toBe('revision:3')
+  expect((await db.select().from(mixes).where(eq(mixes.id, saved.mixId)))[0]).toMatchObject({
+    notes: 'Published edit',
+    published: true,
+    revision: 3,
+  })
+  const publishedMembership = await run(membership(true, noop.version))
+  expect(publishedMembership.version).toBe('revision:5')
   expect(
-    (await db.select().from(collections).where(eq(collections.id, created.collectionId)))[0]
-      ?.revision,
-  ).toBe(4)
+    (await db.select().from(collections).where(eq(collections.id, created.collectionId)))[0],
+  ).toMatchObject({ published: false, revision: 5 })
 }, 30_000)
 
 test('replays recheck live account and stored target, and expired create never creates a replacement', async () => {
@@ -424,27 +457,26 @@ test('browser writers and MCP share revisions, publication guards and deletion f
       published: true,
     }),
   )
-  expect(
-    (
-      await denied(
-        Effect.gen(function* () {
-          return yield* (yield* ListeningCommandService).updateListeningNotes({
-            ...noteInput,
-            requestId: crypto.randomUUID(),
-            expectedVersion: 'revision:3',
-          })
-        }),
-      )
-    ).code,
-  ).toBe('conflict')
+
+  const publishedEdit = await run(
+    Effect.gen(function* () {
+      return yield* (yield* ListeningCommandService).updateListeningNotes({
+        ...noteInput,
+        requestId: crypto.randomUUID(),
+        expectedVersion: 'revision:3',
+      })
+    }),
+  )
+
+  expect(publishedEdit.version).toBe('revision:4')
   expect(await run(save('https://soundcloud.com/l1-command/browser-race'))).toEqual({
     mixId: saved.mixId,
-    version: 'revision:3',
+    version: 'revision:4',
   })
   expect((await db.select().from(mixes).where(eq(mixes.id, saved.mixId)))[0]).toMatchObject({
-    notes: 'Browser notes',
+    notes: 'MCP winner',
     published: true,
-    revision: 3,
+    revision: 4,
   })
 
   await browser(
@@ -476,7 +508,7 @@ test('browser writers and MCP share revisions, publication guards and deletion f
       )
     ).code,
   ).toBe('conflict')
-  await browser(deleteListeningItem(owner, saved.mixId, 'mix', 'revision:3'))
+  await browser(deleteListeningItem(owner, saved.mixId, 'mix', 'revision:4'))
   expect(
     await db.select().from(memberships).where(eq(memberships.collectionId, created.collectionId)),
   ).toEqual([])
@@ -499,6 +531,406 @@ test('browser writers and MCP share revisions, publication guards and deletion f
       )
     ).reason,
   ).toBe('conflict')
+}, 30_000)
+
+test('title, publication, published edits, membership and deletion keep revisions, fanout and replay safety', async () => {
+  const saved = await run(save('https://soundcloud.com/l1-command/lifecycle'))
+  const second = await run(save('https://soundcloud.com/l1-command/lifecycle-second'))
+
+  const created = await run(
+    Effect.gen(function* () {
+      return yield* (yield* ListeningCommandService).createCollection({
+        requestId: crypto.randomUUID(),
+        title: 'Lifecycle',
+        description: 'Original',
+      })
+    }),
+  )
+
+  const membership = (
+    included: boolean,
+    expectedVersion: string,
+    mixId = saved.mixId,
+    requestId = crypto.randomUUID(),
+  ) =>
+    Effect.gen(function* () {
+      return yield* (yield* ListeningCommandService).setCollectionMembership({
+        requestId,
+        collectionId: created.collectionId,
+        mixId,
+        expectedVersion,
+        included,
+      })
+    })
+
+  const included = await run(membership(true, created.version))
+  expect(included.version).toBe('revision:2')
+
+  const titleRequest = crypto.randomUUID()
+
+  const updateTitle = (
+    requestId = titleRequest,
+    expectedVersion = saved.version,
+    title = '  Renamed  ',
+  ) =>
+    Effect.gen(function* () {
+      return yield* (yield* ListeningCommandService).updateListeningTitle({
+        requestId,
+        mixId: saved.mixId,
+        expectedVersion,
+        title,
+      })
+    })
+
+  const titled = await run(updateTitle())
+  expect(titled).toEqual({ mixId: saved.mixId, version: 'revision:2' })
+  expect(await run(updateTitle())).toEqual(titled)
+  expect((await denied(updateTitle(titleRequest, saved.version, 'Changed'))).code).toBe('conflict')
+  expect((await denied(updateTitle(crypto.randomUUID(), saved.version, 'Stale'))).code).toBe(
+    'conflict',
+  )
+  expect((await db.select().from(mixes).where(eq(mixes.id, saved.mixId)))[0]).toMatchObject({
+    title: 'Renamed',
+    notes: '',
+    status: 'to-listen',
+    published: false,
+    revision: 2,
+  })
+
+  const publishRequest = crypto.randomUUID()
+
+  const publishMix = (
+    requestId = publishRequest,
+    expectedVersion = titled.version,
+    published = true,
+  ) =>
+    Effect.gen(function* () {
+      return yield* (yield* ListeningCommandService).setListeningPublished({
+        requestId,
+        mixId: saved.mixId,
+        expectedVersion,
+        published,
+      })
+    })
+
+  const published = await run(publishMix())
+  expect(published).toEqual({ mixId: saved.mixId, version: 'revision:3' })
+  expect(await run(publishMix())).toEqual(published)
+  expect((await denied(publishMix(crypto.randomUUID(), titled.version, false))).code).toBe(
+    'conflict',
+  )
+
+  const notesRequest = crypto.randomUUID()
+
+  const notesOnPublished = await run(
+    Effect.gen(function* () {
+      return yield* (yield* ListeningCommandService).updateListeningNotes({
+        requestId: notesRequest,
+        mixId: saved.mixId,
+        expectedVersion: published.version,
+        notes: 'Public notes',
+      })
+    }),
+  )
+
+  expect(notesOnPublished.version).toBe('revision:4')
+
+  const titleOnPublished = await run(
+    Effect.gen(function* () {
+      return yield* (yield* ListeningCommandService).updateListeningTitle({
+        requestId: crypto.randomUUID(),
+        mixId: saved.mixId,
+        expectedVersion: notesOnPublished.version,
+        title: 'Public title',
+      })
+    }),
+  )
+
+  expect(titleOnPublished.version).toBe('revision:5')
+
+  const statusOnPublished = await run(
+    Effect.gen(function* () {
+      return yield* (yield* ListeningCommandService).setListeningStatus({
+        requestId: crypto.randomUUID(),
+        mixId: saved.mixId,
+        expectedVersion: titleOnPublished.version,
+        status: 'listening',
+      })
+    }),
+  )
+
+  expect(statusOnPublished.version).toBe('revision:6')
+  expect(
+    await run(
+      Effect.gen(function* () {
+        return yield* (yield* ListeningCommandService).updateListeningNotes({
+          requestId: notesRequest,
+          mixId: saved.mixId,
+          expectedVersion: published.version,
+          notes: 'Public notes',
+        })
+      }),
+    ),
+  ).toEqual(notesOnPublished)
+  expect((await db.select().from(mixes).where(eq(mixes.id, saved.mixId)))[0]).toMatchObject({
+    title: 'Public title',
+    notes: 'Public notes',
+    status: 'listening',
+    published: true,
+    revision: 6,
+  })
+
+  const publishCollectionRequest = crypto.randomUUID()
+
+  const publishCollection = (
+    requestId = publishCollectionRequest,
+    expectedVersion = included.version,
+    published = true,
+  ) =>
+    Effect.gen(function* () {
+      return yield* (yield* ListeningCommandService).setCollectionPublished({
+        requestId,
+        collectionId: created.collectionId,
+        expectedVersion,
+        published,
+      })
+    })
+
+  const publishedCollection = await run(publishCollection())
+  expect(publishedCollection.version).toBe('revision:3')
+  expect(await run(publishCollection())).toEqual(publishedCollection)
+
+  const addedSecond = await run(membership(true, publishedCollection.version, second.mixId))
+  expect(addedSecond.version).toBe('revision:4')
+
+  const publicBefore = await Effect.runPromise(
+    withTestLayer(
+      publicListeningCollectionPage(created.collectionId, { limit: 20, offset: 0 }),
+      DatabaseTestLayer,
+    ),
+  )
+
+  expect(publicBefore.mixes.map((mix) => mix.id)).toEqual([saved.mixId])
+
+  const unpublishRequest = crypto.randomUUID()
+
+  const unpublishMix = () =>
+    Effect.gen(function* () {
+      return yield* (yield* ListeningCommandService).setListeningPublished({
+        requestId: unpublishRequest,
+        mixId: saved.mixId,
+        expectedVersion: statusOnPublished.version,
+        published: false,
+      })
+    })
+
+  const unpublished = await run(unpublishMix())
+  expect(unpublished).toEqual({ mixId: saved.mixId, version: 'revision:7' })
+  expect(await run(unpublishMix())).toEqual(unpublished)
+  expect((await db.select().from(mixes).where(eq(mixes.id, saved.mixId)))[0]).toMatchObject({
+    title: 'Public title',
+    notes: 'Public notes',
+    status: 'listening',
+    published: false,
+    revision: 7,
+  })
+
+  const collectionEditRequest = crypto.randomUUID()
+
+  const editCollection = (
+    requestId = collectionEditRequest,
+    expectedVersion = addedSecond.version,
+    title = 'Public collection title',
+  ) =>
+    Effect.gen(function* () {
+      return yield* (yield* ListeningCommandService).updateCollection({
+        requestId,
+        collectionId: created.collectionId,
+        expectedVersion,
+        title,
+        description: 'Changed',
+      })
+    })
+
+  const editedCollection = await run(editCollection())
+  expect(editedCollection.version).toBe('revision:5')
+  expect(await run(editCollection())).toEqual(editedCollection)
+  expect(
+    (await denied(editCollection(crypto.randomUUID(), addedSecond.version, 'Stale'))).code,
+  ).toBe('conflict')
+  expect(
+    (await db.select().from(collections).where(eq(collections.id, created.collectionId)))[0],
+  ).toMatchObject({
+    title: 'Public collection title',
+    description: 'Changed',
+    published: true,
+    revision: 5,
+  })
+
+  const removedSecond = await run(membership(false, editedCollection.version, second.mixId))
+  expect(removedSecond.version).toBe('revision:6')
+  expect((await db.select().from(mixes).where(eq(mixes.id, second.mixId)))[0]).toMatchObject({
+    published: false,
+    revision: 1,
+  })
+
+  const deleteMixRequest = crypto.randomUUID()
+
+  const deleteSavedMix = (
+    requestId = deleteMixRequest,
+    expectedVersion = unpublished.version,
+    mixId = saved.mixId,
+  ) =>
+    Effect.gen(function* () {
+      return yield* (yield* ListeningCommandService).deleteSavedMix({
+        requestId,
+        mixId,
+        expectedVersion,
+      })
+    })
+
+  expect(
+    (
+      await denied(
+        Effect.gen(function* () {
+          return yield* deleteSavedMix(crypto.randomUUID(), second.version, second.mixId)
+        }),
+        actor(other),
+      )
+    ).code,
+  ).toBe('not_found')
+  expect((await db.select().from(mixes).where(eq(mixes.id, second.mixId)))[0]).toMatchObject({
+    revision: 1,
+  })
+
+  const deletedMix = await run(deleteSavedMix())
+  expect(deletedMix).toEqual({
+    mixId: saved.mixId,
+    version: unpublished.version,
+    deleted: true,
+  })
+  expect(await db.select().from(mixes).where(eq(mixes.id, saved.mixId))).toEqual([])
+  expect(await db.select().from(memberships).where(eq(memberships.mixId, saved.mixId))).toEqual([])
+  expect(
+    (await db.select().from(collections).where(eq(collections.id, created.collectionId)))[0],
+  ).toMatchObject({ revision: 7, lastOperationId: null, published: true })
+  expect(await run(deleteSavedMix())).toEqual(deletedMix)
+  expect((await denied(deleteSavedMix(crypto.randomUUID(), unpublished.version))).code).toBe(
+    'not_found',
+  )
+  expect(
+    (
+      await denied(
+        Effect.gen(function* () {
+          return yield* (yield* ListeningCommandService).updateListeningNotes({
+            requestId: notesRequest,
+            mixId: saved.mixId,
+            expectedVersion: published.version,
+            notes: 'Public notes',
+          })
+        }),
+      )
+    ).code,
+  ).toBe('access_denied')
+
+  const readdedSecond = await run(membership(true, 'revision:7', second.mixId))
+  expect(readdedSecond.version).toBe('revision:8')
+
+  const deleteCollectionRequest = crypto.randomUUID()
+
+  const deleteCollection = (
+    requestId = deleteCollectionRequest,
+    expectedVersion = readdedSecond.version,
+  ) =>
+    Effect.gen(function* () {
+      return yield* (yield* ListeningCommandService).deleteCollection({
+        requestId,
+        collectionId: created.collectionId,
+        expectedVersion,
+      })
+    })
+
+  expect(
+    (
+      await denied(
+        Effect.gen(function* () {
+          return yield* deleteCollection(crypto.randomUUID(), readdedSecond.version)
+        }),
+        actor(other),
+      )
+    ).code,
+  ).toBe('not_found')
+
+  const deletedCollection = await run(deleteCollection())
+  expect(deletedCollection).toEqual({
+    collectionId: created.collectionId,
+    version: readdedSecond.version,
+    deleted: true,
+  })
+  expect(
+    await db.select().from(collections).where(eq(collections.id, created.collectionId)),
+  ).toEqual([])
+  expect(
+    await db.select().from(memberships).where(eq(memberships.collectionId, created.collectionId)),
+  ).toEqual([])
+  expect((await db.select().from(mixes).where(eq(mixes.id, second.mixId)))[0]).toMatchObject({
+    revision: 1,
+  })
+  expect(await run(deleteCollection())).toEqual(deletedCollection)
+  expect((await denied(deleteCollection(crypto.randomUUID(), readdedSecond.version))).code).toBe(
+    'not_found',
+  )
+
+  const overflowCollection = await run(
+    Effect.gen(function* () {
+      return yield* (yield* ListeningCommandService).createCollection({
+        requestId: crypto.randomUUID(),
+        title: 'Overflow guard',
+      })
+    }),
+  )
+
+  const overflowMembership = await run(
+    Effect.gen(function* () {
+      return yield* (yield* ListeningCommandService).setCollectionMembership({
+        requestId: crypto.randomUUID(),
+        collectionId: overflowCollection.collectionId,
+        mixId: second.mixId,
+        expectedVersion: overflowCollection.version,
+        included: true,
+      })
+    }),
+  )
+
+  expect(overflowMembership.version).toBe('revision:2')
+  await db
+    .update(collections)
+    .set({ revision: Number.MAX_SAFE_INTEGER })
+    .where(eq(collections.id, overflowCollection.collectionId))
+
+  expect(
+    (
+      await denied(
+        Effect.gen(function* () {
+          return yield* deleteSavedMix(crypto.randomUUID(), second.version, second.mixId)
+        }),
+      )
+    ).code,
+  ).toBe('conflict')
+  expect((await db.select().from(mixes).where(eq(mixes.id, second.mixId)))[0]).toMatchObject({
+    revision: 1,
+  })
+  expect(
+    (
+      await db.select().from(collections).where(eq(collections.id, overflowCollection.collectionId))
+    )[0],
+  ).toMatchObject({ revision: Number.MAX_SAFE_INTEGER })
+  expect(
+    await db
+      .select()
+      .from(memberships)
+      .where(eq(memberships.collectionId, overflowCollection.collectionId)),
+  ).toHaveLength(1)
 }, 30_000)
 
 test('session loss after a browser claim rolls back membership and deletion fanout atomically', async () => {

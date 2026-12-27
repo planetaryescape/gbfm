@@ -5,7 +5,7 @@ import {
   ListeningDocument,
   type SaveMixesInput,
 } from '@gbfm/api/listening'
-import { and, count, desc, eq, exists, inArray, lt, not, sql, type SQL } from 'drizzle-orm'
+import { and, count, desc, eq, sql, type SQL } from 'drizzle-orm'
 import { Effect, Schema } from 'effect'
 
 import { user } from '@/db/auth.schema'
@@ -19,6 +19,20 @@ import { createPaginationMetadata } from '@/lib/pagination'
 import { CommandAuthority } from '@/mcp/command-authority'
 
 import { parseListeningSource } from './listening-import'
+import {
+  collectionDeleteClaimQuery,
+  collectionDeleteQuery,
+  insertCollectionQuery,
+  membershipClaimQuery,
+  membershipMutationQuery,
+  mixDeleteClaimQuery,
+  mixDeleteFanoutQuery,
+  mixDeleteQuery,
+  ownedCollectionFilter,
+  ownedMixFilter,
+  updateCollectionQuery,
+  updateMixQuery,
+} from './listening-statements'
 
 /** Expected workspace failures; persistence details never reach clients. */
 export class ListeningError extends Schema.TaggedError<ListeningError>()('ListeningError', {
@@ -32,8 +46,6 @@ const query = <A>(run: () => PromiseLike<A>) =>
   })
 
 const notFound = () => new ListeningError({ reason: 'not-found' })
-
-const maximumRevision = Number.MAX_SAFE_INTEGER
 
 // The malformed constant deliberately raises a SQLite error on authority loss,
 // rolling the entire batch back instead of committing only its earlier statements.
@@ -83,7 +95,7 @@ export const listeningLibrary = Effect.fn('Listening.library')(function* (userId
   const db = yield* Database
 
   const saved = yield* query(() =>
-    db.select().from(mixes).where(eq(mixes.userId, userId)).orderBy(desc(mixes.createdAt)),
+    db.select().from(mixes).where(ownedMixFilter(userId)).orderBy(desc(mixes.createdAt)),
   )
 
   const owned = yield* query(() =>
@@ -98,7 +110,7 @@ export const listeningLibrary = Effect.fn('Listening.library')(function* (userId
       })
       .from(collections)
       .innerJoin(user, eq(user.id, collections.userId))
-      .where(eq(collections.userId, userId))
+      .where(ownedCollectionFilter(userId))
       .orderBy(desc(collections.createdAt)),
   )
 
@@ -108,7 +120,7 @@ export const listeningLibrary = Effect.fn('Listening.library')(function* (userId
       .from(memberships)
       .innerJoin(collections, eq(collections.id, memberships.collectionId))
       .innerJoin(mixes, eq(mixes.id, memberships.mixId))
-      .where(and(eq(collections.userId, userId), eq(mixes.userId, userId))),
+      .where(and(ownedCollectionFilter(userId), ownedMixFilter(userId))),
   )
 
   return yield* Schema.decodeUnknownEffect(ListeningDocument)({
@@ -292,27 +304,20 @@ export const editListeningMix = Effect.fn('Listening.editMix')(function* (
   const db = yield* Database
   const liveGuard = yield* writeGuard(userId)
 
-  const { expectedVersion, ...values } = input
-
   const rows = yield* query(() =>
-    db
-      .update(mixes)
-      .set({
-        ...values,
+    updateMixQuery(db, {
+      actorId: userId,
+      mixId: id,
+      expectedRevision: Number(input.expectedVersion.slice('revision:'.length)),
+      marker: null,
+      guard: liveGuard,
+      values: {
         title: input.title.trim(),
-        revision: sql`${mixes.revision} + 1`,
-        lastOperationId: null,
-      })
-      .where(
-        and(
-          eq(mixes.userId, userId),
-          eq(mixes.id, id),
-          liveGuard,
-          eq(mixes.revision, Number(expectedVersion.slice('revision:'.length))),
-          lt(mixes.revision, maximumRevision),
-        ),
-      )
-      .returning({ id: mixes.id }),
+        notes: input.notes,
+        status: input.status,
+        published: input.published,
+      },
+    }),
   )
 
   if (!rows.length) yield* failedWrite(userId, id, 'mix')
@@ -336,24 +341,16 @@ export const writeListeningCollection = Effect.fn('Listening.writeCollection')(f
 
   if (!id) {
     const rows = yield* query(() =>
-      db
-        .insert(collections)
-        .select(
-          db
-            .select({
-              id: sql<string>`${crypto.randomUUID()}`.as('id'),
-              userId: sql<string>`${userId}`.as('user_id'),
-              title: sql<string>`${values.title}`.as('title'),
-              description: sql<string>`${values.description}`.as('description'),
-              published: sql<boolean>`${Number(values.published)}`.as('published'),
-              revision: sql<number>`1`.as('revision'),
-              lastOperationId: sql<string | null>`NULL`.as('last_operation_id'),
-              createdAt: sql<number>`${Date.now()}`.as('created_at'),
-            })
-            .from(user)
-            .where(and(eq(user.id, userId), liveGuard)),
-        )
-        .returning({ id: collections.id }),
+      insertCollectionQuery(db, {
+        id: crypto.randomUUID(),
+        actorId: userId,
+        title: values.title,
+        description: values.description,
+        published: values.published,
+        marker: null,
+        createdAt: Date.now(),
+        guard: liveGuard,
+      }),
     )
 
     if (!rows.length) yield* writeGuard(userId)
@@ -367,19 +364,14 @@ export const writeListeningCollection = Effect.fn('Listening.writeCollection')(f
       : yield* new ListeningError({ reason: 'invalid' })
 
   const rows = yield* query(() =>
-    db
-      .update(collections)
-      .set({ ...values, revision: sql`${collections.revision} + 1`, lastOperationId: null })
-      .where(
-        and(
-          eq(collections.userId, userId),
-          eq(collections.id, id),
-          liveGuard,
-          eq(collections.revision, Number(expectedVersion.slice('revision:'.length))),
-          lt(collections.revision, maximumRevision),
-        ),
-      )
-      .returning({ id: collections.id }),
+    updateCollectionQuery(db, {
+      actorId: userId,
+      collectionId: id,
+      expectedRevision: Number(expectedVersion.slice('revision:'.length)),
+      marker: null,
+      guard: liveGuard,
+      values,
+    }),
   )
 
   if (!rows.length) yield* failedWrite(userId, id, 'collection')
@@ -397,71 +389,35 @@ export const setListeningMembership = Effect.fn('Listening.membership')(function
   const liveGuard = yield* writeGuard(userId)
   const attemptId = crypto.randomUUID()
 
-  const ownedCollection = db
-    .select({ id: collections.id })
-    .from(collections)
-    .where(
-      and(
-        eq(collections.id, collectionId),
-        eq(collections.userId, userId),
-        eq(collections.lastOperationId, attemptId),
-      ),
-    )
+  const claim = membershipClaimQuery(db, {
+    actorId: userId,
+    collectionId,
+    mixId,
+    expectedRevision: Number(expectedVersion.slice('revision:'.length)),
+    attemptId,
+    guard: liveGuard,
+  })
 
-  const ownedMix = db
-    .select({ id: mixes.id })
-    .from(mixes)
-    .where(and(eq(mixes.id, mixId), eq(mixes.userId, userId)))
-
-  const claim = db
-    .update(collections)
-    .set({ revision: sql`${collections.revision} + 1`, lastOperationId: attemptId })
-    .where(
-      and(
-        eq(collections.id, collectionId),
-        eq(collections.userId, userId),
-        eq(collections.revision, Number(expectedVersion.slice('revision:'.length))),
-        liveGuard,
-        lt(collections.revision, maximumRevision),
-        exists(ownedMix),
-      ),
-    )
-    .returning({ id: collections.id })
-
-  const mutation = included
-    ? db
-        .insert(memberships)
-        .select(
-          db
-            .select({ collectionId: collections.id, mixId: mixes.id })
-            .from(collections)
-            .innerJoin(mixes, eq(mixes.userId, collections.userId))
-            .where(
-              and(
-                eq(collections.id, collectionId),
-                eq(mixes.id, mixId),
-                eq(collections.userId, userId),
-                eq(collections.lastOperationId, attemptId),
-                liveGuard,
-              ),
-            ),
-        )
-        .onConflictDoNothing()
-    : db
-        .delete(memberships)
-        .where(
-          and(
-            inArray(memberships.collectionId, ownedCollection),
-            inArray(memberships.mixId, ownedMix),
-            liveGuard,
-          ),
-        )
+  const mutation = membershipMutationQuery(db, {
+    actorId: userId,
+    collectionId,
+    mixId,
+    included,
+    attemptId,
+    guard: liveGuard,
+  })
 
   // A losing CAS cannot run coupled DML: the physical-attempt marker is fresh each time.
   const [rows] = yield* query(() => db.batch([claim, mutation, assertLiveAuthority(db, liveGuard)]))
 
   if (!rows.length) {
-    const [mix] = yield* query(() => ownedMix)
+    const [mix] = yield* query(() =>
+      db
+        .select({ id: mixes.id })
+        .from(mixes)
+        .where(and(eq(mixes.id, mixId), ownedMixFilter(userId)))
+        .limit(1),
+    )
 
     if (!mix) yield* notFound()
     yield* failedWrite(userId, collectionId, 'collection')
@@ -477,20 +433,26 @@ export const deleteListeningItem = Effect.fn('Listening.delete')(function* (
 ) {
   const db = yield* Database
   const liveGuard = yield* writeGuard(userId)
+  const attemptId = crypto.randomUUID()
 
   if (kind === 'collection') {
-    const rows = yield* query(() =>
-      db
-        .delete(collections)
-        .where(
-          and(
-            eq(collections.id, id),
-            eq(collections.userId, userId),
-            eq(collections.revision, Number(expectedVersion.slice('revision:'.length))),
-            liveGuard,
-          ),
-        )
-        .returning({ id: collections.id }),
+    const claim = collectionDeleteClaimQuery(db, {
+      actorId: userId,
+      collectionId: id,
+      expectedRevision: Number(expectedVersion.slice('revision:'.length)),
+      attemptId,
+      guard: liveGuard,
+    })
+
+    const deletion = collectionDeleteQuery(db, {
+      actorId: userId,
+      collectionId: id,
+      attemptId,
+      guard: liveGuard,
+    })
+
+    const [rows] = yield* query(() =>
+      db.batch([claim, deletion, assertLiveAuthority(db, liveGuard)]),
     )
 
     if (!rows.length) yield* failedWrite(userId, id, kind)
@@ -498,46 +460,31 @@ export const deleteListeningItem = Effect.fn('Listening.delete')(function* (
     return
   }
 
-  const attemptId = crypto.randomUUID()
+  const claim = mixDeleteClaimQuery(db, {
+    actorId: userId,
+    mixId: id,
+    expectedRevision: Number(expectedVersion.slice('revision:'.length)),
+    attemptId,
+    guard: liveGuard,
+  })
 
-  const affected = db
-    .select({ id: memberships.collectionId })
-    .from(memberships)
-    .where(eq(memberships.mixId, id))
+  const fanout = mixDeleteFanoutQuery(db, {
+    actorId: userId,
+    mixId: id,
+    attemptId,
+    guard: liveGuard,
+  })
 
-  const overflow = db
-    .select({ id: collections.id })
-    .from(collections)
-    .where(and(inArray(collections.id, affected), eq(collections.revision, maximumRevision)))
-
-  const winner = db
-    .select({ id: mixes.id })
-    .from(mixes)
-    .where(and(eq(mixes.id, id), eq(mixes.userId, userId), eq(mixes.lastOperationId, attemptId)))
+  const deletion = mixDeleteQuery(db, {
+    actorId: userId,
+    mixId: id,
+    attemptId,
+    guard: liveGuard,
+  })
 
   // Revision invalidation and FK cascade share one atomic batch; no stale collection survives.
   const [rows] = yield* query(() =>
-    db.batch([
-      db
-        .update(mixes)
-        .set({ lastOperationId: attemptId })
-        .where(
-          and(
-            eq(mixes.id, id),
-            eq(mixes.userId, userId),
-            eq(mixes.revision, Number(expectedVersion.slice('revision:'.length))),
-            liveGuard,
-            not(exists(overflow)),
-          ),
-        )
-        .returning({ id: mixes.id }),
-      db
-        .update(collections)
-        .set({ revision: sql`${collections.revision} + 1`, lastOperationId: null })
-        .where(and(inArray(collections.id, affected), exists(winner), liveGuard)),
-      db.delete(mixes).where(and(inArray(mixes.id, winner), liveGuard)),
-      assertLiveAuthority(db, liveGuard),
-    ]),
+    db.batch([claim, fanout, deletion, assertLiveAuthority(db, liveGuard)]),
   )
 
   if (!rows.length) yield* failedWrite(userId, id, kind)

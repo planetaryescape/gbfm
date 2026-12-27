@@ -14,6 +14,7 @@ import { SafeAreaView } from 'react-native-screens/experimental'
 
 import { StationSpinner } from '@/components/StationSpinner'
 import { haptics } from '@/feedback/haptics'
+import { routes } from '@/navigation/routes'
 import { useAuthStore } from '@/store/auth'
 import { useThemeColors } from '@/theme/colors'
 import { composerControls } from '@/tweets/composerOwner'
@@ -73,14 +74,14 @@ export function TweetComposer({
     requestAnimationFrame(() => input.current?.setSelection(next.cursor, next.cursor))
   }
 
-  const close = () => (router.canGoBack() ? router.back() : router.replace('/(tabs)/(tweets)'))
+  const close = () => (router.canGoBack() ? router.back() : router.replace(routes.tweets))
 
   const published = (slug: string) => {
     void haptics.success()
 
     leave(() => {
       if (editing || replying) close()
-      else router.replace({ pathname: '/(tabs)/(tweets)/tweet/[slug]', params: { slug } })
+      else router.replace(routes.tweet(slug))
     })
   }
 
@@ -127,13 +128,16 @@ export function TweetComposer({
     ])
   }
 
-  const status = composer.error
-    ? { tone: 'error' as const, text: composer.error }
-    : composer.notice
-      ? { tone: 'success' as const, text: composer.notice }
-      : user && !allowed
-        ? { tone: 'muted' as const, text: 'Posting needs a creator account. Your draft is saved.' }
-        : null
+  const status: { readonly tone: 'error' | 'success' | 'muted'; readonly text: string } | null =
+    composer.error
+      ? { tone: 'error', text: composer.error }
+      : composer.notice
+        ? { tone: 'success', text: composer.notice }
+        : user && !allowed
+          ? { tone: 'muted', text: 'Posting needs a creator account. Your draft is saved.' }
+          : !editing && !busy && controls.editable && draft?.text.trim()
+            ? { tone: 'muted', text: 'Draft saved on this phone.' }
+            : null
 
   return (
     <SafeAreaView
@@ -150,19 +154,14 @@ export function TweetComposer({
           const recoveryTarget = replyTo ?? draft?.slug
 
           if (controls.requiresThreadCheck && recoveryTarget) {
-            leave(() =>
-              router.replace({
-                pathname: '/(tabs)/(tweets)/tweet/[slug]',
-                params: { slug: recoveryTarget },
-              }),
-            )
+            leave(() => router.replace(routes.tweet(recoveryTarget)))
 
             return
           }
 
           composer.save(true, published)
         }}
-        onSignIn={() => router.push('/sign-in')}
+        onSignIn={() => router.push(routes.signIn)}
       />
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -172,7 +171,7 @@ export function TweetComposer({
           <>
             <ScrollView
               keyboardShouldPersistTaps='handled'
-              contentContainerStyle={{ padding: 16, gap: 16 }}>
+              contentContainerStyle={{ padding: 20, gap: 14 }}>
               <ComposerInput
                 ref={input}
                 text={draft.text}
@@ -194,13 +193,13 @@ export function TweetComposer({
                 busy={busy}
                 onRecover={composer.recover}
               />
+              <ComposerFooter
+                length={tweetLength(draft.text)}
+                status={status}
+                saveLabel={controls.canSave ? 'Save to drafts' : null}
+                onSave={() => composer.save(false, published)}
+              />
             </ScrollView>
-            <ComposerFooter
-              length={tweetLength(draft.text)}
-              status={status}
-              saveLabel={controls.canSave ? 'Save to drafts' : null}
-              onSave={() => composer.save(false, published)}
-            />
           </>
         ) : (
           <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12 }}>

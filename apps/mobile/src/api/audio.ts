@@ -1,10 +1,6 @@
-import { Api } from '@gbfm/api/api'
 import { Data, Effect, Option, Stream, type Redacted } from 'effect'
-import { HttpClient, HttpClientRequest } from 'effect/http'
-import { HttpApiClient } from 'effect/http-api'
 
-import { getAudioApiClient, getHttpClient, type AudioApiClient } from '@/api/client'
-import { env } from '@/env'
+import { getAudioApiClient, signedInApi, type AudioApiClient } from '@/api/client'
 
 import { publishedOnly } from './publicContent'
 
@@ -22,13 +18,7 @@ export const getFeaturedMix = Effect.gen(function* () {
 export const getVisibleFeaturedMix = Effect.fn('Audio.getVisibleFeaturedMix')(function* (
   sessionToken: Redacted.Redacted,
 ) {
-  const httpClient = yield* getHttpClient
-
-  const audio = yield* HttpApiClient.group(Api, {
-    group: 'audio',
-    baseUrl: env.EXPO_PUBLIC_API_URL,
-    httpClient: HttpClient.mapRequest(httpClient, HttpClientRequest.bearerToken(sessionToken)),
-  })
+  const audio = yield* signedInApi('audio', sessionToken)
 
   const result = yield* audio.getAudioByType({
     params: { type: 'mix' },
@@ -40,7 +30,7 @@ export const getVisibleFeaturedMix = Effect.fn('Audio.getVisibleFeaturedMix')(fu
 
 class IncompleteMixes extends Data.TaggedError('IncompleteMixes')<{ readonly offset: number }> {}
 
-export const loadDraftMixes = Effect.fn('Audio.loadDraftMixes')(
+export const loadAllMixes = Effect.fn('Audio.loadAllMixes')(
   (audio: Pick<AudioApiClient, 'getAudioByType'>) =>
     Stream.paginate(0, (offset) =>
       Effect.gen(function* () {
@@ -65,22 +55,23 @@ export const loadDraftMixes = Effect.fn('Audio.loadDraftMixes')(
 
         return page
       }),
-    ).pipe(
-      Stream.runCollect,
-      Effect.map((items) => items.filter((mix) => mix.draft)),
-    ),
+    ).pipe(Stream.runCollect),
+)
+
+export const getMixes = getAudioApiClient.pipe(
+  Effect.flatMap(loadAllMixes),
+  Effect.map(publishedOnly),
+)
+
+export const loadDraftMixes = Effect.fn('Audio.loadDraftMixes')(
+  (audio: Pick<AudioApiClient, 'getAudioByType'>) =>
+    loadAllMixes(audio).pipe(Effect.map((items) => items.filter((mix) => mix.draft))),
 )
 
 export const getVisibleDraftMixes = Effect.fn('Audio.getVisibleDraftMixes')(function* (
   sessionToken: Redacted.Redacted,
 ) {
-  const httpClient = yield* getHttpClient
-
-  const audio = yield* HttpApiClient.group(Api, {
-    group: 'audio',
-    baseUrl: env.EXPO_PUBLIC_API_URL,
-    httpClient: HttpClient.mapRequest(httpClient, HttpClientRequest.bearerToken(sessionToken)),
-  })
+  const audio = yield* signedInApi('audio', sessionToken)
 
   return yield* loadDraftMixes(audio)
 })

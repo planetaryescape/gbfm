@@ -1,5 +1,6 @@
-import { Effect, Result } from 'effect'
+import { Effect, Match, Result } from 'effect'
 import { HttpClient, HttpClientResponse } from 'effect/http'
+import { HttpApiError } from 'effect/http-api'
 import { expect, test } from 'vitest'
 
 import {
@@ -31,12 +32,11 @@ const fixture = (respond: (path: string) => Response) => {
       requests.push({
         method: request.method,
         path: url.pathname,
-        body:
-          body._tag === 'Uint8Array'
-            ? JSON.parse(new TextDecoder().decode(body.body))
-            : body._tag === 'FormData'
-              ? body.formData
-              : null,
+        body: Match.value(body).pipe(
+          Match.tag('Uint8Array', ({ body }) => JSON.parse(new TextDecoder().decode(body))),
+          Match.tag('FormData', ({ formData }) => formData),
+          Match.orElse(() => null),
+        ),
       })
 
       return HttpClientResponse.fromWeb(request, respond(url.pathname))
@@ -194,7 +194,9 @@ test('an email choice sends only the switch that moved', async () => {
 })
 
 test('an expired session asks for a new sign-in', async () => {
-  const { connection } = fixture(() => Response.json({ _tag: 'Unauthorized' }, { status: 401 }))
+  const { connection } = fixture(() =>
+    Response.json(new HttpApiError.Unauthorized({}), { status: 401 }),
+  )
 
   const result = await Effect.runPromise(
     saveEmailPreference(connection, 'systemEnabled', false).pipe(Effect.result),

@@ -20,7 +20,7 @@ export function ProfileLinks({
     <>
       {links.map((link, index) => (
         <TextField
-          key={index}
+          key={link.platform}
           label={linkLabels[link.platform]}
           placeholder='Paste the link. Leave empty to remove it.'
           value={link.url}

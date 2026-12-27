@@ -1,5 +1,5 @@
 import { Effect } from 'effect'
-import { useRef } from 'react'
+import { useLayoutEffect, useRef } from 'react'
 
 import type { Profile } from '@/api/account'
 import { useAuthStore, useSetAuth } from '@/store/auth'
@@ -10,7 +10,10 @@ export const useUpdateSessionUser = () => {
   const { user, sessionToken } = useAuthStore((session) => session)
   const setAuth = useSetAuth()
   const current = useRef({ user, sessionToken })
-  current.current = { user, sessionToken }
+
+  useLayoutEffect(() => {
+    current.current = { user, sessionToken }
+  }, [user, sessionToken])
 
   return (profile: SavedProfile | null) =>
     Effect.suspend(() =>

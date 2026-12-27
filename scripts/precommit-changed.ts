@@ -16,6 +16,7 @@ const ROOT_FULL_REBUILD_FILES = new Set([
   'tsconfig.base.json',
   '.oxlintrc.json',
   '.oxfmtrc.json',
+  'lefthook.yml',
 ])
 
 const FORMAT_EXTENSIONS = new Set(['.js', '.ts', '.tsx', '.jsx', '.mjs', '.cjs', '.json', '.css'])
@@ -191,7 +192,8 @@ if (formatTargets.length > 0) {
 if (lintTargets.length > 0) {
   const lintCode = await runInherit([
     'bun',
-    './node_modules/oxlint/dist/cli.js',
+    'run',
+    'lint:files',
     ...lintTargets,
     '--fix',
     '--no-error-on-unmatched-pattern',

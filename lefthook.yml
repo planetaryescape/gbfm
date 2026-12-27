@@ -3,7 +3,7 @@ pre-commit:
   commands:
     format-and-lint:
       glob: '*.{js,ts,cjs,mjs,d.cts,d.mts,jsx,tsx,json,jsonc,css}'
-      run: bun oxfmt --write --no-error-on-unmatched-pattern {staged_files} && bun oxlint --fix --no-error-on-unmatched-pattern {staged_files} && bun oxfmt --write --no-error-on-unmatched-pattern {staged_files}
+      run: bun oxfmt --write --no-error-on-unmatched-pattern {staged_files} && bun run lint:files --fix --no-error-on-unmatched-pattern {staged_files} && bun oxfmt --write --no-error-on-unmatched-pattern {staged_files}
       stage_fixed: true
 
     format-svelte:

@@ -24,8 +24,9 @@
     "test:packages": "bun scripts/run-parallel.ts 'alchemy::bun run test:alchemy' 'observability::bun --filter @gbfm/observability test' 'social-card::bun --filter @gbfm/social-card test' 'core::bun --filter @gbfm/core test' 'theme::bun --filter @gbfm/theme test' 'player::bun --filter @gbfm/player test' 'mobile::bun --filter @gbfm/mobile test' 'pdf-generator::bun --filter @gbfm/pdf-generator test' 'server:unit::bun --filter @gbfm/server test:unit' 'social-image::bun --filter @gbfm/social-image test' 'cdn-router::bun --filter @gbfm/cdn-router test'",
     "test:alchemy": "vitest run alchemy",
     "test:www": "bun --filter @gbfm/www unit",
-    "lint": "bun ./node_modules/oxlint/dist/cli.js alchemy alchemy.run.ts apps/*/src apps/cdn-router packages '*.{js,ts,tsx,jsx}' --no-error-on-unmatched-pattern",
-    "lint:fix": "bun ./node_modules/oxlint/dist/cli.js alchemy alchemy.run.ts apps/*/src apps/cdn-router packages '*.{js,ts,tsx,jsx}' --fix --no-error-on-unmatched-pattern",
+    "lint:files": "RAYON_NUM_THREADS=4 bun --bun effect-tsgo --tsrs-lint oxlint --threads=4",
+    "lint": "bun run lint:files alchemy alchemy.run.ts apps/*/src apps/cdn-router packages '*.{js,ts,tsx,jsx}' --no-error-on-unmatched-pattern",
+    "lint:fix": "bun run lint:files alchemy alchemy.run.ts apps/*/src apps/cdn-router packages '*.{js,ts,tsx,jsx}' --fix --no-error-on-unmatched-pattern",
     "format": "node ./node_modules/oxfmt/dist/cli.js apps/*/src apps/cdn-router packages '*.{js,ts,tsx,jsx,json,css}' --write --no-error-on-unmatched-pattern",
     "format:check": "node ./node_modules/oxfmt/dist/cli.js apps/*/src apps/cdn-router packages '*.{js,ts,tsx,jsx,json,css}' --check --no-error-on-unmatched-pattern",
     "check": "bun run format && bun run lint:fix",
@@ -48,7 +49,7 @@
   },
   "devDependencies": {
     "@cloudflare/workers-types": "5.20261023.1",
-    "@effect/tsgo": "0.56.0",
+    "@effect/tsgo": "0.67.7",
     "@oxlint/plugins": "1.89.0",
     "@semantic-release/changelog": "7.0.0",
     "@semantic-release/git": "11.0.1",
@@ -63,6 +64,7 @@
     "oxlint-tsgolint": "7.0.2004",
     "portless": "0.15.10",
     "semantic-release": "25.0.9",
+    "tsrs": "0.23.0-ts7.1.0-beta",
     "turbo": "2.11.10",
     "typescript": "7.0.2"
   },

@@ -2,7 +2,7 @@ import type { RichContentBlock, RichContentInline } from '@gbfm/rich-content/sch
 import { Data } from 'effect'
 import { expect, test } from 'vitest'
 
-import { writeUpOf } from './writeUp'
+import { writeUpContent, writeUpOf } from './writeUp'
 
 const blocks = Data.taggedEnum<RichContentBlock>()
 
@@ -38,5 +38,90 @@ test('the opening keeps its heading and the rest waits behind it', () => {
   expect(writeUp(context, opening, heading('tracklist'), tracklist, later)).toEqual({
     lead: [context, opening],
     rest: [later],
+  })
+})
+
+test('private write-ups project nested mixed content to inert prose, while public blocks stay intact', () => {
+  const image = inlines.Image({
+    src: 'https://public.example.test/cover.jpg',
+    alt: 'Cover description',
+    title: null,
+  })
+  const nested = blocks.CardGroup({
+    children: [
+      blocks.Quote({
+        children: [
+          blocks.List({
+            ordered: false,
+            start: null,
+            items: [
+              {
+                checked: null,
+                children: [
+                  blocks.Paragraph({
+                    children: [
+                      inlines.Text({ value: 'Listen: ' }),
+                      {
+                        _tag: 'Strong',
+                        children: [
+                          inlines.Link({
+                            href: 'https://third-party.example.test',
+                            title: null,
+                            children: [image],
+                          }),
+                        ],
+                      },
+                    ],
+                  }),
+                ],
+              },
+            ],
+          }),
+        ],
+      }),
+    ],
+  })
+  const media = blocks.ExternalMediaEmbed({
+    provider: 'youtube',
+    title: 'Recorded conversation',
+    canonicalUrl: 'https://youtube.com/watch?v=fixture',
+    embedUrl: 'https://youtube.com/embed/fixture',
+    aspectRatio: 1.5,
+  })
+  const music = blocks.MusicEmbed({
+    music: {
+      entityType: 'album',
+      entityId: 'fixture',
+      title: 'Record title',
+      artists: ['Artist'],
+      description: null,
+      imageUrl: 'https://public.example.test/music.jpg',
+      canonicalUrl: 'https://provider.example.test/album',
+      links: [],
+      tracks: [],
+    },
+    genres: [],
+    blurb: 'Authored note',
+    showTracks: false,
+  })
+  const table = blocks.Table({ align: [], rows: [[[image, inlines.Text({ value: ' Caption' })]]] })
+  const document = {
+    version: 1,
+    blocks: [nested, media, music, table, paragraph('https://example.test stays plain text')],
+  } satisfies Parameters<typeof writeUpOf>[0]
+
+  expect(writeUpContent(document, null, 'private-preview')).toEqual({
+    policy: 'private-preview',
+    text: 'Listen: Cover description\n\nRecorded conversation\n\nRecord title · Artist\nAuthored note\n\nCover description Caption\n\nhttps://example.test stays plain text',
+  })
+  expect(writeUpContent(document, 'Fallback', 'public')).toEqual({
+    policy: 'public',
+    lead: [nested],
+    rest: [media, music, table, document.blocks[4]],
+    description: 'Fallback',
+  })
+  expect(writeUpContent(undefined, 'Private description', 'private-preview')).toEqual({
+    policy: 'private-preview',
+    text: 'Private description',
   })
 })

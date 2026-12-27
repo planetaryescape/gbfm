@@ -36,7 +36,11 @@ function AboutShow({ show, settled }: { readonly show: ShowSummary; readonly set
       {show.draft ? <DraftLabel /> : null}
       {hosts ? <AppText variant='headline'>{`Hosted by ${hosts}`}</AppText> : null}
       {settled ? (
-        <WriteUp document={show.richContent} description={show.description} />
+        <WriteUp
+          document={show.richContent}
+          description={show.description}
+          policy={show.draft ? 'private-preview' : 'public'}
+        />
       ) : (
         <LoadingBlock height={60} />
       )}

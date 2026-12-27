@@ -41,6 +41,14 @@
       "expo-status-bar",
       "expo-web-browser",
       [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow gbfm to use a photo you choose as your profile picture.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
+      ],
+      [
         "expo-sharing",
         {
           "ios": {
@@ -62,7 +70,7 @@
     ],
     "name": "gbfm",
     "slug": "gbfm",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "runtimeVersion": {
       "policy": "appVersion"
     },

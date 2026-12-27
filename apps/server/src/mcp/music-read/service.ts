@@ -12,6 +12,7 @@ import {
   type ArtistDiscographyInput,
   type FilterMusicInput,
   type GetMusicEntitiesInput,
+  type GetMusicEntitiesResult,
   type LabelCatalogueInput,
   type LookupMusicUrlInput,
   MusicEntity,
@@ -37,6 +38,14 @@ const StoredEntity = Schema.Struct({
   slug: Schema.String,
   updatedAt: Schema.Number,
 })
+
+const StoredLink = Schema.Struct({
+  ...MusicRef.fields,
+  platform: Schema.String,
+  url: Schema.String,
+})
+
+const entityKey = (ref: typeof MusicRef.Type) => `${ref.entityType}:${ref.entityId}`
 
 const searchPolicy = Schema.decodeUnknownSync(
   Schema.Struct({
@@ -96,14 +105,10 @@ const makeService = Effect.gen(function* () {
       : Effect.succeed(value)
   }
 
-  const project = Effect.fn('MusicRead.project')(function* (row: typeof StoredEntity.Type) {
-    const links = yield* query(
-      sql`select platform, url from music_entity_links
-      where entity_type = ${row.entityType} and entityId = ${row.entityId}
-      and status = 'verified' order by platform, id limit 21`,
-      Schema.Struct({ platform: Schema.String, url: Schema.String }),
-    )
-
+  const projectWithLinks = Effect.fn('MusicRead.projectWithLinks')(function* (
+    row: typeof StoredEntity.Type,
+    links: ReadonlyArray<typeof StoredLink.Type>,
+  ) {
     // Existing rows can contain arbitrary URLs. Never expose credentials or private destinations.
     const safeLinks = yield* Effect.forEach(links.slice(0, 20), (link) =>
       parseMusicSource(link.url).pipe(
@@ -123,6 +128,59 @@ const makeService = Effect.gen(function* () {
     }).pipe(Effect.mapError(unavailable))
   })
 
+  const projectMany = Effect.fn('MusicRead.projectMany')(function* (
+    rows: ReadonlyArray<typeof StoredEntity.Type>,
+  ) {
+    if (rows.length === 0) return []
+
+    const refs = [
+      ...new Map(
+        rows.map(({ entityType, entityId }) => [
+          entityKey({ entityType, entityId }),
+          { entityType, entityId },
+        ]),
+      ).values(),
+    ]
+
+    const links = yield* query(
+      sql`with requested as (
+        select json_extract(value, '$.entityType') as entityType,
+          json_extract(value, '$.entityId') as entityId from json_each(${JSON.stringify(refs)})
+      )
+      select l.entity_type as entityType, l.entityId, l.platform, l.url
+      from requested r cross join music_entity_links l where l.id in (
+        select candidate.id from music_entity_links candidate
+        where candidate.entity_type = r.entityType and candidate.entityId = r.entityId
+          and candidate.status = 'verified'
+        order by candidate.platform, candidate.id limit 21
+      )
+      order by l.entity_type, l.entityId, l.platform, l.id`,
+      StoredLink,
+    )
+
+    const grouped = new Map<string, Array<typeof StoredLink.Type>>()
+
+    for (const link of links) {
+      const key = entityKey(link)
+      const group = grouped.get(key)
+
+      if (group) group.push(link)
+      else grouped.set(key, [link])
+    }
+
+    return yield* Effect.forEach(rows, (row) =>
+      projectWithLinks(row, grouped.get(entityKey(row)) ?? []),
+    )
+  })
+
+  const project = Effect.fn('MusicRead.project')(function* (row: typeof StoredEntity.Type) {
+    const [entity] = yield* projectMany([row])
+
+    if (!entity) return yield* unavailable()
+
+    return entity
+  })
+
   const load = Effect.fn('MusicRead.load')(function* (ref: typeof MusicRef.Type) {
     const [row] = yield* query(
       sql`select * from (${musicRows[ref.entityType]}) where entityId = ${ref.entityId} limit 1`,
@@ -130,6 +188,33 @@ const makeService = Effect.gen(function* () {
     )
 
     return row
+  })
+
+  const hydrate = Effect.fn('MusicRead.hydrate')(function* (
+    refs: ReadonlyArray<typeof MusicRef.Type>,
+  ) {
+    const kinds = MusicKind.literals.filter((kind) => refs.some((ref) => ref.entityType === kind))
+
+    if (kinds.length === 0) return new Map<string, typeof MusicEntity.Type>()
+
+    const rows = yield* query(
+      sql.join(
+        kinds.map((kind) => {
+          const ids = [
+            ...new Set(refs.flatMap((ref) => (ref.entityType === kind ? [ref.entityId] : []))),
+          ]
+
+          return sql`select * from (${musicRows[kind]})
+            where entityId in (select value from json_each(${JSON.stringify(ids)}))`
+        }),
+        sql` union all `,
+      ),
+      StoredEntity,
+    )
+
+    const entities = yield* projectMany(rows)
+
+    return new Map(entities.map((entity) => [entityKey(entity), entity]))
   })
 
   const getMusicEntity = Effect.fn('MusicRead.getMusicEntity')(function* (
@@ -148,14 +233,14 @@ const makeService = Effect.gen(function* () {
   ) {
     yield* authorization.catalogue
 
-    const results = yield* Effect.forEach(input.entities, (ref) =>
-      Effect.gen(function* () {
-        const row = yield* load(ref)
+    const entities = yield* hydrate(input.entities)
 
-        return row
-          ? { status: 'found' as const, ref, entity: yield* project(row) }
-          : { status: 'not_found' as const, ref }
-      }),
+    const results = input.entities.map(
+      (ref): (typeof GetMusicEntitiesResult.Type.results)[number] => {
+        const entity = entities.get(entityKey(ref))
+
+        return entity ? { status: 'found', ref, entity } : { status: 'not_found', ref }
+      },
     )
 
     return yield* bounded({ endpoint, results })
@@ -180,7 +265,7 @@ const makeService = Effect.gen(function* () {
 
     return yield* bounded({
       endpoint,
-      entities: yield* Effect.forEach(rows.slice(0, limit), project),
+      entities: yield* projectMany(rows.slice(0, limit)),
       pagination: { limit, offset, hasMore: rows.length > limit },
     })
   })
@@ -283,7 +368,7 @@ const makeService = Effect.gen(function* () {
           }
         : {
             status: 'complete' as const,
-            entities: yield* Effect.forEach(selection.rows, project),
+            entities: yield* projectMany(selection.rows),
             pagination: { limit, offset, hasMore: selection.hasMore === 1 },
           }
 
@@ -414,9 +499,12 @@ const makeService = Effect.gen(function* () {
       }),
     )
 
-    const related = yield* Effect.forEach(rows.slice(0, limit), (row) =>
+    const page = rows.slice(0, limit)
+    const entities = yield* hydrate(page)
+
+    const related = yield* Effect.forEach(page, (row) =>
       Effect.gen(function* () {
-        const entity = yield* load(row)
+        const entity = entities.get(entityKey(row))
 
         if (!entity) return yield* unavailable()
 
@@ -425,7 +513,7 @@ const makeService = Effect.gen(function* () {
           direction: row.direction,
           role: row.role,
           position: row.position,
-          entity: yield* project(entity),
+          entity,
         }
       }),
     )

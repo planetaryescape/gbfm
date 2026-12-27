@@ -19,34 +19,42 @@ const expandedScopeLabels: Record<
   'providers:read': 'Perform explicitly requested, bounded external provider reads',
   'playlists:write': 'Create and edit shared GBFM playlists (admin only)',
   'playlists:publish': 'Publish or unpublish GBFM playlists (admin only)',
+  'playlists:delete': 'Delete GBFM playlists and their memberships (admin only)',
   'listening:read': 'Read your saved listening, collections and private notes',
   'listening:write': 'Save and edit your listening, collections and notes',
   'listening:publish': 'Change listening visibility; public listening also exposes its notes',
+  'listening:delete': 'Delete your saved mixes and collections, including collection memberships',
   'favorites:read': 'Read your favorites',
   'favorites:write': 'Set or remove your favorites',
   'subscriptions:read': 'Read your subscriptions',
   'subscriptions:write': 'Set or remove your subscriptions',
   'reminders:read': 'Read your reminders',
   'reminders:write':
-    'Schedule, reschedule or cancel your reminders, including reminder emails to you',
+    'Schedule, edit, reschedule or cancel your reminders, including reminder emails to you',
   'creator:read': 'Read your authored creator content, including private content',
   'creator:write':
-    'Edit your authored creator content, including live published editorials and mixes',
+    'Create and edit your authored content, including live editorials, mixes, shows and releases',
   'micros:publish': 'Publish micro posts and replies as you; no announcements',
   'assets:read': 'Select public or your own authorized artwork',
   'assets:upload': 'Upload files for your authorized content',
-  'content:publish': 'Publish or unpublish your authored content',
+  'content:publish':
+    'Publish or unpublish your authored content, including public QR PDFs exposing draft metadata',
   'content:delete': 'Delete your authored content',
   'admin:read': 'Read aggregate admin counts, not user details or emails',
   'newsletter:read': 'Look up newsletter status for one supplied email (admin only)',
   'newsletter:write':
-    'Add one consenting email to the newsletter without sending email (admin only)',
+    'Subscribe one consenting email or unsubscribe one email without sending email (admin only)',
+  'profile:read': 'Read your own profile, social links and email notification preferences',
+  'profile:write':
+    'Read and update your own profile, social links and email notification preferences',
+  'featured:read': 'Read the homepage featured mix selection (admin only)',
+  'featured:write': 'Change the homepage featured mix selection (admin only)',
 }
 
 const scopePresentation = (scope: McpScope) => {
   if (scope === 'offline_access') return { icon: icons.refresh, itemClass: 'scope-read' } as const
 
-  if (scope === 'content:delete')
+  if (scope.endsWith(':delete'))
     return { icon: icons.alert, itemClass: 'scope-destructive' } as const
 
   if (scope === 'assets:upload') return { icon: icons.upload, itemClass: 'scope-write' } as const

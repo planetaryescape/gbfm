@@ -7,12 +7,14 @@ import {
 import { AuthSession } from '@gbfm/api/middleware/auth'
 import { ValidationHttpError } from '@gbfm/api/post'
 import { Effect, Schema } from 'effect'
-import { HttpServerResponse } from 'effect/http'
+import { HttpServerRequest, HttpServerResponse } from 'effect/http'
 import { HttpApiBuilder, HttpApiError } from 'effect/http-api'
 
 import {
+  appendReadCacheHeaders,
   dieOnDatabaseError as makeDieOnDatabaseError,
   getOptionalActor,
+  hasAuthCredentials,
 } from '@/http/handler-utils'
 import { omitUndefined } from '@/lib/omit-undefined'
 import { CommandAuthority, makeSessionCommandAuthority } from '@/mcp/command-authority'
@@ -88,6 +90,8 @@ export const AudioHandlersLive = HttpApiBuilder.group(Api, 'audio', (handlers) =
     )
     .handle('getAudioByType', ({ params, query }) =>
       Effect.gen(function* () {
+        const request = yield* HttpServerRequest.HttpServerRequest
+        const actor = yield* getOptionalActor
         const svc = yield* AudioService
 
         const result = yield* dieOnDatabaseError(
@@ -98,6 +102,7 @@ export const AudioHandlersLive = HttpApiBuilder.group(Api, 'audio', (handlers) =
               offset: query.offset ?? 0,
               tag: query.tag,
             }),
+            actor,
           ),
         )
 
@@ -108,11 +113,12 @@ export const AudioHandlersLive = HttpApiBuilder.group(Api, 'audio', (handlers) =
 
         const encoded = yield* Schema.encodeEffect(GetAudioByTypeResponse)(body).pipe(Effect.orDie)
 
-        return HttpServerResponse.setHeader(
-          yield* HttpServerResponse.json(encoded).pipe(Effect.orDie),
-          'Cache-Control',
-          'public, max-age=60, stale-while-revalidate=300',
-        )
+        yield* appendReadCacheHeaders({
+          isPrivate: hasAuthCredentials(request.headers),
+          publicCacheControl: 'public, max-age=60, stale-while-revalidate=300',
+        })
+
+        return yield* HttpServerResponse.json(encoded).pipe(Effect.orDie)
       }),
     )
     .handle('getAudioByTypeForEdit', ({ params, query }) =>
@@ -135,6 +141,8 @@ export const AudioHandlersLive = HttpApiBuilder.group(Api, 'audio', (handlers) =
           ),
         )
 
+        yield* appendReadCacheHeaders({ isPrivate: true })
+
         return {
           data: result.data.map(toDateStrings),
           pagination: result.pagination,
@@ -150,8 +158,13 @@ export const AudioHandlersLive = HttpApiBuilder.group(Api, 'audio', (handlers) =
     )
     .handle('getAudioBySlug', ({ params }) =>
       Effect.gen(function* () {
+        const request = yield* HttpServerRequest.HttpServerRequest
         const actor = yield* getOptionalActor
         const svc = yield* AudioService
+
+        yield* appendReadCacheHeaders({
+          isPrivate: hasAuthCredentials(request.headers),
+        })
 
         const audio = yield* dieOnDatabaseError(
           svc
@@ -173,6 +186,8 @@ export const AudioHandlersLive = HttpApiBuilder.group(Api, 'audio', (handlers) =
             Effect.catchTag('UnauthorizedError', () => new HttpApiError.Unauthorized()),
           ),
         )
+
+        yield* appendReadCacheHeaders({ isPrivate: true })
 
         return toDateStrings(audio)
       }),

@@ -2,11 +2,14 @@ import { Api } from '@gbfm/api/api'
 import { AuthSession } from '@gbfm/api/middleware/auth'
 import { ValidationHttpError } from '@gbfm/api/post'
 import { Effect } from 'effect'
+import { HttpServerRequest } from 'effect/http'
 import { HttpApiBuilder, HttpApiError } from 'effect/http-api'
 
 import {
+  appendReadCacheHeaders,
   dieOnDatabaseError as makeDieOnDatabaseError,
   getOptionalActor,
+  hasAuthCredentials,
 } from '@/http/handler-utils'
 import { omitUndefined } from '@/lib/omit-undefined'
 import { CommandAuthority, makeSessionCommandAuthority } from '@/mcp/command-authority'
@@ -31,14 +34,23 @@ export const ShowsHandlersLive = HttpApiBuilder.group(Api, 'shows', (handlers) =
     )
     .handle('getAllShows', ({ query }) =>
       Effect.gen(function* () {
+        const request = yield* HttpServerRequest.HttpServerRequest
+        const actor = yield* getOptionalActor
         const svc = yield* ShowService
 
         const result = yield* dieOnDatabaseError(
-          svc.getAll({
-            limit: query.limit ?? 20,
-            offset: query.offset ?? 0,
-          }),
+          svc.getAll(
+            {
+              limit: query.limit ?? 20,
+              offset: query.offset ?? 0,
+            },
+            actor,
+          ),
         )
+
+        yield* appendReadCacheHeaders({
+          isPrivate: hasAuthCredentials(request.headers),
+        })
 
         return {
           data: result.data.map((show) => ({
@@ -63,6 +75,8 @@ export const ShowsHandlersLive = HttpApiBuilder.group(Api, 'shows', (handlers) =
           ),
         )
 
+        yield* appendReadCacheHeaders({ isPrivate: true })
+
         return {
           data: result.data.map((show) => ({
             ...show,
@@ -75,11 +89,17 @@ export const ShowsHandlersLive = HttpApiBuilder.group(Api, 'shows', (handlers) =
     )
     .handle('getShowBySlug', ({ params }) =>
       Effect.gen(function* () {
+        const request = yield* HttpServerRequest.HttpServerRequest
+        const actor = yield* getOptionalActor
         const svc = yield* ShowService
+
+        yield* appendReadCacheHeaders({
+          isPrivate: hasAuthCredentials(request.headers),
+        })
 
         const show = yield* dieOnDatabaseError(
           svc
-            .getBySlug(params.slug)
+            .getBySlug(params.slug, actor)
             .pipe(Effect.catchTag('NotFoundError', () => new HttpApiError.NotFound())),
         )
 
@@ -101,6 +121,8 @@ export const ShowsHandlersLive = HttpApiBuilder.group(Api, 'shows', (handlers) =
             Effect.catchTag('UnauthorizedError', () => new HttpApiError.Unauthorized()),
           ),
         )
+
+        yield* appendReadCacheHeaders({ isPrivate: true })
 
         return {
           ...show,
@@ -192,8 +214,13 @@ export const ShowsHandlersLive = HttpApiBuilder.group(Api, 'shows', (handlers) =
     )
     .handle('getShowEpisodes', ({ params, query }) =>
       Effect.gen(function* () {
+        const request = yield* HttpServerRequest.HttpServerRequest
         const actor = yield* getOptionalActor
         const svc = yield* ShowService
+
+        yield* appendReadCacheHeaders({
+          isPrivate: hasAuthCredentials(request.headers),
+        })
 
         const result = yield* dieOnDatabaseError(
           svc

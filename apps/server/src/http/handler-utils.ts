@@ -1,5 +1,5 @@
 import { Effect } from 'effect'
-import { HttpServerRequest } from 'effect/http'
+import { HttpEffect, HttpServerRequest, HttpServerResponse } from 'effect/http'
 
 import { Auth } from '@/lib/auth'
 
@@ -19,8 +19,65 @@ export const getOptionalActor = Effect.gen(function* () {
     Effect.withSpan('auth.resolveOptionalActor'),
   )
 
-  return session ? { userId: session.user.id, userRole: session.user.role ?? 'user' } : undefined
+  if (!session || session.user.banned) return undefined
+
+  return { userId: session.user.id, userRole: session.user.role ?? 'user' }
 })
+
+export const hasAuthCredentials = (headers: Readonly<Record<string, string | undefined>>) =>
+  Boolean(headers.authorization || headers.cookie)
+
+const readVaryTokens: ReadonlyArray<string> = ['Cookie', 'Authorization']
+
+export const mergeReadVaryHeader = (existing: string | undefined) => {
+  const tokens: Array<string> = []
+  const seen = new Set<string>()
+
+  const append = (value: string) => {
+    const token = value.trim()
+
+    if (!token) return
+
+    const key = token.toLowerCase()
+
+    if (seen.has(key)) return
+
+    seen.add(key)
+    tokens.push(token)
+  }
+
+  if (existing) {
+    for (const token of existing.split(',')) append(token)
+  }
+
+  if (seen.has('*')) return '*'
+
+  for (const token of readVaryTokens) append(token)
+
+  return tokens.join(', ')
+}
+
+export const appendReadVaryHeader = (response: HttpServerResponse.HttpServerResponse) =>
+  HttpServerResponse.setHeader(response, 'Vary', mergeReadVaryHeader(response.headers.vary))
+
+export const appendReadCacheHeaders = (options: {
+  readonly isPrivate: boolean
+  readonly publicCacheControl?: string
+}) =>
+  HttpEffect.appendPreResponseHandler((_request, response) => {
+    const varied = appendReadVaryHeader(response)
+
+    if (options.isPrivate)
+      return Effect.succeed(
+        HttpServerResponse.setHeader(varied, 'Cache-Control', 'private, no-store'),
+      )
+
+    return Effect.succeed(
+      options.publicCacheControl
+        ? HttpServerResponse.setHeader(varied, 'Cache-Control', options.publicCacheControl)
+        : varied,
+    )
+  })
 
 type DatabaseErrorTag = { readonly _tag: 'DatabaseError' }
 

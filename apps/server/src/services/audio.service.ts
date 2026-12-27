@@ -182,6 +182,7 @@ export interface AudioService {
   readonly getByType: (
     type: AudioType,
     options: { limit: number; offset: number; tag?: string },
+    actor?: { userId: string; userRole: string },
   ) => Effect.Effect<
     { data: Array<AudioWithCreators>; pagination: PaginationMetadata },
     DatabaseError
@@ -283,6 +284,7 @@ const getByTypeEffect = (
     order?: AudioSortOrder
   },
   actor?: { userId: string; userRole: string },
+  visibility: 'public' | 'manage' = 'public',
 ) =>
   Effect.gen(function* () {
     const db = yield* Database
@@ -295,9 +297,14 @@ const getByTypeEffect = (
 
     if (tag) yield* Effect.annotateCurrentSpan('audio.tag', tag)
 
+    const visibilityCondition =
+      visibility === 'manage'
+        ? audioListVisibilityCondition(db, actor)
+        : audioVisibilityCondition(db, actor)
+
     const whereCondition = and(
       eq(audioTable.type, type),
-      audioListVisibilityCondition(db, actor),
+      visibilityCondition,
       tag ? hasEntityLabel('audio', audioTable.id, tag) : undefined,
     )
 
@@ -1185,12 +1192,12 @@ export const AudioServiceLayer = Layer.effect(
 
           return rows[0]
         }).pipe(Effect.withSpan('audio.getPublicMixSummaryBySlug')),
-      getByType: (type, options) =>
-        provideDb(getByTypeEffect(type, options)).pipe(
+      getByType: (type, options, actor) =>
+        provideDb(getByTypeEffect(type, options, actor)).pipe(
           Effect.withSpan('audio.getByType', { attributes: { type } }),
         ),
       getByTypeForEdit: (type, options, userId, userRole) =>
-        provideDb(getByTypeEffect(type, options, { userId, userRole })).pipe(
+        provideDb(getByTypeEffect(type, options, { userId, userRole }, 'manage')).pipe(
           Effect.withSpan('audio.getByTypeForEdit', { attributes: { type } }),
         ),
       getTags: (type) =>

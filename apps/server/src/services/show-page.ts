@@ -25,7 +25,7 @@ export const loadShowPage = Effect.fn('show.page')(function* (
     ShowPageResponse,
     DatabaseError | NotFoundError
   > {
-    const show = yield* service.getBySlug(slug)
+    const show = yield* service.getBySlug(slug, actor)
 
     const results = yield* Effect.all(
       {

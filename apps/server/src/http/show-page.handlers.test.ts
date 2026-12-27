@@ -156,11 +156,20 @@ describe('Show detail page HTTP read', () => {
     expect(other.subscription).toBe('inactive')
   })
 
-  test('draft shows remain hidden even from hosts and admins on the public page', async () => {
-    for (const token of [undefined, `token-${listenerId}`, `token-${hostId}`, `token-${adminId}`]) {
+  test('draft shows stay hidden anonymously but open for their host and admins', async () => {
+    for (const token of [undefined, `token-${listenerId}`]) {
       const page = await requestPage(draftSlug, token)
       expect(page._tag).toBe('NotFound')
       expect(JSON.stringify(page)).not.toContain('Private content')
+    }
+
+    for (const id of [hostId, adminId]) {
+      const page = await requestPage(draftSlug, `token-${id}`)
+
+      if (!ShowPageResponse.guards.Ready(page)) throw new Error('Expected ready page')
+      expect(page.show.draft).toBe(true)
+      expect(page.show.slug).toBe(draftSlug)
+      expect(page.principal?.id).toBe(id)
     }
   })
 

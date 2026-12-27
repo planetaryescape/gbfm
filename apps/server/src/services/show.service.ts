@@ -1,6 +1,7 @@
-import { and, asc, count, desc, eq, inArray } from 'drizzle-orm'
+import { and, asc, count, desc, eq, inArray, or } from 'drizzle-orm'
 import { Context, Effect, Layer } from 'effect'
 
+import { audioVisibilityCondition } from '@/db/audio-visibility'
 import { audioArtists, audioTable, type SelectAudio } from '@/db/audio.schema'
 import { showIdsForCreator } from '@/db/creator-membership'
 import { decodeEntityTags, entityTagsProjection } from '@/db/entity-label-projection'
@@ -79,10 +80,13 @@ export interface ShowService {
     { data: Array<SelectAudio>; pagination: PaginationMetadata },
     DatabaseError | NotFoundError
   >
-  readonly getAll: (options: {
-    limit: number
-    offset: number
-  }) => Effect.Effect<{ data: Array<ShowWithHosts>; pagination: PaginationMetadata }, DatabaseError>
+  readonly getAll: (
+    options: {
+      limit: number
+      offset: number
+    },
+    actor?: { userId: string; userRole: string },
+  ) => Effect.Effect<{ data: Array<ShowWithHosts>; pagination: PaginationMetadata }, DatabaseError>
   readonly getAllForEdit: (
     options: { limit: number; offset: number },
     userId: string,
@@ -90,6 +94,7 @@ export interface ShowService {
   ) => Effect.Effect<{ data: Array<ShowWithHosts>; pagination: PaginationMetadata }, DatabaseError>
   readonly getBySlug: (
     slug: string,
+    actor?: { userId: string; userRole: string },
   ) => Effect.Effect<SelectMdxCompiledShow, DatabaseError | NotFoundError>
   readonly getBySlugForEdit: (
     slug: string,
@@ -163,20 +168,35 @@ export interface ShowService {
 
 export const ShowService = Context.Service<ShowService>('ShowService')
 
+const publicShowVisibilityCondition = (
+  db: Database['Service'],
+  actor?: { userId: string; userRole: string },
+) => {
+  if (!actor) return eq(showsTable.draft, false)
+
+  if (actor.userRole === 'admin') return undefined
+
+  return or(eq(showsTable.draft, false), showIdsForCreator(db, actor.userId))
+}
+
 const getAllEffect = (
   options: { limit: number; offset: number },
   actor?: { userId: string; userRole: string },
   includeCount = true,
+  visibility: 'public' | 'manage' = 'public',
 ) =>
   Effect.gen(function* () {
     const db = yield* Database
     const { limit, offset } = options
 
-    const whereCondition = actor
-      ? actor.userRole === 'admin'
-        ? undefined
-        : showIdsForCreator(db, actor.userId)
-      : eq(showsTable.draft, false)
+    const whereCondition =
+      visibility === 'manage'
+        ? actor
+          ? actor.userRole === 'admin'
+            ? undefined
+            : showIdsForCreator(db, actor.userId)
+          : eq(showsTable.draft, false)
+        : publicShowVisibilityCondition(db, actor)
 
     const [countResult, shows] = yield* Effect.all(
       [
@@ -241,16 +261,23 @@ const getAllEffect = (
     }
   })
 
-const getBySlugEffect = (slug: string, includeDrafts = false) =>
+const getBySlugEffect = (
+  slug: string,
+  includeDrafts = false,
+  actor?: { userId: string; userRole: string },
+) =>
   Effect.gen(function* () {
     const db = yield* Database
+    const visibility = includeDrafts ? undefined : publicShowVisibilityCondition(db, actor)
+
+    const where = visibility
+      ? and(eq(showsTable.slug, slug), visibility)
+      : eq(showsTable.slug, slug)
 
     const show = yield* Effect.tryPromise({
       try: async () => {
         const show = await db.query.showsTable.findFirst({
-          where: includeDrafts
-            ? eq(showsTable.slug, slug)
-            : and(eq(showsTable.slug, slug), eq(showsTable.draft, false)),
+          where,
           extras: (show) => ({ tagsJson: entityTagsProjection('show', show.id) }),
           with: {
             showCreators: {
@@ -537,23 +564,43 @@ const getEpisodesEffect = (
   loadedShow?: SelectMdxCompiledShow,
 ) =>
   Effect.gen(function* () {
-    if (loadedShow?.draft)
-      return yield* new NotFoundError({ message: 'Show not found', resource: 'show', id: showSlug })
-
     const db = yield* Database
     const { limit, offset } = options
+    const showVisibility = publicShowVisibilityCondition(db, actor)
 
-    const draftCondition = actor?.userRole === 'admin' ? undefined : eq(audioTable.draft, false)
+    if (loadedShow?.draft) {
+      const visibleShow = yield* Effect.tryPromise({
+        try: () =>
+          db
+            .select({ id: showsTable.id })
+            .from(showsTable)
+            .where(and(eq(showsTable.id, loadedShow.id), showVisibility))
+            .limit(1),
+        catch: (error) =>
+          new DatabaseError({
+            message: `Failed to fetch show: ${getErrorMessage(error)}`,
+            operation: 'select',
+            table: 'shows',
+          }),
+      })
 
-    const publishedShow = db
+      if (!visibleShow[0])
+        return yield* new NotFoundError({
+          message: 'Show not found',
+          resource: 'show',
+          id: showSlug,
+        })
+    }
+
+    const visibleShow = db
       .select({ id: showsTable.id })
       .from(showsTable)
-      .where(and(eq(showsTable.slug, showSlug), eq(showsTable.draft, false)))
+      .where(and(eq(showsTable.slug, showSlug), showVisibility))
       .limit(1)
 
     const whereCondition = and(
-      loadedShow ? eq(audioTable.showId, loadedShow.id) : inArray(audioTable.showId, publishedShow),
-      draftCondition,
+      loadedShow ? eq(audioTable.showId, loadedShow.id) : inArray(audioTable.showId, visibleShow),
+      audioVisibilityCondition(db, actor),
     )
 
     const [showRecords, countResult, episodes] = yield* Effect.all(
@@ -561,7 +608,7 @@ const getEpisodesEffect = (
         loadedShow
           ? Effect.succeed([{ id: loadedShow.id }])
           : Effect.tryPromise({
-              try: () => publishedShow,
+              try: () => visibleShow,
               catch: (error) =>
                 new DatabaseError({
                   message: `Failed to fetch show: ${getErrorMessage(error)}`,
@@ -697,22 +744,22 @@ export const ShowServiceLayer = Layer.effect(
         Effect.map((result) => result.data),
         Effect.withSpan('show.getNavigationShows'),
       ),
-      getAll: (options) =>
-        provideDb(getAllEffect(options)).pipe(
+      getAll: (options, actor) =>
+        provideDb(getAllEffect(options, actor, true, 'public')).pipe(
           Effect.withSpan('show.getAll', {
             attributes: { limit: options.limit, offset: options.offset },
           }),
         ),
       getAllForEdit: (options, userId, userRole) =>
-        provideDb(getAllEffect(options, { userId, userRole })).pipe(
+        provideDb(getAllEffect(options, { userId, userRole }, true, 'manage')).pipe(
           Effect.withSpan('show.getAllForEdit', {
             attributes: { limit: options.limit, offset: options.offset },
           }),
         ),
-      getBySlug: (slug) =>
-        provideDb(getBySlugEffect(slug).pipe(Effect.provideService(MdxService, mdx))).pipe(
-          Effect.withSpan('show.getBySlug', { attributes: { slug } }),
-        ),
+      getBySlug: (slug, actor) =>
+        provideDb(
+          getBySlugEffect(slug, false, actor).pipe(Effect.provideService(MdxService, mdx)),
+        ).pipe(Effect.withSpan('show.getBySlug', { attributes: { slug } })),
       getBySlugForEdit: (slug, userId, userRole) =>
         provideDb(
           Effect.gen(function* () {

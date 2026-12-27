@@ -4,13 +4,21 @@ import { Cookies, HttpEffect, HttpServerRequest, HttpServerResponse } from 'effe
 
 import { Auth } from '@/lib/auth'
 
+import { appendReadVaryHeader } from './handler-utils'
+
 export const resolvePageSession = Effect.fn('auth.resolvePageSession')(function* () {
   const request = yield* HttpServerRequest.HttpServerRequest
   const auth = yield* Auth
   const headers = new Headers(request.headers)
 
   yield* HttpEffect.appendPreResponseHandler((_request, response) =>
-    Effect.succeed(HttpServerResponse.setHeader(response, 'cache-control', 'private, no-store')),
+    Effect.succeed(
+      HttpServerResponse.setHeader(
+        appendReadVaryHeader(response),
+        'cache-control',
+        'private, no-store',
+      ),
+    ),
   )
 
   if (!headers.get('cookie')?.includes('session_token=') && !headers.has('authorization'))
@@ -36,6 +44,8 @@ export const resolvePageSession = Effect.fn('auth.resolvePageSession')(function*
   if (!result.response) return null
 
   const user = result.response.user
+
+  if (user.banned) return null
 
   const principal: AudioPagePrincipal = {
     id: user.id,

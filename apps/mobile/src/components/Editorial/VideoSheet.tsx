@@ -1,4 +1,3 @@
-import { radii } from '@gbfm/theme'
 import { Modal, Pressable, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { WebView } from 'react-native-webview'
@@ -7,7 +6,7 @@ import { useTweetLink } from '@/components/Tweets/TweetLink'
 import { PLAYER_ORIGIN, videoNavigationAllowed, videoWatchUrl } from '@/editorial/videoNavigation'
 import { Glyph } from '@/icons/Glyph'
 import { useThemeColors, withAlpha } from '@/theme/colors'
-import { fonts } from '@/theme/fonts'
+import { radii } from '@/theme/shape'
 
 const playerHtml = (id: string) => `<!doctype html>
 <html><head><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -46,7 +45,7 @@ export function VideoSheet({ id, title, canonicalUrl, visible, onClose }: Props)
           }}>
           <Text
             numberOfLines={2}
-            style={{ flex: 1, color: colors.strong, fontFamily: fonts.monoSemiBold, fontSize: 15 }}>
+            style={{ flex: 1, color: colors.strong, fontWeight: '600', fontSize: 15 }}>
             {title}
           </Text>
           <Pressable
@@ -87,7 +86,7 @@ export function VideoSheet({ id, title, canonicalUrl, visible, onClose }: Props)
             void watch.open()
           }}
           style={{ padding: 16 }}>
-          <Text style={{ color: colors.muted, fontFamily: fonts.monoSemiBold, fontSize: 13 }}>
+          <Text style={{ color: colors.muted, fontWeight: '600', fontSize: 13 }}>
             Watch on YouTube ↗
           </Text>
         </Pressable>

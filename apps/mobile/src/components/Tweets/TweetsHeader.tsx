@@ -2,7 +2,6 @@ import type { ReactNode } from 'react'
 import { Text, View } from 'react-native'
 
 import { useThemeColors } from '@/theme/colors'
-import { fonts } from '@/theme/fonts'
 
 export function TweetsHeader({ children }: { readonly children?: ReactNode }) {
   const colors = useThemeColors()
@@ -20,7 +19,7 @@ export function TweetsHeader({ children }: { readonly children?: ReactNode }) {
       <Text
         accessibilityRole='header'
         maxFontSizeMultiplier={1.5}
-        style={{ color: colors.accent, fontFamily: fonts.monoSemiBold, fontSize: 20 }}>
+        style={{ color: colors.accent, fontWeight: '600', fontSize: 20 }}>
         Tweets
       </Text>
       {children}

@@ -1,10 +1,9 @@
-import { radii } from '@gbfm/theme'
 import { Text, View } from 'react-native'
 
 import type { TweetScreenPost } from '@/api/tweets'
 import { Button } from '@/components/Button'
 import { withAlpha, useThemeColors } from '@/theme/colors'
-import { fonts } from '@/theme/fonts'
+import { radii } from '@/theme/shape'
 import { tagLabel } from '@/tweets/tagText'
 import { replyCountLabel } from '@/tweets/tweetText'
 
@@ -24,11 +23,7 @@ type Props = {
 function SectionLabel({ children }: { children: string }) {
   const colors = useThemeColors()
 
-  return (
-    <Text style={{ color: colors.muted, fontFamily: fonts.monoSemiBold, fontSize: 13 }}>
-      {children}
-    </Text>
-  )
+  return <Text style={{ color: colors.muted, fontWeight: '600', fontSize: 13 }}>{children}</Text>
 }
 
 export function TweetDetail({ post, parent, quote, replies, onMore }: Props) {
@@ -69,7 +64,7 @@ export function TweetDetail({ post, parent, quote, replies, onMore }: Props) {
       ) : null}
 
       {post.tags && post.tags.length > 0 ? (
-        <Text style={{ color: colors.muted, fontFamily: fonts.mono, fontSize: 12 }}>
+        <Text style={{ color: colors.muted, fontSize: 12 }}>
           {post.tags.map((tag) => `#${tagLabel(tag)}`).join('  ')}
         </Text>
       ) : null}

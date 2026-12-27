@@ -1,4 +1,3 @@
-import { radii } from '@gbfm/theme'
 import { Pressable, Text } from 'react-native'
 
 import {
@@ -8,7 +7,7 @@ import {
 } from '@/spotify/connection'
 import { SpotifyIcon } from '@/spotify/SpotifyIcon'
 import { useThemeColors, withAlpha } from '@/theme/colors'
-import { fonts } from '@/theme/fonts'
+import { radii } from '@/theme/shape'
 
 import { Panel } from './Panel'
 
@@ -18,11 +17,11 @@ export function SpotlightOnboarding() {
   const connect = useConnectSpotify()
   const connected = SpotifyConnectionState.$is('Connected')(connection)
   const connecting = SpotifyConnectionState.$is('Connecting')(connection)
-  const text = { color: colors.strong, fontFamily: fonts.mono, fontSize: 14, lineHeight: 21 }
+  const text = { color: colors.strong, fontSize: 14, lineHeight: 21 }
 
   return (
     <Panel style={{ padding: 16, gap: 10 }}>
-      <Text style={{ color: colors.strong, fontFamily: fonts.monoSemiBold, fontSize: 14 }}>
+      <Text style={{ color: colors.strong, fontWeight: '600', fontSize: 14 }}>
         {connected ? 'Spotify connected' : 'Listen as you read'}
       </Text>
       {connected ? (
@@ -51,7 +50,7 @@ export function SpotlightOnboarding() {
               opacity: connecting ? 0.6 : 1,
             })}>
             <SpotifyIcon size={14} />
-            <Text style={{ color: colors.strong, fontFamily: fonts.monoSemiBold, fontSize: 13 }}>
+            <Text style={{ color: colors.strong, fontWeight: '600', fontSize: 13 }}>
               {connecting ? 'Connecting…' : 'Connect Spotify'}
             </Text>
           </Pressable>

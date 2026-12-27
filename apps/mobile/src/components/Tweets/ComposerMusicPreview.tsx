@@ -1,11 +1,10 @@
-import { radii } from '@gbfm/theme'
 import { Pressable, Text, View } from 'react-native'
 
 import { CachedImage } from '@/components/CachedImage'
 import { StationSpinner } from '@/components/StationSpinner'
 import { Glyph } from '@/icons/Glyph'
 import { useThemeColors, withAlpha } from '@/theme/colors'
-import { fonts } from '@/theme/fonts'
+import { radii } from '@/theme/shape'
 import type { MusicAttachment } from '@/tweets/draft'
 
 const COVER_SIZE = 56
@@ -56,13 +55,11 @@ export function ComposerMusicPreview({
         </View>
       )}
       <View style={{ flex: 1, gap: 2 }}>
-        <Text style={{ color: colors.muted, fontFamily: fonts.mono, fontSize: 11 }}>
+        <Text style={{ color: colors.muted, fontSize: 11 }}>
           {music ? music.entityType : 'finding music…'}
         </Text>
         {music ? (
-          <Text
-            numberOfLines={2}
-            style={{ color: colors.strong, fontFamily: fonts.monoSemiBold, fontSize: 14 }}>
+          <Text numberOfLines={2} style={{ color: colors.strong, fontWeight: '600', fontSize: 14 }}>
             {music.title}
           </Text>
         ) : null}

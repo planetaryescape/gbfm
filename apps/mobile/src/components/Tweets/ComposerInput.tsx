@@ -2,7 +2,6 @@ import type { ComponentRef, Ref } from 'react'
 import { Text, TextInput } from 'react-native'
 
 import { useThemeColors } from '@/theme/colors'
-import { fonts } from '@/theme/fonts'
 import { segmentText } from '@/tweets/tagText'
 
 export function ComposerInput({
@@ -37,7 +36,6 @@ export function ComposerInput({
       selectionColor={colors.accent}
       style={{
         color: colors.strong,
-        fontFamily: fonts.mono,
         fontSize: 18,
         lineHeight: 27,
         minHeight: 120,

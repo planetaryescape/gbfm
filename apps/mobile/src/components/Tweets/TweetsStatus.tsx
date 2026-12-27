@@ -2,7 +2,6 @@ import { Pressable, Text, View } from 'react-native'
 
 import { StationSpinner } from '@/components/StationSpinner'
 import { useThemeColors } from '@/theme/colors'
-import { fonts } from '@/theme/fonts'
 
 type Props =
   | { readonly kind: 'loading' }
@@ -24,9 +23,7 @@ export function TweetsStatus(props: Props) {
       {props.kind === 'loading' ? (
         <StationSpinner size='large' color={colors.accent} />
       ) : (
-        <Text style={{ color: colors.muted, fontFamily: fonts.mono, fontSize: 14 }}>
-          {props.message}
-        </Text>
+        <Text style={{ color: colors.muted, fontSize: 14 }}>{props.message}</Text>
       )}
       {props.kind === 'error' ? (
         <Pressable
@@ -40,9 +37,7 @@ export function TweetsStatus(props: Props) {
             paddingVertical: 10,
             opacity: pressed ? 0.7 : 1,
           })}>
-          <Text style={{ color: colors.accent, fontFamily: fonts.monoSemiBold, fontSize: 14 }}>
-            retry
-          </Text>
+          <Text style={{ color: colors.accent, fontWeight: '600', fontSize: 14 }}>retry</Text>
         </Pressable>
       ) : null}
     </View>

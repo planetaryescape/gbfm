@@ -1,11 +1,10 @@
-import { radii } from '@gbfm/theme'
 import { useState } from 'react'
 import { FlatList, Image, Modal, Pressable, Text, View } from 'react-native'
 
 import { useNowPlaying } from '@/audio/NowPlayingProvider'
 import { Button } from '@/components/Button'
 import { useThemeColors, withAlpha } from '@/theme/colors'
-import { fonts } from '@/theme/fonts'
+import { radii } from '@/theme/shape'
 
 export function QueueSheet() {
   const { queue, skipTo, removeFromQueue } = useNowPlaying()
@@ -63,7 +62,7 @@ export function QueueSheet() {
                     style={{
                       flex: 1,
                       color: isCurrent ? colors.accent : colors.strong,
-                      fontFamily: fonts.monoSemiBold,
+                      fontWeight: '600',
                       fontSize: 12,
                     }}
                     numberOfLines={1}>
@@ -73,7 +72,6 @@ export function QueueSheet() {
                     <Text
                       style={{
                         color: colors.accent,
-                        fontFamily: fonts.mono,
                         fontSize: 9,
                         letterSpacing: 1.5,
                       }}>
@@ -88,7 +86,6 @@ export function QueueSheet() {
         <Text
           style={{
             color: withAlpha(colors.muted, 0.75),
-            fontFamily: fonts.mono,
             fontSize: 12,
             paddingHorizontal: 2,
           }}>
@@ -116,7 +113,7 @@ export function QueueSheet() {
             <Text
               style={{
                 color: colors.strong,
-                fontFamily: fonts.monoSemiBold,
+                fontWeight: '600',
                 fontSize: 16,
               }}>
               {queueLabel}
@@ -136,7 +133,7 @@ export function QueueSheet() {
               <Text
                 style={{
                   color: colors.muted,
-                  fontFamily: fonts.monoSemiBold,
+                  fontWeight: '600',
                   fontSize: 16,
                   textAlign: 'center',
                 }}>
@@ -145,7 +142,6 @@ export function QueueSheet() {
               <Text
                 style={{
                   color: withAlpha(colors.text, 0.6),
-                  fontFamily: fonts.mono,
                   fontSize: 12,
                   textAlign: 'center',
                 }}>
@@ -209,7 +205,7 @@ export function QueueSheet() {
                         <Text
                           style={{
                             color: isCurrent ? colors.accent : colors.strong,
-                            fontFamily: fonts.monoSemiBold,
+                            fontWeight: '600',
                             fontSize: 14,
                           }}
                           numberOfLines={1}>
@@ -218,7 +214,6 @@ export function QueueSheet() {
                         <Text
                           style={{
                             color: colors.muted,
-                            fontFamily: fonts.mono,
                             fontSize: 11,
                           }}
                           numberOfLines={1}>

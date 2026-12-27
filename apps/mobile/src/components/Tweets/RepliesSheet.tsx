@@ -7,7 +7,6 @@ import { getTweetScreen, type TweetScreenPost } from '@/api/tweets'
 import { haptics } from '@/feedback/haptics'
 import { useAuthStore } from '@/store/auth'
 import { useThemeColors } from '@/theme/colors'
-import { fonts } from '@/theme/fonts'
 import { replyCountLabel } from '@/tweets/tweetText'
 
 import { ReplyBar } from './ReplyBar'
@@ -64,7 +63,7 @@ function Replies({ slug, onRetry }: { readonly slug: string; readonly onRetry: (
       <Text
         style={{
           color: colors.strong,
-          fontFamily: fonts.monoSemiBold,
+          fontWeight: '600',
           fontSize: 15,
           paddingHorizontal: 20,
           paddingTop: 20,

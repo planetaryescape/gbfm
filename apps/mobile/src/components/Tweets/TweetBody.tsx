@@ -2,7 +2,6 @@ import { Text, View } from 'react-native'
 
 import type { Tweet } from '@/api/tweets'
 import { useThemeColors } from '@/theme/colors'
-import { fonts } from '@/theme/fonts'
 import { containsMusic } from '@/tweets/tweetContent'
 import { keyedParagraphs } from '@/tweets/tweetText'
 
@@ -27,7 +26,6 @@ export function TweetBody({ tweet, size = 'base' }: { tweet: Tweet; size?: 'base
           selectable
           style={{
             color: colors.strong,
-            fontFamily: fonts.mono,
             fontSize,
             lineHeight: fontSize * 1.45,
           }}>

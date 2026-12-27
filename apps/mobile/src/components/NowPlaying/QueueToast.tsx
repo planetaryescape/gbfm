@@ -1,11 +1,10 @@
-import { radii } from '@gbfm/theme'
 import { Animated, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { useNowPlaying } from '@/audio/NowPlayingProvider'
 import { Glyph } from '@/icons/Glyph'
 import { useThemeColors, withAlpha } from '@/theme/colors'
-import { fonts } from '@/theme/fonts'
+import { radii } from '@/theme/shape'
 
 import { useAnimatedToast } from './useAnimatedToast'
 
@@ -51,7 +50,6 @@ export function QueueToast() {
           style={{
             flexShrink: 1,
             color: colors.strong,
-            fontFamily: fonts.mono,
             fontSize: 12,
           }}>
           {message}

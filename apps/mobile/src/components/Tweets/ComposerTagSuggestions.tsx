@@ -1,8 +1,7 @@
-import { radii } from '@gbfm/theme'
 import { Pressable, Text, View } from 'react-native'
 
 import { useThemeColors, withAlpha } from '@/theme/colors'
-import { fonts } from '@/theme/fonts'
+import { radii } from '@/theme/shape'
 import { tagLabel } from '@/tweets/tagText'
 
 export function ComposerTagSuggestions({
@@ -39,9 +38,7 @@ export function ComposerTagSuggestions({
             borderTopColor: withAlpha(colors.muted, 0.2),
             backgroundColor: pressed ? withAlpha(colors.accent, 0.12) : 'transparent',
           })}>
-          <Text style={{ color: colors.accent, fontFamily: fonts.mono, fontSize: 15 }}>
-            #{tagLabel(tag)}
-          </Text>
+          <Text style={{ color: colors.accent, fontSize: 15 }}>#{tagLabel(tag)}</Text>
         </Pressable>
       ))}
     </View>

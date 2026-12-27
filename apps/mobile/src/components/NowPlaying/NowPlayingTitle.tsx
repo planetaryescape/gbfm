@@ -9,7 +9,6 @@ import { FavoriteStatus, TrackFavorite } from '@/favorites/favoriteState'
 import { useTrackFavorite } from '@/favorites/useTrackFavorite'
 import { useClearAuth } from '@/store/auth'
 import { useThemeColors } from '@/theme/colors'
-import { fonts } from '@/theme/fonts'
 
 const needsSignIn = (favorite: TrackFavorite) =>
   TrackFavorite.$is('SignedOut')(favorite) || FavoriteStatus.$is('SessionExpired')(favorite.status)
@@ -38,7 +37,7 @@ export function NowPlayingTitle({ track }: { readonly track: QueueTrackType }) {
           <Text
             style={{
               color: colors.strong,
-              fontFamily: fonts.monoSemiBold,
+              fontWeight: '600',
               fontSize: 20,
               lineHeight: 26,
             }}
@@ -46,7 +45,7 @@ export function NowPlayingTitle({ track }: { readonly track: QueueTrackType }) {
             {track.title}
           </Text>
           {creators.length ? (
-            <Text style={{ color: colors.muted, fontFamily: fonts.mono, fontSize: 13 }}>
+            <Text style={{ color: colors.muted, fontSize: 13 }}>
               {creators.map((creator) => creator.name).join(', ')}
             </Text>
           ) : null}

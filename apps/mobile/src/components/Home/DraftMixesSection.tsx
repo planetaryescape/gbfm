@@ -7,7 +7,6 @@ import { useNowPlaying } from '@/audio/NowPlayingProvider'
 import { DraftLabel } from '@/components/DraftLabel'
 import type { useDraftMixesAtom } from '@/store/atoms/featured-mix'
 import { useThemeColors } from '@/theme/colors'
-import { fonts } from '@/theme/fonts'
 
 export function DraftMixesSection({
   atom,
@@ -26,7 +25,7 @@ export function DraftMixesSection({
         accessibilityRole='button'
         onPress={refresh}
         style={{ minHeight: 44, justifyContent: 'center' }}>
-        <Text style={{ color: colors.muted, fontFamily: fonts.mono, fontSize: 12 }}>
+        <Text style={{ color: colors.muted, fontSize: 12 }}>
           Couldn't load drafts. Tap to retry.
         </Text>
       </Pressable>
@@ -37,9 +36,7 @@ export function DraftMixesSection({
 
   return (
     <View style={{ gap: 8 }}>
-      <Text style={{ color: colors.muted, fontFamily: fonts.monoSemiBold, fontSize: 12 }}>
-        Draft mixes
-      </Text>
+      <Text style={{ color: colors.muted, fontWeight: '600', fontSize: 12 }}>Draft mixes</Text>
       {result.value.map((mix) => (
         <Pressable
           key={mix.id}
@@ -56,9 +53,7 @@ export function DraftMixesSection({
             gap: 12,
             opacity: pressed ? 0.7 : 1,
           })}>
-          <Text style={{ color: colors.text, fontFamily: fonts.mono, fontSize: 13, flex: 1 }}>
-            {mix.title}
-          </Text>
+          <Text style={{ color: colors.text, fontSize: 13, flex: 1 }}>{mix.title}</Text>
           <DraftLabel />
         </Pressable>
       ))}

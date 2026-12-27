@@ -12,7 +12,6 @@ import {
 } from '@/components/Home/EditorialCard'
 import { editorialSummariesAtom } from '@/store/atoms/editorials'
 import { useThemeColors, withAlpha } from '@/theme/colors'
-import { fonts } from '@/theme/fonts'
 
 function EditorialCardSkeleton() {
   const colors = useThemeColors()
@@ -72,7 +71,7 @@ export function EditorialSection() {
       <Text
         style={{
           color: colors.muted,
-          fontFamily: fonts.monoSemiBold,
+          fontWeight: '600',
           fontSize: 12,
           letterSpacing: 1.5,
           textTransform: 'uppercase',
@@ -114,7 +113,7 @@ export function EditorialSection() {
             justifyContent: 'center',
             opacity: pressed ? 0.7 : 1,
           })}>
-          <Text style={{ color: colors.text, fontFamily: fonts.mono, fontSize: 13 }}>
+          <Text style={{ color: colors.text, fontSize: 13 }}>
             couldn&apos;t load editorial, tap to retry
           </Text>
         </Pressable>

@@ -1,9 +1,8 @@
-import { radii } from '@gbfm/theme'
 import { Pressable, Text, View } from 'react-native'
 
 import { Glyph } from '@/icons/Glyph'
 import { useThemeColors, withAlpha } from '@/theme/colors'
-import { fonts } from '@/theme/fonts'
+import { radii } from '@/theme/shape'
 
 type Props = {
   readonly label: string
@@ -88,16 +87,12 @@ export function SpotlightHeader({
           style={{
             flex: 1,
             color: colors.muted,
-            fontFamily: fonts.mono,
             fontSize: 12,
           }}>
           {label}
         </Text>
         {position ? (
-          <Text
-            style={{ flexShrink: 0, color: colors.muted, fontFamily: fonts.mono, fontSize: 12 }}>
-            {position}
-          </Text>
+          <Text style={{ flexShrink: 0, color: colors.muted, fontSize: 12 }}>{position}</Text>
         ) : null}
       </View>
       <StepButton

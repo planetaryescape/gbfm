@@ -1,4 +1,3 @@
-import { brandDark, radii } from '@gbfm/theme'
 import { useRouter } from 'expo-router'
 import { NativeTabs } from 'expo-router/native-tabs'
 import { DynamicColorIOS as dynamicColorIOS, Platform, Pressable, Text, View } from 'react-native'
@@ -7,15 +6,15 @@ import { useNowPlaying } from '@/audio/NowPlayingProvider'
 import { CachedImage } from '@/components/CachedImage'
 import { StationSpinner } from '@/components/StationSpinner'
 import { Glyph } from '@/icons/Glyph'
-import { useThemeColors } from '@/theme/colors'
-import { fonts } from '@/theme/fonts'
+import { darkTokens, lightTokens, useThemeColors } from '@/theme/colors'
+import { radii } from '@/theme/shape'
 
-const artworkRadius = (size: number) => Math.round(size * 0.22)
+const artworkRadius = (size: number) => size / 2
 
 const textColor =
   Platform.OS === 'ios'
-    ? dynamicColorIOS({ dark: brandDark.overlayText, light: brandDark.bg })
-    : brandDark.overlayText
+    ? dynamicColorIOS({ dark: darkTokens.ink, light: lightTokens.ink })
+    : darkTokens.ink
 
 function Artwork({
   url,
@@ -80,7 +79,7 @@ export function MiniPlayerBar() {
           style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <Artwork url={track.thumbnailUrl} size={26} colors={colors} />
           <Text
-            style={{ flex: 1, color: textColor, fontFamily: fonts.monoSemiBold, fontSize: 12 }}
+            style={{ flex: 1, color: textColor, fontWeight: '600', fontSize: 12 }}
             numberOfLines={1}>
             {track.title}
           </Text>
@@ -121,15 +120,11 @@ export function MiniPlayerBar() {
           style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <Artwork url={track.thumbnailUrl} size={40} colors={colors} />
           <View style={{ flex: 1 }}>
-            <Text
-              style={{ color: textColor, fontFamily: fonts.monoSemiBold, fontSize: 14 }}
-              numberOfLines={1}>
+            <Text style={{ color: textColor, fontWeight: '600', fontSize: 14 }} numberOfLines={1}>
               {track.title}
             </Text>
             {creatorNames ? (
-              <Text
-                style={{ color: textColor, opacity: 0.55, fontFamily: fonts.mono, fontSize: 11 }}
-                numberOfLines={1}>
+              <Text style={{ color: textColor, opacity: 0.55, fontSize: 11 }} numberOfLines={1}>
                 {creatorNames}
               </Text>
             ) : null}
@@ -158,13 +153,7 @@ export function MiniPlayerBar() {
             height: 2,
             borderRadius: radii.control,
             overflow: 'hidden',
-            backgroundColor:
-              Platform.OS === 'ios'
-                ? dynamicColorIOS({
-                    dark: brandDark.faintOverlayText,
-                    light: colors.faintOverlayText,
-                  })
-                : colors.faintOverlayText,
+            backgroundColor: colors.line,
           }}>
           <View style={{ height: '100%', width: `${progress * 100}%`, backgroundColor: accent }} />
         </View>

@@ -1,10 +1,9 @@
-import { radii } from '@gbfm/theme'
 import { useState } from 'react'
 import { Text, View } from 'react-native'
 
 import { CachedImage } from '@/components/CachedImage'
 import { useThemeColors, withAlpha } from '@/theme/colors'
-import { fonts } from '@/theme/fonts'
+import { radii } from '@/theme/shape'
 import { tweetLinkUrl, type TweetInline } from '@/tweets/tweetContent'
 
 import { SwipeExclusion } from './SwipeExclusion'
@@ -28,9 +27,7 @@ export function TweetImage({
     <SwipeExclusion disabled={!link}>
       <View style={{ gap: 8 }}>
         {failed || !uri || !uri.startsWith('http') ? (
-          <Text style={{ color: colors.muted, fontFamily: fonts.mono, fontSize: 13 }}>
-            {alt || 'Image unavailable'}
-          </Text>
+          <Text style={{ color: colors.muted, fontSize: 13 }}>{alt || 'Image unavailable'}</Text>
         ) : (
           <CachedImage
             uri={uri}
@@ -79,10 +76,8 @@ export function TweetExternalCard({
         borderColor: withAlpha(colors.muted, 0.35),
         backgroundColor: colors.surface,
       }}>
-      <Text style={{ color: colors.muted, fontFamily: fonts.mono, fontSize: 11 }}>{provider}</Text>
-      <Text style={{ color: colors.strong, fontFamily: fonts.monoSemiBold, fontSize: 15 }}>
-        {title}
-      </Text>
+      <Text style={{ color: colors.muted, fontSize: 11 }}>{provider}</Text>
+      <Text style={{ color: colors.strong, fontWeight: '600', fontSize: 15 }}>{title}</Text>
       <TweetLink href={href} label={`Open ${provider}`} />
     </View>
   )

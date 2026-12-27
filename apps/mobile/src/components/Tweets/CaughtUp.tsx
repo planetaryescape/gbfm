@@ -2,7 +2,6 @@ import { Text, View } from 'react-native'
 
 import { StationSpinner } from '@/components/StationSpinner'
 import { useThemeColors } from '@/theme/colors'
-import { fonts } from '@/theme/fonts'
 
 import { ReaderButton } from './ReaderButton'
 
@@ -28,7 +27,7 @@ export function CaughtUp({
           <Text
             style={{
               color: colors.strong,
-              fontFamily: fonts.monoSemiBold,
+              fontWeight: '600',
               fontSize: 18,
               textAlign: 'center',
             }}>
@@ -37,7 +36,6 @@ export function CaughtUp({
           <Text
             style={{
               color: colors.muted,
-              fontFamily: fonts.mono,
               fontSize: 13,
               textAlign: 'center',
             }}>

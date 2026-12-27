@@ -1,11 +1,10 @@
-import { radii } from '@gbfm/theme'
 import { useState } from 'react'
 import { Text, View } from 'react-native'
 
 import type { TweetMusic } from '@/api/tweets'
 import { CachedImage } from '@/components/CachedImage'
 import { useThemeColors, withAlpha } from '@/theme/colors'
-import { fonts } from '@/theme/fonts'
+import { radii } from '@/theme/shape'
 
 import { TweetLink } from './TweetLink'
 import { TweetSpotifyActions } from './TweetSpotifyActions'
@@ -71,23 +70,19 @@ export function TweetMusicCard({ music }: { music: TweetMusic }) {
           />
         )}
         <View style={{ flex: 1, gap: 4, justifyContent: 'center' }}>
-          <Text style={{ color: colors.muted, fontFamily: fonts.mono, fontSize: 11 }}>
-            {entity.type}
-          </Text>
+          <Text style={{ color: colors.muted, fontSize: 11 }}>{entity.type}</Text>
           <Text
             numberOfLines={3}
             style={{
               color: colors.strong,
-              fontFamily: fonts.monoSemiBold,
+              fontWeight: '600',
               fontSize: 15,
               lineHeight: 20,
             }}>
             {entity.title}
           </Text>
           {entity.artistNames?.length ? (
-            <Text
-              numberOfLines={2}
-              style={{ color: colors.text, fontFamily: fonts.mono, fontSize: 12 }}>
+            <Text numberOfLines={2} style={{ color: colors.text, fontSize: 12 }}>
               {entity.artistNames.join(', ')}
             </Text>
           ) : null}
@@ -102,9 +97,7 @@ export function TweetMusicCard({ music }: { music: TweetMusic }) {
             ))}
           </View>
           {notice ? (
-            <Text
-              accessibilityLiveRegion='polite'
-              style={{ color: colors.muted, fontFamily: fonts.mono, fontSize: 12 }}>
+            <Text accessibilityLiveRegion='polite' style={{ color: colors.muted, fontSize: 12 }}>
               {notice}
             </Text>
           ) : null}

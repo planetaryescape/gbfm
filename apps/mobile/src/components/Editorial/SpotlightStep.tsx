@@ -3,13 +3,12 @@ import {
   type SpotlightChapter,
   type SpotlightStep as Step,
 } from '@gbfm/rich-content/spotlight'
-import { radii } from '@gbfm/theme'
 import type { ReactNode } from 'react'
 import { Pressable, Text, View } from 'react-native'
 
 import { Glyph } from '@/icons/Glyph'
 import { useThemeColors, withAlpha } from '@/theme/colors'
-import { fonts } from '@/theme/fonts'
+import { radii } from '@/theme/shape'
 
 import { SpotlightBlocks } from './SpotlightBlocks'
 
@@ -27,7 +26,7 @@ function BigHeading({ children }: { readonly children: string }) {
     <Text
       style={{
         color: colors.strong,
-        fontFamily: fonts.monoSemiBold,
+        fontWeight: '600',
         fontSize: 32,
         lineHeight: 38,
       }}>
@@ -55,9 +54,7 @@ function StartButton({ label, onPress }: { readonly label: string; readonly onPr
         backgroundColor: colors.strong,
         opacity: pressed ? 0.8 : 1,
       })}>
-      <Text style={{ color: colors.surface, fontFamily: fonts.monoSemiBold, fontSize: 15 }}>
-        {label}
-      </Text>
+      <Text style={{ color: colors.surface, fontWeight: '600', fontSize: 15 }}>{label}</Text>
       <Glyph name='chevronRight' size={18} color={colors.surface} />
     </Pressable>
   )
@@ -90,10 +87,10 @@ function ChapterEntries({
             borderColor: withAlpha(colors.muted, 0.25),
             backgroundColor: pressed ? withAlpha(colors.muted, 0.1) : 'transparent',
           })}>
-          <Text style={{ color: colors.muted, fontFamily: fonts.mono, fontSize: 13 }}>
+          <Text style={{ color: colors.muted, fontSize: 13 }}>
             {String(position + 1).padStart(2, '0')}
           </Text>
-          <Text style={{ flex: 1, color: colors.strong, fontFamily: fonts.mono, fontSize: 15 }}>
+          <Text style={{ flex: 1, color: colors.strong, fontSize: 15 }}>
             {headingText(moment.heading)}
           </Text>
           <Glyph name='chevronRight' size={16} color={colors.muted} />
@@ -140,7 +137,7 @@ export function SpotlightStep({ step, onStart, onPosition, onboarding }: Props) 
       <Text
         style={{
           color: colors.strong,
-          fontFamily: fonts.monoSemiBold,
+          fontWeight: '600',
           fontSize: 24,
           lineHeight: 30,
         }}>

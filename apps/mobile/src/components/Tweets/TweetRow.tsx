@@ -3,7 +3,6 @@ import { Pressable, Text, View } from 'react-native'
 
 import type { Tweet } from '@/api/tweets'
 import { withAlpha, useThemeColors } from '@/theme/colors'
-import { fonts } from '@/theme/fonts'
 import { tagLabel } from '@/tweets/tagText'
 import { replyCountLabel } from '@/tweets/tweetText'
 
@@ -44,7 +43,7 @@ export function TweetRow({ tweet }: { tweet: Tweet }) {
       {meta.length > 0 ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
           {meta.map((item) => (
-            <Text key={item} style={{ color: colors.muted, fontFamily: fonts.mono, fontSize: 12 }}>
+            <Text key={item} style={{ color: colors.muted, fontSize: 12 }}>
               {item}
             </Text>
           ))}
@@ -56,9 +55,7 @@ export function TweetRow({ tweet }: { tweet: Tweet }) {
           accessibilityLabel='View tweet thread'
           onPress={openThread}
           style={{ minHeight: 44, justifyContent: 'center' }}>
-          <Text style={{ color: colors.accent, fontFamily: fonts.mono, fontSize: 12 }}>
-            View thread →
-          </Text>
+          <Text style={{ color: colors.accent, fontSize: 12 }}>View thread →</Text>
         </Pressable>
       </SwipeExclusion>
     </View>

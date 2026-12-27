@@ -1,9 +1,8 @@
-import { radii } from '@gbfm/theme'
 import { useState } from 'react'
 import { Linking, Pressable, Text } from 'react-native'
 
 import { useThemeColors, withAlpha } from '@/theme/colors'
-import { fonts } from '@/theme/fonts'
+import { radii } from '@/theme/shape'
 import { tweetLinkUrl } from '@/tweets/tweetContent'
 
 import { SwipeExclusion } from './SwipeExclusion'
@@ -60,15 +59,11 @@ export function TweetLink({
             borderColor: withAlpha(colors.muted, 0.4),
             opacity: pressed ? 0.6 : 1,
           })}>
-          <Text style={{ color: colors.text, fontFamily: fonts.mono, fontSize: 12 }}>
-            {`${label} ↗`}
-          </Text>
+          <Text style={{ color: colors.text, fontSize: 12 }}>{`${label} ↗`}</Text>
         </Pressable>
       </SwipeExclusion>
       {failed ? (
-        <Text
-          accessibilityRole='alert'
-          style={{ color: colors.strong, fontFamily: fonts.mono, fontSize: 12 }}>
+        <Text accessibilityRole='alert' style={{ color: colors.strong, fontSize: 12 }}>
           Couldn't open this link. Tap to try again.
         </Text>
       ) : null}

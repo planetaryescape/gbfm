@@ -3,7 +3,6 @@ import type { ReactNode } from 'react'
 import { Text, View } from 'react-native'
 
 import { useThemeColors } from '@/theme/colors'
-import { fonts } from '@/theme/fonts'
 import { keyedContent, type TweetBlock } from '@/tweets/tweetContent'
 
 import { ReaderScrollView } from './SwipeExclusion'
@@ -16,7 +15,6 @@ function Block({ block, size }: { readonly block: TweetBlock; readonly size: num
 
   const textStyle = {
     color: colors.strong,
-    fontFamily: fonts.mono,
     fontSize: size,
     lineHeight: size * 1.45,
   }

@@ -5,7 +5,6 @@ import { Text, View } from 'react-native'
 import { haptics } from '@/feedback/haptics'
 import { useAuthStore } from '@/store/auth'
 import { useThemeColors } from '@/theme/colors'
-import { fonts } from '@/theme/fonts'
 import { useReaderDiscovery } from '@/tweets/useReaderDiscovery'
 import { useTweetReader } from '@/tweets/useTweetReader'
 
@@ -138,9 +137,7 @@ function Reader({
           navigationFailed ||
           reader.notice ? (
             <View style={{ paddingHorizontal: 12, paddingBottom: 8, gap: 6 }}>
-              <Text
-                accessibilityLiveRegion='polite'
-                style={{ color: colors.strong, fontFamily: fonts.mono, fontSize: 12 }}>
+              <Text accessibilityLiveRegion='polite' style={{ color: colors.strong, fontSize: 12 }}>
                 {feedback}
               </Text>
               {reader.status !== 'loading' ? (

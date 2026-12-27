@@ -1,32 +1,35 @@
-import { brandDark, brandLight } from '@gbfm/theme'
-import { useColorScheme } from 'react-native'
+import { isLiquidGlassAvailable } from 'expo-glass-effect'
 
-import { useColorSchemePreference } from '@/store/preferences'
+import { useThemeColors } from './colors'
 
-import { fonts } from './fonts'
+const glassHeader = isLiquidGlassAvailable()
 
-/**
- * Shared Stack screenOptions so pushed screens get a branded header
- * instead of the default React Navigation one (wrong colors, and a back
- * button labelled after the previous route name, e.g. "index").
- */
 export function useStackScreenOptions() {
-  const systemColorScheme = useColorScheme()
-  const preference = useColorSchemePreference()
-  const colorScheme = preference === 'system' ? systemColorScheme : preference
-  const isDark = colorScheme !== 'light'
-  const brand = isDark ? brandDark : brandLight
+  const colors = useThemeColors()
 
   return {
-    headerStyle: { backgroundColor: brand.bg },
-    headerTintColor: brand['pastel-green-1'],
-    headerTitleStyle: {
-      color: isDark ? '#FFFFFF' : brand.defaultText,
-      fontFamily: fonts.monoSemiBold,
-    },
+    headerStyle: { backgroundColor: colors.background },
+    headerTintColor: colors.ink,
+    headerTitleStyle: { color: colors.ink, fontWeight: '600' },
     headerShadowVisible: false,
-    // Chevron-only back button: never show the previous route's name.
     headerBackButtonDisplayMode: 'minimal',
-    contentStyle: { backgroundColor: brand.bg },
+    contentStyle: { backgroundColor: colors.background },
   } as const
+}
+
+export function useFloatingHeaderOptions() {
+  return {
+    title: '',
+    headerShown: true,
+    headerTransparent: glassHeader,
+    ...(glassHeader ? { headerStyle: { backgroundColor: 'transparent' } } : null),
+  } as const
+}
+
+export const sheetOptions = {
+  headerShown: false,
+  presentation: 'formSheet' as const,
+  sheetAllowedDetents: [0.6, 1],
+  sheetGrabberVisible: true,
+  sheetExpandsWhenScrolledToEdge: true,
 }

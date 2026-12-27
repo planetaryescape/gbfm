@@ -1,8 +1,8 @@
-import { radii } from '@gbfm/theme'
 import type { PropsWithChildren } from 'react'
 import { View, type StyleProp, type ViewStyle } from 'react-native'
 
 import { useThemeColors, withAlpha } from '@/theme/colors'
+import { radii } from '@/theme/shape'
 
 type Props = PropsWithChildren<{
   readonly highlighted?: boolean

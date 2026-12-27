@@ -4,7 +4,6 @@ import { Pressable, Text, View } from 'react-native'
 import type { EditorialSummary } from '@/api/editorials'
 import { CachedImage } from '@/components/CachedImage'
 import { useThemeColors, withAlpha } from '@/theme/colors'
-import { fonts } from '@/theme/fonts'
 
 export const EDITORIAL_CARD_WIDTH = 248
 
@@ -55,7 +54,7 @@ export function EditorialCard({ post }: { readonly post: EditorialSummary }) {
           <Text
             style={{
               color: colors.strong,
-              fontFamily: fonts.monoSemiBold,
+              fontWeight: '600',
               fontSize: 14,
               lineHeight: 19,
             }}
@@ -66,7 +65,6 @@ export function EditorialCard({ post }: { readonly post: EditorialSummary }) {
             <Text
               style={{
                 color: colors.text,
-                fontFamily: fonts.mono,
                 fontSize: 12,
                 lineHeight: 16,
               }}
@@ -79,7 +77,6 @@ export function EditorialCard({ post }: { readonly post: EditorialSummary }) {
           <Text
             style={{
               color: colors.muted,
-              fontFamily: fonts.mono,
               fontSize: 11,
               lineHeight: 14,
             }}

@@ -4,7 +4,6 @@ import type { Tweet } from '@/api/tweets'
 import { Button } from '@/components/Button'
 import { Glyph } from '@/icons/Glyph'
 import { useThemeColors } from '@/theme/colors'
-import { fonts } from '@/theme/fonts'
 import { tagLabel } from '@/tweets/tagText'
 import { replyCountLabel } from '@/tweets/tweetText'
 
@@ -29,9 +28,7 @@ function ReplyAction({ count, onPress }: { readonly count: number; readonly onPr
         opacity: pressed ? 0.6 : 1,
       })}>
       <Glyph name='reply' size={18} color={colors.muted} />
-      {count > 0 ? (
-        <Text style={{ color: colors.muted, fontFamily: fonts.mono, fontSize: 13 }}>{count}</Text>
-      ) : null}
+      {count > 0 ? <Text style={{ color: colors.muted, fontSize: 13 }}>{count}</Text> : null}
     </Pressable>
   )
 }
@@ -61,7 +58,7 @@ export function TweetPage({
       />
       <TweetBody tweet={tweet} />
       {tags.length > 0 ? (
-        <Text style={{ color: colors.muted, fontFamily: fonts.mono, fontSize: 12 }}>
+        <Text style={{ color: colors.muted, fontSize: 12 }}>
           {tags.map((tag) => `#${tagLabel(tag)}`).join('  ')}
         </Text>
       ) : null}

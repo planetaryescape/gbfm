@@ -4,7 +4,6 @@ import { Text, View } from 'react-native'
 import type { Tweet } from '@/api/tweets'
 import { CachedImage } from '@/components/CachedImage'
 import { useThemeColors } from '@/theme/colors'
-import { fonts } from '@/theme/fonts'
 import { formatTweetDate } from '@/tweets/tweetText'
 
 type Creator = NonNullable<Tweet['creators']>[number]
@@ -46,14 +45,10 @@ export function TweetAuthor({
         />
       )}
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text
-          numberOfLines={1}
-          style={{ color: colors.strong, fontFamily: fonts.monoSemiBold, fontSize: 14 }}>
+        <Text numberOfLines={1} style={{ color: colors.strong, fontWeight: '600', fontSize: 14 }}>
           {creator?.name ?? 'goosebumps.fm'}
         </Text>
-        <Text
-          numberOfLines={1}
-          style={{ color: colors.muted, fontFamily: fonts.mono, fontSize: 12 }}>
+        <Text numberOfLines={1} style={{ color: colors.muted, fontSize: 12 }}>
           {meta}
         </Text>
       </View>

@@ -3,7 +3,6 @@ import { useState } from 'react'
 import { ScrollView, Text, View } from 'react-native'
 
 import { useThemeColors } from '@/theme/colors'
-import { fonts } from '@/theme/fonts'
 import { readerMonth } from '@/tweets/readerState'
 
 import { ReaderButton } from './ReaderButton'
@@ -22,7 +21,7 @@ export function ReaderMonths({
 
   return (
     <View style={{ gap: 16 }}>
-      <Text style={{ color: colors.muted, fontFamily: fonts.mono, fontSize: 12, lineHeight: 20 }}>
+      <Text style={{ color: colors.muted, fontSize: 12, lineHeight: 20 }}>
         Open a post from another time.
       </Text>
       <ScrollView

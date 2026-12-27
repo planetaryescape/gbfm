@@ -1,11 +1,10 @@
 import type { MicroPostNeighboursResponse } from '@gbfm/api/navigation'
-import { radii } from '@gbfm/theme'
 import { useState } from 'react'
 import { Alert, Modal, Pressable, ScrollView, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 
 import { useThemeColors, withAlpha } from '@/theme/colors'
-import { fonts } from '@/theme/fonts'
+import { radii } from '@/theme/shape'
 import { nextUnread } from '@/tweets/readerState'
 
 import { ReaderButton } from './ReaderButton'
@@ -80,7 +79,7 @@ export function ReaderOptions(props: Props) {
             }}>
             <Text
               accessibilityRole='header'
-              style={{ color: colors.strong, fontFamily: fonts.monoSemiBold, fontSize: 18 }}>
+              style={{ color: colors.strong, fontWeight: '600', fontSize: 18 }}>
               {dates ? 'Visit a month' : 'Reading options'}
             </Text>
             <ReaderButton
@@ -102,7 +101,7 @@ export function ReaderOptions(props: Props) {
               />
             ) : (
               <>
-                <Text style={{ color: colors.muted, fontFamily: fonts.mono, fontSize: 12 }}>
+                <Text style={{ color: colors.muted, fontSize: 12 }}>
                   {props.navigation
                     ? `${props.navigation.unreadCount} unread`
                     : props.failed
@@ -136,9 +135,7 @@ export function ReaderOptions(props: Props) {
                   />
                 ) : target.kind === 'caught-up' ? (
                   <View style={{ gap: 8 }}>
-                    <Text
-                      accessibilityRole='text'
-                      style={{ color: colors.accent, fontFamily: fonts.mono }}>
+                    <Text accessibilityRole='text' style={{ color: colors.accent }}>
                       Caught up
                     </Text>
                     <ReaderButton

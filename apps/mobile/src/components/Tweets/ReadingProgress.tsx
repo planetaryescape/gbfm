@@ -3,7 +3,6 @@ import { Pressable, Text, View } from 'react-native'
 import { Glyph } from '@/icons/Glyph'
 import type { GlyphName } from '@/icons/glyphs'
 import { useThemeColors } from '@/theme/colors'
-import { fonts } from '@/theme/fonts'
 
 function HeaderLink({
   label,
@@ -29,7 +28,7 @@ function HeaderLink({
         opacity: pressed ? 0.6 : 1,
       })}>
       <Glyph name={glyph} size={12} color={color} />
-      <Text style={{ color, fontFamily: fonts.monoSemiBold, fontSize: 12 }}>{label}</Text>
+      <Text style={{ color, fontWeight: '600', fontSize: 12 }}>{label}</Text>
     </Pressable>
   )
 }

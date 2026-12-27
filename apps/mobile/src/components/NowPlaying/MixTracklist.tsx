@@ -13,7 +13,6 @@ import { readAudioDetail } from '@/api/audioReader'
 import { DraftLabel } from '@/components/DraftLabel'
 import { useAuthIdentity, useAuthStore } from '@/store/auth'
 import { useThemeColors, withAlpha } from '@/theme/colors'
-import { fonts } from '@/theme/fonts'
 import { keyedContent } from '@/tweets/tweetContent'
 
 import { canSeekTrackTimestamp } from './tracklistSeek'
@@ -107,11 +106,7 @@ export function MixTracklist({
   const active = tracks ? activeTracklistIndex(tracks, currentTime) : null
 
   if (detail && Predicate.isTagged(detail, 'Missing')) {
-    return (
-      <Text style={{ color: colors.muted, fontFamily: fonts.mono, fontSize: 12 }}>
-        Mix unavailable.
-      </Text>
-    )
+    return <Text style={{ color: colors.muted, fontSize: 12 }}>Mix unavailable.</Text>
   }
 
   if (detail && Predicate.isTagged(detail, 'Unavailable')) {
@@ -121,7 +116,7 @@ export function MixTracklist({
         accessibilityLabel="Couldn't load tracklist. Retry"
         onPress={() => setAttempt((value) => value + 1)}
         style={{ minHeight: 44, justifyContent: 'center' }}>
-        <Text style={{ color: colors.muted, fontFamily: fonts.mono, fontSize: 12 }}>
+        <Text style={{ color: colors.muted, fontSize: 12 }}>
           Couldn't load tracklist. Tap to retry.
         </Text>
       </Pressable>
@@ -135,9 +130,7 @@ export function MixTracklist({
       {audio.draft ? <DraftLabel /> : null}
       {tracks?.length ? (
         <>
-          <Text style={{ color: colors.strong, fontFamily: fonts.monoSemiBold, fontSize: 14 }}>
-            Tracklist
-          </Text>
+          <Text style={{ color: colors.strong, fontWeight: '600', fontSize: 14 }}>Tracklist</Text>
           {keyedContent(tracks).map(({ item: entry, key }, index) => {
             const parts = tracklistDisplayParts(entry)
             const timestamp = entry.timestamp
@@ -152,7 +145,6 @@ export function MixTracklist({
                   style={{
                     width: 54,
                     color: colors.muted,
-                    fontFamily: fonts.mono,
                     fontSize: 11,
                   }}>
                   {timestamp !== undefined ? formatTracklistTimestamp(timestamp) : ''}
@@ -161,7 +153,6 @@ export function MixTracklist({
                   style={{
                     flex: 1,
                     color: active === index ? colors.accent : colors.text,
-                    fontFamily: fonts.mono,
                     fontSize: 13,
                   }}>
                   {label}

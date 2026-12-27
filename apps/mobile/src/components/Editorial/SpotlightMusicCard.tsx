@@ -1,12 +1,11 @@
 import type { RichContentBlock } from '@gbfm/rich-content/schema'
-import { radii } from '@gbfm/theme'
 import { useState } from 'react'
 import { Linking, Pressable, Text, View } from 'react-native'
 
 import { CachedImage } from '@/components/CachedImage'
 import { SpotifyEntityActions } from '@/spotify/SpotifyEntityActions'
 import { useThemeColors } from '@/theme/colors'
-import { fonts } from '@/theme/fonts'
+import { radii } from '@/theme/shape'
 
 import { Panel } from './Panel'
 
@@ -60,7 +59,6 @@ export function SpotlightMusicCard({ block, compact = false, highlighted = false
           <Text
             style={{
               color: colors.muted,
-              fontFamily: fonts.mono,
               fontSize: 10,
               letterSpacing: 1.6,
             }}>
@@ -69,34 +67,25 @@ export function SpotlightMusicCard({ block, compact = false, highlighted = false
           <Text
             style={{
               color: colors.strong,
-              fontFamily: fonts.monoSemiBold,
+              fontWeight: '600',
               fontSize: compact ? 14 : 16,
             }}>
             {music.title}
           </Text>
           {music.artists.length > 0 ? (
-            <Text style={{ color: colors.muted, fontFamily: fonts.mono, fontSize: 12 }}>
-              {music.artists.join(', ')}
-            </Text>
+            <Text style={{ color: colors.muted, fontSize: 12 }}>{music.artists.join(', ')}</Text>
           ) : null}
         </View>
       </View>
       {blurb ? (
         <View style={{ borderLeftWidth: 2, borderColor: colors.accentSurface, paddingLeft: 12 }}>
-          <Text
-            style={{ color: colors.strong, fontFamily: fonts.mono, fontSize: 13, lineHeight: 20 }}>
-            {blurb}
-          </Text>
+          <Text style={{ color: colors.strong, fontSize: 13, lineHeight: 20 }}>{blurb}</Text>
         </View>
       ) : null}
       {spotify ? (
         <View style={{ gap: 6 }}>
           <SpotifyEntityActions url={spotify.url} onNotice={setNotice} />
-          {notice ? (
-            <Text style={{ color: colors.muted, fontFamily: fonts.mono, fontSize: 12 }}>
-              {notice}
-            </Text>
-          ) : null}
+          {notice ? <Text style={{ color: colors.muted, fontSize: 12 }}>{notice}</Text> : null}
         </View>
       ) : null}
       {links.length > 0 ? (
@@ -106,7 +95,7 @@ export function SpotlightMusicCard({ block, compact = false, highlighted = false
               key={link.url}
               accessibilityRole='link'
               onPress={() => void Linking.openURL(link.url)}>
-              <Text style={{ color: colors.muted, fontFamily: fonts.monoSemiBold, fontSize: 12 }}>
+              <Text style={{ color: colors.muted, fontWeight: '600', fontSize: 12 }}>
                 {platformLabels.get(link.platform)} ↗
               </Text>
             </Pressable>

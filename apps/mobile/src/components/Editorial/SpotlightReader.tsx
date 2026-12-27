@@ -22,7 +22,6 @@ import { useEditorial } from '@/editorial/useEditorial'
 import { useStepAnnouncement } from '@/editorial/useStepAnnouncement'
 import { useOptionalJourneys } from '@/observability/context'
 import { useThemeColors } from '@/theme/colors'
-import { fonts } from '@/theme/fonts'
 
 import { SpotlightBlocks } from './SpotlightBlocks'
 import { SpotlightHeader } from './SpotlightHeader'
@@ -74,7 +73,7 @@ function Title({ children }: { readonly children: string }) {
     <Text
       style={{
         color: colors.strong,
-        fontFamily: fonts.monoSemiBold,
+        fontWeight: '600',
         fontSize: 30,
         lineHeight: 36,
         marginBottom: 20,
@@ -159,7 +158,7 @@ function Message({ children }: { readonly children: string }) {
 
   return (
     <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
-      <Text style={{ color: colors.muted, fontFamily: fonts.mono, fontSize: 14 }}>{children}</Text>
+      <Text style={{ color: colors.muted, fontSize: 14 }}>{children}</Text>
     </View>
   )
 }

@@ -3,7 +3,6 @@ import type { ReactNode } from 'react'
 import { Text, View } from 'react-native'
 
 import { useThemeColors } from '@/theme/colors'
-import { fonts } from '@/theme/fonts'
 import { keyedContent, splitInlineImages, type TweetInline as Inline } from '@/tweets/tweetContent'
 
 import { useInlineSwipeExclusion } from './SwipeExclusion'
@@ -37,7 +36,7 @@ function InlineNode({ inline }: { readonly inline: Inline }) {
     Text: ({ value }) => <Text>{value}</Text>,
     InlineCode: ({ value }) => <Text style={{ backgroundColor: colors.surface }}>{value}</Text>,
     Strong: ({ children }) => (
-      <Text style={{ fontFamily: fonts.monoSemiBold }}>
+      <Text style={{ fontWeight: '600' }}>
         <InlineText inlines={children} />
       </Text>
     ),
@@ -85,7 +84,6 @@ export function TweetInlineContent({
             selectable
             style={{
               color: colors.strong,
-              fontFamily: fonts.mono,
               fontSize: size,
               lineHeight: size * 1.45,
             }}>

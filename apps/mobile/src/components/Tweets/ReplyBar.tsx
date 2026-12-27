@@ -1,9 +1,8 @@
-import { radii } from '@gbfm/theme'
 import { Pressable, Text, View } from 'react-native'
 
 import { Glyph } from '@/icons/Glyph'
 import { useThemeColors, withAlpha } from '@/theme/colors'
-import { fonts } from '@/theme/fonts'
+import { radii } from '@/theme/shape'
 
 export function ReplyBar({
   onPress,
@@ -38,7 +37,7 @@ export function ReplyBar({
           opacity: pressed ? 0.7 : 1,
         })}>
         <Glyph name='reply' size={18} color={colors.muted} />
-        <Text style={{ color: colors.muted, fontFamily: fonts.mono, fontSize: 14 }}>{label}</Text>
+        <Text style={{ color: colors.muted, fontSize: 14 }}>{label}</Text>
       </Pressable>
     </View>
   )

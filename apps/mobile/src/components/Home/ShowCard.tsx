@@ -5,7 +5,6 @@ import type { Show } from '@/api/shows'
 import { CachedImage } from '@/components/CachedImage'
 import { DraftLabel } from '@/components/DraftLabel'
 import { useThemeColors, withAlpha } from '@/theme/colors'
-import { fonts } from '@/theme/fonts'
 
 // Fixed geometry, mirrored by the skeleton in ShowsSection, so that
 // loading -> loaded never shifts layout.
@@ -57,16 +56,14 @@ export function ShowCard({ show }: { show: Show }) {
         <Text
           style={{
             color: colors.strong,
-            fontFamily: fonts.monoSemiBold,
+            fontWeight: '600',
             fontSize: 14,
             lineHeight: 18,
           }}
           numberOfLines={1}>
           {show.title}
         </Text>
-        <Text
-          style={{ color: colors.text, fontFamily: fonts.mono, fontSize: 12, lineHeight: 16 }}
-          numberOfLines={1}>
+        <Text style={{ color: colors.text, fontSize: 12, lineHeight: 16 }} numberOfLines={1}>
           {hostNames}
           {show.draft ? (
             <>

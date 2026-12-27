@@ -1,10 +1,9 @@
-import { radii } from '@gbfm/theme'
 import { Pressable, Text } from 'react-native'
 
 import { SpotifyEntityController, spotifyControlLabel } from '@/spotify/SpotifyEntityActions'
 import { SPOTIFY_GREEN, SpotifyIcon } from '@/spotify/SpotifyIcon'
 import { useThemeColors, withAlpha } from '@/theme/colors'
-import { fonts } from '@/theme/fonts'
+import { radii } from '@/theme/shape'
 
 import { SwipeExclusion } from './SwipeExclusion'
 
@@ -53,7 +52,7 @@ export function TweetSpotifyActions({
                 <Text
                   style={{
                     color: primary ? colors.strong : colors.text,
-                    fontFamily: primary ? fonts.monoSemiBold : fonts.mono,
+                    fontWeight: primary ? '600' : '400',
                     fontSize: 12,
                   }}>
                   {spotifyControlLabel(control, pending)}

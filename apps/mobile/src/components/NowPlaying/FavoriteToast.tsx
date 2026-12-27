@@ -3,7 +3,6 @@ import { AccessibilityInfo, Text, View } from 'react-native'
 
 import type { FavoriteNotice } from '@/favorites/favoriteState'
 import { useThemeColors, withAlpha } from '@/theme/colors'
-import { fonts } from '@/theme/fonts'
 
 export function FavoriteToast({ notice }: { readonly notice: FavoriteNotice | null }) {
   const colors = useThemeColors()
@@ -32,9 +31,7 @@ export function FavoriteToast({ notice }: { readonly notice: FavoriteNotice | nu
         paddingHorizontal: 14,
         paddingVertical: 12,
       }}>
-      <Text style={{ color: colors.strong, fontFamily: fonts.mono, fontSize: 12, lineHeight: 18 }}>
-        {notice.message}
-      </Text>
+      <Text style={{ color: colors.strong, fontSize: 12, lineHeight: 18 }}>{notice.message}</Text>
     </View>
   )
 }

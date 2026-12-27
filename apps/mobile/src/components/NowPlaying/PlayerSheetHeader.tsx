@@ -1,8 +1,8 @@
-import { radii } from '@gbfm/theme'
 import { View } from 'react-native'
 
 import { Button } from '@/components/Button'
 import { useThemeColors, withAlpha } from '@/theme/colors'
+import { radii } from '@/theme/shape'
 
 export function PlayerSheetHeader({ onClose }: { readonly onClose: () => void }) {
   const colors = useThemeColors()

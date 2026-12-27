@@ -6,7 +6,6 @@ import type { Show } from '@/api/shows'
 import { SHOW_CARD_HEIGHT, SHOW_CARD_WIDTH, ShowCard } from '@/components/Home/ShowCard'
 import type { showsAtom } from '@/store/atoms/shows'
 import { useThemeColors, withAlpha } from '@/theme/colors'
-import { fonts } from '@/theme/fonts'
 
 function ShowCardSkeleton() {
   const colors = useThemeColors()
@@ -43,7 +42,7 @@ export function ShowsSection({ atom }: { readonly atom: typeof showsAtom }) {
       <Text
         style={{
           color: colors.muted,
-          fontFamily: fonts.monoSemiBold,
+          fontWeight: '600',
           fontSize: 12,
           letterSpacing: 1.5,
           textTransform: 'uppercase',
@@ -70,9 +69,7 @@ export function ShowsSection({ atom }: { readonly atom: typeof showsAtom }) {
             alignItems: 'center',
             justifyContent: 'center',
           }}>
-          <Text style={{ color: colors.text, fontFamily: fonts.mono, fontSize: 13 }}>
-            no shows yet
-          </Text>
+          <Text style={{ color: colors.text, fontSize: 13 }}>no shows yet</Text>
         </View>
       ) : AsyncResult.isInitial(result) || AsyncResult.isWaiting(result) ? (
         <ScrollView
@@ -98,7 +95,7 @@ export function ShowsSection({ atom }: { readonly atom: typeof showsAtom }) {
             justifyContent: 'center',
             opacity: pressed ? 0.7 : 1,
           })}>
-          <Text style={{ color: colors.text, fontFamily: fonts.mono, fontSize: 13 }}>
+          <Text style={{ color: colors.text, fontSize: 13 }}>
             couldn't load shows, tap to retry
           </Text>
         </Pressable>

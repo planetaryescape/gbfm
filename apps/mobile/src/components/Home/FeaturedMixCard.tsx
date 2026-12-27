@@ -7,7 +7,6 @@ import { DraftLabel } from '@/components/DraftLabel'
 import { StationSpinner } from '@/components/StationSpinner'
 import { Glyph } from '@/icons/Glyph'
 import { useThemeColors } from '@/theme/colors'
-import { fonts } from '@/theme/fonts'
 
 // Fixed geometry, mirrored by FeaturedMixSkeleton, so that
 // loading -> loaded/error never shifts layout.
@@ -55,7 +54,6 @@ export function FeaturedMixCard({
           <Text
             style={{
               color: colors.text,
-              fontFamily: fonts.mono,
               fontSize: 14,
               textAlign: 'center',
             }}>
@@ -68,7 +66,7 @@ export function FeaturedMixCard({
             justifyContent: 'center',
             paddingHorizontal: 16,
           }}>
-          <Text style={{ color: colors.text, fontFamily: fonts.mono, fontSize: 14 }}>
+          <Text style={{ color: colors.text, fontSize: 14 }}>
             check your connection and try again
           </Text>
         </View>
@@ -85,7 +83,7 @@ export function FeaturedMixCard({
           <Text
             style={{
               color: colors.surface,
-              fontFamily: fonts.monoSemiBold,
+              fontWeight: '600',
               fontSize: 15,
               letterSpacing: 0.5,
             }}>
@@ -131,7 +129,7 @@ export function FeaturedMixCard({
             left: 16,
             backgroundColor: colors.accent,
             color: colors.surface,
-            fontFamily: fonts.monoSemiBold,
+            fontWeight: '600',
             fontSize: 12,
             letterSpacing: 3,
             paddingHorizontal: 10,
@@ -152,16 +150,14 @@ export function FeaturedMixCard({
         <Text
           style={{
             color: colors.strong,
-            fontFamily: fonts.monoSemiBold,
+            fontWeight: '600',
             fontSize: 20,
             lineHeight: 24,
           }}
           numberOfLines={1}>
           {mix.title}
         </Text>
-        <Text
-          style={{ color: colors.text, fontFamily: fonts.mono, fontSize: 14, lineHeight: 18 }}
-          numberOfLines={1}>
+        <Text style={{ color: colors.text, fontSize: 14, lineHeight: 18 }} numberOfLines={1}>
           {creatorNames ?? ''}
           {mix.draft ? (
             <>
@@ -191,7 +187,7 @@ export function FeaturedMixCard({
             <Text
               style={{
                 color: colors.surface,
-                fontFamily: fonts.monoSemiBold,
+                fontWeight: '600',
                 fontSize: 15,
                 letterSpacing: 0.5,
               }}>
@@ -204,7 +200,7 @@ export function FeaturedMixCard({
             <Text
               style={{
                 color: colors.surface,
-                fontFamily: fonts.monoSemiBold,
+                fontWeight: '600',
                 fontSize: 15,
                 letterSpacing: 0.5,
               }}>

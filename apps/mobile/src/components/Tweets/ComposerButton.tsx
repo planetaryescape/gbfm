@@ -1,7 +1,6 @@
 import { Pressable, Text } from 'react-native'
 
 import { useThemeColors, withAlpha } from '@/theme/colors'
-import { fonts } from '@/theme/fonts'
 
 export function ComposerButton({
   label,
@@ -40,7 +39,7 @@ export function ComposerButton({
       <Text
         style={{
           color: destructive ? colors.error : primary ? colors.onAccent : colors.accent,
-          fontFamily: fonts.monoSemiBold,
+          fontWeight: '600',
           fontSize: 13,
         }}>
         {label}

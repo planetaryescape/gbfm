@@ -229,6 +229,16 @@ export const StationNavigation = Html.component({
                     `btn btn-quiet btn-icon shrink-0 ${focusRing} border-0 bg-transparent text-muted-foreground hover:text-foreground`,
                   )
                   .children(glyph(h, 'search', 'h-4 w-4')),
+                h.a
+                  .attr('href', '/subscribe')
+                  .attr('aria-label', 'Email updates')
+                  .attr('title', 'Email updates')
+                  .attr('aria-current', pathname === '/subscribe' ? 'page' : undefined)
+                  .class(`${desktopLinkClass} -ml-3 min-w-11 justify-center gap-1.5`)
+                  .children(
+                    glyph(h, 'mail', 'h-4 w-4'),
+                    h.span.class('hidden xl:inline').children('Email updates'),
+                  ),
                 h.div.class('min-w-0 flex-1'),
                 h.div
                   .class('flex shrink-0 items-center gap-3')

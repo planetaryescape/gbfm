@@ -7,7 +7,7 @@ import { loadSavedMusic } from '@/api/savedMusic'
 import { authState } from '@/store/auth'
 import type { Session } from '@/store/useSession'
 
-import { makeAccountData } from './accountData'
+import { createAccountAtoms } from './accountData'
 
 const activeSession = (session: Session) =>
   Atom.make((get) => {
@@ -17,13 +17,13 @@ const activeSession = (session: Session) =>
   })
 
 export const savedMusicData = Atom.family((session: Session) =>
-  makeAccountData(loadSavedMusic(session.token), activeSession(session)),
+  createAccountAtoms(loadSavedMusic(session.token), activeSession(session)),
 )
 
 export const pileData = Atom.family((session: Session) =>
-  makeAccountData(loadPile(session.token), activeSession(session)),
+  createAccountAtoms(loadPile(session.token), activeSession(session)),
 )
 
 export const remindersData = Atom.family((session: Session) =>
-  makeAccountData(loadReminders(session.token), activeSession(session)),
+  createAccountAtoms(loadReminders(session.token), activeSession(session)),
 )

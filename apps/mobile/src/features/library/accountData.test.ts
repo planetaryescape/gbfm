@@ -6,11 +6,11 @@ import { expect, test } from 'vitest'
 
 import { LibraryUnavailable } from '@/api/libraryRequest'
 
-import { commitChange, makeAccountData, reloadAccountData } from './accountData'
+import { commitChange, createAccountAtoms, reloadAccountData } from './accountData'
 
 test('shows an optimistic change and rolls it back on failure without losing other entries', async () => {
   const registry = AtomRegistry.make()
-  const data = makeAccountData(Effect.succeed(['first', 'second']))
+  const data = createAccountAtoms(Effect.succeed(['first', 'second']))
   const unmount = registry.mount(data.view)
   try {
     await Effect.runPromise(
@@ -44,7 +44,7 @@ test('discards private values and a late save when the account loses ownership',
   const registry = AtomRegistry.make()
   const active = Atom.make(true)
   let server = ['private note']
-  const data = makeAccountData(
+  const data = createAccountAtoms(
     Effect.sync(() => server),
     active,
   )
@@ -92,7 +92,7 @@ test('discards private values and a late save when the account loses ownership',
 test('reconciles a successful update with the authoritative server answer', async () => {
   const registry = AtomRegistry.make()
   let server = ['old']
-  const data = makeAccountData(Effect.sync(() => server))
+  const data = createAccountAtoms(Effect.sync(() => server))
   const unmount = registry.mount(data.view)
   try {
     await Effect.runPromise(
@@ -122,7 +122,7 @@ test('keeps the last loaded list when a refresh fails, then clears it on sign-ou
   const registry = AtomRegistry.make()
   const active = Atom.make(true)
   let unavailable = false
-  const data = makeAccountData(
+  const data = createAccountAtoms(
     Effect.suspend(() =>
       unavailable ? Effect.fail(new LibraryUnavailable()) : Effect.succeed(['saved']),
     ),
@@ -152,7 +152,7 @@ test('finishes an in-flight refresh on sign-out and never exposes its late respo
         const started = yield* Deferred.make<void>()
         const answer = yield* Deferred.make<ReadonlyArray<string>>()
         let loaded = false
-        const data = makeAccountData(
+        const data = createAccountAtoms(
           Effect.suspend(() => {
             if (loaded)
               return Deferred.succeed(started, undefined).pipe(

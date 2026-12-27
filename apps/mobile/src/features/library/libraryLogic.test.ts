@@ -4,7 +4,7 @@ import type { Reminder } from '@/api/reminders'
 
 import { carryOnFrom } from './carryOn'
 import { musicLinkFrom } from './musicLink'
-import { pilePreviewFrom } from './pilePreview'
+import { PilePreview, pilePreviewFrom } from './pilePreview'
 import { nextReleaseMorning, reminderInputFrom, requestFor } from './reminderForm'
 import { canChange, groupReminders } from './reminderGroups'
 
@@ -42,10 +42,9 @@ describe('Library inputs and ordering', () => {
   })
 
   test('distinguishes an unsupported link, a single URL title and a named playlist entry', () => {
-    expect(pilePreviewFrom({ items: [], warnings: ['Unsupported'] })).toEqual({
-      _tag: 'Unsupported',
-      reason: 'Unsupported',
-    })
+    expect(pilePreviewFrom({ items: [], warnings: ['Unsupported'] })).toEqual(
+      PilePreview.Unsupported({ reason: 'Unsupported' }),
+    )
     expect(
       pilePreviewFrom({
         items: [{ url: 'https://example.com/mix', title: 'https://example.com/mix' }],

@@ -1,7 +1,7 @@
 import { Api } from '@gbfm/api/api'
-import { Cause, Effect, Exit, Option } from 'effect'
+import { Cause, Effect, Exit, Option, Predicate } from 'effect'
 import { HttpClient, HttpClientResponse } from 'effect/http'
-import { HttpApiClient } from 'effect/http-api'
+import { HttpApiClient, HttpApiError } from 'effect/http-api'
 import { expect, test } from 'vitest'
 
 import { findMusicDetailsWith } from './musicDetails'
@@ -22,7 +22,7 @@ const entry: PileEntry = {
 test('pile edits preserve private fields and send the observed version, refusing unversioned changes', async () => {
   const payloads: Array<unknown> = []
   const httpClient = HttpClient.make((request) => {
-    if (request.body._tag === 'Uint8Array')
+    if (Predicate.isTagged(request.body, 'Uint8Array'))
       payloads.push(JSON.parse(new TextDecoder().decode(request.body.body)))
 
     return Effect.succeed(HttpClientResponse.fromWeb(request, Response.json({ success: true })))
@@ -43,15 +43,21 @@ test('pile edits preserve private fields and send the observed version, refusing
   const { version: _version, ...unversioned } = entry
   const rejected = await Effect.runPromiseExit(deletePileEntryWith(client, unversioned))
   expect(
-    Exit.isFailure(rejected) ? Cause.findErrorOption(rejected.cause) : Option.none(),
-  ).toMatchObject({ value: { _tag: 'LibraryConflict' } })
+    Option.exists(
+      Exit.isFailure(rejected) ? Cause.findErrorOption(rejected.cause) : Option.none(),
+      (error) => Predicate.isTagged(error, 'LibraryConflict'),
+    ),
+  ).toBe(true)
   expect(payloads).toHaveLength(1)
 })
 
 test('an expired session remains distinguishable from a failed connection', async () => {
   const httpClient = HttpClient.make((request) =>
     Effect.succeed(
-      HttpClientResponse.fromWeb(request, Response.json({ _tag: 'Unauthorized' }, { status: 401 })),
+      HttpClientResponse.fromWeb(
+        request,
+        Response.json(new HttpApiError.Unauthorized(), { status: 401 }),
+      ),
     ),
   )
   const client = await Effect.runPromise(
@@ -59,8 +65,11 @@ test('an expired session remains distinguishable from a failed connection', asyn
   )
   const result = await Effect.runPromiseExit(editPileEntryWith(client, entry, { published: true }))
   expect(
-    Exit.isFailure(result) ? Cause.findErrorOption(result.cause) : Option.none(),
-  ).toMatchObject({ value: { _tag: 'LibrarySessionExpired' } })
+    Option.exists(
+      Exit.isFailure(result) ? Cause.findErrorOption(result.cause) : Option.none(),
+      (error) => Predicate.isTagged(error, 'LibrarySessionExpired'),
+    ),
+  ).toBe(true)
 })
 
 test('link enrichment uses supported public providers and never invents metadata for other links', async () => {

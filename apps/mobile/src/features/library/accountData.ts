@@ -17,7 +17,7 @@ type Change<Value> = {
  * One account's data, held in memory only. Changes sit on top of the last server answer until a
  * reload includes them, so `apply` must give the same result when it runs twice.
  */
-export const makeAccountData = <Value>(
+export const createAccountAtoms = <Value>(
   load: Effect.Effect<Value, LibraryError>,
   active: Atom.Atom<boolean> = Atom.make(true),
 ) => {
@@ -53,7 +53,7 @@ export const makeAccountData = <Value>(
   return { source, changes, view, busyKeys, active, loader }
 }
 
-export type AccountData<Value> = ReturnType<typeof makeAccountData<Value>>
+export type AccountData<Value> = ReturnType<typeof createAccountAtoms<Value>>
 
 export const reloadAccountData = Effect.fn('AccountData.reload')(function* <Value>(
   registry: AtomRegistry.AtomRegistry,
@@ -111,7 +111,9 @@ export const commitChange = Effect.fn('AccountData.commit')(function* <Value, An
   if (Exit.isFailure(sent)) {
     registry.update(data.changes, (changes) => changes.filter((other) => other !== change))
 
-    return yield* Effect.failCause(sent.cause)
+    yield* Effect.failCause(sent.cause)
+
+    return
   }
 
   registry.update(data.changes, (changes) =>

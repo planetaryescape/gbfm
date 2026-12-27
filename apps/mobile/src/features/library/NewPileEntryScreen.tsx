@@ -99,13 +99,13 @@ function AddPileEntry({ session }: { readonly session: Session }) {
       {result?._tag === 'Playlist' ? (
         <>
           <AppText variant='section'>{result.items.length} entries to add</AppText>
-          {result.warnings.map((warning, index) => (
-            <AppText key={index} tone='dim'>
+          {Array.from(new Set(result.warnings)).map((warning) => (
+            <AppText key={warning} tone='dim'>
               {warning}
             </AppText>
           ))}
-          {result.items.map((item, index) => (
-            <AppText key={`${item.url}:${index}`}>{item.title}</AppText>
+          {result.items.map((item) => (
+            <AppText key={item.url}>{item.title}</AppText>
           ))}
         </>
       ) : null}

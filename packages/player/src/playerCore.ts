@@ -54,6 +54,9 @@ type SourceCompletion = {
   readonly started: boolean
   readonly handled: boolean
   readonly completed: boolean
+  /** A successful explicit seek left the end; wait for playback to resume before
+   *  arming another completion, without treating the old end as a fresh replay. */
+  readonly replayPending: boolean
 }
 
 type SourceCompletionTransition = {
@@ -72,14 +75,16 @@ const transitionSourceCompletion = (
   if (event.generation !== state.generation) return { state, shouldFinish: false }
 
   const armed =
-    state.completed && event.playing && !event.didJustFinish
-      ? { ...state, handled: false, completed: false }
+    (state.completed || state.replayPending) && event.playing && !event.didJustFinish
+      ? { ...state, handled: false, completed: false, replayPending: false }
       : state
 
   const shouldFinish = event.didJustFinish && armed.started && !armed.handled
 
   return {
-    state: shouldFinish ? { ...armed, handled: true, completed: true } : armed,
+    state: shouldFinish
+      ? { ...armed, handled: true, completed: true, replayPending: false }
+      : armed,
     shouldFinish,
   }
 }
@@ -438,7 +443,13 @@ export const playerCore = (
               duration: 0,
               preparing: false,
             },
-            completion: { generation, started: false, handled: false, completed: false },
+            completion: {
+              generation,
+              started: false,
+              handled: false,
+              completed: false,
+              replayPending: false,
+            },
             checkpoint: hasExplicitStart ? options.startPosition : null,
             explicitCheckpoint: hasExplicitStart,
             started: false,
@@ -551,7 +562,30 @@ export const playerCore = (
             Effect.onExit((exit) =>
               Effect.gen(function* () {
                 if (session !== active) return
-                yield* observeStatus(yield* engine.currentStatus, {
+                const status = yield* engine.currentStatus
+
+                if (
+                  active &&
+                  Exit.isSuccess(exit) &&
+                  active.completion.completed &&
+                  Number.isFinite(seconds) &&
+                  seconds >= 0
+                ) {
+                  const duration =
+                    status.duration > 0 && Number.isFinite(status.duration)
+                      ? status.duration
+                      : active.preparation.duration
+
+                  if (duration > 0 && seconds < duration) {
+                    active.completion = {
+                      ...active.completion,
+                      completed: false,
+                      replayPending: true,
+                    }
+                  }
+                }
+
+                yield* observeStatus(status, {
                   positionPersistence: Exit.isSuccess(exit) ? 'seek' : 'progress',
                 })
               }),
@@ -575,7 +609,12 @@ export const playerCore = (
        *  being replaced or removed deliberately. */
       detachCurrentSource: Effect.sync(() => {
         if (session) {
-          session.completion = { ...session.completion, handled: true, completed: false }
+          session.completion = {
+            ...session.completion,
+            handled: true,
+            completed: false,
+            replayPending: false,
+          }
         }
       }),
 

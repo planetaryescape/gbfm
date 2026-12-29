@@ -1,0 +1,47 @@
+diff --git a/ios/AudioModule.swift b/ios/AudioModule.swift
+--- a/ios/AudioModule.swift
++++ b/ios/AudioModule.swift
+@@ -825,6 +825,7 @@ public class AudioModule: Module {
+     audioEnabled.withLock { $0 = isActive }
+     if !isActive {
+       pauseAllPlayers()
++      NotificationCenter.default.post(name: Self.externalAudioDisabledNotification, object: self)
+     }
+ 
+     do {
+@@ -918,6 +919,35 @@ public class AudioModule: Module {
+     return true
+   }
+ 
++  public static let externalAudioDisabledNotification = Notification.Name("ExpoAudioExternalAudioDisabled")
++
++  public func acquireExternalAudioSessionActivity() -> String? {
++    return sessionQueue.sync {
++      guard self.audioEnabled.withLock({ $0 }) else { return nil }
++      let id = "external:" + UUID().uuidString
++      self.audioSessionActivityKeepers.insert(id)
++      guard self.sessionIsActive || self.applySessionActive(true) else {
++        self.audioSessionActivityKeepers.remove(id)
++        return nil
++      }
++      return id
++    }
++  }
++
++  public func isExternalAudioSessionActivityValid(_ id: String) -> Bool {
++    return sessionQueue.sync {
++      self.audioEnabled.withLock({ $0 }) && self.audioSessionActivityKeepers.contains(id)
++    }
++  }
++
++  public func releaseExternalAudioSessionActivity(_ id: String) {
++    guard id.hasPrefix("external:") else { return }
++    sessionQueue.async { [weak self] in
++      guard let self, self.audioSessionActivityKeepers.remove(id) != nil else { return }
++      self.deactivateSession()
++    }
++  }
++
+   private func activateSession() {
+     sessionQueue.async { [weak self] in
+       guard let self, self.audioEnabled.withLock({ $0 }), !self.sessionIsActive else {

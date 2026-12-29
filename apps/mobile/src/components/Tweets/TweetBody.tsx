@@ -1,43 +1,43 @@
-import { Text, View } from 'react-native'
+import { View } from 'react-native'
 
-import type { Tweet } from '@/api/tweets'
-import { useThemeColors } from '@/theme/colors'
-import { fonts } from '@/theme/fonts'
-import { containsMusic } from '@/tweets/tweetContent'
+import type { Tweet, TweetMusic } from '@/api/tweets'
+import { AppText } from '@/components/AppText'
+import type { TweetBlock } from '@/tweets/tweetContent'
 import { keyedParagraphs } from '@/tweets/tweetText'
 
+import { postText, type PostScale } from './postText'
 import { TweetBlocks } from './TweetBlocks'
 import { TweetMusicCard } from './TweetMusicCard'
 
-export function TweetBody({ tweet, size = 'base' }: { tweet: Tweet; size?: 'base' | 'sm' }) {
-  const colors = useThemeColors()
-  const fontSize = size === 'base' ? 17 : 14
-  const blocks = tweet.richContent?.blocks ?? []
+export function TweetBody({
+  tweet,
+  blocks,
+  music,
+  scale,
+}: {
+  readonly tweet: Tweet
+  readonly blocks: ReadonlyArray<TweetBlock>
+  readonly music: TweetMusic | null
+  readonly scale: PostScale
+}) {
+  const rich = (tweet.richContent?.blocks.length ?? 0) > 0
 
   const paragraphs = [
     tweet.title ?? '',
-    ...(blocks.length > 0 ? [] : (tweet.content ?? '').split(/\n{2,}/)),
+    ...(rich ? [] : (tweet.content ?? '').split(/\n{2,}/)),
   ].flatMap((value) => (value.trim() ? [value.trim()] : []))
 
+  if (paragraphs.length === 0 && blocks.length === 0 && !music) return null
+
   return (
-    <View style={{ gap: 10 }}>
+    <View style={{ gap: 12 }}>
       {keyedParagraphs(paragraphs).map(({ key, text }) => (
-        <Text
-          key={key}
-          selectable
-          style={{
-            color: colors.strong,
-            fontFamily: fonts.mono,
-            fontSize,
-            lineHeight: fontSize * 1.45,
-          }}>
+        <AppText key={key} selectable style={postText[scale]}>
           {text}
-        </Text>
+        </AppText>
       ))}
-      {blocks.length > 0 ? <TweetBlocks blocks={blocks} size={fontSize} /> : null}
-      {tweet.music && !containsMusic(blocks, tweet.music.entity.id) ? (
-        <TweetMusicCard key={tweet.music.entity.id} music={tweet.music} />
-      ) : null}
+      {blocks.length > 0 ? <TweetBlocks blocks={blocks} scale={scale} /> : null}
+      {music ? <TweetMusicCard key={music.entity.id} music={music} /> : null}
     </View>
   )
 }

@@ -14,6 +14,8 @@ import { SafeAreaView } from 'react-native-screens/experimental'
 
 import { StationSpinner } from '@/components/StationSpinner'
 import { haptics } from '@/feedback/haptics'
+import { signInFor } from '@/navigation/loginIntent'
+import { routes } from '@/navigation/routes'
 import { useAuthStore } from '@/store/auth'
 import { useThemeColors } from '@/theme/colors'
 import { composerControls } from '@/tweets/composerOwner'
@@ -73,24 +75,37 @@ export function TweetComposer({
     requestAnimationFrame(() => input.current?.setSelection(next.cursor, next.cursor))
   }
 
-  const close = () => (router.canGoBack() ? router.back() : router.replace('/(tabs)/(tweets)'))
+  const close = () => (router.canGoBack() ? router.back() : router.replace(routes.tweets))
 
   const published = (slug: string) => {
     void haptics.success()
 
     leave(() => {
       if (editing || replying) close()
-      else router.replace({ pathname: '/(tabs)/(tweets)/tweet/[slug]', params: { slug } })
+      else router.replace(routes.tweet(slug))
     })
   }
 
   const validation = draft ? (replying ? replyError(draft) : draftError(draft)) : null
-  const canSave = Boolean(!editing && !replying && user && allowed && draft?.text.trim())
+
+  const canSave = Boolean(
+    (!editing || composer.remotePublished === false) &&
+    !replying &&
+    user &&
+    allowed &&
+    draft?.text.trim(),
+  )
 
   const controls = composerControls(composer.publication, {
-    canSubmit: Boolean(allowed && draft && validation === null && !composer.musicLoading),
+    canSubmit: Boolean(
+      allowed &&
+      draft &&
+      (!editing || composer.remotePublished !== null) &&
+      validation === null &&
+      !composer.musicLoading,
+    ),
     canSave,
-    label: editing ? 'Save' : replying ? 'Reply' : 'Post',
+    label: editing && composer.remotePublished !== false ? 'Save' : replying ? 'Reply' : 'Post',
   })
 
   const cancel = () => {
@@ -107,7 +122,7 @@ export function TweetComposer({
     }
 
     if (editing) {
-      Alert.alert('Discard your changes?', 'The published tweet stays as it was.', [
+      Alert.alert('Discard your changes?', 'The account version stays as it was.', [
         { text: 'Keep editing', style: 'cancel' },
         { text: 'Discard', style: 'destructive', onPress: () => composer.discard(close) },
       ])
@@ -127,13 +142,16 @@ export function TweetComposer({
     ])
   }
 
-  const status = composer.error
-    ? { tone: 'error' as const, text: composer.error }
-    : composer.notice
-      ? { tone: 'success' as const, text: composer.notice }
-      : user && !allowed
-        ? { tone: 'muted' as const, text: 'Posting needs a creator account. Your draft is saved.' }
-        : null
+  const status: { readonly tone: 'error' | 'success' | 'muted'; readonly text: string } | null =
+    composer.error
+      ? { tone: 'error', text: composer.error }
+      : composer.notice
+        ? { tone: 'success', text: composer.notice }
+        : user && !allowed
+          ? { tone: 'muted', text: 'Posting needs a creator account. Your draft is saved.' }
+          : !editing && !busy && controls.editable && draft?.text.trim()
+            ? { tone: 'muted', text: 'Draft saved on this phone.' }
+            : null
 
   return (
     <SafeAreaView
@@ -150,19 +168,20 @@ export function TweetComposer({
           const recoveryTarget = replyTo ?? draft?.slug
 
           if (controls.requiresThreadCheck && recoveryTarget) {
-            leave(() =>
-              router.replace({
-                pathname: '/(tabs)/(tweets)/tweet/[slug]',
-                params: { slug: recoveryTarget },
-              }),
-            )
+            leave(() => router.replace(routes.tweet(recoveryTarget)))
 
             return
           }
 
           composer.save(true, published)
         }}
-        onSignIn={() => router.push('/sign-in')}
+        onSignIn={() =>
+          router.push(
+            replyTo
+              ? { pathname: routes.signIn, params: { reply: replyTo } }
+              : signInFor({ kind: 'compose' }),
+          )
+        }
       />
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -172,7 +191,14 @@ export function TweetComposer({
           <>
             <ScrollView
               keyboardShouldPersistTaps='handled'
-              contentContainerStyle={{ padding: 16, gap: 16 }}>
+              contentContainerStyle={{ padding: 20, gap: 14 }}>
+              {user && !replying ? (
+                <ComposerButton
+                  label='Account drafts'
+                  disabled={busy || !controls.editable}
+                  onPress={() => router.replace(routes.writing)}
+                />
+              ) : null}
               <ComposerInput
                 ref={input}
                 text={draft.text}
@@ -186,6 +212,7 @@ export function TweetComposer({
               ) : null}
               <ComposerMusicPreview
                 music={draft.music}
+                privatePreview={editing && composer.remotePublished !== true}
                 loading={controls.editable && composer.musicLoading}
                 onDismiss={controls.editable ? composer.dismissMusic : undefined}
               />
@@ -194,13 +221,20 @@ export function TweetComposer({
                 busy={busy}
                 onRecover={composer.recover}
               />
+              <ComposerFooter
+                length={tweetLength(draft.text)}
+                status={status}
+                saveLabel={controls.canSave ? 'Save to drafts' : null}
+                onSave={() => composer.save(false, published)}
+              />
+              {editing && composer.remotePublished === null && controls.editable ? (
+                <ComposerButton
+                  label='Retry account status'
+                  disabled={busy}
+                  onPress={composer.retry}
+                />
+              ) : null}
             </ScrollView>
-            <ComposerFooter
-              length={tweetLength(draft.text)}
-              status={status}
-              saveLabel={controls.canSave ? 'Save to drafts' : null}
-              onSave={() => composer.save(false, published)}
-            />
           </>
         ) : (
           <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12 }}>

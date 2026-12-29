@@ -4,7 +4,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { useAnimatedToast } from '@/components/NowPlaying/useAnimatedToast'
 import { useThemeColors, withAlpha } from '@/theme/colors'
-import { fonts } from '@/theme/fonts'
 
 export type SpotifyToastNotice = {
   readonly id: number
@@ -58,7 +57,6 @@ export function SpotifyToast({ notice }: { notice: SpotifyToastNotice | null }) 
           style={{
             flexShrink: 1,
             color: colors.strong,
-            fontFamily: fonts.mono,
             fontSize: 12,
           }}>
           {message}

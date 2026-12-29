@@ -1,11 +1,11 @@
-import { controlMetrics, radii } from '@gbfm/theme'
 import { Pressable, Text } from 'react-native'
 
 import { StationSpinner } from '@/components/StationSpinner'
 import { Glyph } from '@/icons/Glyph'
 import type { GlyphName } from '@/icons/glyphs'
 import { useThemeColors } from '@/theme/colors'
-import { fonts } from '@/theme/fonts'
+import { controlHeight, radii } from '@/theme/shape'
+import { textStyles } from '@/theme/type'
 
 type ButtonProps = {
   readonly label: string
@@ -52,36 +52,26 @@ export function Button({
       disabled={blocked}
       onPress={onPress}
       style={({ pressed }) => ({
-        minHeight: controlMetrics.height,
-        minWidth: controlMetrics.height,
-        paddingHorizontal: iconOnly ? 0 : controlMetrics.paddingInline,
+        minHeight: controlHeight,
+        minWidth: controlHeight,
+        paddingHorizontal: iconOnly ? 0 : 18,
         paddingVertical: 10,
         borderRadius: radii.control,
-        borderWidth: controlMetrics.borderWidth,
-        borderColor: variant === 'secondary' ? controls.border : 'transparent',
         backgroundColor:
           pressed && (variant === 'secondary' || variant === 'quiet') ? controls.muted : background,
         opacity: blocked ? 0.5 : pressed ? 0.8 : 1,
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
-        gap: controlMetrics.gap,
+        gap: 8,
       })}>
       {busy ? (
         <StationSpinner size='small' color={foreground} />
       ) : glyph ? (
-        <Glyph name={glyph} size={controlMetrics.iconSize} color={foreground} />
+        <Glyph name={glyph} size={20} color={foreground} />
       ) : null}
       {!iconOnly ? (
-        <Text
-          style={{
-            color: foreground,
-            fontFamily: fonts.monoSemiBold,
-            fontSize: controlMetrics.fontSize,
-            lineHeight: 20,
-            flexShrink: 1,
-            textAlign: 'center',
-          }}>
+        <Text style={[textStyles.label, { color: foreground, flexShrink: 1, textAlign: 'center' }]}>
           {label}
         </Text>
       ) : null}

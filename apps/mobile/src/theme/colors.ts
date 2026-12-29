@@ -1,103 +1,111 @@
-import { brandDark, brandLight, dark, light, type SemanticTokens } from '@gbfm/theme'
 import { useColorScheme } from 'react-native'
 
 import { useColorSchemePreference } from '@/store/preferences'
 
-export type ThemeColors = {
-  readonly controls: Pick<
-    SemanticTokens,
-    | 'primary'
-    | 'primaryForeground'
-    | 'card'
-    | 'foreground'
-    | 'border'
-    | 'muted'
-    | 'destructive'
-    | 'destructiveForeground'
-  >
+type ControlColors = {
+  readonly primary: string
+  readonly primaryForeground: string
+  readonly card: string
+  readonly foreground: string
+  readonly border: string
+  readonly muted: string
+  readonly destructive: string
+  readonly destructiveForeground: string
+}
+
+type Tokens = {
   readonly background: string
+  readonly ink: string
+  readonly dim: string
+  readonly line: string
+  readonly fill: string
+  readonly tint: string
+  readonly raised: string
+  readonly error: string
+  readonly success: string
+  readonly warning: string
+}
+
+export type ThemeColors = Tokens & {
+  readonly controls: ControlColors
+  /** Older names, kept until every screen is redesigned. New code uses the tokens above. */
   readonly accent: string
   readonly muted: string
-  readonly tabActive: string
-  readonly tabInactive: string
   readonly text: string
   readonly strong: string
   readonly surface: string
   readonly onAccent: string
-  readonly overlayText: string
-  readonly faintOverlayText: string
-  readonly error: string
-  readonly success: string
-  readonly warning: string
   readonly accentSurface: string
   readonly shadow: string
 }
 
-const darkColors: ThemeColors = {
-  controls: dark,
-  background: brandDark.bg,
-  accent: brandDark['pastel-green-1'],
-  muted: brandDark['pastel-green-2'],
-  tabActive: brandDark['pastel-green-1'],
-  tabInactive: 'hsl(200 8% 62%)',
-  text: brandDark.defaultText,
-  strong: '#FFFFFF',
-  surface: brandDark.darkerBg,
-  onAccent: brandDark.darkerBg,
-  overlayText: brandDark.overlayText,
-  faintOverlayText: brandDark.faintOverlayText,
-  error: brandDark.error,
-  success: brandDark.success,
-  warning: brandDark.warning,
-  accentSurface: brandDark.accentSurface,
-  shadow: brandDark.shadow,
+export const lightTokens: Tokens = {
+  background: '#f6f8f9',
+  ink: '#13212c',
+  dim: '#546471',
+  line: 'rgba(19, 33, 44, 0.11)',
+  fill: 'rgba(19, 33, 44, 0.06)',
+  tint: '#0f62c9',
+  raised: '#ffffff',
+  error: '#b3202c',
+  success: '#1c7f4d',
+  warning: '#8a5a00',
 }
 
-const lightColors: ThemeColors = {
-  controls: light,
-  background: brandLight.bg,
-  accent: brandLight['pastel-green-1'],
-  muted: brandLight['pastel-green-2'],
-  tabActive: brandLight['pastel-green-1'],
-  tabInactive: 'hsl(213 10% 44%)',
-  text: brandLight.defaultText,
-  strong: brandLight.defaultText,
-  surface: brandLight.darkerBg,
-  onAccent: '#FFFFFF',
-  overlayText: brandLight.overlayText,
-  faintOverlayText: brandLight.faintOverlayText,
-  error: brandLight.error,
-  success: brandLight.success,
-  warning: brandLight.warning,
-  accentSurface: brandLight.accentSurface,
-  shadow: brandLight.shadow,
+export const darkTokens: Tokens = {
+  background: '#0e1a22',
+  ink: '#eef5f8',
+  dim: '#9db0bc',
+  line: 'rgba(255, 255, 255, 0.12)',
+  fill: 'rgba(255, 255, 255, 0.09)',
+  tint: '#7fd8f5',
+  raised: '#1a2831',
+  error: '#ff9c97',
+  success: '#5fd39a',
+  warning: '#f3c56b',
 }
 
-/**
- * Brand tokens are `hsl(H S% L%)` strings, so `${color}66`-style alpha
- * suffixes produce invalid colors. Convert to comma `hsla()` / `#rrggbbaa`,
- * which React Native's color parser understands.
- */
+const withLegacyNames = (tokens: Tokens): ThemeColors => ({
+  ...tokens,
+  controls: {
+    primary: tokens.ink,
+    primaryForeground: tokens.background,
+    card: tokens.fill,
+    foreground: tokens.ink,
+    border: 'transparent',
+    muted: tokens.line,
+    destructive: tokens.error,
+    destructiveForeground: tokens.background,
+  },
+  accent: tokens.tint,
+  muted: tokens.dim,
+  text: tokens.ink,
+  strong: tokens.ink,
+  surface: tokens.raised,
+  onAccent: tokens.background,
+  accentSurface: tokens.tint,
+  shadow: '#000000',
+})
+
+const lightColors = withLegacyNames(lightTokens)
+
+const darkColors = withLegacyNames(darkTokens)
+
 export const withAlpha = (color: string, alpha: number): string => {
-  const hsl = color.match(/^hsl\(\s*([\d.]+)\s+([\d.]+)%\s+([\d.]+)%\s*\)$/)
+  if (!/^#[0-9a-fA-F]{6}$/.test(color)) return color
 
-  if (hsl) return `hsla(${hsl[1]}, ${hsl[2]}%, ${hsl[3]}%, ${alpha})`
+  const channel = Math.round(alpha * 255)
+    .toString(16)
+    .padStart(2, '0')
 
-  if (/^#[0-9a-fA-F]{6}$/.test(color)) {
-    const channel = Math.round(alpha * 255)
-      .toString(16)
-      .padStart(2, '0')
-
-    return `${color}${channel}`
-  }
-
-  return color
+  return `${color}${channel}`
 }
 
-export const useThemeColors = (): ThemeColors => {
+export const useIsDark = (): boolean => {
   const systemColorScheme = useColorScheme()
   const preference = useColorSchemePreference()
-  const colorScheme = preference === 'system' ? systemColorScheme : preference
 
-  return colorScheme === 'light' ? lightColors : darkColors
+  return (preference === 'system' ? systemColorScheme : preference) !== 'light'
 }
+
+export const useThemeColors = (): ThemeColors => (useIsDark() ? darkColors : lightColors)

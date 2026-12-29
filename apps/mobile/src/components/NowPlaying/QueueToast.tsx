@@ -1,11 +1,12 @@
-import { radii } from '@gbfm/theme'
-import { Animated, Text, View } from 'react-native'
+import { useSegments } from 'expo-router'
+import { Animated, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { useNowPlaying } from '@/audio/NowPlayingProvider'
-import { Glyph } from '@/icons/Glyph'
-import { useThemeColors, withAlpha } from '@/theme/colors'
-import { fonts } from '@/theme/fonts'
+import { AppText } from '@/components/AppText'
+import { Symbol } from '@/components/Symbol'
+import { useThemeColors } from '@/theme/colors'
+import { radii } from '@/theme/shape'
 
 import { useAnimatedToast } from './useAnimatedToast'
 
@@ -14,8 +15,9 @@ export function QueueToast() {
   const colors = useThemeColors()
   const insets = useSafeAreaInsets()
   const { progress, message } = useAnimatedToast(queueNotice)
+  const segments = useSegments()
 
-  if (!message) return null
+  if (!message || segments.at(-1) === 'now-playing' || segments.at(-1) === 'queue') return null
 
   return (
     <Animated.View
@@ -40,22 +42,15 @@ export function QueueToast() {
           maxWidth: '100%',
           borderRadius: radii.surface,
           borderWidth: 1,
-          borderColor: withAlpha(colors.accent, 0.35),
-          backgroundColor: colors.surface,
+          borderColor: colors.line,
+          backgroundColor: colors.raised,
           paddingHorizontal: 14,
           paddingVertical: 10,
         }}>
-        <Glyph name='check' size={12} color={colors.accent} />
-        <Text
-          numberOfLines={1}
-          style={{
-            flexShrink: 1,
-            color: colors.strong,
-            fontFamily: fonts.mono,
-            fontSize: 12,
-          }}>
+        <Symbol name='check' size={14} color={colors.ink} />
+        <AppText variant='supporting' numberOfLines={1} style={{ flexShrink: 1 }}>
           {message}
-        </Text>
+        </AppText>
       </View>
     </Animated.View>
   )

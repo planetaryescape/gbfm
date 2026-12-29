@@ -6,6 +6,8 @@ import {
 import { File, Paths } from 'expo-file-system'
 import { Platform } from 'react-native'
 
+import { privateSafePlayerStorage } from './queuePrivacy'
+
 export * from '@gbfm/player'
 
 const nativeAudioStorageAdapter: AudioStorageAdapter = {
@@ -34,3 +36,6 @@ const adapter =
     : nativeAudioStorageAdapter
 
 export const PlayerStorageLive = layerFromAdapter(adapter)
+
+export const playerStorageWithoutDrafts = (privateIds: ReadonlySet<string>) =>
+  privateSafePlayerStorage(adapter, privateIds)

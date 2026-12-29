@@ -1,3 +1,10 @@
+# [2.174.0](https://github.com/planetaryescape/gbfm/compare/v2.173.0...v2.174.0) (2026-12-29)
+
+
+### Features
+
+* **mobile:** redesign goosebumps.fm ([#670](https://github.com/planetaryescape/gbfm/issues/670)) ([5dc4c86](https://github.com/planetaryescape/gbfm/commit/5dc4c866c3414dbac6920dd483357241704ed9bc))
+
 # [2.173.0](https://github.com/planetaryescape/gbfm/compare/v2.172.1...v2.173.0) (2026-12-29)
 
 

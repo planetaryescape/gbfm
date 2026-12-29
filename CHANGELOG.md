@@ -1,3 +1,10 @@
+## [2.178.1](https://github.com/planetaryescape/gbfm/compare/v2.178.0...v2.178.1) (2026-12-29)
+
+
+### Bug Fixes
+
+* **canvas:** retry transient cover load failures ([c5b9ac2](https://github.com/planetaryescape/gbfm/commit/c5b9ac291896ec2b8486dddf994b9cb197f39581))
+
 # [2.178.0](https://github.com/planetaryescape/gbfm/compare/v2.177.0...v2.178.0) (2026-12-29)
 
 

@@ -3,51 +3,53 @@ import type { ReactNode } from 'react'
 import { Text, View } from 'react-native'
 
 import { useThemeColors } from '@/theme/colors'
-import { fonts } from '@/theme/fonts'
+import { embedMusic } from '@/tweets/postMusic'
 import { keyedContent, type TweetBlock } from '@/tweets/tweetContent'
 
+import { postText, type PostScale } from './postText'
 import { ReaderScrollView } from './SwipeExclusion'
 import { TweetInlineContent } from './TweetInline'
 import { TweetExternalCard } from './TweetMedia'
 import { TweetMusicCard } from './TweetMusicCard'
 
-function Block({ block, size }: { readonly block: TweetBlock; readonly size: number }): ReactNode {
+function Block({
+  block,
+  scale,
+}: {
+  readonly block: TweetBlock
+  readonly scale: PostScale
+}): ReactNode {
   const colors = useThemeColors()
 
-  const textStyle = {
-    color: colors.strong,
-    fontFamily: fonts.mono,
-    fontSize: size,
-    lineHeight: size * 1.45,
-  }
+  const textStyle = { ...postText[scale], color: colors.ink }
 
   return Match.valueTags(block, {
-    Paragraph: ({ children }) => <TweetInlineContent inlines={children} size={size} />,
-    Heading: ({ children }) => <TweetInlineContent inlines={children} size={size + 2} />,
+    Paragraph: ({ children }) => <TweetInlineContent inlines={children} scale={scale} />,
+    Heading: ({ children }) => <TweetInlineContent inlines={children} scale='lead' />,
     Quote: ({ children }) => (
-      <View style={{ borderLeftWidth: 2, borderColor: colors.muted, paddingLeft: 12 }}>
-        <TweetBlocks blocks={children} size={size} />
+      <View style={{ borderLeftWidth: 2, borderColor: colors.line, paddingLeft: 12 }}>
+        <TweetBlocks blocks={children} scale={scale} />
       </View>
     ),
-    CardGroup: ({ children }) => <TweetBlocks blocks={children} size={size} />,
+    CardGroup: ({ children }) => <TweetBlocks blocks={children} scale={scale} />,
     List: ({ items, ordered, start }) => (
       <View style={{ gap: 8 }}>
         {keyedContent(items).map(({ item, key }, index) => (
           <View key={key} style={{ flexDirection: 'row', gap: 8 }}>
             <Text style={textStyle}>{ordered ? `${(start ?? 1) + index}.` : '•'}</Text>
             <View style={{ flex: 1 }}>
-              <TweetBlocks blocks={item.children} size={size} />
+              <TweetBlocks blocks={item.children} scale={scale} />
             </View>
           </View>
         ))}
       </View>
     ),
     Code: ({ value }) => (
-      <Text selectable style={{ ...textStyle, backgroundColor: colors.surface, padding: 12 }}>
+      <Text selectable style={{ ...textStyle, backgroundColor: colors.fill, padding: 12 }}>
         {value}
       </Text>
     ),
-    ThematicBreak: () => <View style={{ height: 1, backgroundColor: colors.muted }} />,
+    ThematicBreak: () => <View style={{ height: 1, backgroundColor: colors.line }} />,
     Table: ({ rows }) => (
       <ReaderScrollView horizontal>
         <View style={{ gap: 8 }}>
@@ -55,7 +57,7 @@ function Block({ block, size }: { readonly block: TweetBlock; readonly size: num
             <View key={key} style={{ flexDirection: 'row', gap: 16 }}>
               {keyedContent(row).map(({ item: cell, key: cellKey }) => (
                 <View key={cellKey} style={{ width: 160 }}>
-                  <TweetInlineContent inlines={cell} size={size} />
+                  <TweetInlineContent inlines={cell} scale={scale} />
                 </View>
               ))}
             </View>
@@ -63,26 +65,12 @@ function Block({ block, size }: { readonly block: TweetBlock; readonly size: num
         </View>
       </ReaderScrollView>
     ),
-    MusicEmbed: ({ music, blurb, showTracks }) => (
+    MusicEmbed: (embed) => (
       <View style={{ gap: 10 }}>
-        <TweetMusicCard
-          music={{
-            entity: {
-              id: music.entityId ?? music.canonicalUrl,
-              type: music.entityType,
-              title: music.title,
-              artistNames: music.artists,
-              coverImageUrl: music.imageUrl,
-            },
-            links:
-              music.links.length > 0
-                ? music.links
-                : [{ platform: 'website', url: music.canonicalUrl }],
-          }}
-        />
-        {blurb ? <Text style={textStyle}>{blurb}</Text> : null}
-        {showTracks
-          ? keyedContent(music.tracks).map(({ item, key }) => (
+        <TweetMusicCard music={embedMusic(embed)} />
+        {embed.blurb ? <Text style={textStyle}>{embed.blurb}</Text> : null}
+        {embed.showTracks
+          ? keyedContent(embed.music.tracks).map(({ item, key }) => (
               <Text key={key} style={textStyle}>
                 {item.title}
               </Text>
@@ -114,15 +102,15 @@ function Block({ block, size }: { readonly block: TweetBlock; readonly size: num
 
 export function TweetBlocks({
   blocks,
-  size,
+  scale,
 }: {
   readonly blocks: ReadonlyArray<TweetBlock>
-  readonly size: number
+  readonly scale: PostScale
 }): ReactNode {
   return (
     <View style={{ gap: 12 }}>
       {keyedContent(blocks).map(({ item, key }) => (
-        <Block key={key} block={item} size={size} />
+        <Block key={key} block={item} scale={scale} />
       ))}
     </View>
   )

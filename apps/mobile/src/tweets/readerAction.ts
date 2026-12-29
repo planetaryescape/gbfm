@@ -1,4 +1,4 @@
-import { Effect } from 'effect'
+import { Effect, Match } from 'effect'
 
 import {
   randomReaderPost,
@@ -13,7 +13,7 @@ export const readerAction = (
   connection: Effect.Effect<ReaderConnection, TweetReaderUnavailable>,
   input: {
     readonly kind: 'random' | 'reset'
-    readonly current: string
+    readonly current: string | null
     readonly request: number
     readonly controller: AbortController
     readonly acceptsResult: (request: number, controller: AbortController) => boolean
@@ -23,9 +23,15 @@ export const readerAction = (
 ) =>
   connection.pipe(
     Effect.flatMap((connection) =>
-      input.kind === 'reset'
-        ? resetReaderHistory(connection).pipe(Effect.as(null))
-        : randomReaderPost(connection, input.current),
+      Match.value(input.kind).pipe(
+        Match.when('reset', () => resetReaderHistory(connection).pipe(Effect.as(null))),
+        Match.when('random', () =>
+          input.current
+            ? randomReaderPost(connection, input.current)
+            : Effect.fail(new TweetReaderUnavailable()),
+        ),
+        Match.exhaustive,
+      ),
     ),
     Effect.timeoutOrElse({
       duration: '15 seconds',

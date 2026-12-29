@@ -1,43 +1,61 @@
 import type { GetAllShowsResponse, GetShowEpisodesResponse } from '@gbfm/api/shows'
-import { Data, Effect, Option, Stream } from 'effect'
+import { Effect, type Redacted } from 'effect'
 
-import { getShowsApiClient, type ShowsApiClient } from '@/api/client'
+import { getShowsApiClient, signedInApi, type ShowsApiClient } from '@/api/client'
+
+import { everyPage } from './pagination'
+import { publishedOnly } from './publicContent'
 
 export type Show = (typeof GetAllShowsResponse.Type)['data'][number]
 
 export type ShowEpisode = (typeof GetShowEpisodesResponse.Type)['data'][number]
 
-export const getShows = Effect.gen(function* () {
-  const shows = yield* getShowsApiClient
-  const result = yield* shows.getAllShows({ query: { limit: 10, offset: 0 } })
+const showPageSize = 100
 
-  return result.data
-})
+const loadShows = (client: Pick<ShowsApiClient, 'getAllShows'>) =>
+  everyPage((offset) => client.getAllShows({ query: { limit: showPageSize, offset } }))
+
+export const getShowsWithClient = (client: Pick<ShowsApiClient, 'getAllShows'>) =>
+  loadShows(client).pipe(Effect.map(publishedOnly))
+
+export const getShows = getShowsApiClient.pipe(Effect.flatMap(getShowsWithClient))
 
 const episodePageSize = 50
-
-class IncompleteShowEpisodes extends Data.TaggedError('IncompleteShowEpisodes')<{
-  readonly offset: number
-}> {}
 
 export const getShowEpisodesWithClient = (
   client: Pick<ShowsApiClient, 'getShowEpisodes'>,
   slug: string,
 ) =>
-  Stream.paginate(0, (offset) =>
-    Effect.gen(function* () {
-      const { data, pagination } = yield* client.getShowEpisodes({
-        params: { slug },
-        query: { limit: episodePageSize, offset },
-      })
-
-      if (!pagination.hasMore) return [data, Option.none()] as const
-
-      if (data.length === 0) return yield* new IncompleteShowEpisodes({ offset })
-
-      return [data, Option.some(offset + data.length)] as const
+  everyPage((offset) =>
+    client.getShowEpisodes({
+      params: { slug },
+      query: { limit: episodePageSize, offset },
     }),
-  ).pipe(Stream.runCollect)
+  )
 
 export const getShowEpisodes = (slug: string) =>
-  getShowsApiClient.pipe(Effect.flatMap((shows) => getShowEpisodesWithClient(shows, slug)))
+  getShowsApiClient.pipe(
+    Effect.flatMap((shows) => getShowEpisodesWithClient(shows, slug)),
+    Effect.map(publishedOnly),
+  )
+
+export const getVisibleShowsWithClient = (client: Pick<ShowsApiClient, 'getAllShows'>) =>
+  loadShows(client)
+
+export const getVisibleShows = Effect.fn('Shows.getVisible')((sessionToken: Redacted.Redacted) =>
+  signedInApi('shows', sessionToken).pipe(Effect.flatMap(getVisibleShowsWithClient)),
+)
+
+export const getVisibleShowEpisodes = Effect.fn('Shows.getVisibleEpisodes')(
+  (slug: string, sessionToken: Redacted.Redacted) =>
+    signedInApi('shows', sessionToken).pipe(
+      Effect.flatMap((shows) => getShowEpisodesWithClient(shows, slug)),
+    ),
+)
+
+export const getVisibleShow = Effect.fn('Shows.getVisibleDetail')(
+  (slug: string, sessionToken: Redacted.Redacted) =>
+    signedInApi('shows', sessionToken).pipe(
+      Effect.flatMap((shows) => shows.getShowBySlug({ params: { slug } })),
+    ),
+)

@@ -1,6 +1,6 @@
 import { Api } from '@gbfm/api/api'
-import { Data, Effect, ManagedRuntime } from 'effect'
-import { FetchHttpClient, HttpClient } from 'effect/http'
+import { Data, Effect, ManagedRuntime, type Redacted } from 'effect'
+import { FetchHttpClient, HttpClient, HttpClientRequest } from 'effect/http'
 import { HttpApiClient } from 'effect/http-api'
 
 import { env } from '@/env'
@@ -11,7 +11,7 @@ class HttpClientUnavailable extends Data.TaggedError('HttpClientUnavailable')<{
 
 const httpRuntime = ManagedRuntime.make(FetchHttpClient.layer)
 
-const getHttpClient = Effect.tryPromise({
+export const getHttpClient = Effect.tryPromise({
   try: () => httpRuntime.runPromise(HttpClient.HttpClient),
   catch: (cause) => new HttpClientUnavailable({ cause }),
 })
@@ -21,7 +21,21 @@ const buildClient = (httpClient: HttpClient.HttpClient) =>
     Effect.provideService(HttpClient.HttpClient, httpClient),
   )
 
-const buildGroupClient = <Group extends 'audio' | 'shows' | 'post'>(
+export type ApiGroup =
+  | 'audio'
+  | 'shows'
+  | 'post'
+  | 'navigation'
+  | 'search'
+  | 'favorites'
+  | 'listening'
+  | 'music'
+  | 'music-reminders'
+  | 'profile'
+  | 'user'
+  | 'email'
+
+const buildGroupClient = <Group extends ApiGroup>(
   group: Group,
   httpClient: HttpClient.HttpClient,
 ) =>
@@ -33,19 +47,17 @@ const buildGroupClient = <Group extends 'audio' | 'shows' | 'post'>(
 
 export type ApiClient = Effect.Success<ReturnType<typeof buildClient>>
 
-export type AudioApiClient = Effect.Success<ReturnType<typeof buildGroupClient<'audio'>>>
+export type GroupClient<Group extends ApiGroup> = Effect.Success<
+  ReturnType<typeof buildGroupClient<Group>>
+>
 
-export type ShowsApiClient = Effect.Success<ReturnType<typeof buildGroupClient<'shows'>>>
+export type AudioApiClient = GroupClient<'audio'>
 
-export type PostApiClient = Effect.Success<ReturnType<typeof buildGroupClient<'post'>>>
+export type ShowsApiClient = GroupClient<'shows'>
+
+export type PostApiClient = GroupClient<'post'>
 
 let client: ApiClient | undefined
-
-let audioClient: AudioApiClient | undefined
-
-let showsClient: ShowsApiClient | undefined
-
-let postClient: PostApiClient | undefined
 
 export const getApiClient = Effect.gen(function* () {
   if (client) return client
@@ -54,25 +66,44 @@ export const getApiClient = Effect.gen(function* () {
   return client
 })
 
-export const getAudioApiClient = Effect.gen(function* () {
-  if (audioClient) return audioClient
-  audioClient = yield* Effect.flatMap(getHttpClient, (http) => buildGroupClient('audio', http))
+const publicGroup = <Group extends ApiGroup>(group: Group) => {
+  let cached: GroupClient<Group> | undefined
 
-  return audioClient
-})
+  return Effect.gen(function* () {
+    if (cached) return cached
+    cached = yield* Effect.flatMap(getHttpClient, (http) => buildGroupClient(group, http))
 
-export const getShowsApiClient = Effect.gen(function* () {
-  if (showsClient) return showsClient
-  showsClient = yield* Effect.flatMap(getHttpClient, (http) => buildGroupClient('shows', http))
+    return cached
+  })
+}
 
-  return showsClient
-})
+/** One client per group for requests that need no account. Built once, then reused. */
+export const publicApi = {
+  audio: publicGroup('audio'),
+  shows: publicGroup('shows'),
+  post: publicGroup('post'),
+  navigation: publicGroup('navigation'),
+  search: publicGroup('search'),
+  listening: publicGroup('listening'),
+  music: publicGroup('music'),
+  profile: publicGroup('profile'),
+  user: publicGroup('user'),
+}
 
-export const getPostApiClient = Effect.gen(function* () {
-  if (postClient) return postClient
-  postClient = yield* Effect.flatMap(getHttpClient, (http) => buildGroupClient('post', http))
+/** A client for one group that sends the listener's session. Never cache its results on disk. */
+export const signedInApi = <Group extends ApiGroup>(
+  group: Group,
+  sessionToken: Redacted.Redacted,
+) =>
+  Effect.flatMap(getHttpClient, (httpClient) =>
+    buildGroupClient(
+      group,
+      HttpClient.mapRequest(httpClient, HttpClientRequest.bearerToken(sessionToken)),
+    ),
+  )
 
-  return postClient
-})
+export const getAudioApiClient = publicApi.audio
 
-export { getHttpClient }
+export const getShowsApiClient = publicApi.shows
+
+export const getPostApiClient = publicApi.post

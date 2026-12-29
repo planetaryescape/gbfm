@@ -1,16 +1,14 @@
-import { radii } from '@gbfm/theme'
-import { Pressable, Text } from 'react-native'
+import { View } from 'react-native'
 
+import { AppText } from '@/components/AppText'
+import { Button } from '@/components/Button'
 import {
   SpotifyConnectionState,
   useConnectSpotify,
   useSpotifyConnection,
 } from '@/spotify/connection'
-import { SpotifyIcon } from '@/spotify/SpotifyIcon'
-import { useThemeColors, withAlpha } from '@/theme/colors'
-import { fonts } from '@/theme/fonts'
-
-import { Panel } from './Panel'
+import { useThemeColors } from '@/theme/colors'
+import { radii } from '@/theme/shape'
 
 export function SpotlightOnboarding() {
   const colors = useThemeColors()
@@ -18,45 +16,28 @@ export function SpotlightOnboarding() {
   const connect = useConnectSpotify()
   const connected = SpotifyConnectionState.$is('Connected')(connection)
   const connecting = SpotifyConnectionState.$is('Connecting')(connection)
-  const text = { color: colors.strong, fontFamily: fonts.mono, fontSize: 14, lineHeight: 21 }
 
   return (
-    <Panel style={{ padding: 16, gap: 10 }}>
-      <Text style={{ color: colors.strong, fontFamily: fonts.monoSemiBold, fontSize: 14 }}>
-        {connected ? 'Spotify connected' : 'Listen as you read'}
-      </Text>
+    <View
+      style={{ padding: 16, gap: 10, borderRadius: radii.surface, backgroundColor: colors.fill }}>
+      <AppText variant='headline'>{connected ? 'Spotify connected' : 'Listen as you read'}</AppText>
       {connected ? (
-        <Text style={text}>Play, queue and save from any card as you read.</Text>
+        <AppText tone='dim'>
+          Choose a record, play it below, or queue and save from the menu.
+        </AppText>
       ) : (
         <>
-          <Text style={text}>
+          <AppText tone='dim'>
             Connect Spotify to play, queue and save the music in this post as you go. Playing needs
             Spotify Premium and an open Spotify app.
-          </Text>
-          <Pressable
-            accessibilityRole='button'
-            disabled={connecting}
+          </AppText>
+          <Button
+            label={connecting ? 'Connecting…' : 'Connect Spotify'}
+            busy={connecting}
             onPress={() => void connect()}
-            style={({ pressed }) => ({
-              alignSelf: 'flex-start',
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: 8,
-              paddingHorizontal: 14,
-              paddingVertical: 10,
-              borderWidth: 1,
-              borderRadius: radii.control,
-              borderColor: withAlpha(colors.muted, 0.4),
-              backgroundColor: pressed ? withAlpha(colors.muted, 0.14) : colors.surface,
-              opacity: connecting ? 0.6 : 1,
-            })}>
-            <SpotifyIcon size={14} />
-            <Text style={{ color: colors.strong, fontFamily: fonts.monoSemiBold, fontSize: 13 }}>
-              {connecting ? 'Connecting…' : 'Connect Spotify'}
-            </Text>
-          </Pressable>
+          />
         </>
       )}
-    </Panel>
+    </View>
   )
 }

@@ -1,7 +1,8 @@
+import { Api } from '@gbfm/api/api'
 import { PostResponse } from '@gbfm/api/post'
 import { Effect, Redacted } from 'effect'
 import { HttpClient, HttpClientResponse, HttpClientError } from 'effect/http'
-import { HttpApiError } from 'effect/http-api'
+import { HttpApiClient, HttpApiError } from 'effect/http-api'
 import { expect, test } from 'vitest'
 
 import { emptyTweetDraft } from '@/tweets/draft'
@@ -14,6 +15,7 @@ import {
   TweetAuthoringFailed,
   TweetAuthoringUncertain,
 } from './tweetAuthoring'
+import { loadTweetDraftsWith } from './tweetDrafts'
 
 const post = PostResponse.make({
   id: 'saved-id',
@@ -66,6 +68,96 @@ const fixture = (respond: (method: string, path: string) => Response) => {
 const draft = { ...emptyTweetDraft('fixed-id'), text: 'A record' }
 
 const compiled = { ...post, compiledContent: '' }
+
+test('remote draft discovery filters to owned private tweets and advances by raw page length', async () => {
+  const own = {
+    ...compiled,
+    draft: true,
+    creators: [{ id: 'owner', name: 'Fixture', username: null, image: null }],
+    thumbnailUrl: 'https://private.example.test/image',
+  }
+
+  const server = fixture(() =>
+    Response.json({
+      data: [
+        own,
+        { ...own, id: 'other', creators: [] },
+        { ...own, id: 'public', draft: false },
+        { ...own, id: 'editorial', type: 'post' },
+      ],
+      pagination: { total: 20, limit: 30, offset: 12, hasMore: true },
+    }),
+  )
+
+  const result = await Effect.runPromise(
+    HttpApiClient.group(Api, {
+      group: 'post',
+      baseUrl: server.connection.baseUrl,
+      httpClient: server.connection.httpClient,
+    }).pipe(Effect.flatMap((client) => loadTweetDraftsWith(client, 'owner', 12))),
+  )
+
+  expect(result).toEqual({
+    items: [{ id: post.id, slug: post.slug, title: 'A record' }],
+    nextOffset: 16,
+  })
+  expect(server.requests.map(({ path }) => path)).toEqual(['/api/content/posts/manage'])
+})
+
+test.each([true, false])(
+  'remote editing hydrates public music only, private preview=%s',
+  async (privatePreview) => {
+    const attached = {
+      ...compiled,
+      musicEntityType: 'album',
+      musicEntityId: 'record',
+      music: {
+        entity: {
+          id: 'record',
+          type: 'album',
+          title: 'Record title',
+          artistNames: [],
+          coverImageUrl: 'https://public.example.test/cover',
+        },
+        links: [],
+      },
+    }
+
+    const server = fixture((_method, path) =>
+      Response.json(
+        path.endsWith('/edit')
+          ? { ...attached, draft: privatePreview }
+          : { post: attached, root: attached, replies: [], quote: null },
+      ),
+    )
+
+    const result = await Effect.runPromise(loadTweetForEdit(server.connection, post.slug))
+    expect(result.published).toBe(!privatePreview)
+    expect(result.draft.music).toEqual({
+      entityType: 'album',
+      entityId: 'record',
+      title: privatePreview ? 'Attached music' : 'Record title',
+      url: null,
+      coverImageUrl: privatePreview ? null : 'https://public.example.test/cover',
+    })
+    expect(server.requests).toEqual([
+      {
+        method: 'GET',
+        path: `/api/content/posts/${post.slug}/edit`,
+        authorization: 'Bearer fixture-token',
+      },
+      ...(!privatePreview
+        ? [
+            {
+              method: 'GET',
+              path: `/api/content/posts/micro/${post.slug}/screen`,
+              authorization: 'Bearer fixture-token',
+            },
+          ]
+        : []),
+    ])
+  },
+)
 
 test('creates a tweet through the parsed API contract with bearer authentication', async () => {
   const server = fixture(() => Response.json(post))

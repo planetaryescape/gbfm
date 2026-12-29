@@ -1,66 +1,63 @@
-import { useRouter } from 'expo-router'
-import { Pressable, Text, View } from 'react-native'
+import { Pressable, View } from 'react-native'
 
 import type { Tweet } from '@/api/tweets'
-import { withAlpha, useThemeColors } from '@/theme/colors'
-import { fonts } from '@/theme/fonts'
-import { tagLabel } from '@/tweets/tagText'
-import { replyCountLabel } from '@/tweets/tweetText'
+import { AppText } from '@/components/AppText'
+import { useThemeColors } from '@/theme/colors'
+import { controlHeight } from '@/theme/shape'
+import { containsMusic } from '@/tweets/tweetContent'
+import { formatTweetDate, replyCountLabel } from '@/tweets/tweetText'
 
 import { SwipeExclusion } from './SwipeExclusion'
-import { TweetAuthor } from './TweetAuthor'
 import { TweetBody } from './TweetBody'
 
-export function TweetRow({ tweet }: { tweet: Tweet }) {
-  const router = useRouter()
+export function TweetRow({
+  tweet,
+  onOpen,
+  divided = true,
+}: {
+  readonly tweet: Tweet
+  readonly onOpen: (slug: string) => void
+  readonly divided?: boolean
+}) {
   const colors = useThemeColors()
   const replyCount = tweet.replyCount ?? 0
-  const openThread = () => router.push({ pathname: '/tweet/[slug]', params: { slug: tweet.slug } })
+  const name = tweet.creators?.[0]?.name ?? 'goosebumps.fm'
+  const blocks = tweet.richContent?.blocks ?? []
+  const music = tweet.music && !containsMusic(blocks, tweet.music.entity.id) ? tweet.music : null
 
-  const meta = [
-    tweet.music ? null : tweet.musicEntityType,
-    replyCount > 0 ? replyCountLabel(replyCount) : null,
-    ...(tweet.tags ?? []).slice(0, 2).map((tag) => `#${tagLabel(tag)}`),
-  ].filter(Boolean)
+  const meta = [formatTweetDate(tweet.createdAt), replyCount > 0 ? replyCountLabel(replyCount) : '']
+    .filter(Boolean)
+    .join(' · ')
 
   return (
     <View
       style={{
-        gap: 10,
-        paddingVertical: 14,
-        borderBottomWidth: 1,
-        borderBottomColor: withAlpha(colors.muted, 0.25),
+        gap: 4,
+        paddingBottom: 14,
+        borderBottomWidth: divided ? 1 : 0,
+        borderBottomColor: colors.line,
       }}>
       <SwipeExclusion>
         <Pressable
           accessibilityRole='button'
-          accessibilityLabel='Open tweet thread'
-          onPress={openThread}
-          style={{ minHeight: 44, justifyContent: 'center' }}>
-          <TweetAuthor creator={tweet.creators?.[0]} createdAt={tweet.createdAt} />
+          accessibilityLabel={`Open tweet by ${name}, ${meta}`}
+          onPress={() => onOpen(tweet.slug)}
+          style={({ pressed }) => ({
+            minHeight: controlHeight,
+            flexDirection: 'row',
+            alignItems: 'flex-end',
+            gap: 8,
+            opacity: pressed ? 0.6 : 1,
+          })}>
+          <AppText variant='caption' tone='dim' style={{ flex: 1 }}>
+            {name}
+          </AppText>
+          <AppText variant='caption' tone='dim'>
+            {meta}
+          </AppText>
         </Pressable>
       </SwipeExclusion>
-      <TweetBody tweet={tweet} size='sm' />
-      {meta.length > 0 ? (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
-          {meta.map((item) => (
-            <Text key={item} style={{ color: colors.muted, fontFamily: fonts.mono, fontSize: 12 }}>
-              {item}
-            </Text>
-          ))}
-        </View>
-      ) : null}
-      <SwipeExclusion>
-        <Pressable
-          accessibilityRole='button'
-          accessibilityLabel='View tweet thread'
-          onPress={openThread}
-          style={{ minHeight: 44, justifyContent: 'center' }}>
-          <Text style={{ color: colors.accent, fontFamily: fonts.mono, fontSize: 12 }}>
-            View thread →
-          </Text>
-        </Pressable>
-      </SwipeExclusion>
+      <TweetBody tweet={tweet} blocks={blocks} music={music} scale='supporting' />
     </View>
   )
 }

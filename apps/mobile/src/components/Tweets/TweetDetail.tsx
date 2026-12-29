@@ -1,16 +1,14 @@
-import { radii } from '@gbfm/theme'
-import { Text, View } from 'react-native'
+import { View } from 'react-native'
 
 import type { TweetScreenPost } from '@/api/tweets'
-import { Button } from '@/components/Button'
-import { withAlpha, useThemeColors } from '@/theme/colors'
-import { fonts } from '@/theme/fonts'
-import { tagLabel } from '@/tweets/tagText'
+import { AppText } from '@/components/AppText'
+import type { MenuItem } from '@/components/OverflowMenu'
+import { TweetPost } from '@/features/posts/TweetPost'
+import { useThemeColors } from '@/theme/colors'
+import { radii, spacing } from '@/theme/shape'
 import { replyCountLabel } from '@/tweets/tweetText'
 
-import { ReaderScrollView, SwipeExclusion } from './SwipeExclusion'
-import { TweetAuthor } from './TweetAuthor'
-import { TweetBody } from './TweetBody'
+import { ReaderScrollView } from './SwipeExclusion'
 import { TweetRow } from './TweetRow'
 
 type Props = {
@@ -18,68 +16,43 @@ type Props = {
   readonly parent: TweetScreenPost | null
   readonly quote: TweetScreenPost | null
   readonly replies: ReadonlyArray<TweetScreenPost>
-  readonly onMore: () => void
+  readonly menu: ReadonlyArray<MenuItem>
+  readonly onOpen: (slug: string) => void
 }
 
-function SectionLabel({ children }: { children: string }) {
-  const colors = useThemeColors()
-
-  return (
-    <Text style={{ color: colors.muted, fontFamily: fonts.monoSemiBold, fontSize: 13 }}>
-      {children}
-    </Text>
-  )
-}
-
-export function TweetDetail({ post, parent, quote, replies, onMore }: Props) {
+export function TweetDetail({ post, parent, quote, replies, menu, onOpen }: Props) {
   const colors = useThemeColors()
 
   return (
     <ReaderScrollView
       contentInsetAdjustmentBehavior='automatic'
-      contentContainerStyle={{ flexGrow: 1, padding: 20, paddingBottom: 32, gap: 16 }}>
+      contentContainerStyle={{ flexGrow: 1, padding: spacing.page, gap: 20 }}>
       {parent ? (
-        <View style={{ gap: 4, opacity: 0.85 }}>
-          <SectionLabel>thread start</SectionLabel>
-          <TweetRow tweet={parent} />
+        <View>
+          <AppText variant='label' tone='dim'>
+            Thread start
+          </AppText>
+          <TweetRow tweet={parent} onOpen={onOpen} />
         </View>
       ) : null}
-
-      <TweetAuthor
-        creator={post.creators?.[0]}
-        createdAt={post.createdAt}
-        trailing={
-          <SwipeExclusion>
-            <Button iconOnly glyph='more' variant='quiet' label='More actions' onPress={onMore} />
-          </SwipeExclusion>
-        }
-      />
-      <TweetBody tweet={post} />
-
+      <TweetPost tweet={post} menu={menu} />
       {quote ? (
         <View
           style={{
             borderRadius: radii.surface,
             borderWidth: 1,
-            borderColor: withAlpha(colors.muted, 0.5),
-            paddingHorizontal: 12,
+            borderColor: colors.line,
+            paddingHorizontal: 14,
           }}>
-          <TweetRow tweet={quote} />
+          <TweetRow tweet={quote} onOpen={onOpen} divided={false} />
         </View>
       ) : null}
-
-      {post.tags && post.tags.length > 0 ? (
-        <Text style={{ color: colors.muted, fontFamily: fonts.mono, fontSize: 12 }}>
-          {post.tags.map((tag) => `#${tagLabel(tag)}`).join('  ')}
-        </Text>
-      ) : null}
-
-      <View style={{ gap: 4, marginTop: 8 }}>
-        <SectionLabel>
-          {replies.length > 0 ? replyCountLabel(replies.length) : 'no replies yet'}
-        </SectionLabel>
+      <View>
+        <AppText variant='section'>
+          {replies.length > 0 ? replyCountLabel(replies.length) : 'No replies yet'}
+        </AppText>
         {replies.map((reply) => (
-          <TweetRow key={reply.id} tweet={reply} />
+          <TweetRow key={reply.id} tweet={reply} onOpen={onOpen} />
         ))}
       </View>
     </ReaderScrollView>

@@ -25,26 +25,23 @@ export function ComposerHeader({
 
   return (
     <>
-      <Stack.Screen options={{ headerBackVisible: false }} />
+      <Stack.Screen options={{ title: '', headerBackVisible: false }} />
       <Stack.Toolbar placement='left'>
-        <Stack.Toolbar.Button
-          icon='xmark'
-          accessibilityLabel='Cancel'
-          disabled={busy}
-          onPress={onCancel}
-        />
+        <Stack.Toolbar.Button accessibilityLabel='Cancel' disabled={busy} onPress={onCancel}>
+          Cancel
+        </Stack.Toolbar.Button>
       </Stack.Toolbar>
       <Stack.Toolbar placement='right'>
         {signedIn ? (
           <Stack.Toolbar.Button
-            variant='prominent'
-            tintColor={colors.accent}
+            variant='plain'
+            tintColor={colors.tint}
             disabled={busy || disabled}
             onPress={onSubmit}>
             {busy ? busyLabel : label}
           </Stack.Toolbar.Button>
         ) : (
-          <Stack.Toolbar.Button variant='prominent' tintColor={colors.accent} onPress={onSignIn}>
+          <Stack.Toolbar.Button variant='plain' tintColor={colors.tint} onPress={onSignIn}>
             Sign in
           </Stack.Toolbar.Button>
         )}

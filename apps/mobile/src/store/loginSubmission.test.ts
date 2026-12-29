@@ -2,6 +2,7 @@ import { Deferred, Effect, Fiber, Predicate } from 'effect'
 import { HttpClient, HttpClientError, HttpClientResponse } from 'effect/http'
 import { expect, test } from 'vitest'
 
+import { AccountRequestFailed } from '@/api/account'
 import { loginWithClient } from '@/api/auth'
 
 import {
@@ -138,19 +139,37 @@ test('login cannot navigate while session persistence is pending', async () => {
   )
 })
 
-test.each([401, 403, 500])(
+test.each([
+  [401, 'That email and password do not match.'],
+  [403, 'Unable to sign in right now.'],
+  [429, 'Too many attempts. Wait a minute and try again.'],
+  [500, 'Unable to sign in right now.'],
+])(
   'HTTP login failure (%s) is displayed without persistence or navigation',
-  async (status) => {
+  async (status, message) => {
     const login = fixture(new Response(null, { status }))
     await Effect.runPromise(login.work)
-    expect(login.state()).toEqual(
-      LoginSubmission.Failed({ message: `Login failed with status ${status}` }),
-    )
+    expect(login.state()).toEqual(LoginSubmission.Failed({ message }))
     expect(login.persisted).toEqual([])
     expect(login.navigation).toEqual([])
     expect(login.session().user).toBeNull()
   },
 )
+
+test('an account save keeps its actionable error and does not close the form', async () => {
+  const login = fixture(Response.json({ user, token: 'fixture-token' }))
+  await Effect.runPromise(
+    submitLogin(
+      Effect.fail(new AccountRequestFailed({ message: 'That username is taken. Try another.' })),
+      login.update,
+      login.navigate,
+    ),
+  )
+  expect(login.state()).toEqual(
+    LoginSubmission.Failed({ message: 'That username is taken. Try another.' }),
+  )
+  expect(login.navigation).toEqual([])
+})
 
 test('malformed login response becomes a generic failure and does not install a session', async () => {
   const login = fixture(Response.json({ token: 'fixture-token', user: { id: 'incomplete' } }))
@@ -283,7 +302,7 @@ test('a pending successful login does not erase a concurrent failure message', a
       yield* Deferred.succeed(finish, undefined)
       yield* Fiber.join(fiber)
       expect(login.state()).toEqual(
-        LoginSubmission.Failed({ message: 'Login failed with status 401' }),
+        LoginSubmission.Failed({ message: 'That email and password do not match.' }),
       )
       expect(login.navigation).toEqual(['profile'])
     }).pipe(Effect.provideService(AuthSessionStorage, login.storage), Effect.scoped),

@@ -351,6 +351,117 @@ describe('makePlayerCore', () => {
     }).pipe(Effect.scoped, Effect.runPromise)
   })
 
+  it('clears completed replay state only for a successful explicit seek away from the end', async () => {
+    await Effect.gen(function* () {
+      let failSeek = false
+
+      const recording = yield* makeRecordingEngine({
+        seekPosition: (seconds) => {
+          if (failSeek) throw new Error('seek failed in test engine')
+
+          return Math.min(300, seconds)
+        },
+      })
+
+      const storage = makeRecordingStorage()
+      const reporter = makeRecordingReporter()
+      let finished = 0
+      const errors: Array<string> = []
+
+      const core = yield* makePlayerCore({
+        onStatus: () => {},
+        onTrackFinished: () => {
+          finished += 1
+        },
+        onError: (message) => errors.push(message),
+      }).pipe(
+        Effect.provide(
+          Layer.mergeAll(
+            Layer.succeed(AudioEngine, recording.engine),
+            storage.layer,
+            reporter.layer,
+          ),
+        ),
+      )
+
+      yield* core.requestPlayOnReady(track.id)
+      yield* recording.setStatus({ isLoaded: true, duration: 300, currentTime: 0 })
+      yield* core.setSource(track)
+      yield* Effect.yieldNow
+      yield* recording.emit({
+        isLoaded: false,
+        duration: 300,
+        didJustFinish: true,
+        playing: false,
+        currentTime: 300,
+      })
+      yield* Effect.yieldNow
+      expect(finished).toBe(1)
+
+      failSeek = true
+      yield* core.seekTo(10)
+      yield* Effect.yieldNow
+      failSeek = false
+      expect(errors).toContain('Unable to seek audio')
+
+      yield* core.seekTo(300)
+      yield* Effect.yieldNow
+      yield* core.play(track.id)
+      yield* Effect.yieldNow
+      expect(recording.calls.filter((call) => call === 'seek:0')).toHaveLength(1)
+
+      yield* recording.emit({ isLoaded: true, didJustFinish: false, playing: true })
+      yield* Effect.yieldNow
+      yield* recording.emit({
+        isLoaded: false,
+        didJustFinish: true,
+        playing: false,
+        currentTime: 300,
+      })
+      yield* Effect.yieldNow
+      expect(finished).toBe(2)
+
+      yield* core.seekTo(120)
+      yield* Effect.yieldNow
+      expect(recording.calls).toContain('seek:120')
+
+      const callsBeforeReplay = recording.calls.length
+      yield* core.play(track.id)
+      yield* Effect.yieldNow
+      expect(recording.calls.slice(callsBeforeReplay)).not.toContain('seek:0')
+      expect(recording.calls.filter((call) => call === 'seek:0')).toHaveLength(1)
+
+      yield* recording.emit({
+        isLoaded: false,
+        didJustFinish: true,
+        playing: false,
+        currentTime: 300,
+      })
+      yield* Effect.yieldNow
+      expect(finished).toBe(2)
+
+      yield* recording.emit({
+        isLoaded: true,
+        didJustFinish: false,
+        playing: true,
+        currentTime: 121,
+      })
+      yield* Effect.yieldNow
+      yield* recording.emit({
+        isLoaded: false,
+        didJustFinish: true,
+        playing: false,
+        currentTime: 300,
+      })
+      yield* Effect.yieldNow
+      expect(finished).toBe(3)
+
+      yield* recording.emit({ didJustFinish: true, playing: false })
+      yield* Effect.yieldNow
+      expect(finished).toBe(3)
+    }).pipe(Effect.scoped, Effect.runPromise)
+  })
+
   it('restores the position when a cached source reports loaded before its duration', async () => {
     const program = Effect.gen(function* () {
       const { engine, calls, emit, setStatus } = yield* makeRecordingEngine()

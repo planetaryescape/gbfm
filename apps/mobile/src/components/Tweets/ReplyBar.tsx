@@ -1,44 +1,23 @@
-import { radii } from '@gbfm/theme'
-import { Pressable, Text, View } from 'react-native'
+import { Pressable, View } from 'react-native'
 
-import { Glyph } from '@/icons/Glyph'
-import { useThemeColors, withAlpha } from '@/theme/colors'
-import { fonts } from '@/theme/fonts'
+import { AppText } from '@/components/AppText'
+import { GlassSurface } from '@/components/GlassSurface'
+import { radii, spacing } from '@/theme/shape'
 
-export function ReplyBar({
-  onPress,
-  label = 'Post your reply',
-}: {
-  readonly onPress: () => void
-  readonly label?: string
-}) {
-  const colors = useThemeColors()
-
+export function ReplyBar({ onPress }: { readonly onPress: () => void }) {
   return (
-    <View
-      style={{
-        paddingHorizontal: 16,
-        paddingVertical: 8,
-        borderTopWidth: 1,
-        borderTopColor: withAlpha(colors.muted, 0.25),
-        backgroundColor: colors.background,
-      }}>
-      <Pressable
-        accessibilityRole='button'
-        accessibilityLabel='Reply to this tweet'
-        onPress={onPress}
-        style={({ pressed }) => ({
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: 10,
-          minHeight: 44,
-          paddingHorizontal: 12,
-          borderRadius: radii.control,
-          backgroundColor: colors.surface,
-          opacity: pressed ? 0.7 : 1,
-        })}>
-        <Glyph name='reply' size={18} color={colors.muted} />
-        <Text style={{ color: colors.muted, fontFamily: fonts.mono, fontSize: 14 }}>{label}</Text>
+    <View style={{ paddingHorizontal: spacing.page, paddingVertical: 8 }}>
+      <Pressable accessibilityRole='button' accessibilityLabel='Write a reply' onPress={onPress}>
+        <GlassSurface
+          style={{
+            minHeight: 48,
+            justifyContent: 'center',
+            paddingHorizontal: 18,
+            paddingVertical: 8,
+            borderRadius: radii.round,
+          }}>
+          <AppText tone='dim'>Write a reply</AppText>
+        </GlassSurface>
       </Pressable>
     </View>
   )

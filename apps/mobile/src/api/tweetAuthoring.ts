@@ -3,7 +3,6 @@ import { Effect, Predicate, Schema, type Redacted } from 'effect'
 import { HttpClient, HttpClientRequest, HttpClientError } from 'effect/http'
 import { HttpApiClient } from 'effect/http-api'
 
-import { getTweetScreen } from '@/api/tweets'
 import { draftError, postPayload, replyError, replyPayload, type TweetDraft } from '@/tweets/draft'
 import { tagsLine } from '@/tweets/tagText'
 
@@ -167,8 +166,8 @@ export const loadTweetForEdit = Effect.fn('loadTweetForEdit')(
     const entityId = post.musicEntityId
 
     const screenMusic =
-      entityType && entityId
-        ? yield* getTweetScreen(slug).pipe(
+      entityType && entityId && !post.draft
+        ? yield* client.getMicroPostScreen({ params: { slug }, query: { part: 'main' } }).pipe(
             Effect.map((screen) => screen.post.music ?? null),
             Effect.orElseSucceed(() => null),
           )

@@ -1,40 +1,27 @@
 import type { RichContentBlock } from '@gbfm/rich-content/schema'
 import { youtubeVideoId } from '@gbfm/rich-content/spotlight'
 import { Predicate } from 'effect'
-import { useEffect, useState } from 'react'
 import { Text, View } from 'react-native'
 
+import { AppText } from '@/components/AppText'
+import { useInlineSwipeExclusion } from '@/components/Tweets/SwipeExclusion'
 import { TweetBlocks } from '@/components/Tweets/TweetBlocks'
 import { InlineText, TweetInlineContent } from '@/components/Tweets/TweetInline'
 import { mentionSegments, musicMentions } from '@/editorial/musicMentions'
 import { useThemeColors } from '@/theme/colors'
+import type { MusicEmbed } from '@/tweets/postMusic'
 import { keyedContent } from '@/tweets/tweetContent'
 
 import { SpotlightBlockFlow } from './SpotlightBlockFlow'
 import { SpotlightMusicCard } from './SpotlightMusicCard'
 import { SpotlightVideo } from './SpotlightVideo'
 
-type MusicEmbed = Extract<RichContentBlock, { readonly _tag: 'MusicEmbed' }>
-
 type Paragraph = Extract<RichContentBlock, { readonly _tag: 'Paragraph' }>
 
-const TEXT_SIZE = 16
-
-const HIGHLIGHT_MS = 2400
-
-const musicIn = (blocks: ReadonlyArray<RichContentBlock>): ReadonlyArray<MusicEmbed> =>
-  blocks.flatMap((block) => {
-    if (Predicate.isTagged(block, 'MusicEmbed')) return [block]
-
-    if (Predicate.isTagged(block, 'CardGroup')) return musicIn(block.children)
-
-    return []
-  })
-
-type Context = {
+export type PageMusic = {
   readonly music: ReadonlyArray<MusicEmbed>
-  readonly highlighted: number | null
-  readonly onMention: (reference: number) => void
+  readonly selected: MusicEmbed | null
+  readonly onSelect: (music: MusicEmbed) => void
 }
 
 function MentionParagraph({
@@ -42,15 +29,16 @@ function MentionParagraph({
   context,
 }: {
   readonly block: Paragraph
-  readonly context: Context
+  readonly context: PageMusic
 }) {
   const colors = useThemeColors()
+  const excludeSwipe = useInlineSwipeExclusion()
   const titles = context.music.map((item) => item.music.title)
 
   return (
     <TweetInlineContent
       inlines={block.children}
-      size={TEXT_SIZE}
+      scale='body'
       renderText={(inlines) =>
         keyedContent(inlines).map(({ item, key }) => {
           if (!Predicate.isTagged(item, 'Text')) return <InlineText key={key} inlines={[item]} />
@@ -68,13 +56,16 @@ function MentionParagraph({
                   <Text
                     key={segment.start}
                     accessibilityRole='button'
-                    accessibilityHint='Highlights this record below'
-                    onPress={() =>
-                      segment.reference !== null && context.onMention(segment.reference)
-                    }
+                    accessibilityHint='Chooses this record for the play control below'
+                    onPressIn={excludeSwipe}
+                    onPress={() => {
+                      const record = context.music[segment.reference ?? -1]
+
+                      if (record) context.onSelect(record)
+                    }}
                     style={{
                       textDecorationLine: 'underline',
-                      textDecorationColor: colors.accentSurface,
+                      textDecorationColor: colors.dim,
                       textDecorationStyle: 'dotted',
                     }}>
                     {segment.text}
@@ -94,17 +85,37 @@ function SpotlightBlock({
   context,
 }: {
   readonly block: RichContentBlock
-  readonly context: Context
+  readonly context: PageMusic
 }) {
   if (Predicate.isTagged(block, 'MusicEmbed'))
     return (
       <SpotlightMusicCard
         block={block}
-        highlighted={context.highlighted === context.music.indexOf(block)}
+        compact={false}
+        selected={context.selected === block}
+        onSelect={() => context.onSelect(block)}
       />
     )
 
-  if (Predicate.isTagged(block, 'CardGroup')) return <SpotlightBlocks blocks={block.children} />
+  if (Predicate.isTagged(block, 'CardGroup'))
+    return <SpotlightBlocks blocks={block.children} context={context} />
+
+  if (Predicate.isTagged(block, 'Quote'))
+    return <EditorialQuote blocks={block.children} context={context} />
+
+  if (Predicate.isTagged(block, 'List'))
+    return (
+      <View style={{ gap: 10 }}>
+        {keyedContent(block.items).map(({ item, key }, index) => (
+          <View key={key} style={{ flexDirection: 'row', gap: 8 }}>
+            <AppText>{block.ordered ? `${(block.start ?? 1) + index}.` : '•'}</AppText>
+            <View style={{ flex: 1 }}>
+              <SpotlightBlocks blocks={item.children} context={context} />
+            </View>
+          </View>
+        ))}
+      </View>
+    )
 
   if (Predicate.isTagged(block, 'Paragraph') && context.music.length > 0)
     return <MentionParagraph block={block} context={context} />
@@ -115,23 +126,32 @@ function SpotlightBlock({
     if (id) return <SpotlightVideo id={id} title={block.title} canonicalUrl={block.canonicalUrl} />
   }
 
-  return <TweetBlocks blocks={[block]} size={TEXT_SIZE} />
+  return <TweetBlocks blocks={[block]} scale='body' />
 }
 
-export function SpotlightBlocks({ blocks }: { readonly blocks: ReadonlyArray<RichContentBlock> }) {
-  const [highlighted, setHighlighted] = useState<number | null>(null)
-  const music = musicIn(blocks)
+function EditorialQuote({
+  blocks,
+  context,
+}: {
+  readonly blocks: ReadonlyArray<RichContentBlock>
+  readonly context: PageMusic
+}) {
+  const colors = useThemeColors()
 
-  useEffect(() => {
-    const timer = highlighted === null ? null : setTimeout(() => setHighlighted(null), HIGHLIGHT_MS)
+  return (
+    <View style={{ borderLeftWidth: 2, borderColor: colors.line, paddingLeft: 12 }}>
+      <SpotlightBlocks blocks={blocks} context={context} />
+    </View>
+  )
+}
 
-    return () => {
-      if (timer !== null) clearTimeout(timer)
-    }
-  }, [highlighted])
-
-  const context: Context = { music, highlighted, onMention: setHighlighted }
-
+export function SpotlightBlocks({
+  blocks,
+  context,
+}: {
+  readonly blocks: ReadonlyArray<RichContentBlock>
+  readonly context: PageMusic
+}) {
   return (
     <View style={{ gap: 20 }}>
       <SpotlightBlockFlow
@@ -140,7 +160,8 @@ export function SpotlightBlocks({ blocks }: { readonly blocks: ReadonlyArray<Ric
           <SpotlightMusicCard
             block={block}
             compact={compact}
-            highlighted={highlighted === music.indexOf(block)}
+            selected={context.selected === block}
+            onSelect={() => context.onSelect(block)}
           />
         )}
         renderBlock={(block) => <SpotlightBlock block={block} context={context} />}

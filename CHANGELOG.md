@@ -1,3 +1,16 @@
+# [2.173.0](https://github.com/planetaryescape/gbfm/compare/v2.172.1...v2.173.0) (2026-12-29)
+
+
+### Bug Fixes
+
+* **dev:** keep scheduled jobs off against production storage ([1069209](https://github.com/planetaryescape/gbfm/commit/10692097bf4e153bfdc380bb4e23d285fd551c83))
+
+
+### Features
+
+* **editorial:** share drafts with named viewers ([da2cc05](https://github.com/planetaryescape/gbfm/commit/da2cc057246cfeec1d5da36d518fc5d9c11ed22e))
+* **mcp:** manage editorial draft viewers ([721beca](https://github.com/planetaryescape/gbfm/commit/721beca36df43b6bffe6f692d2d46e33ccd83bda))
+
 ## [2.172.1](https://github.com/planetaryescape/gbfm/compare/v2.172.0...v2.172.1) (2026-12-27)
 
 

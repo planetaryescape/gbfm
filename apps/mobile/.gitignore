@@ -38,3 +38,6 @@ yarn-error.*
 *.tsbuildinfo
 
 app-example
+
+# Expo module sources are written by hand, unlike the generated ios folder
+!modules/private-preview/ios/

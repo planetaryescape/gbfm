@@ -1,10 +1,10 @@
-import { radii } from '@gbfm/theme'
 import { useState } from 'react'
-import { Text, View } from 'react-native'
+import { View } from 'react-native'
 
+import { AppText } from '@/components/AppText'
 import { CachedImage } from '@/components/CachedImage'
-import { useThemeColors, withAlpha } from '@/theme/colors'
-import { fonts } from '@/theme/fonts'
+import { useThemeColors } from '@/theme/colors'
+import { radii } from '@/theme/shape'
 import { tweetLinkUrl, type TweetInline } from '@/tweets/tweetContent'
 
 import { SwipeExclusion } from './SwipeExclusion'
@@ -26,11 +26,11 @@ export function TweetImage({
 
   return (
     <SwipeExclusion disabled={!link}>
-      <View style={{ gap: 8 }}>
+      <View style={{ gap: 8, alignItems: 'flex-start' }}>
         {failed || !uri || !uri.startsWith('http') ? (
-          <Text style={{ color: colors.muted, fontFamily: fonts.mono, fontSize: 13 }}>
+          <AppText variant='supporting' tone='dim'>
             {alt || 'Image unavailable'}
-          </Text>
+          </AppText>
         ) : (
           <CachedImage
             uri={uri}
@@ -46,7 +46,7 @@ export function TweetImage({
               width: '100%',
               aspectRatio,
               maxHeight: 420,
-              backgroundColor: colors.surface,
+              backgroundColor: colors.fill,
               borderRadius: radii.surface,
             }}
           />
@@ -74,15 +74,11 @@ export function TweetExternalCard({
       style={{
         gap: 10,
         padding: 14,
+        alignItems: 'flex-start',
         borderRadius: radii.surface,
-        borderWidth: 1,
-        borderColor: withAlpha(colors.muted, 0.35),
-        backgroundColor: colors.surface,
+        backgroundColor: colors.fill,
       }}>
-      <Text style={{ color: colors.muted, fontFamily: fonts.mono, fontSize: 11 }}>{provider}</Text>
-      <Text style={{ color: colors.strong, fontFamily: fonts.monoSemiBold, fontSize: 15 }}>
-        {title}
-      </Text>
+      <AppText variant='headline'>{title}</AppText>
       <TweetLink href={href} label={`Open ${provider}`} />
     </View>
   )

@@ -1,115 +1,71 @@
-import { radii } from '@gbfm/theme'
 import { useState } from 'react'
-import { Text, View } from 'react-native'
+import { Pressable, View } from 'react-native'
 
 import type { TweetMusic } from '@/api/tweets'
-import { CachedImage } from '@/components/CachedImage'
-import { useThemeColors, withAlpha } from '@/theme/colors'
-import { fonts } from '@/theme/fonts'
+import { AppText } from '@/components/AppText'
+import { Artwork } from '@/components/Artwork'
+import { Symbol } from '@/components/Symbol'
+import { MusicActions } from '@/features/posts/MusicActions'
+import { QuietMenu } from '@/features/posts/PostMenu'
+import { useThemeColors } from '@/theme/colors'
+import { radii } from '@/theme/shape'
 
-import { TweetLink } from './TweetLink'
-import { TweetSpotifyActions } from './TweetSpotifyActions'
+const COVER_SIZE = 56
 
-const COVER_SIZE = 88
-
-const platformLabels = new Map([
-  ['spotify', 'Spotify'],
-  ['youtube', 'YouTube'],
-  ['youtube_music', 'YT Music'],
-  ['apple_music', 'Apple Music'],
-  ['bandcamp', 'Bandcamp'],
-  ['soundcloud', 'SoundCloud'],
-  ['tidal', 'Tidal'],
-  ['deezer', 'Deezer'],
-  ['amazon_music', 'Amazon Music'],
-  ['website', 'Website'],
-  ['other', 'Link'],
-])
-
-const platformLabel = (platform: string) => platformLabels.get(platform) ?? platform
-
-function StreamLink({ platform, url }: { platform: string; url: string }) {
-  const label = platformLabel(platform)
-
-  return <TweetLink href={url} label={label} accessibilityLabel={`Open in ${label}`} />
-}
-
-export function TweetMusicCard({ music }: { music: TweetMusic }) {
+export function TweetMusicCard({ music }: { readonly music: TweetMusic }) {
   const colors = useThemeColors()
-  const { entity, links } = music
-  const [failed, setFailed] = useState(false)
   const [notice, setNotice] = useState('')
-  const spotify = links.find((link) => link.platform === 'spotify')
+  const { id, title, artistNames, coverImageUrl } = music.entity
+  const artists = artistNames?.join(', ')
 
   return (
-    <View
-      style={{
-        borderRadius: radii.surface,
-        borderWidth: 1,
-        borderColor: withAlpha(colors.muted, 0.35),
-        backgroundColor: colors.surface,
-        overflow: 'hidden',
-      }}>
-      <View style={{ flexDirection: 'row', gap: 12, padding: 12 }}>
-        {entity.coverImageUrl && !failed ? (
-          <CachedImage
-            uri={entity.coverImageUrl}
-            targetWidth={240}
-            accessibilityLabel={`${entity.title} cover`}
-            style={{ width: COVER_SIZE, height: COVER_SIZE, borderRadius: radii.artwork }}
-            resizeMode='cover'
-            onError={() => setFailed(true)}
-          />
-        ) : (
-          <View
-            style={{
-              width: COVER_SIZE,
-              height: COVER_SIZE,
-              borderRadius: radii.artwork,
-              backgroundColor: colors.background,
-            }}
-          />
-        )}
-        <View style={{ flex: 1, gap: 4, justifyContent: 'center' }}>
-          <Text style={{ color: colors.muted, fontFamily: fonts.mono, fontSize: 11 }}>
-            {entity.type}
-          </Text>
-          <Text
-            numberOfLines={3}
-            style={{
-              color: colors.strong,
-              fontFamily: fonts.monoSemiBold,
-              fontSize: 15,
-              lineHeight: 20,
-            }}>
-            {entity.title}
-          </Text>
-          {entity.artistNames?.length ? (
-            <Text
-              numberOfLines={2}
-              style={{ color: colors.text, fontFamily: fonts.mono, fontSize: 12 }}>
-              {entity.artistNames.join(', ')}
-            </Text>
-          ) : null}
-        </View>
-      </View>
-      {links.length > 0 ? (
-        <View style={{ gap: 8, paddingHorizontal: 12, paddingBottom: 12 }}>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            {spotify ? <TweetSpotifyActions url={spotify.url} onNotice={setNotice} /> : null}
-            {links.map((link) => (
-              <StreamLink key={link.platform} platform={link.platform} url={link.url} />
-            ))}
+    <MusicActions music={music} onNotice={setNotice}>
+      {({ play, menu }) => (
+        <View style={{ borderRadius: radii.surface, backgroundColor: colors.fill, padding: 10 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <Pressable
+              accessibilityRole='button'
+              accessibilityLabel={
+                play
+                  ? [play.accessibilityLabel, artists].filter(Boolean).join(', ')
+                  : [title, artists].filter(Boolean).join(', ')
+              }
+              accessibilityState={{ disabled: !play || play.busy, busy: play?.busy ?? false }}
+              disabled={!play || play.busy}
+              onPress={play?.onPress}
+              style={({ pressed }) => ({
+                flex: 1,
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 12,
+                opacity: pressed || play?.busy ? 0.6 : 1,
+              })}>
+              <Artwork slug={id} thumbnailUrl={coverImageUrl} size={COVER_SIZE} />
+              <View style={{ flex: 1, gap: 1 }}>
+                <AppText variant='headline' numberOfLines={2}>
+                  {title}
+                </AppText>
+                {artists ? (
+                  <AppText variant='supporting' tone='dim' numberOfLines={2}>
+                    {artists}
+                  </AppText>
+                ) : null}
+              </View>
+              {play?.plays ? <Symbol name='play' color={colors.ink} /> : null}
+            </Pressable>
+            <QuietMenu items={menu} label={`More actions for ${title}`} />
           </View>
           {notice ? (
-            <Text
+            <AppText
+              variant='caption'
+              tone='dim'
               accessibilityLiveRegion='polite'
-              style={{ color: colors.muted, fontFamily: fonts.mono, fontSize: 12 }}>
+              style={{ paddingTop: 8 }}>
               {notice}
-            </Text>
+            </AppText>
           ) : null}
         </View>
-      ) : null}
-    </View>
+      )}
+    </MusicActions>
   )
 }

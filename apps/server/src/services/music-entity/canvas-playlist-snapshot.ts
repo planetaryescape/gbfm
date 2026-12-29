@@ -1,8 +1,10 @@
+import { LINK_STATUS } from '@gbfm/core/status'
 import { and, asc, eq, isNull } from 'drizzle-orm'
 import { Effect } from 'effect'
 
 import { Database } from '@/db/layer'
 import {
+  musicEntityLinksTable,
   musicPlaylistsTable,
   musicPlaylistTracksTable,
   musicTracksTable,
@@ -19,7 +21,7 @@ export const getCanvasPlaylistSnapshot = Effect.fn('playlist.canvasSnapshot')(fu
     isNull(musicPlaylistsTable.publishedAt),
   )
 
-  const [headers, members] = yield* Effect.tryPromise({
+  const [headers, members, links] = yield* Effect.tryPromise({
     try: () =>
       db.batch([
         db
@@ -33,6 +35,7 @@ export const getCanvasPlaylistSnapshot = Effect.fn('playlist.canvasSnapshot')(fu
             position: musicPlaylistTracksTable.position,
             title: musicTracksTable.title,
             artistNames: musicTracksTable.artistNames,
+            coverImageUrl: musicTracksTable.coverImageUrl,
           })
           .from(musicPlaylistTracksTable)
           .innerJoin(
@@ -43,6 +46,29 @@ export const getCanvasPlaylistSnapshot = Effect.fn('playlist.canvasSnapshot')(fu
           .where(predicate)
           .orderBy(asc(musicPlaylistTracksTable.position), asc(musicPlaylistTracksTable.trackId))
           .limit(101),
+        db
+          .select({
+            trackId: musicEntityLinksTable.entityId,
+            platform: musicEntityLinksTable.platform,
+            url: musicEntityLinksTable.url,
+          })
+          .from(musicEntityLinksTable)
+          .innerJoin(
+            musicPlaylistTracksTable,
+            eq(musicPlaylistTracksTable.trackId, musicEntityLinksTable.entityId),
+          )
+          .innerJoin(
+            musicPlaylistsTable,
+            eq(musicPlaylistsTable.id, musicPlaylistTracksTable.playlistId),
+          )
+          .where(
+            and(
+              predicate,
+              eq(musicEntityLinksTable.entityType, 'track'),
+              eq(musicEntityLinksTable.status, LINK_STATUS.VERIFIED),
+            ),
+          )
+          .orderBy(asc(musicEntityLinksTable.platform), asc(musicEntityLinksTable.url)),
       ]),
     catch: () =>
       new DatabaseError({
@@ -61,5 +87,24 @@ export const getCanvasPlaylistSnapshot = Effect.fn('playlist.canvasSnapshot')(fu
       message: 'Complete playlist snapshot supports at most 100 memberships.',
     })
 
-  return { revision: header.revision, tracks: members }
+  const linksByTrack = new Map<string, Array<{ platform: string; url: string }>>()
+
+  for (const link of links) {
+    const existing = linksByTrack.get(link.trackId) ?? []
+
+    existing.push({ platform: link.platform, url: link.url })
+    linksByTrack.set(link.trackId, existing)
+  }
+
+  return {
+    revision: header.revision,
+    tracks: members.map((member) => ({
+      trackId: member.trackId,
+      position: member.position,
+      title: member.title,
+      artistNames: member.artistNames,
+      coverImageUrl: member.coverImageUrl,
+      links: linksByTrack.get(member.trackId) ?? [],
+    })),
+  }
 })

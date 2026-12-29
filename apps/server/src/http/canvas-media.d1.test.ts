@@ -26,13 +26,19 @@ const other = 'canvas-fixture-other'
 
 const stem = 'stems/fixture/drums.mp3'
 
+const audio = 'audio/fixture.mp3'
+
 const bytes = Uint8Array.of(10, 20, 30, 40, 50, 60)
 
 const key = `private/canvases/boneless/${stem}`
 
+const audioKey = `private/canvases/boneless/${audio}`
+
 const directory = `/api/content/posts/${slug}/canvas/`
 
 const assetRoute = `${directory}${stem}`
+
+const audioRoute = `${directory}${audio}`
 
 const cdn = 'https://cdn.canvas-fixture.test'
 
@@ -142,6 +148,10 @@ beforeAll(async () => {
     customMetadata: { 'post-id': postId },
   })
   await bucket.put('private/canvases/boneless/art/unassigned.jpg', bytes)
+  await bucket.put(audioKey, bytes, {
+    customMetadata: { 'post-id': postId },
+  })
+  await bucket.put('private/canvases/boneless/audio/unassigned.mp3', bytes)
   await bucket.put('private/canvases/other/peaks.json', '{}', {
     customMetadata: { 'post-id': 'canvas-unknown' },
   })
@@ -198,6 +208,13 @@ test('only a current creator, admin, or granted viewer can read draft canvas ass
   const art = await request(`${directory}art/fixture.jpg`, viewer)
   expect(art.headers.get('content-type')).toBe('image/jpeg')
   expect(new Uint8Array(await art.arrayBuffer())).toEqual(bytes)
+  const audioResponse = await request(audioRoute, viewer)
+  expect(audioResponse.status).toBe(200)
+  expect(audioResponse.headers.get('content-type')).toBe('audio/mpeg')
+  expect(audioResponse.headers.get('cache-control')).toBe('private, no-store')
+  expect(audioResponse.headers.get('x-content-type-options')).toBe('nosniff')
+  expect(audioResponse.headers.get('x-robots-tag')).toBe('noindex, nofollow')
+  expect(new Uint8Array(await audioResponse.arrayBuffer())).toEqual(bytes)
 
   await db.delete(postViewerGrants).where(eq(postViewerGrants.postId, postId))
   expect((await request(assetRoute, viewer)).status).toBe(404)
@@ -219,6 +236,10 @@ test('a duplicate directive, an unbound object, and noncanonical paths do not gr
 
   for (const path of [
     'art/unassigned.jpg',
+    'audio/unassigned.mp3',
+    'audio/fixture.wav',
+    'audio/Upper.mp3',
+    'audio/fixture.mp3/extra',
     'hidden.json',
     'art/nonexistent.jpg',
     'stems/fixture/lead.mp3',

@@ -6,12 +6,14 @@ import { afterAll, beforeAll, expect, test } from 'vitest'
 import { session, user } from '@/db/auth.schema'
 import { Database } from '@/db/layer'
 import {
+  musicEntityLinksTable,
   musicPlaylistsTable,
   musicPlaylistTracksTable,
   musicTracksTable,
 } from '@/db/music-entity.schema'
 import { postViewerGrants } from '@/db/post-viewer-grant.schema'
 import { postCreators, postsTable } from '@/db/post.schema'
+import { seedMusicLookups } from '@/db/seed-music-lookups'
 import { ConfigService, createConfig } from '@/services/config.service'
 import { getPublicPlaylistEffect } from '@/services/music-entity/playlist.service'
 import { R2ObjectStoreClientLayer } from '@/services/storage/r2-object-store-client'
@@ -99,6 +101,7 @@ beforeAll(async () => {
     { postId: 'canvas-pl-copy', creatorId: 'canvas-pl-owner' },
     { postId: 'canvas-pl-no-directive', creatorId: 'canvas-pl-owner' },
   ])
+  await seedMusicLookups(db)
   await db
     .insert(musicPlaylistsTable)
     .values({ id: playlistId, slug: playlistId, title: 'Private', revision: 7 })
@@ -153,8 +156,22 @@ test('private snapshot enforces current draft authorization and exposes only ord
     expect(await response.json()).toEqual({
       revision: 7,
       tracks: [
-        { trackId: 'canvas-pl-track-b', position: 1, title: 'B', artistNames: ['Two'] },
-        { trackId: 'canvas-pl-track-a', position: 2, title: 'A', artistNames: ['One'] },
+        {
+          trackId: 'canvas-pl-track-b',
+          position: 1,
+          title: 'B',
+          artistNames: ['Two'],
+          coverImageUrl: null,
+          links: [],
+        },
+        {
+          trackId: 'canvas-pl-track-a',
+          position: 2,
+          title: 'A',
+          artistNames: ['One'],
+          coverImageUrl: null,
+          links: [],
+        },
       ],
     })
   }
@@ -175,6 +192,82 @@ test('private snapshot enforces current draft authorization and exposes only ord
   )
 
   expect(publicResult._tag).toBe('Failure')
+})
+
+test('snapshot projects verified track links and cover artwork while excluding unverified links', async () => {
+  await db
+    .update(musicTracksTable)
+    .set({ coverImageUrl: 'https://cdn.example.test/track-a.jpg' })
+    .where(eq(musicTracksTable.id, 'canvas-pl-track-a'))
+
+  await db.insert(musicEntityLinksTable).values([
+    {
+      entityType: 'track',
+      entityId: 'canvas-pl-track-a',
+      platform: 'tidal',
+      url: 'https://tidal.com/track/a',
+    },
+    {
+      entityType: 'track',
+      entityId: 'canvas-pl-track-a',
+      platform: 'spotify',
+      url: 'https://open.spotify.com/track/a',
+      metadata: { secret: 'not-projected' },
+    },
+    {
+      entityType: 'track',
+      entityId: 'canvas-pl-track-a',
+      platform: 'deezer',
+      url: 'https://deezer.com/track/a',
+      status: 'rejected',
+    },
+    {
+      entityType: 'track',
+      entityId: 'canvas-pl-track-b',
+      platform: 'apple_music',
+      url: 'https://music.apple.com/track/b',
+    },
+    {
+      entityType: 'playlist',
+      entityId: 'canvas-pl-track-a',
+      platform: 'bandcamp',
+      url: 'https://bandcamp.com/playlist-a',
+    },
+    {
+      entityType: 'track',
+      entityId: 'canvas-pl-library-only',
+      platform: 'soundcloud',
+      url: 'https://soundcloud.com/library-only',
+    },
+  ])
+
+  const response = await request('owner')
+
+  expect(response.status).toBe(200)
+  expect(await response.json()).toEqual({
+    revision: 7,
+    tracks: [
+      {
+        trackId: 'canvas-pl-track-b',
+        position: 1,
+        title: 'B',
+        artistNames: ['Two'],
+        coverImageUrl: null,
+        links: [{ platform: 'apple_music', url: 'https://music.apple.com/track/b' }],
+      },
+      {
+        trackId: 'canvas-pl-track-a',
+        position: 2,
+        title: 'A',
+        artistNames: ['One'],
+        coverImageUrl: 'https://cdn.example.test/track-a.jpg',
+        links: [
+          { platform: 'spotify', url: 'https://open.spotify.com/track/a' },
+          { platform: 'tidal', url: 'https://tidal.com/track/a' },
+        ],
+      },
+    ],
+  })
 })
 
 test('missing, malformed, mismatched and published bindings do not expose a playlist', async () => {

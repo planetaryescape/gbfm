@@ -28,6 +28,8 @@ const assetType = (path: string) => {
 
   if (/^art\/[a-z0-9][a-z0-9-]{0,79}\.jpg$/.test(path)) return 'image/jpeg'
 
+  if (/^audio\/[a-z0-9][a-z0-9-]{0,79}\.mp3$/.test(path)) return 'audio/mpeg'
+
   if (/^stems\/[a-z0-9][a-z0-9-]{0,79}\/(?:drums|bass|vocals|other)\.mp3$/.test(path))
     return 'audio/mpeg'
 

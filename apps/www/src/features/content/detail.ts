@@ -354,34 +354,44 @@ export const ContentDetailPageNoDeps = Html.component({
         )
 
     const canvas = canvasOf(h.props)
+    const availableCanvas = h.props.item.richContent?.canvas
+
+    const canExploreCanvas =
+      kind === 'editorial' && availableCanvas !== undefined && hasCanvas(availableCanvas)
+
+    const textUrl = new URL(h.props.url)
+    textUrl.searchParams.set('layout', 'text')
+    const mapUrl = new URL(h.props.url)
+    mapUrl.searchParams.delete('layout')
 
     if (canvas)
-      return h.article
-        .class('content-detail canvas-detail')
-        .children(
-          ListeningCanvas(h, { key: canvas.name, props: canvas }),
-          h.div
-            .class('canvas-chrome')
-            .children(
-              item.draft && DraftBadge(h),
-              h.a.attr('href', '?layout=text').children('Read as text'),
-              h.slots.actions,
-            ),
-          h
-            .el('noscript')
-            .children(
-              h.div
-                .class('canvas-fallback')
-                .children(
-                  h.div
-                    .class('mx-auto max-w-prose px-4 pb-8 pt-20')
-                    .children(
-                      ContentMasthead(h, item, kind, null),
-                      h.div.class('mt-8').children(writeup),
-                    ),
-                ),
-            ),
-        )
+      return h.article.class('content-detail canvas-detail').children(
+        ListeningCanvas(h, { key: canvas.name, props: canvas }),
+        h.nav
+          .class('canvas-chrome')
+          .attr('aria-label', 'Listening map navigation')
+          .children(
+            h.a.attr('href', '/').children('goosebumps.fm'),
+            h.a.attr('href', '/editorial').children('← Editorial'),
+            item.draft && DraftBadge(h),
+            h.a.attr('href', `${textUrl.pathname}${textUrl.search}`).children('Read as text'),
+            h.slots.actions,
+          ),
+        h
+          .el('noscript')
+          .children(
+            h.div
+              .class('canvas-fallback')
+              .children(
+                h.div
+                  .class('mx-auto max-w-prose px-4 pb-8 pt-20')
+                  .children(
+                    ContentMasthead(h, item, kind, null),
+                    h.div.class('mt-8').children(writeup),
+                  ),
+              ),
+          ),
+      )
 
     return h.article
       .class(
@@ -392,6 +402,11 @@ export const ContentDetailPageNoDeps = Html.component({
             : 'content-detail mx-auto max-w-5xl px-4 pb-32 pt-6',
       )
       .children(
+        canExploreCanvas &&
+          h.a
+            .attr('href', `${mapUrl.pathname}${mapUrl.search}`)
+            .class('inline-flex min-h-11 items-center underline underline-offset-4')
+            .children('Explore map'),
         h.div.class(lifted ? 'mix-main' : 'contents').children(
           kind === 'editorial' && item.draft && DraftNotice(h, item.slug),
           showMasthead &&

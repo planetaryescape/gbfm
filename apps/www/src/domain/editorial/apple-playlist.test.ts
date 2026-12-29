@@ -54,3 +54,27 @@ it('keeps song order through groups, quotes and lists, skipping albums and dedup
 
   expect(applePlaylistLinks(document)).toEqual([first, second])
 })
+
+it('includes exact Apple song links in tracklists in editorial order', () => {
+  const first = 'https://music.apple.com/za/song/first/123'
+  const second = 'https://music.apple.com/za/album/record/234?i=456'
+  const third = 'https://music.apple.com/za/song/third/789'
+
+  const document = RichContentDocument.make({
+    version: 1,
+    blocks: [
+      music(first),
+      Block.Tracklist({
+        tracks: [
+          { title: 'Second', links: ['https://open.spotify.com/track/example', second] },
+          { title: 'Duplicate', links: [first] },
+          { title: 'Album only', links: ['https://music.apple.com/za/album/record/234'] },
+          { title: 'No links' },
+        ],
+      }),
+      Block.Quote({ children: [music(third)] }),
+    ],
+  })
+
+  expect(applePlaylistLinks(document)).toEqual([first, second, third])
+})

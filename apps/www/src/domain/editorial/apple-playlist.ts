@@ -8,15 +8,23 @@ interface LinkedSong {
   readonly url: string
 }
 
+const songAt = (url: string): ReadonlyArray<LinkedSong> => {
+  const entity = appleMusicEntityFromUrl(url)
+
+  return entity?.kind === 'song' ? [{ id: entity.id, url }] : []
+}
+
 const songsInBlock = (block: RichContentBlock): ReadonlyArray<LinkedSong> =>
   Match.value(block).pipe(
     Match.tag('MusicEmbed', ({ music }) =>
       music.links.flatMap(({ platform, url }) => {
         if (platform !== 'apple_music') return []
-        const entity = appleMusicEntityFromUrl(url)
 
-        return entity?.kind === 'song' ? [{ id: entity.id, url }] : []
+        return songAt(url)
       }),
+    ),
+    Match.tag('Tracklist', ({ tracks }) =>
+      tracks.flatMap(({ links }) => (links ?? []).flatMap(songAt)),
     ),
     Match.tag('CardGroup', 'Quote', ({ children }) => children.flatMap(songsInBlock)),
     Match.tag('List', ({ items }) =>
@@ -29,7 +37,6 @@ const songsInBlock = (block: RichContentBlock): ReadonlyArray<LinkedSong> =>
       'ThematicBreak',
       'Table',
       'ExternalMediaEmbed',
-      'Tracklist',
       'UnavailableEmbed',
       'Unsupported',
       () => [],

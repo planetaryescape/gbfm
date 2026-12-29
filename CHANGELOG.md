@@ -1,3 +1,11 @@
+# [2.178.0](https://github.com/planetaryescape/gbfm/compare/v2.177.0...v2.178.0) (2026-12-29)
+
+
+### Features
+
+* **canvas:** load stem presentation for canonical playlist ([dd9c0ec](https://github.com/planetaryescape/gbfm/commit/dd9c0ec9327af4e2a657d754d84562344ef05cf5))
+* **canvas:** serve private presentation metadata ([6995222](https://github.com/planetaryescape/gbfm/commit/699522281f506343320836eeb027bb3a08209be7))
+
 # [2.177.0](https://github.com/planetaryescape/gbfm/compare/v2.176.0...v2.177.0) (2026-12-29)
 
 

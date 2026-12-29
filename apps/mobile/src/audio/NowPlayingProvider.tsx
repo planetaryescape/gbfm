@@ -37,7 +37,7 @@ import {
 import { createPrivateEngineSource, type PrivateEngineSource } from '@/audio/privatePreviewEngine'
 import { privatePreviewNative } from '@/audio/privatePreviewModule'
 import { PrivatePreviewCloseFailed } from '@/audio/privatePreviewNative'
-import { removeStalePrivateTracks } from '@/audio/privateQueueScope'
+import { removeFailedPrivateTrack, removeStalePrivateTracks } from '@/audio/privateQueueScope'
 import { playerStorageWithoutDrafts } from '@/audio/queueStorage'
 import { isPrivateTrack, toQueueTrack, type PlayableAudio as Track } from '@/audio/queueTrack'
 import { clearUpNext as clearUpNextTracks } from '@/audio/upNext'
@@ -192,6 +192,15 @@ export function NowPlayingProvider({ children }: PropsWithChildren) {
                 onFailure()
                 const current = currentAuth.current
 
+                if (privateSource.current?.source === source)
+                  runPlayback((playback) =>
+                    removeFailedPrivateTrack(
+                      playback,
+                      url,
+                      () => privateSource.current?.source === source,
+                    ).pipe((effect) => privateQueueLock.current.withPermit(effect)),
+                  )
+
                 if (
                   error instanceof PrivatePreviewCloseFailed ||
                   (current.identity === auth.identity && current.sessionToken === auth.sessionToken)
@@ -237,7 +246,7 @@ export function NowPlayingProvider({ children }: PropsWithChildren) {
       runtimeRef.current = null
       void runtime.dispose()
     }
-  }, [journeys, nativePreview, previewOrigin])
+  }, [journeys, nativePreview, previewOrigin, runPlayback])
 
   useLayoutEffect(() => {
     const source = privateSource.current

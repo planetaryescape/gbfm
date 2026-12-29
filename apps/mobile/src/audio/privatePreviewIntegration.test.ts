@@ -1,10 +1,17 @@
-import { AudioEngine } from '@gbfm/player'
-import { ManagedRuntime, Redacted } from 'effect'
+import {
+  AudioEngine,
+  makeAudioPlayback,
+  PlayerStorageInMemory,
+  PlayReporterNoop,
+  type QueueTrackType,
+} from '@gbfm/player'
+import { Deferred, Effect, Layer, ManagedRuntime, Redacted } from 'effect'
 import { expect, test } from 'vitest'
 
 import { ExpoAudioEngineLayer } from './expoAudioEngine'
 import { createPrivateEngineSource } from './privatePreviewEngine'
 import type { PrivatePreviewNative, PrivatePreviewStatus } from './privatePreviewNative'
+import { removeFailedPrivateTrack } from './privateQueueScope'
 
 type NativeListenerState = { listener: ((value: PrivatePreviewStatus) => void) | null }
 
@@ -17,6 +24,108 @@ const nativeStatus = (currentTime = 0): PrivatePreviewStatus => ({
   duration: 30,
   isBuffering: false,
   error: null,
+})
+
+test('a failed private grant can retry the same draft through the playback queue', async () => {
+  const failed = Deferred.makeUnsafe<void>()
+  const played = Deferred.makeUnsafe<void>()
+  let attempts = 0
+  const state: NativeListenerState = { listener: null }
+
+  const native: PrivatePreviewNative = {
+    coordinatedSessionVersion: 1,
+    addListener: (_event, listener) => {
+      state.listener = listener
+
+      return {
+        remove: () => {
+          state.listener = null
+        },
+      }
+    },
+    begin: async () => `generation-${++attempts}`,
+    grant: async () => {
+      if (attempts === 1) throw new Error('temporary grant failure')
+
+      return JSON.stringify({
+        sessionUrl: 'https://cdn.example.test/preview-session',
+        grant: 'fixture-grant',
+        expiresAt: Date.now() + 300_000,
+      })
+    },
+    install: async () => {},
+    prepare: async (generation) => {
+      state.listener?.({ ...nativeStatus(), generation })
+    },
+    play: async (generation) => {
+      state.listener?.({ ...nativeStatus(), generation, playing: true })
+      Effect.runSync(Deferred.succeed(played, undefined))
+    },
+    pause: async () => {},
+    seek: async () => nativeStatus(),
+    volume: async () => {},
+    clear: async () => {},
+  }
+
+  const runtime = ManagedRuntime.make(
+    Layer.mergeAll(
+      PlayerStorageInMemory,
+      PlayReporterNoop,
+      ExpoAudioEngineLayer(
+        () => {
+          throw new Error('public player received private audio')
+        },
+        'native',
+        undefined,
+        (url, generation, onStatus, onFailure) =>
+          createPrivateEngineSource(
+            native,
+            {
+              apiUrl: 'https://api.example.test',
+              mediaUrl: url,
+              origin: 'https://goosebumps.fm',
+              token: Redacted.make('fixture-token'),
+            },
+            generation,
+            onStatus,
+            () => {
+              onFailure()
+              Effect.runSync(Deferred.succeed(failed, undefined))
+            },
+          ),
+      ),
+    ),
+  )
+
+  const draft: QueueTrackType = {
+    id: 'draft',
+    title: 'Draft',
+    slug: 'draft',
+    thumbnailUrl: null,
+    type: 'mix',
+    url: 'https://cdn.example.test/user-content/private/owner/audio/silent.mp3',
+  }
+
+  try {
+    await runtime.runPromise(
+      Effect.gen(function* () {
+        const playback = yield* makeAudioPlayback(runtime)
+        yield* Effect.yieldNow
+        yield* playback.playTrack(draft)
+        yield* Deferred.await(failed)
+        yield* removeFailedPrivateTrack(playback, draft.url, () => true)
+        expect(playback.getSnapshot().queue.current).toBeNull()
+        yield* playback.playTrack(draft)
+        yield* Deferred.await(played)
+        expect(attempts).toBe(2)
+        expect(playback.getSnapshot().queue.current?.id).toBe(draft.id)
+        const engine = yield* AudioEngine
+        expect(yield* engine.currentStatus).toMatchObject({ isLoaded: true, playing: true })
+      }).pipe(Effect.scoped),
+    )
+  } finally {
+    await runtime.dispose()
+  }
 })
 
 test('private engine authorizes before playback, seeks, and cancels on source clear', async () => {

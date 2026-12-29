@@ -21,6 +21,43 @@ enum RemoteOwnershipFixture {
     precondition(PrivatePreviewRemoteControls.mayClaim([:]))
     precondition(!PrivatePreviewRemoteControls.mayClaim(publicInfo))
     precondition(!PrivatePreviewRemoteControls.mayClaim(replacement))
+
+    let center = MPNowPlayingInfoCenter.default()
+    let commands = MPRemoteCommandCenter.shared()
+    center.nowPlayingInfo = nil
+    commands.playCommand.isEnabled = false
+    commands.pauseCommand.isEnabled = false
+    commands.changePlaybackPositionCommand.isEnabled = false
+
+    let claimed = PrivatePreviewRemoteControls()
+    claimed.activate(
+      play: { .success },
+      pause: { .success },
+      seek: { _ in .success }
+    )
+    precondition(commands.playCommand.isEnabled)
+    precondition(commands.pauseCommand.isEnabled)
+    precondition(commands.changePlaybackPositionCommand.isEnabled)
+    precondition(center.nowPlayingInfo?[MPMediaItemPropertyTitle] as? String == "Private preview")
+    claimed.cancel()
+
+    center.nowPlayingInfo = publicInfo
+    commands.playCommand.isEnabled = false
+    commands.pauseCommand.isEnabled = false
+    commands.changePlaybackPositionCommand.isEnabled = false
+    let blocked = PrivatePreviewRemoteControls()
+    blocked.activate(
+      play: { .success },
+      pause: { .success },
+      seek: { _ in .success }
+    )
+    precondition(!commands.playCommand.isEnabled)
+    precondition(!commands.pauseCommand.isEnabled)
+    precondition(!commands.changePlaybackPositionCommand.isEnabled)
+    precondition(center.nowPlayingInfo?[MPMediaItemPropertyTitle] as? String == "Public fixture")
+    blocked.cancel()
+    center.nowPlayingInfo = nil
+
     print("private metadata ownership does not match public or replacement metadata")
   }
 }

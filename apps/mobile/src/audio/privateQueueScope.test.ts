@@ -2,7 +2,7 @@ import type { PlaybackSnapshot, QueueTrackType } from '@gbfm/player'
 import { Effect, Redacted } from 'effect'
 import { expect, test } from 'vitest'
 
-import { removeStalePrivateTracks } from './privateQueueScope'
+import { removeFailedPrivateTrack, removeStalePrivateTracks } from './privateQueueScope'
 
 const track = (id: string): QueueTrackType => ({
   id,
@@ -83,3 +83,43 @@ test('a superseded cleanup does not mutate the next account queue', async () => 
   )
   expect(removed).toBe(false)
 })
+
+test.each(['already-stale', 'account-replaced', 'track-replaced'])(
+  'a failed private source cannot remove a replacement queue: %s',
+  async (replacement) => {
+    const failed = track('failed')
+    let current = failed
+    let active = replacement !== 'already-stale'
+    let removed = false
+    let paused = false
+
+    const playback = {
+      getSnapshot: () => ({
+        queue: { tracks: [current], currentIndex: 0, current },
+        transport: {
+          isInitialized: true,
+          isLoaded: true,
+          isPlaying: true,
+          isBuffering: false,
+          currentTime: 0,
+          duration: 30,
+        },
+        volume: { volume: 100, isMuted: false },
+      }),
+      pause: Effect.sync(() => {
+        paused = true
+        if (replacement === 'account-replaced') active = false
+        if (replacement === 'track-replaced') current = { ...failed, id: 'replacement' }
+      }),
+      removeFromQueue: () =>
+        Effect.sync(() => {
+          removed = true
+        }),
+    }
+
+    await Effect.runPromise(removeFailedPrivateTrack(playback, failed.url, () => active))
+    expect(removed).toBe(false)
+    expect(paused).toBe(replacement !== 'already-stale')
+    expect(playback.getSnapshot().queue.current).toBe(current)
+  },
+)

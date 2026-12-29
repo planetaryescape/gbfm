@@ -132,9 +132,9 @@ final class PrivatePreviewPlayer {
       completion(nil)
       return
     }
-    player.seek(to: CMTime(seconds: seconds, preferredTimescale: 600)) { [weak self] finished in
+    player.seek(to: CMTime(seconds: seconds, preferredTimescale: 600)) { [weak self] _ in
       DispatchQueue.main.async {
-        guard let self, finished, !self.closed else {
+        guard let self, !self.closed else {
           completion(nil)
           return
         }

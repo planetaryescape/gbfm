@@ -1455,4 +1455,37 @@ describe('makeAudioPlayback', () => {
       await runtime.dispose()
     }
   })
+
+  it('honors an explicit timestamp after completion instead of restarting at zero', async () => {
+    const storage = makeRecordingStorage()
+    const { reporter, completed } = makeReporter()
+    const { engine, calls, setStatus, emit } = await Effect.runPromise(makeRecordingEngine())
+    const playReporter = makeRecordingPlayReporter()
+    const runtime = makeRuntime(engine, storage, playReporter)
+
+    try {
+      await runtime.runPromise(
+        Effect.gen(function* () {
+          const playback = yield* makeAudioPlayback(runtime, reporter)
+          yield* setStatus({ isLoaded: true, duration: 3600 })
+          yield* playback.playTrackAt(track('mix-67'), 746)
+          yield* Effect.yieldNow
+          yield* emit({ didJustFinish: true, playing: false, currentTime: 3600 })
+          yield* Effect.yieldNow
+          expect(completed).toHaveLength(1)
+
+          const beforeReplay = calls.length
+          const playsBeforeReplay = calls.filter((call) => call === 'play').length
+          yield* playback.playTrackAt(track('mix-67'), 1501)
+          yield* Effect.yieldNow
+
+          expect(calls.slice(beforeReplay)).toContain('seek:1501')
+          expect(calls.slice(beforeReplay)).not.toContain('seek:0')
+          expect(calls.filter((call) => call === 'play').length).toBe(playsBeforeReplay + 1)
+        }).pipe(Effect.scoped),
+      )
+    } finally {
+      await runtime.dispose()
+    }
+  })
 })

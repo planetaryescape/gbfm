@@ -32,6 +32,9 @@ final class PrivatePreviewRemoteControls {
         return self?.performOwned { seek(event.positionTime) } ?? .commandFailed
       }
     ))
+    commands.playCommand.isEnabled = true
+    commands.pauseCommand.isEnabled = true
+    commands.changePlaybackPositionCommand.isEnabled = true
   }
 
   func update(position: Double, duration: Double, playing: Bool) {

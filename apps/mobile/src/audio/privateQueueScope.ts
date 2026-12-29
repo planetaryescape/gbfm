@@ -3,6 +3,24 @@ import { Effect } from 'effect'
 
 import { privatePreviewScopeChanged, type PrivatePreviewOwner } from './privatePreviewAccess'
 
+export const removeFailedPrivateTrack = Effect.fn('NowPlaying.removeFailedPrivateTrack')(function* (
+  playback: Pick<AudioPlaybackController, 'getSnapshot' | 'pause' | 'removeFromQueue'>,
+  url: string,
+  isCurrent: () => boolean,
+) {
+  if (!isCurrent()) return
+  const failed = playback.getSnapshot().queue.current
+
+  if (!failed || failed.url !== url) return
+  yield* playback.pause
+
+  if (!isCurrent()) return
+  const queue = playback.getSnapshot().queue
+
+  if (queue.current?.id !== failed.id || queue.current.url !== url) return
+  yield* playback.removeFromQueue(queue.currentIndex)
+})
+
 export const removeStalePrivateTracks = Effect.fn('NowPlaying.removePrivateTracks')(function* (
   playback: Pick<AudioPlaybackController, 'getSnapshot' | 'pause' | 'removeFromQueue'>,
   owners: ReadonlyMap<string, PrivatePreviewOwner>,

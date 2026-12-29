@@ -116,15 +116,31 @@ public enum PrivatePlayerSessionFixture {
                   DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
                     checks["failed_media_releases"] = failedPlayer.fixtureFailed && audio.fixtureActivityCount() == 0
                     failedPlayer.cancel()
-                    session.grant(token: "") { result in
-                      DispatchQueue.main.async {
-                        if case .failure(.denied) = result {
-                          checks["denied_grant_has_no_keeper"] = audio.fixtureActivityCount() == 0
-                        } else {
-                          checks["denied_grant_has_no_keeper"] = false
+                    let seekPlayer = PrivatePreviewPlayer(session: session, audio: audio) { _ in }
+                    seekPlayer.fixtureReplaceItem(media)
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+                      var firstStatus: PrivatePreviewStatus?
+                      var secondStatus: PrivatePreviewStatus?
+                      seekPlayer.seek(seconds: 1.0) { status in firstStatus = status }
+                      seekPlayer.seek(seconds: 2.0) { status in secondStatus = status }
+                      DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                        checks["superseded_seek_returns_status"] =
+                          firstStatus != nil && secondStatus != nil && !seekPlayer.fixtureFailed
+                        seekPlayer.cancel()
+                        seekPlayer.seek(seconds: 1.0) { status in
+                          checks["closed_seek_returns_nil"] = status == nil
                         }
-                        session.cancel()
-                        finish()
+                        session.grant(token: "") { result in
+                          DispatchQueue.main.async {
+                            if case .failure(.denied) = result {
+                              checks["denied_grant_has_no_keeper"] = audio.fixtureActivityCount() == 0
+                            } else {
+                              checks["denied_grant_has_no_keeper"] = false
+                            }
+                            session.cancel()
+                            finish()
+                          }
+                        }
                       }
                     }
                   }

@@ -8,6 +8,7 @@ import { mcpOperations } from '@/db/mcp-operation.schema'
 import { musicReminder } from '@/db/music-reminder.schema'
 import { oauthConsent, oauthResource } from '@/db/oauth.schema'
 import { playlistImportStatusesTable } from '@/db/playlist-import-status.schema'
+import { postCreators, postsTable } from '@/db/post.schema'
 import { releasesTable } from '@/db/release.schema'
 import { showsTable } from '@/db/show.schema'
 import { uploadAssetsTable } from '@/db/upload-asset.schema'
@@ -25,6 +26,9 @@ const ToolList = Schema.Struct({
 })
 
 const requiredLifecycleTools = {
+  list_draft_post_viewers: 'posts:read',
+  add_draft_post_viewer: 'posts:read + drafts:write',
+  revoke_draft_post_viewer: 'posts:read + drafts:write',
   list_creator_drafts: 'creator:read',
   update_creator_metadata: 'creator:write',
   unpublish_content: 'content:publish',
@@ -310,6 +314,103 @@ test('central admin all-scope discovery includes lifecycle and creator authoring
   expect(normalized).toContain('apply_metadata_changes applies one supported')
   expect(normalized).toContain('set_editorial_coauthors: replace coauthors')
   expect(normalized).toContain('Self-removal and ownership transfer are not supported')
+}, 30_000)
+
+test('draft viewer tools are owner-scoped and old receipts cannot restore revoked access', async () => {
+  await using h = await setup()
+  const { fixture } = h
+  const postId = 'draft-viewers-mcp-editorial'
+  const scopes = 'posts:read drafts:write content:publish content:delete offline_access'
+  await fixture.db.update(oauthResource).set({ allowedScopes: JSON.stringify(scopes.split(' ')) })
+  fixture.recreateAuth()
+  const client = await fixture.register(scopes)
+  const owner = await h.issue(client, 'owner', scopes)
+  const viewer = await h.issue(client, 'other', scopes)
+  const readOnly = await h.issue(client, 'owner', 'posts:read offline_access')
+  await fixture.db.insert(postsTable).values({
+    id: postId,
+    slug: postId,
+    title: 'Fixture editorial for sharing',
+    content: 'A fixture body.',
+    type: 'post',
+    draft: true,
+  })
+  await fixture.db.insert(postCreators).values({ postId, creatorId: 'owner' })
+
+  const call = (token: Redacted.Redacted, tool: string, input: Schema.Json) =>
+    h.rpc(token, 'tools/call', tool, input)
+
+  const result = (body: Schema.Json | null) => {
+    const data = Schema.decodeUnknownSync(
+      Schema.Struct({
+        result: Schema.Struct({
+          isError: Schema.optionalKey(Schema.Boolean),
+          content: Schema.Array(Schema.Struct({ text: Schema.String })),
+        }),
+      }),
+    )(body).result
+
+    expect(data.isError ?? false).toBe(false)
+
+    return Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Json))(data.content[0]?.text)
+  }
+
+  const list = 'list_draft_post_viewers'
+  const add = 'add_draft_post_viewer'
+  const revoke = 'revoke_draft_post_viewer'
+  const input = { postId, viewerId: 'other', requestId: crypto.randomUUID() }
+  const release = { ...input, requestId: crypto.randomUUID() }
+
+  const readTools = await h.listTools(readOnly)
+  expect(readTools).toContain(list)
+  expect(readTools).not.toContain(add)
+  expect(readTools).not.toContain(revoke)
+  expect(resultErrorCode((await call(readOnly, add, input)).body)).toBe('access_denied')
+  expect(result((await call(readOnly, list, { postId })).body)).toEqual({ viewers: [], next: null })
+  expect((await call(owner, add, { ...input, requestId: 'not-a-uuid' })).text).toMatch(
+    /requestId|invalid/i,
+  )
+
+  const applied = { postId, viewerId: 'other', granted: true }
+  const initial = await Promise.all([call(owner, add, input), call(owner, add, input)])
+  expect(initial.map(({ body }) => result(body))).toEqual([applied, applied])
+  expect(result((await call(owner, list, { postId })).body)).toEqual({
+    viewers: [{ id: 'other', name: 'other', username: null }],
+    next: null,
+  })
+  expect(resultErrorCode((await call(owner, add, { ...input, viewerId: 'reader' })).body)).toBe(
+    'conflict',
+  )
+  expect(resultErrorCode((await call(viewer, list, { postId })).body)).toBe('not_found')
+  expect(resultErrorCode((await call(viewer, revoke, release)).body)).toBe('not_found')
+  expect(resultErrorCode((await call(viewer, 'get_post', { postId })).body)).toBe('not_found')
+  expect(resultErrorCode((await call(viewer, add, { ...input, viewerId: 'reader' })).body)).toBe(
+    'not_found',
+  )
+
+  const post = Schema.decodeUnknownSync(
+    Schema.Struct({ post: Schema.Struct({ version: Schema.String }) }),
+  )(result((await call(owner, 'get_post', { postId })).body)).post
+
+  const expectedVersion = post.version
+  const requestId = crypto.randomUUID()
+
+  for (const [tool, payload] of Object.entries({
+    update_draft: { postId, expectedVersion, requestId, title: 'Unpermitted edit' },
+    publish_editorial: { postId, expectedVersion, requestId },
+    delete_content: { requestId, target: { kind: 'post', targetId: postId, expectedVersion } },
+  })) {
+    expect(resultErrorCode((await call(viewer, tool, payload)).body)).toMatch(
+      /not_found|access_denied/,
+    )
+  }
+
+  expect(result((await call(owner, revoke, release)).body)).toEqual({ ...applied, granted: false })
+  expect(result((await call(owner, add, input)).body)).toEqual(applied)
+  expect(result((await call(owner, list, { postId })).body)).toEqual({ viewers: [], next: null })
+  expect(
+    await fixture.db.select().from(postCreators).where(eq(postCreators.postId, postId)),
+  ).toEqual([{ postId, creatorId: 'owner' }])
 }, 30_000)
 
 test('read-only listener discovery excludes writes and guide says registration does not expand grants', async () => {

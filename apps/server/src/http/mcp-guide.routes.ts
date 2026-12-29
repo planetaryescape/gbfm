@@ -98,6 +98,14 @@ ${registeredTools}
 
 - list_drafts: a bounded page of your authored, unpublished editorial posts.
 - get_post: read a post by stable postId, subject to existing visibility rules.
+- list_draft_post_viewers: list named viewers on your own unpublished editorial.
+  Requires posts:read. Pass the previous page's next cursor as after; no email addresses are returned.
+- add_draft_post_viewer and revoke_draft_post_viewer: change one account's view-only
+  access to your own unpublished editorial. Require posts:read and drafts:write, a postId,
+  viewerId and UUIDv4 requestId. Use an existing account ID, such as one from search_creators
+  when your connection has creator:read. Share /editorial/:slug for signed-in reading.
+  These tools do not edit the post, change creators, publish, or notify the viewer.
+  Exact retries within 24 hours replay the original acknowledgement; changed inputs conflict.
 - create_draft: create your own unpublished editorial draft with title, content and optional description.
   Requires drafts:write. Supply a new UUIDv4 requestId per draft and reuse it after a timeout.
   Identical retries within 24 hours replay the original saved result, even after later edits.

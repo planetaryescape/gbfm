@@ -52,6 +52,10 @@ import {
   DraftMusicReferencesToolkit,
   DraftMusicReferencesToolHandlersLayer,
 } from '@/mcp/draft-music-references/toolkit'
+import {
+  DraftPostViewerHandlersLive,
+  DraftPostViewersToolkit,
+} from '@/mcp/draft-post-viewers/toolkit'
 import { EditorialDraftServiceLayer } from '@/mcp/drafts'
 import { EditorialActor, EditorialMcpConfig, EditorialReadServiceLayer } from '@/mcp/editorial'
 import {
@@ -633,6 +637,7 @@ export const EditorialMcpToolkit = composeMcpToolkits(
   EditorialMusicToolkit,
   EditorialAuthoringToolkit,
   DraftMusicReferencesToolkit,
+  DraftPostViewersToolkit,
   PublishingToolkit,
   CreatorLifecycleToolkit,
   CreatorAuthoringToolkit,
@@ -680,6 +685,7 @@ export const EditorialMcpRoutesLive = makeMcpRoutes(
     EditorialMusicToolHandlersLayer.pipe(Layer.provide(EditorialMusicServiceLayer)),
     EditorialAuthoringHandlersLive,
     DraftMusicReferencesToolHandlersLayer.pipe(Layer.provide(DraftMusicReferencesServiceLayer)),
+    DraftPostViewerHandlersLive,
     DraftArtworkHandlersLive,
     MixEditHandlersLive,
     MixUploadHandlersLive,

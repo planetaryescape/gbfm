@@ -529,6 +529,7 @@ test('composed HTTP MCP scopes tokens, drafts, connections and disconnection to 
       { name: 'get_post' },
       { name: 'find_music_mentions' },
       { name: 'preview_editorial' },
+      { name: 'list_draft_post_viewers' },
     ])
 
     const read = await rpc('tools/call', tokens.access_token, 'list_drafts')
@@ -912,6 +913,9 @@ test('R3 public reads compose with persisted listener OAuth and legacy drafts wi
     'set_draft_tags',
     'find_music_mentions',
     'preview_editorial',
+    'list_draft_post_viewers',
+    'add_draft_post_viewer',
+    'revoke_draft_post_viewer',
     'prepare_draft_image_upload',
     'attach_draft_artwork',
   ]

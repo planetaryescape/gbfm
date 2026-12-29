@@ -217,6 +217,7 @@ test('central owned reads and membership commands isolate grants and owners unde
     expect((await listed(admin.access_token)).toSorted()).toEqual(
       [
         'list_drafts',
+        'list_draft_post_viewers',
         'get_post',
         'find_music_mentions',
         'preview_editorial',

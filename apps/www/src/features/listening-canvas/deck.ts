@@ -7,6 +7,8 @@ const CACHED_TRACKS = 3
 
 const SHORTEST_LOOP = 0.3
 
+type TrackMode = 'stems' | 'preview'
+
 interface Graph {
   readonly context: AudioContext
   readonly output: GainNode
@@ -14,11 +16,16 @@ interface Graph {
   readonly bins: Uint8Array<ArrayBuffer>
 }
 
+type Loaded =
+  | { readonly kind: 'stems'; readonly buffers: ByPart<AudioBuffer> }
+  | { readonly kind: 'preview'; readonly buffer: AudioBuffer }
+
 interface Voice {
   readonly sources: ReadonlyArray<AudioBufferSourceNode>
   readonly gain: GainNode
-  readonly parts: ByPart<GainNode>
-  readonly buffers: ByPart<AudioBuffer>
+  readonly parts: ByPart<GainNode> | null
+  readonly buffers: ByPart<AudioBuffer> | null
+  readonly preview: AudioBuffer | null
   readonly length: number
   startedAt: number
 }
@@ -34,10 +41,11 @@ export interface DeckOptions {
 
 export const createDeck = (options: DeckOptions) => {
   const requests = new AbortController()
-  const cache = new Map<string, Promise<ByPart<AudioBuffer>>>()
+  const cache = new Map<string, Promise<Loaded>>()
   let graph: Graph | null = null
   let voice: Voice | null = null
   let track: string | null = null
+  let trackMode: TrackMode = 'stems'
   let position = 0
   let turn = 0
   let looping = false
@@ -62,35 +70,50 @@ export const createDeck = (options: DeckOptions) => {
     return graph
   }
 
-  const load = (id: string, context: AudioContext) => {
-    const held = cache.get(id)
+  const decodeStem = async (id: string, part: Part, context: AudioContext) => {
+    const response = await fetch(options.mediaUrl(`stems/${id}/${part}.mp3`), {
+      signal: requests.signal,
+    })
+
+    if (!response.ok) throw new Error(`Could not load ${part}`)
+
+    return context.decodeAudioData(await response.arrayBuffer())
+  }
+
+  const load = (id: string, mode: TrackMode, context: AudioContext) => {
+    const key = `${mode}:${id}`
+    const held = cache.get(key)
 
     if (held) return held
 
-    const decode = async (part: Part) => {
-      const response = await fetch(options.mediaUrl(`stems/${id}/${part}.mp3`), {
-        signal: requests.signal,
-      })
+    const job: Promise<Loaded> =
+      mode === 'preview'
+        ? fetch(options.mediaUrl(`audio/${id}.mp3`), { signal: requests.signal }).then(
+            async (response) => {
+              if (!response.ok) throw new Error('Could not load preview')
 
-      if (!response.ok) throw new Error(`Could not load ${part}`)
+              const buffer = await context.decodeAudioData(await response.arrayBuffer())
 
-      return context.decodeAudioData(await response.arrayBuffer())
-    }
+              return { kind: 'preview', buffer }
+            },
+          )
+        : Promise.all([
+            decodeStem(id, 'drums', context),
+            decodeStem(id, 'bass', context),
+            decodeStem(id, 'vocals', context),
+            decodeStem(id, 'other', context),
+          ]).then(([drums, bass, vocals, other]) => ({
+            kind: 'stems' as const,
+            buffers: { drums, bass, vocals, other },
+          }))
 
-    const job = Promise.all([
-      decode('drums'),
-      decode('bass'),
-      decode('vocals'),
-      decode('other'),
-    ]).then(([drums, bass, vocals, other]) => ({ drums, bass, vocals, other }))
+    cache.set(key, job)
+    job.catch(() => cache.delete(key))
 
-    cache.set(id, job)
-    job.catch(() => cache.delete(id))
-
-    for (const key of cache.keys()) {
+    for (const cached of cache.keys()) {
       if (cache.size <= CACHED_TRACKS) break
 
-      cache.delete(key)
+      cache.delete(cached)
     }
 
     return job
@@ -128,10 +151,10 @@ export const createDeck = (options: DeckOptions) => {
     const current = ++turn
     const { context, analyser } = openGraph()
     halt()
-    let buffers: ByPart<AudioBuffer>
+    let loaded: Loaded
 
     try {
-      buffers = await load(id, context)
+      loaded = await load(id, trackMode, context)
     } catch {
       if (turn === current) options.onFailed()
 
@@ -140,30 +163,59 @@ export const createDeck = (options: DeckOptions) => {
 
     if (turn !== current) return
 
-    const end = Math.min(...PARTS.map((part) => buffers[part].duration))
-    const offset = Math.min(from, end - 0.05)
     const when = context.currentTime + 0.03
     const gain = context.createGain()
     gain.gain.setValueAtTime(0, when)
     gain.gain.linearRampToValueAtTime(0.9, when + 0.15)
     gain.connect(analyser)
-    const parts = byPart(() => context.createGain())
 
-    const sources = PARTS.map((part) => {
-      const source = context.createBufferSource()
+    let end: number
+    let sources: ReadonlyArray<AudioBufferSourceNode>
+    let parts: ByPart<GainNode> | null
+    let buffers: ByPart<AudioBuffer> | null
+    let preview: AudioBuffer | null
+
+    if (loaded.kind === 'preview') {
+      const buffer = loaded.buffer
+      end = buffer.duration
+      const offset = Math.max(0, Math.min(from, end - 0.05))
       const [loopStart, loopEnd] = loopBounds(end)
-      source.buffer = buffers[part]
+      const source = context.createBufferSource()
+      source.buffer = buffer
       source.loop = looping
       source.loopStart = loopStart
       source.loopEnd = loopEnd
-      parts[part].gain.value = audible(part) ? 1 : 0
-      source.connect(parts[part]).connect(gain)
+      source.connect(gain)
       source.start(when, offset)
+      sources = [source]
+      parts = null
+      buffers = null
+      preview = buffer
+    } else {
+      const stems = loaded.buffers
+      end = Math.min(...PARTS.map((part) => stems[part].duration))
+      const offset = Math.max(0, Math.min(from, end - 0.05))
+      const partGains = byPart(() => context.createGain())
+      sources = PARTS.map((part) => {
+        const source = context.createBufferSource()
+        const [loopStart, loopEnd] = loopBounds(end)
+        source.buffer = stems[part]
+        source.loop = looping
+        source.loopStart = loopStart
+        source.loopEnd = loopEnd
+        partGains[part].gain.value = audible(part) ? 1 : 0
+        source.connect(partGains[part]).connect(gain)
+        source.start(when, offset)
 
-      return source
-    })
+        return source
+      })
+      parts = partGains
+      buffers = stems
+      preview = null
+    }
 
-    voice = { sources, gain, parts, buffers, startedAt: when - offset, length: end }
+    const offset = Math.max(0, Math.min(from, end - 0.05))
+    voice = { sources, gain, parts, buffers, preview, startedAt: when - offset, length: end }
     const [first] = sources
 
     if (first)
@@ -230,16 +282,17 @@ export const createDeck = (options: DeckOptions) => {
 
       return ((graph.bins[1] ?? 0) + (graph.bins[2] ?? 0) + (graph.bins[3] ?? 0)) / 765
     },
-    open: (id: string) => {
+    open: (id: string, mode: TrackMode = 'stems') => {
       track = id
+      trackMode = mode
       position = 0
       region = null
       looping = false
 
       return start(0)
     },
-    preload: (id: string) => {
-      if (graph) load(id, graph.context).catch(() => undefined)
+    preload: (id: string, mode: TrackMode = 'stems') => {
+      if (graph) load(id, mode, graph.context).catch(() => undefined)
     },
     play,
     pause,
@@ -251,11 +304,21 @@ export const createDeck = (options: DeckOptions) => {
     seek,
     setLoop,
     loopBetween: (from: number, to: number) => {
-      const channels = voice ? PARTS.map((part) => voice?.buffers[part].getChannelData(0)) : []
-      const samples = channels.flatMap((channel) => (channel ? [channel] : []))
-      const rate = voice?.buffers.drums.sampleRate ?? 1
-      const start = snapToHit(Math.min(from, to), length(), samples, rate)
-      const end = snapToHit(Math.max(from, to), length(), samples, rate)
+      const channels = voice
+        ? voice.preview
+          ? [voice.preview.getChannelData(0)]
+          : voice.buffers
+            ? PARTS.flatMap((part) => {
+                const buffer = voice?.buffers?.[part]
+
+                return buffer ? [buffer.getChannelData(0)] : []
+              })
+            : []
+        : []
+
+      const rate = voice?.preview?.sampleRate ?? voice?.buffers?.drums.sampleRate ?? 1
+      const start = snapToHit(Math.min(from, to), length(), channels, rate)
+      const end = snapToHit(Math.max(from, to), length(), channels, rate)
 
       if (end - start < SHORTEST_LOOP) return
 
@@ -265,14 +328,11 @@ export const createDeck = (options: DeckOptions) => {
     },
     setAudible: (next: (part: Part) => boolean) => {
       audible = next
+      const parts = voice?.parts
 
-      if (voice && graph)
+      if (parts && graph)
         for (const part of PARTS)
-          voice.parts[part].gain.setTargetAtTime(
-            next(part) ? 1 : 0,
-            graph.context.currentTime,
-            0.025,
-          )
+          parts[part].gain.setTargetAtTime(next(part) ? 1 : 0, graph.context.currentTime, 0.025)
     },
     setVolume: (next: number) => {
       muted = next === 0

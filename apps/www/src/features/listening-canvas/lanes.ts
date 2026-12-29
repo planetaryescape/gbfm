@@ -21,6 +21,7 @@ export const createLanes = (document: Document, deck: Deck) => {
   let solo: Part | null = null
   let drag: Drag | null = null
   let peaks: ByPart<ReadonlyArray<number>> | null = null
+  let previewMode = false
 
   const audible = (part: Part) => (solo === null ? !muted.has(part) : solo === part)
 
@@ -47,8 +48,28 @@ export const createLanes = (document: Document, deck: Deck) => {
     return { part, share, toggle, only, wave }
   })
 
-  const paint = (part: Part) => {
-    const { wave } = rows[part]
+  const previewWave = element(document, 'canvas', { 'aria-hidden': 'true' })
+
+  const previewRow = element(
+    document,
+    'div',
+    { class: 'canvas-lane canvas-lane-preview', hidden: true },
+    element(document, 'span', { class: 'canvas-part' }, 'Preview clip'),
+    previewWave,
+  )
+
+  const laneElements = byPart((part) =>
+    element(
+      document,
+      'div',
+      { class: 'canvas-lane' },
+      rows[part].toggle,
+      rows[part].only,
+      rows[part].wave,
+    ),
+  )
+
+  const paintWave = (wave: HTMLCanvasElement, levels: ReadonlyArray<number>, on: boolean) => {
     const context = wave.getContext('2d')
 
     if (!context) return
@@ -78,7 +99,6 @@ export const createLanes = (document: Document, deck: Deck) => {
       )
     }
 
-    const levels = peaks?.[part] ?? []
     const count = Math.min(levels.length, Math.floor(width / BAR))
     const played = deck.time() / length
     context.fillStyle = '#f4f6fa'
@@ -88,7 +108,7 @@ export const createLanes = (document: Document, deck: Deck) => {
       const last = Math.max(first + 1, Math.floor(((index + 1) * levels.length) / count))
       const bar = Math.max(1, Math.max(...levels.slice(first, last)) * height)
       const heard = index / count < played ? 1 : 0.4
-      context.globalAlpha = audible(part) ? heard : 0.13
+      context.globalAlpha = on ? heard : 0.13
       context.fillRect(
         (index * width) / count,
         (height - bar) / 2,
@@ -98,7 +118,22 @@ export const createLanes = (document: Document, deck: Deck) => {
     }
   }
 
-  const draw = () => PARTS.forEach(paint)
+  const paint = (part: Part) => {
+    const levels = peaks?.[part] ?? []
+
+    paintWave(rows[part].wave, levels, audible(part))
+  }
+
+  const paintPreview = () => {
+    const levels = peaks?.other ?? []
+
+    paintWave(previewWave, levels, true)
+  }
+
+  const draw = () => {
+    if (previewMode) paintPreview()
+    else PARTS.forEach(paint)
+  }
 
   const sync = () => {
     for (const part of PARTS) {
@@ -117,21 +152,7 @@ export const createLanes = (document: Document, deck: Deck) => {
     sync()
   }
 
-  for (const { part, toggle, only, wave } of PARTS.map((part) => rows[part])) {
-    toggle.addEventListener('click', () => {
-      if (solo !== null) {
-        solo = null
-        muted.clear()
-      } else if (muted.has(part)) muted.delete(part)
-      else muted.add(part)
-
-      changed()
-    })
-    only.addEventListener('click', () => {
-      solo = solo === part ? null : part
-      changed()
-    })
-
+  const bindWave = (wave: HTMLCanvasElement) => {
     const secondsAt = (event: PointerEvent) => {
       const box = wave.getBoundingClientRect()
 
@@ -175,31 +196,50 @@ export const createLanes = (document: Document, deck: Deck) => {
     })
   }
 
+  for (const { part, toggle, only, wave } of PARTS.map((part) => rows[part])) {
+    toggle.addEventListener('click', () => {
+      if (solo !== null) {
+        solo = null
+        muted.clear()
+      } else if (muted.has(part)) muted.delete(part)
+      else muted.add(part)
+
+      changed()
+    })
+    only.addEventListener('click', () => {
+      solo = solo === part ? null : part
+      changed()
+    })
+    bindWave(wave)
+  }
+
+  bindWave(previewWave)
+
   return {
     element: element(
       document,
       'div',
       { class: 'canvas-lanes' },
-      ...PARTS.map((part) =>
-        element(
-          document,
-          'div',
-          { class: 'canvas-lane' },
-          rows[part].toggle,
-          rows[part].only,
-          rows[part].wave,
-        ),
-      ),
+      ...PARTS.map((part) => laneElements[part]),
+      previewRow,
     ),
-    show: (share: ByPart<number>, levels: ByPart<ReadonlyArray<number>> | null) => {
+    show: (
+      share: ByPart<number>,
+      levels: ByPart<ReadonlyArray<number>> | null,
+      preview = false,
+    ) => {
       muted.clear()
       solo = null
       peaks = levels
+      previewMode = preview
       deck.setAudible(audible)
 
-      for (const part of PARTS)
+      for (const part of PARTS) {
+        laneElements[part].hidden = preview
         rows[part].share.textContent = share[part] < 1 ? '<1%' : `${Math.round(share[part])}%`
+      }
 
+      previewRow.hidden = !preview
       sync()
     },
     setPeaks: (levels: ByPart<ReadonlyArray<number>> | null) => {

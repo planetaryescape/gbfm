@@ -59,10 +59,21 @@ public playlist API or MCP read. Its binding object and post-id metadata are
 operator-provisioned; existing playlist editing tools do not provision it.
 No playlist mutation, publication or discovery capability is added.
 `GET /api/content/posts/:slug/canvas/playlist` returns the unpublished playlist
-revision and up to 100 complete ordered track records, containing only GBFM
-track ID, position, title and artist names. Larger playlists fail closed. The
-server reads `private/canvases/boneless/playlist.json` from user content, with
-matching `post-id` metadata and JSON `{ "postId": "...", "playlistId": "..." }`.
+revision and up to 100 complete ordered track records, containing GBFM track
+ID, position, title, artist names, cover image URL and verified platform links.
+Larger playlists fail closed. The server reads
+`private/canvases/boneless/playlist.json` from user content, with matching
+`post-id` metadata and JSON `{ "postId": "...", "playlistId": "..." }`.
+
+When the snapshot is available, the Boneless canvas renders its tracks in
+playlist order instead of the prototype list. Each canonical track plays a
+private official preview clip from `audio/<trackId>.mp3` and shows a single
+preview waveform with loop and seek controls instead of four stem lanes.
+Private artwork is served from `art/<trackId>.jpg`. Prototype stem playback
+remains the fallback when no snapshot is available. The canvas media route
+accepts `audio/<id>.mp3` with the same authorization, byte-range and
+`post-id` metadata checks as stem assets. Regenerating the private peaks file
+must preserve both prototype stems and preview waveform entries.
 
 Regression coverage exercises shared discovery, counts and pagination,
 anonymous exclusion, revocation, private media authorization, summary-to-card

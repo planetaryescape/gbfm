@@ -298,6 +298,10 @@
   gap: 8px;
 }
 
+.canvas-lane-preview {
+  grid-template-columns: 212px 1fr;
+}
+
 .listening-canvas .canvas-lane button {
   height: 32px;
   padding: 0 10px;
@@ -627,6 +631,10 @@
   .canvas-lane {
     grid-template-columns: 118px 50px 1fr;
     height: 44px;
+  }
+
+  .canvas-lane-preview {
+    grid-template-columns: 168px 1fr;
   }
 
   .listening-canvas .canvas-lane button {

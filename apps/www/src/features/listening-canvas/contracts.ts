@@ -23,6 +23,7 @@ export const byPart = <A>(make: (part: Part) => A): ByPart<A> => ({
 export interface CanvasTrack {
   readonly id: string
   readonly entityId?: string
+  readonly source?: 'stems' | 'preview'
   readonly title: string
   readonly artist: string
   readonly prompt: string
@@ -48,6 +49,29 @@ export const CanvasPlaylistTrack = Schema.Struct({
 })
 
 export type CanvasPlaylistTrack = typeof CanvasPlaylistTrack.Type
+
+export const CanvasPlaylistSnapshotLink = Schema.Struct({
+  platform: Schema.String,
+  url: Schema.String,
+})
+
+export const CanvasPlaylistSnapshotTrack = Schema.Struct({
+  trackId: Schema.String,
+  position: Schema.Number,
+  title: Schema.String,
+  artistNames: Schema.Array(Schema.String),
+  coverImageUrl: Schema.NullOr(Schema.String),
+  links: Schema.Array(CanvasPlaylistSnapshotLink),
+})
+
+export const CanvasPlaylistSnapshot = Schema.Struct({
+  revision: Schema.Number,
+  tracks: Schema.Array(CanvasPlaylistSnapshotTrack),
+})
+
+export type CanvasPlaylistSnapshotTrack = typeof CanvasPlaylistSnapshotTrack.Type
+
+export type CanvasPlaylistSnapshot = typeof CanvasPlaylistSnapshot.Type
 
 export interface CanvasLink {
   readonly text: string

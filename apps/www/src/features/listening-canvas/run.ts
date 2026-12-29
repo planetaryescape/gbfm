@@ -93,7 +93,7 @@ export const runCanvas = (host: HTMLElement, options: CanvasOptions) => {
 
       const next = neighbour(1)
 
-      if (next) deck.preload(next.track.id)
+      if (next) deck.preload(next.track.id, next.track.source ?? 'stems')
 
       options.onStarted()
     },
@@ -188,8 +188,8 @@ export const runCanvas = (host: HTMLElement, options: CanvasOptions) => {
     host.classList.add('is-started')
     tint(cover.track.rgb)
     dock.showTrack(cover.track)
-    void deck.open(cover.track.id)
-    lanes.show(cover.track.share, peaks[cover.track.id] ?? null)
+    void deck.open(cover.track.id, cover.track.source ?? 'stems')
+    lanes.show(cover.track.share, peaks[cover.track.id] ?? null, cover.track.source === 'preview')
     sync()
     focusOn(cover)
   }

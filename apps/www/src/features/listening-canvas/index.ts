@@ -1,16 +1,36 @@
 import { Mount, Subscription, UiSchema } from '@effect/ui'
 import { Html } from '@effect/ui/html'
-import { Effect, Queue, Schema, Stream } from 'effect'
+import { Effect, Option, Queue, Schema, Stream } from 'effect'
 
 import { PlayerMessage, PlayerProvider } from '../player/provider'
 import { SpotifyProvider } from '../spotify/provider'
-import { CanvasPlaylistTrack } from './contracts'
+import { canonicalCanvas } from './boneless/canonical'
+import { CanvasPlaylistSnapshot, CanvasPlaylistTrack } from './contracts'
 import { CanvasPlaylist } from './playlist'
 import { loadCanvas } from './registry'
 import { playlistStorage } from './storage'
 import { canvasPlaylistTrack, normalizeRecordingSelection } from './track-identity'
 
 export { hasCanvas } from './registry'
+
+const loadSnapshot = async (mediaBase: string) => {
+  if (!mediaBase.startsWith('/api/')) return undefined
+
+  try {
+    const response = await fetch(`${mediaBase}/playlist`, {
+      headers: { accept: 'application/json' },
+      credentials: 'same-origin',
+    })
+
+    if (!response.ok) return undefined
+
+    const body: unknown = await response.json()
+
+    return Option.getOrUndefined(Schema.decodeUnknownOption(CanvasPlaylistSnapshot)(body))
+  } catch {
+    return undefined
+  }
+}
 
 type CanvasMountEvent =
   | { readonly type: 'started' }
@@ -38,10 +58,17 @@ const RunCanvas = Mount.makeStream(
 
         if (!canvas) return
 
+        const snapshot = yield* Effect.promise(() => loadSnapshot(args.mediaBase))
+
+        const definition =
+          canvas.name === 'boneless' && snapshot && snapshot.tracks.length > 0
+            ? canonicalCanvas(canvas, snapshot)
+            : canvas
+
         const running = yield* Effect.acquireRelease(
           Effect.sync(() =>
             runCanvas(host, {
-              canvas,
+              canvas: definition,
               mediaUrl: (path) => `${args.mediaBase}/${path}`,
               selectedRecordingIds: args.selectedRecordingIds,
               playlistOpen: args.playlistOpen,

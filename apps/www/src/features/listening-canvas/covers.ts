@@ -24,7 +24,7 @@ export const createCover = (document: Document, track: CanvasTrack, artwork: str
   const root = element(
     document,
     'div',
-    { class: 'canvas-cover' },
+    { class: 'canvas-cover', 'data-track-id': track.id },
     button,
     element(
       document,

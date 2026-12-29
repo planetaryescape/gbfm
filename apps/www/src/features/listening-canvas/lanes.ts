@@ -90,7 +90,9 @@ export const createLanes = (document: Document, deck: Deck) => {
     const length = deck.length()
     const held = (drag && span(drag)) ?? deck.region()
 
-    if (rhythm?.status === 'candidate' && length > 0) {
+    const hasGrid = rhythm?.status === 'candidate' || (rhythm?.pulseOptions?.length ?? 0) > 1
+
+    if (rhythm && hasGrid && length > 0) {
       context.fillStyle = '#e0ba72'
       context.globalAlpha = 0.3
 

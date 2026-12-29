@@ -129,6 +129,20 @@ an architecture and training approach; their agreement is not independent
 ground truth. Rhythm estimates are private operator-prepared metadata, not a
 new MCP analysis endpoint.
 
+The deeper pass adds the full-sized `final0` checkpoint, checks the original
+local mix instead of a sum of encoded stems, and runs all three checkpoints on
+both the mix and instrumental. Meter candidates require at least three usable
+checks spanning two checkpoints and both input types. Each usable check needs
+three bars, 80% repeated bar counts and beat-interval variation at most 15%;
+matching beat rates differ by at most 5%. Competing supported meter groups stay
+unresolved. Bar-start markers require a separate phase agreement check.
+
+Matching bar spans with different pulse rates are retained as optional
+`pulseOptions`, not converted to a notation denominator. The map can display
+both readings and draw their shared bar starts. The private local evidence view
+retains all six predictions for every track, including unresolved cases. It is
+an operator study aid, not a production route or MCP capability.
+
 Method reference: [Beat This](https://github.com/CPJKU/beat_this), ISMIR 2024.
 
 Regression coverage exercises shared discovery, counts and pagination,

@@ -29,6 +29,22 @@ describe('rhythm measurements', () => {
     ).toBe('~91 BPM')
   })
 
+  it('keeps half-time readings explicit instead of assigning a time signature', () => {
+    expect(
+      rhythmLabel({
+        status: 'review',
+        bpm: null,
+        beatsPerBar: null,
+        beats: [],
+        downbeats: [],
+        pulseOptions: [
+          { bpm: 130, beatsPerBar: 4 },
+          { bpm: 65, beatsPerBar: 2 },
+        ],
+      }),
+    ).toBe('2 or 4 pulses/bar · ~65 or ~130 BPM')
+  })
+
   it('rejects invalid event times, tempos and fractional bar counts at the boundary', () => {
     const base = { status: 'candidate', bpm: 90, beatsPerBar: 4, beats: [0.1], downbeats: [0.1] }
     const parse = Schema.decodeUnknownOption(CanvasRhythm)
@@ -40,6 +56,7 @@ describe('rhythm measurements', () => {
       { ...base, beats: [-0.1] },
       { ...base, beatsPerBar: 3.5 },
       { ...base, beatsPerBar: null },
+      { ...base, pulseOptions: [{ bpm: -65, beatsPerBar: 2 }] },
     ]) {
       expect(Option.isNone(parse(invalid))).toBe(true)
     }

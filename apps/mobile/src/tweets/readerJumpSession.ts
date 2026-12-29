@@ -12,8 +12,8 @@ export const readerJumpSession = (current: string | null, sessionToken: string |
         pending = null
       }
     },
-    start: () => {
-      if (!active || !current || pending) return null
+    start: (kind: 'random' | 'reset') => {
+      if (!active || pending || (kind === 'random' && !current)) return null
       const controller = new AbortController()
       pending = controller
 

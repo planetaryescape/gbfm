@@ -196,7 +196,7 @@ export function TweetComposer({
                 <ComposerButton
                   label='Account drafts'
                   disabled={busy || !controls.editable}
-                  onPress={() => router.push(routes.writing)}
+                  onPress={() => router.replace(routes.writing)}
                 />
               ) : null}
               <ComposerInput
@@ -227,11 +227,12 @@ export function TweetComposer({
                 saveLabel={controls.canSave ? 'Save to drafts' : null}
                 onSave={() => composer.save(false, published)}
               />
-              {editing &&
-              composer.remotePublished === null &&
-              composer.error &&
-              controls.editable ? (
-                <ComposerButton label='Retry account status' onPress={composer.retry} />
+              {editing && composer.remotePublished === null && controls.editable ? (
+                <ComposerButton
+                  label='Retry account status'
+                  disabled={busy}
+                  onPress={composer.retry}
+                />
               ) : null}
             </ScrollView>
           </>

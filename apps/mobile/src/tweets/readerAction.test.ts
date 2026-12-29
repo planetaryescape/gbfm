@@ -29,6 +29,7 @@ const fixture = () => {
     kind: 'random' | 'reset',
     response: Response | Promise<Response>,
     cancelOnBlur = true,
+    current: string | null = 'current',
   ) => {
     const connection: ReaderConnection = {
       baseUrl: 'https://fixture.test',
@@ -47,7 +48,7 @@ const fixture = () => {
       readerAction(Effect.succeed(connection), {
         ...action,
         kind,
-        current: 'current',
+        current,
         acceptsResult: owner.acceptsResult,
         dispatch: (event) => events.push(event),
         go: (target) => targets.push(target),
@@ -83,6 +84,38 @@ test('random exhaustion is distinct from resetting to latest', async () => {
   await reset.run('reset', Response.json({ reset: true }))
   expect(reset.targets).toEqual([null])
   expect(reset.events).toEqual([])
+})
+
+test('empty-current reset still resets while random refuses to run without a tweet', async () => {
+  const reset = fixture()
+  await reset.run('reset', Response.json({ reset: true }), true, null)
+  expect(reset.targets).toEqual([null])
+  expect(reset.events).toEqual([])
+  expect(reset.paths).toEqual(['DELETE /api/navigation/reading-history'])
+
+  const random = fixture()
+  await random.run('random', Response.json({ slug: 'another' }), true, null)
+  expect(random.targets).toEqual([])
+  expect(random.events).toEqual([
+    ReaderEvent.Notice({ request: 1, message: "Couldn't update reading options. Try again." }),
+  ])
+  expect(random.paths).toEqual([])
+})
+
+test('blur cancels pending empty-current reset HTTP work', async () => {
+  const f = fixture()
+  const response = Promise.withResolvers<Response>()
+  const running = f.run('reset', response.promise, true, null)
+  const signal = await f.started
+  expect(signal.aborted).toBe(false)
+  f.owner.blur(f.visit.controller)
+  f.owner.focus()
+  response.resolve(Response.json({ reset: true }))
+  const exit = await running
+  expect(Exit.isFailure(exit) && Cause.hasInterruptsOnly(exit.cause)).toBe(true)
+  expect(signal.aborted).toBe(true)
+  expect(f.targets).toEqual([])
+  expect(f.events).toEqual([])
 })
 
 test('stale successful random results cannot navigate after blur and refocus', async () => {

@@ -32,7 +32,7 @@ export function useReaderJump({
   )
 
   const run = (kind: 'random' | 'reset') => {
-    const request = lifetime.start()
+    const request = lifetime.start(kind)
 
     if (!request) return
     const { controller } = request

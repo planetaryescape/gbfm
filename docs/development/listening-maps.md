@@ -106,6 +106,31 @@ covered by the existing version-checked MCP playlist tools. Spatial placement,
 area navigation and playback controls are intentionally browser-only; this layout
 adds no server writes, permissions or MCP contracts.
 
+### Beat and bar estimates
+
+Private presentation entries can also carry `rhythm`: BPM, beats per bar, beat
+and downbeat times in excerpt-relative seconds, and `candidate` or `review`
+status. The player shows a short rhythm label and draws estimated bar starts on
+the stem waveforms for candidates. Missing rhythm data changes nothing.
+
+The first local analysis uses Beat This `small0` and `small1` checkpoints with
+minimal postprocessing. Both run on an in-memory sum of the four existing local
+stems, without downloading or saving additional music. A candidate needs at
+least three complete predicted bars, at least 80% agreement within each model's
+bar counts, beat-interval variation below 15%, matching beat counts across the
+models, tempo agreement within 5%, and aligned downbeats within 100 ms for at
+least 75% of the shorter downbeat sequence. These are screening rules, not a
+calibrated probability or a manual listening check.
+
+Beats per bar do not establish the notation denominator. In particular, a
+two-pulse reading may be half-time 4/4 rather than 2/4. The UI therefore displays
+beat counts rather than inventing a time signature. The two checkpoints share
+an architecture and training approach; their agreement is not independent
+ground truth. Rhythm estimates are private operator-prepared metadata, not a
+new MCP analysis endpoint.
+
+Method reference: [Beat This](https://github.com/CPJKU/beat_this), ISMIR 2024.
+
 Regression coverage exercises shared discovery, counts and pagination,
 anonymous exclusion, revocation, private media authorization, summary-to-card
 projection, map navigation and text fallback through the existing D1 and WWW

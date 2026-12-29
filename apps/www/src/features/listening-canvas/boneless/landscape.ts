@@ -57,7 +57,7 @@ export const arrangeLandscape = (tracks: ReadonlyArray<CanvasTrack>) => {
 
     for (const [index, track] of members.entries()) {
       const angle = index * 2.399963229728653
-      const radius = 290 * Math.sqrt(index + 1)
+      const radius = 320 * Math.sqrt(index + 1)
       group.push({
         ...track,
         area: area.id,

@@ -2,6 +2,7 @@ import { byPart, PART_NAMES, PARTS, type ByPart, type Part } from './contracts'
 import type { Deck } from './deck'
 import { element } from './dom'
 import type { LoopRegion } from './loop'
+import type { CanvasRhythm } from './rhythm'
 
 const DRAG_SLOP = 6
 
@@ -22,6 +23,7 @@ export const createLanes = (document: Document, deck: Deck) => {
   let drag: Drag | null = null
   let peaks: ByPart<ReadonlyArray<number>> | null = null
   let previewMode = false
+  let rhythm: CanvasRhythm | undefined
 
   const audible = (part: Part) => (solo === null ? !muted.has(part) : solo === part)
 
@@ -87,6 +89,24 @@ export const createLanes = (document: Document, deck: Deck) => {
     context.clearRect(0, 0, width, height)
     const length = deck.length()
     const held = (drag && span(drag)) ?? deck.region()
+
+    if (rhythm?.status === 'candidate' && length > 0) {
+      context.fillStyle = '#e0ba72'
+      context.globalAlpha = 0.3
+
+      for (const beat of rhythm.beats) {
+        if (beat > length) continue
+
+        context.fillRect((beat / length) * width, height - 6, 1, 6)
+      }
+
+      context.globalAlpha = 0.55
+
+      for (const downbeat of rhythm.downbeats) {
+        if (downbeat > length) continue
+        context.fillRect((downbeat / length) * width, 0, 1, height)
+      }
+    }
 
     if (held) {
       context.globalAlpha = 1
@@ -227,11 +247,13 @@ export const createLanes = (document: Document, deck: Deck) => {
       share: ByPart<number>,
       levels: ByPart<ReadonlyArray<number>> | null,
       preview = false,
+      timing?: CanvasRhythm,
     ) => {
       muted.clear()
       solo = null
       peaks = levels
       previewMode = preview
+      rhythm = timing
       deck.setAudible(audible)
 
       for (const part of PARTS) {

@@ -57,7 +57,7 @@ describe('Boneless landscape', () => {
 
     for (const [index, left] of first.tracks.entries()) {
       for (const right of first.tracks.slice(index + 1)) {
-        expect(Math.abs(left.x - right.x) >= 250 || Math.abs(left.y - right.y) >= 360).toBe(true)
+        expect(Math.abs(left.x - right.x) >= 250 || Math.abs(left.y - right.y) >= 410).toBe(true)
       }
     }
   })

@@ -1,5 +1,7 @@
 import { Schema } from 'effect'
 
+import { CanvasRhythm } from './rhythm'
+
 export const PARTS = ['drums', 'bass', 'vocals', 'other'] as const
 
 export type Part = (typeof PARTS)[number]
@@ -29,6 +31,7 @@ export interface CanvasTrack {
   readonly prompt: string
   readonly observation?: string
   readonly area?: string
+  readonly rhythm?: CanvasRhythm
   readonly x: number
   readonly y: number
   readonly rgb: readonly [number, number, number]
@@ -86,6 +89,7 @@ export const CanvasPresentation = Schema.Struct({
         other: Schema.Number,
       }),
       rgb: Schema.Tuple([Schema.Number, Schema.Number, Schema.Number]),
+      rhythm: Schema.optional(CanvasRhythm),
     }),
   ),
 })

@@ -255,7 +255,23 @@
   line-height: 1.4;
 }
 
+.canvas-rhythm-note {
+  margin: 6px 0 0;
+  color: var(--canvas-quiet);
+  font-size: 14px;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+}
+
+.canvas-now .canvas-rhythm-note {
+  color: #e0ba72;
+}
+
 .canvas-world.is-far .canvas-observation {
+  visibility: hidden;
+}
+
+.canvas-world.is-far .canvas-rhythm-note {
   visibility: hidden;
 }
 

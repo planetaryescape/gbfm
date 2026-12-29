@@ -216,7 +216,12 @@ export const runCanvas = (host: HTMLElement, options: CanvasOptions) => {
     tint(cover.track.rgb)
     dock.showTrack(cover.track)
     void deck.open(cover.track.id, cover.track.source ?? 'stems')
-    lanes.show(cover.track.share, peaks[cover.track.id] ?? null, cover.track.source === 'preview')
+    lanes.show(
+      cover.track.share,
+      peaks[cover.track.id] ?? null,
+      cover.track.source === 'preview',
+      cover.track.rhythm,
+    )
     sync()
     focusOn(cover)
   }

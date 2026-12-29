@@ -1,5 +1,6 @@
 import type { CanvasTrack } from './contracts'
 import { element } from './dom'
+import { rhythmLabel } from './rhythm'
 
 const clock = (seconds: number) =>
   `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`
@@ -21,13 +22,14 @@ export const createDock = (document: Document, lanes: HTMLElement) => {
   const title = element(document, 'h3')
   const artist = element(document, 'p')
   const prompt = element(document, 'p', { class: 'canvas-prompt' })
+  const rhythm = element(document, 'p', { class: 'canvas-rhythm-note', hidden: true })
   const links = element(document, 'div', { class: 'canvas-links' })
 
   const player = element(
     document,
     'div',
     { class: 'canvas-player', hidden: true },
-    element(document, 'div', { class: 'canvas-now' }, title, artist, prompt, links),
+    element(document, 'div', { class: 'canvas-now' }, title, artist, prompt, rhythm, links),
     lanes,
   )
 
@@ -87,6 +89,8 @@ export const createDock = (document: Document, lanes: HTMLElement) => {
       artist.textContent = track.artist
       prompt.textContent = [track.prompt, track.observation].filter(Boolean).join(' ')
       prompt.hidden = prompt.textContent === ''
+      rhythm.textContent = rhythmLabel(track.rhythm)
+      rhythm.hidden = rhythm.textContent === ''
       links.replaceChildren(
         ...[
           { name: 'Spotify', url: track.links.spotify },

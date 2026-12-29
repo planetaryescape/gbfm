@@ -56,6 +56,7 @@ const trackFromSnapshot = (
     y: 0,
     rgb: meta?.rgb ?? PALETTE[index % PALETTE.length] ?? PALETTE[0] ?? [96, 96, 104],
     share: meta?.share ?? NO_SHARE,
+    rhythm: meta?.rhythm,
     links: {
       spotify,
       ...(apple === undefined ? null : { apple }),
@@ -66,7 +67,6 @@ const trackFromSnapshot = (
 
 const CANONICAL_INTRO = [
   'Boneless includes drumless tracks, sparse drums and loose vocal delivery. Those qualities can overlap.',
-  'Tracks are grouped by estimated stem energy in short excerpts. The map does not measure flow, swing or time signature. “Sample” includes the other instruments, not just samples.',
   'Tap any cover to play. Drag the map or use the area buttons to move around. Mute or solo a part; drag across its waveform to loop a section. Next and Previous keep the playlist order.',
 ]
 

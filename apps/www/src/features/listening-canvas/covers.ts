@@ -1,6 +1,7 @@
 import type { CanvasDefinition, CanvasTrack } from './contracts'
 import { PARTS } from './contracts'
 import { element, prose } from './dom'
+import { rhythmLabel } from './rhythm'
 
 export const createCover = (document: Document, track: CanvasTrack, artwork: string) => {
   const image = element(document, 'img', { src: artwork, alt: '', draggable: 'false' })
@@ -44,6 +45,12 @@ export const createCover = (document: Document, track: CanvasTrack, artwork: str
     }
 
     root.append(balance, element(document, 'p', { class: 'canvas-observation' }, track.observation))
+  }
+
+  const rhythm = rhythmLabel(track.rhythm)
+
+  if (rhythm) {
+    root.append(element(document, 'p', { class: 'canvas-rhythm-note' }, rhythm))
   }
 
   let x = track.x

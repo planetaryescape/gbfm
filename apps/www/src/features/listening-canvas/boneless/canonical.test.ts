@@ -42,6 +42,13 @@ const presentation: CanvasPresentation = {
     '511cc5b2-367d-470c-80a0-839aba19446c': {
       share: { drums: 12.5, bass: 30, vocals: 40, other: 17.5 },
       rgb: [154, 128, 109],
+      rhythm: {
+        status: 'candidate',
+        bpm: 90,
+        beatsPerBar: 4,
+        beats: [0.2, 0.867],
+        downbeats: [0.2],
+      },
     },
   },
 }
@@ -81,6 +88,7 @@ describe('canonical Boneless canvas', () => {
       source: 'stems',
       share: { drums: 12.5, bass: 30, vocals: 40, other: 17.5 },
       rgb: [154, 128, 109],
+      rhythm: { status: 'candidate', bpm: 90, beatsPerBar: 4 },
     })
     expect(canvas.tracks[1]).toMatchObject({ source: 'preview' })
   })
@@ -93,7 +101,7 @@ describe('canonical Boneless canvas', () => {
     expect(canvas.sections.map((section) => section.title)).toEqual(['Not analysed', 'Notes'])
     expect(JSON.stringify(canvas.sections)).toContain('love letter to Griselda')
     expect(JSON.stringify(canvas.sections)).toContain('Boneless on Spotify')
-    expect(JSON.stringify(canvas.intro)).toContain('does not measure flow, swing or time signature')
+    expect(JSON.stringify(canvas.intro)).not.toContain('does not measure')
   })
 
   it('lays out additional snapshot tracks with deterministic fallback presentation', () => {

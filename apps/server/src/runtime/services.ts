@@ -25,6 +25,7 @@ import {
 import { AudioServiceLayer } from '@/services/audio.service'
 import { CanonicalMusicIdentityLayer } from '@/services/canonical-music-identity'
 import { MusicCoverImageFetcher } from '@/services/canonical-music-identity/artwork-delivery'
+import { CanvasPlaylistBindingLive } from '@/services/canvas-playlist-binding'
 import { ConfigServiceLayer, type ConfigService } from '@/services/config.service'
 import { DeezerServiceLayer } from '@/services/deezer.service'
 import { EmailDeliveryLive } from '@/services/email-delivery.service'
@@ -201,6 +202,7 @@ export const AppLayer = ({
 
   return Layer.mergeAll(
     ServicesLayer,
+    CanvasPlaylistBindingLive.pipe(Layer.provide(Layer.mergeAll(objectStoreLive, configLive))),
     objectStoreLive,
     databaseLive,
     sitemapCacheLive,

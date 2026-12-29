@@ -48,6 +48,16 @@ Map panning and browser audio controls are intentionally browser-only. Private R
 asset provisioning and metadata repair are operator maintenance, not exposed by
 the current MCP tool catalog.
 
+The private canvas playlist snapshot is an authenticated website read, not a
+public playlist API or MCP read. Its binding object and post-id metadata are
+operator-provisioned; existing playlist editing tools do not provision it.
+No playlist mutation, publication or discovery capability is added.
+`GET /api/content/posts/:slug/canvas/playlist` returns the unpublished playlist
+revision and up to 100 complete ordered track records, containing only GBFM
+track ID, position, title and artist names. Larger playlists fail closed. The
+server reads `private/canvases/boneless/playlist.json` from user content, with
+matching `post-id` metadata and JSON `{ "postId": "...", "playlistId": "..." }`.
+
 Regression coverage exercises shared discovery, counts and pagination,
 anonymous exclusion, revocation, private media authorization, summary-to-card
 projection, map navigation and text fallback through the existing D1 and WWW

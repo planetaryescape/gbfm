@@ -10,6 +10,7 @@ import { AdminHandlersLive } from '@/http/admin.handlers'
 import { AppleMusicHandlersLive } from '@/http/apple-music.handlers'
 import { AudioHandlersLive } from '@/http/audio.handlers'
 import { CanvasMediaRoutesLive } from '@/http/canvas-media.routes'
+import { CanvasPlaylistRoutesLive } from '@/http/canvas-playlist.routes'
 import { DocsLive } from '@/http/docs'
 import { EditorialMcpRoutesLive, privateEditorialResponse } from '@/http/editorial-mcp.routes'
 import { EmailHandlersLive } from '@/http/email.handlers'
@@ -181,6 +182,7 @@ export const createWebHandler = (options: {
       SearchCacheHeaderLive,
       SiteRoutesLive,
       CanvasMediaRoutesLive,
+      CanvasPlaylistRoutesLive,
       DocsLive,
       CorsLive.pipe(Layer.provide(appServices)),
       EditorialMcpRoutesLive,

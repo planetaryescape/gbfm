@@ -33,7 +33,7 @@ export const createDock = (document: Document, lanes: HTMLElement) => {
 
   const controls = {
     previous: button('Back'),
-    play: button('Start the walk', 'is-primary'),
+    play: button('Play', 'is-primary'),
     next: button('Next'),
     restart: button('Restart'),
     loop: button('Loop'),
@@ -85,8 +85,8 @@ export const createDock = (document: Document, lanes: HTMLElement) => {
     showTrack: (track: CanvasTrack) => {
       title.textContent = track.title
       artist.textContent = track.artist
-      prompt.textContent = track.prompt
-      prompt.hidden = track.prompt === ''
+      prompt.textContent = [track.prompt, track.observation].filter(Boolean).join(' ')
+      prompt.hidden = prompt.textContent === ''
       links.replaceChildren(
         ...[
           { name: 'Spotify', url: track.links.spotify },

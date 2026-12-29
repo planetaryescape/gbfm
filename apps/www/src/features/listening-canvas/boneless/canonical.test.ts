@@ -69,7 +69,9 @@ describe('canonical Boneless canvas', () => {
         apple: 'https://music.apple.com/us/album/east/123?i=456',
       },
     })
-    expect(canvas.tracks[0]?.x).toBeLessThan(canvas.tracks[1]?.x ?? 0)
+    expect(canvas.tracks.map((track) => track.id)).toEqual(
+      snapshot.tracks.map((track) => track.trackId),
+    )
   })
 
   it('uses private presentation metadata for stem playback and colors', () => {
@@ -83,18 +85,15 @@ describe('canonical Boneless canvas', () => {
     expect(canvas.tracks[1]).toMatchObject({ source: 'preview' })
   })
 
-  it('keeps the guide copy and adds the offbeat and closing sections', () => {
+  it('keeps the guide copy and distinguishes stem measurements from musical claims', () => {
     const canvas = canonicalCanvas(boneless, snapshot)
 
     expect(canvas.lead).toEqual(boneless.lead)
     expect(canvas.origin).toEqual(boneless.origin)
-    expect(canvas.sections.map((section) => section.title)).toEqual([
-      'Gliding over the beat',
-      'So what makes it boneless?',
-    ])
+    expect(canvas.sections.map((section) => section.title)).toEqual(['Not analysed', 'Notes'])
     expect(JSON.stringify(canvas.sections)).toContain('love letter to Griselda')
     expect(JSON.stringify(canvas.sections)).toContain('Boneless on Spotify')
-    expect(JSON.stringify(canvas.intro)).toContain('official preview')
+    expect(JSON.stringify(canvas.intro)).toContain('does not measure flow, swing or time signature')
   })
 
   it('lays out additional snapshot tracks with deterministic fallback presentation', () => {
@@ -119,6 +118,7 @@ describe('canonical Boneless canvas', () => {
       prompt: '',
       links: { spotify: '' },
     })
-    expect(canvas.tracks[2]?.x).toBeGreaterThan(canvas.tracks[1]?.x ?? 0)
+    expect(canvas.tracks[2]?.area).toBe('unmeasured')
+    expect(canvas.tracks[2]?.observation).toBe('')
   })
 })

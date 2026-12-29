@@ -1,5 +1,6 @@
 import { Option, Schema } from 'effect'
 
+import { createAreaNavigation } from './areas'
 import { createCamera, introView } from './camera'
 import { CanvasPeaks, type CanvasDefinition, type CanvasTrack } from './contracts'
 import { createCover, createPassages, type PlacedTrack } from './covers'
@@ -85,6 +86,20 @@ export const runCanvas = (host: HTMLElement, options: CanvasOptions) => {
     return cover
   })
 
+  const connections = covers.flatMap((cover, index) => {
+    const previous = cover.track.area
+      ? covers
+          .filter((candidate) => candidate !== cover && candidate.track.area === cover.track.area)
+          .sort(
+            (a, b) =>
+              Math.hypot(a.x() - cover.x(), a.y() - cover.y()) -
+              Math.hypot(b.x() - cover.x(), b.y() - cover.y()),
+          )[0]
+      : covers[index - 1]
+
+    return previous ? [{ from: previous, to: cover }] : []
+  })
+
   const deck = createDeck({
     mediaUrl,
     volume: Math.max(0.05, Math.min(1, storage.volume.read())),
@@ -128,6 +143,18 @@ export const runCanvas = (host: HTMLElement, options: CanvasOptions) => {
 
   const camera = createCamera(viewport, frameIntro(), still)
 
+  const areas = createAreaNavigation(
+    document,
+    canvas,
+    covers,
+    camera,
+    dock.element,
+    () => camera.aim(frameIntro()),
+    signal,
+  )
+
+  host.append(areas)
+
   const neighbour = (offset: number) => (now ? covers[covers.indexOf(now) + offset] : undefined)
 
   const measureDock = () =>
@@ -140,7 +167,7 @@ export const runCanvas = (host: HTMLElement, options: CanvasOptions) => {
     const { controls } = dock
     const started = now !== null
     const running = deck.playing() ? 'Pause' : 'Play'
-    controls.play.textContent = started ? running : 'Start the walk'
+    controls.play.textContent = started ? running : 'Play'
     controls.previous.hidden = !neighbour(-1)
     controls.next.hidden = !neighbour(1)
     const currentRecordingId = now ? canvasRecordingId(now.track) : null
@@ -229,8 +256,14 @@ export const runCanvas = (host: HTMLElement, options: CanvasOptions) => {
     const { width, height } = camera.size()
     const left = Math.min(...covers.map((cover) => cover.x()), 0) - 500
     const right = Math.max(...covers.map((cover) => cover.x()), 6300) + 500
-    const top = -300
-    const bottom = Math.max(...covers.map((cover) => cover.y()), 1400) + 500
+    const top = Math.min(-300, ...canvas.sections.map((section) => section.y ?? 0))
+
+    const bottom =
+      Math.max(
+        ...covers.map((cover) => cover.y()),
+        ...canvas.sections.map((section) => (section.y ?? 0) + 600),
+        1400,
+      ) + 500
 
     const zoom = Math.min(
       width / (right - left),
@@ -349,18 +382,14 @@ export const runCanvas = (host: HTMLElement, options: CanvasOptions) => {
     context.strokeStyle = now ? '#ffffff' : '#1b2436'
     context.lineWidth = Math.max(1.5, 4 * zoom)
 
-    for (const [index, cover] of covers.entries()) {
-      const previous = covers[index - 1]
-
-      if (!previous) continue
-
+    for (const { from: previous, to: cover } of connections) {
       const from = camera.project({ x: previous.x(), y: previous.y() })
       const to = camera.project({ x: cover.x(), y: cover.y() })
       const walked = heard.has(previous.track.id) && heard.has(cover.track.id)
-      context.globalAlpha = walked ? 0.8 : 0.22
+      context.globalAlpha = walked ? 0.45 : 0.12
       context.beginPath()
       context.moveTo(from.x, from.y)
-      context.lineTo(to.x, to.y)
+      context.bezierCurveTo(from.x, (from.y + to.y) / 2, to.x, (from.y + to.y) / 2, to.x, to.y)
       context.stroke()
     }
   }

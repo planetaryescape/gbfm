@@ -67,7 +67,7 @@ Larger playlists fail closed. The server reads
 
 When the snapshot is available, the Boneless canvas renders its tracks in
 playlist order instead of the hardcoded prototype list. The canonical playlist
-mirrors Guide's Apple Music local Boneless playlist (68 tracks at this writing).
+mirrors Guide's Apple Music local Boneless playlist (66 tracks at this writing).
 Private `presentation.json` supplies per-track measured stem shares and colors;
 tracks with presentation metadata play four private stems from
 `stems/<trackId>/{drums,bass,vocals,other}.mp3` and use the original per-part
@@ -86,6 +86,25 @@ and local/authorized use only. The canvas media route accepts
 authorization, byte-range and `post-id` metadata checks as other map assets.
 Regenerating the private peaks file must preserve both stem and preview
 waveform entries.
+
+## Stem-balance layout
+
+Canonical playback and export retain the snapshot order. The spatial layout is
+separate: covers form loose groups with area navigation, nearby-cover connections,
+small stem-colour bars and per-excerpt measurement notes. Existing dragged cover
+positions remain device-local and can be restored with Reset layout.
+
+Groups use explicit energy thresholds, in this order: drum share at least 10%,
+voice share at least 60%, bass share at least 30%, then the remaining measured
+tracks. Tracks without measurements have a separate unanalysed area. Percentages
+are normalized K-weighted stem energy, not percentages of perceived loudness.
+Neither placement nor the connection lines claim rhythmic similarity, vocal
+timing, swing or meter. “Sample” remains the residual other-instruments stem.
+
+These changes are browser presentation only. Playlist membership editing remains
+covered by the existing version-checked MCP playlist tools. Spatial placement,
+area navigation and playback controls are intentionally browser-only; this layout
+adds no server writes, permissions or MCP contracts.
 
 Regression coverage exercises shared discovery, counts and pagination,
 anonymous exclusion, revocation, private media authorization, summary-to-card

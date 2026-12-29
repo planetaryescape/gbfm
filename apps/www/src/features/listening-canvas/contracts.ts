@@ -27,6 +27,8 @@ export interface CanvasTrack {
   readonly title: string
   readonly artist: string
   readonly prompt: string
+  readonly observation?: string
+  readonly area?: string
   readonly x: number
   readonly y: number
   readonly rgb: readonly [number, number, number]
@@ -99,6 +101,8 @@ export type CanvasProse = string | ReadonlyArray<string | CanvasLink>
 
 export interface CanvasSection {
   readonly x: number
+  readonly y?: number
+  readonly area?: string
   readonly width?: number
   readonly title: string
   readonly body: ReadonlyArray<CanvasProse>

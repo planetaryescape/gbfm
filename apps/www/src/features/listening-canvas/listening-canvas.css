@@ -17,7 +17,7 @@
   position: absolute;
   inset: 0;
   overflow: hidden;
-  background: #e4ecf5;
+  background: #edeae2;
   color: #1b2436;
   --canvas-quiet: #55657f;
   transition:
@@ -87,6 +87,8 @@
 
 .canvas-route,
 .canvas-viewport {
+  background-image: radial-gradient(currentColor 0.6px, transparent 0.6px);
+  background-size: 28px 28px;
   position: absolute;
   inset: 0;
   width: 100%;
@@ -161,7 +163,7 @@
 }
 
 .is-started .canvas-cover:not(.is-playing) {
-  opacity: 0.55;
+  opacity: 0.85;
 }
 
 .is-started .canvas-cover:not(.is-playing):hover {
@@ -193,7 +195,119 @@
 }
 
 .canvas-world.is-far .canvas-caption {
-  opacity: 0;
+  opacity: 0.8;
+}
+
+.canvas-balance {
+  display: flex;
+  gap: 2px;
+  height: 5px;
+  margin-top: 12px;
+}
+
+.canvas-balance i {
+  flex-basis: 0;
+}
+
+.canvas-balance-drums {
+  background: #c47545;
+}
+.canvas-balance-bass {
+  background: #8d9b62;
+}
+.canvas-balance-vocals {
+  background: #9585ba;
+}
+.canvas-balance-other {
+  background: #649d9d;
+}
+
+.canvas-key {
+  display: flex;
+  gap: 24px;
+  margin-top: 24px;
+  font-size: 20px;
+}
+
+.canvas-key span {
+  border-bottom: 5px solid;
+  padding-bottom: 8px;
+  text-transform: capitalize;
+}
+
+.canvas-key .canvas-key-drums {
+  border-color: #c47545;
+}
+.canvas-key .canvas-key-bass {
+  border-color: #8d9b62;
+}
+.canvas-key .canvas-key-vocals {
+  border-color: #9585ba;
+}
+.canvas-key .canvas-key-other {
+  border-color: #649d9d;
+}
+
+.canvas-observation {
+  margin: 9px 0 0;
+  color: var(--canvas-quiet);
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+.canvas-world.is-far .canvas-observation {
+  visibility: hidden;
+}
+
+.canvas-area-heading {
+  border-top: 2px solid currentColor;
+  padding-top: 24px;
+}
+
+.canvas-area-heading h2 {
+  font-size: 80px;
+}
+
+.canvas-area-heading p {
+  max-width: 800px;
+  color: var(--canvas-quiet);
+  font-size: 22px;
+  font-weight: 400;
+}
+
+.canvas-areas {
+  position: absolute;
+  top: 76px;
+  left: 16px;
+  display: flex;
+  max-width: calc(100% - 32px);
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 6px;
+  border: 1px solid rgb(255 255 255 / 0.15);
+  border-radius: 8px;
+  background: var(--canvas-ink);
+  color: var(--canvas-light);
+}
+
+.canvas-areas > span {
+  padding: 0 10px;
+  color: #b4bfd0;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.listening-canvas .canvas-areas button {
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 4px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.listening-canvas .canvas-areas button:hover {
+  background: var(--canvas-raised);
 }
 
 .canvas-passage {

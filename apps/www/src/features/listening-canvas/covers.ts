@@ -1,4 +1,5 @@
 import type { CanvasDefinition, CanvasTrack } from './contracts'
+import { PARTS } from './contracts'
 import { element, prose } from './dom'
 
 export const createCover = (document: Document, track: CanvasTrack, artwork: string) => {
@@ -32,6 +33,18 @@ export const createCover = (document: Document, track: CanvasTrack, artwork: str
       element(document, 'span', {}, track.artist),
     ),
   )
+
+  if (track.observation) {
+    const balance = element(document, 'div', { class: 'canvas-balance', 'aria-hidden': 'true' })
+
+    for (const part of PARTS) {
+      const segment = element(document, 'i', { class: `canvas-balance-${part}` })
+      segment.style.flexGrow = String(track.share[part])
+      balance.append(segment)
+    }
+
+    root.append(balance, element(document, 'p', { class: 'canvas-observation' }, track.observation))
+  }
 
   let x = track.x
   let y = track.y
@@ -99,10 +112,30 @@ export const createPassages = (
     ...canvas.intro.map((paragraph) => prose(document, paragraph)),
   )
 
+  if (canvas.sections.some((section) => section.area)) {
+    const key = element(document, 'div', { class: 'canvas-key', 'aria-label': 'Stem colour key' })
+
+    for (const part of PARTS) {
+      key.append(
+        element(
+          document,
+          'span',
+          { class: `canvas-key-${part}` },
+          part === 'vocals' ? 'Voice' : part,
+        ),
+      )
+    }
+
+    intro.append(key)
+  }
+
   return [
     intro,
     ...canvas.sections.map((section) => {
       const root = passage(document, section.x, section.width)
+      root.style.top = `${section.y ?? 0}px`
+
+      if (section.area) root.classList.add('canvas-area-heading')
       root.append(
         element(document, 'h2', {}, section.title),
         ...section.body.map((paragraph) => prose(document, paragraph)),

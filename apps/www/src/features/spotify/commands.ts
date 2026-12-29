@@ -9,6 +9,9 @@ import {
   SpotifyStatus,
   type SpotifyBrowserPlayback,
   type SpotifyDevicesState,
+  type SpotifyPlaylistAdded,
+  type SpotifyPlaylistSnapshot,
+  type SpotifyPlaylistSummary,
 } from '../../spotify/connection'
 import { SpotifyOperationAction, SpotifyProviderMessage } from './domain'
 
@@ -38,6 +41,8 @@ export class PerformSpotify extends Command.Service<PerformSpotify>()('spotify/P
     revision: Schema.Number,
     status: Schema.optional(SpotifyStatus),
     deviceId: Schema.optional(Schema.NullOr(Schema.String)),
+    uris: Schema.optional(Schema.Array(Schema.NonEmptyString)),
+    attemptKey: Schema.optional(Schema.String),
   },
   success: SpotifyProviderMessage.cases.CompletedOperation,
   invalidates: (args) =>
@@ -58,7 +63,7 @@ export class PerformSpotify extends Command.Service<PerformSpotify>()('spotify/P
     Effect.map(
       SpotifyConnection,
       (connection) =>
-        ({ action, url, requestId, identity, revision, status, deviceId }) => {
+        ({ action, url, requestId, identity, revision, status, deviceId, uris, attemptKey }) => {
           const operation: Effect.Effect<
             {
               readonly notice: string
@@ -66,6 +71,9 @@ export class PerformSpotify extends Command.Service<PerformSpotify>()('spotify/P
               readonly openUrl?: string
               readonly devicesState?: typeof SpotifyDevicesState.Type
               readonly browser?: typeof SpotifyBrowserPlayback.Type
+              readonly playlists?: ReadonlyArray<SpotifyPlaylistSummary>
+              readonly playlistSnapshot?: SpotifyPlaylistSnapshot
+              readonly appended?: SpotifyPlaylistAdded
             },
             SpotifyConnectionError
           > = (() => {
@@ -143,6 +151,40 @@ export class PerformSpotify extends Command.Service<PerformSpotify>()('spotify/P
                     }
                   }),
                 )
+              case 'list-playlists':
+                return connection.playlists
+                  ? connection.playlists.list.pipe(
+                      Effect.map((playlists) => ({ notice: '', status: null, playlists })),
+                    )
+                  : Effect.fail(
+                      new SpotifyConnectionError({ message: 'Spotify playlists are unavailable.' }),
+                    )
+              case 'inspect-playlist':
+                return connection.playlists
+                  ? connection.playlists.inspect(url).pipe(
+                      Effect.map((playlistSnapshot) => ({
+                        notice: '',
+                        status: null,
+                        playlistSnapshot,
+                      })),
+                    )
+                  : Effect.fail(
+                      new SpotifyConnectionError({ message: 'Spotify playlists are unavailable.' }),
+                    )
+              case 'append-playlist':
+                return connection.playlists
+                  ? connection.playlists.append({ playlistId: url, uris: uris ?? [] }).pipe(
+                      Effect.map((appended) => ({
+                        notice: `Added ${appended.uris.length} ${
+                          appended.uris.length === 1 ? 'track' : 'tracks'
+                        } to your Spotify playlist.`,
+                        status: null,
+                        appended,
+                      })),
+                    )
+                  : Effect.fail(
+                      new SpotifyConnectionError({ message: 'Spotify playlists are unavailable.' }),
+                    )
               case 'browser-toggle':
               case 'browser-next':
               case 'browser-disconnect': {
@@ -185,7 +227,16 @@ export class PerformSpotify extends Command.Service<PerformSpotify>()('spotify/P
 
           return operation.pipe(
             Effect.match({
-              onSuccess: ({ notice, status, openUrl, devicesState, browser }) =>
+              onSuccess: ({
+                notice,
+                status,
+                openUrl,
+                devicesState,
+                browser,
+                playlists,
+                playlistSnapshot,
+                appended,
+              }) =>
                 SpotifyProviderMessage.CompletedOperation({
                   requestId,
                   identity,
@@ -195,6 +246,9 @@ export class PerformSpotify extends Command.Service<PerformSpotify>()('spotify/P
                   ...(openUrl === undefined ? null : { openUrl }),
                   ...(devicesState === undefined ? null : { devicesState }),
                   ...(browser === undefined ? null : { browser }),
+                  ...(playlists === undefined ? null : { playlists }),
+                  ...(playlistSnapshot === undefined ? null : { playlistSnapshot }),
+                  ...(appended === undefined ? null : { appended }),
                 }),
               onFailure: (error) =>
                 SpotifyProviderMessage.CompletedOperation({
@@ -205,6 +259,10 @@ export class PerformSpotify extends Command.Service<PerformSpotify>()('spotify/P
                   notice: error.message,
                   recovery: error.recovery,
                   ...(error.openUrl === undefined ? null : { openUrl: error.openUrl }),
+                  ...(attemptKey === undefined ? null : { playlistAttempt: attemptKey }),
+                  ...(error.writeOutcome === undefined
+                    ? null
+                    : { writeOutcome: error.writeOutcome }),
                   failed: true,
                 }),
             }),

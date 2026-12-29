@@ -10,6 +10,7 @@ import {
   selectPlaybackDevice,
   SpotifyHttpError,
   SpotifyRateLimitError,
+  SpotifyReauthorizationRequired,
 } from '@planetaryescape/opensound'
 import {
   type BrowserRefreshableTokens,
@@ -339,6 +340,20 @@ export const checkSavedTrackEffect = Effect.fn('checkSavedTrack')(function* (
 
 export const isSpotifyForbidden = (error: SpotifyRequestError): boolean =>
   error instanceof SpotifyHttpError && error.status === 403
+
+export const isSpotifyNotFound = (error: SpotifyRequestError): boolean =>
+  error instanceof SpotifyHttpError && error.status === 404
+
+export const isSpotifyRateLimited = (error: SpotifyRequestError): boolean =>
+  error instanceof SpotifyRateLimitError
+
+export const isDefiniteSpotifyRejection = (error: SpotifyRequestError): boolean =>
+  (error instanceof SpotifyHttpError &&
+    error.status >= 400 &&
+    error.status < 500 &&
+    error.status !== 408) ||
+  error instanceof SpotifyRateLimitError ||
+  error instanceof SpotifyReauthorizationRequired
 
 export const isSpotifyNoActiveDevice = (error: SpotifyRequestError): boolean =>
   error instanceof SpotifyHttpError && (error.reason === 'NO_ACTIVE_DEVICE' || error.status === 404)

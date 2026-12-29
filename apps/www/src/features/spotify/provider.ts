@@ -2,7 +2,12 @@ import { Subscription } from '@effect/ui'
 import { Html } from '@effect/ui/html'
 import { Match, Stream } from 'effect'
 
-import type { SpotifyBrowserPlayback, SpotifyDevicesState } from '../../spotify/connection'
+import type {
+  SpotifyBrowserPlayback,
+  SpotifyDevicesState,
+  SpotifyPlaylistSnapshot,
+  SpotifyPlaylistSummary,
+} from '../../spotify/connection'
 import { PerformSpotify, StartSpotifyClient, WaitBeforeSpotifyToastDismissal } from './commands'
 import {
   SpotifyProviderMessage,
@@ -35,7 +40,22 @@ interface SpotifyProviderValue {
   readonly toast: typeof SpotifyToastNotice.Type | null
   readonly devicesState: typeof SpotifyDevicesState.Type | null
   readonly browser: typeof SpotifyBrowserPlayback.Type | null
+  readonly failed: boolean
+  readonly operationAction:
+    | NonNullable<(typeof SpotifyProviderModel.Type)['operation']>['action']
+    | null
+  readonly playlists: ReadonlyArray<SpotifyPlaylistSummary> | null
+  readonly playlistSnapshot: SpotifyPlaylistSnapshot | null
+  readonly playlistUncertain: ReadonlyArray<string>
+  readonly playlistNotice: string
+  readonly playlistFailed: boolean
 }
+
+const PLAYLIST_ACTIONS: ReadonlySet<string> = new Set([
+  'list-playlists',
+  'inspect-playlist',
+  'append-playlist',
+])
 
 const SpotifyProviderDef = Html.component({
   name: 'SpotifyProvider',
@@ -55,6 +75,13 @@ const SpotifyProviderDef = Html.component({
       toast: model.toast ?? null,
       devicesState: model.devicesState ?? null,
       browser: model.browser ?? null,
+      failed: model.failed,
+      operationAction: model.operation?.action ?? null,
+      playlists: model.playlists,
+      playlistSnapshot: model.playlistSnapshot,
+      playlistUncertain: model.playlistUncertain,
+      playlistNotice: model.playlistNotice,
+      playlistFailed: model.playlistFailed,
     }),
     receives: [
       'RequestedPlayback',
@@ -64,6 +91,9 @@ const SpotifyProviderDef = Html.component({
       'RequestedLoadDevices',
       'RequestedSelectDevice',
       'RequestedBrowserPlayer',
+      'RequestedPlaylistList',
+      'RequestedPlaylistInspect',
+      'RequestedPlaylistAppend',
       'ChangedConnection',
       'DismissedToast',
     ],
@@ -84,12 +114,26 @@ export const updateSpotifyProvider = SpotifyProviderDef.update({
           target: null,
           devicesState: null,
           browser: null,
+          failed: false,
+          playlists: null,
+          playlistSnapshot: null,
+          playlistUncertain: [],
+          playlistNotice: '',
+          playlistFailed: false,
           operationId: $.model.operationId + 1,
           revision: $.model.operationId + 1,
         }),
   RequestedRefreshStatus: ($) =>
     $.model.operation &&
-    ['connect', 'disconnect', 'callback', 'synchronize'].includes($.model.operation.action)
+    [
+      'connect',
+      'disconnect',
+      'callback',
+      'synchronize',
+      'list-playlists',
+      'inspect-playlist',
+      'append-playlist',
+    ].includes($.model.operation.action)
       ? $.model
       : $.evolve({ revision: $.model.operationId + 1, operationId: $.model.operationId + 1 }),
   ChangedConnection: ($, { status }) => {
@@ -142,15 +186,52 @@ export const updateSpotifyProvider = SpotifyProviderDef.update({
           }
         : null
 
+    let playlistSnapshot = $.model.playlistSnapshot
+
+    if (
+      action === 'append-playlist' &&
+      message.appended &&
+      playlistSnapshot?.playlistId === message.appended.playlistId
+    )
+      playlistSnapshot = {
+        ...playlistSnapshot,
+        uris: [...new Set([...playlistSnapshot.uris, ...message.appended.uris])],
+      }
+    else if (message.playlistSnapshot !== undefined) playlistSnapshot = message.playlistSnapshot
+
+    const playlistUncertain =
+      action === 'append-playlist' && message.writeOutcome === 'unknown' && message.playlistAttempt
+        ? [...new Set([...$.model.playlistUncertain, message.playlistAttempt])]
+        : $.model.playlistUncertain
+
     const next = $.evolve({
       operation: null,
       notice: message.notice,
+      failed: message.failed ?? false,
       recovery: message.recovery,
       toast,
       target: $.model.operation.url,
       revision: message.status === null ? $.model.revision : message.revision,
+      playlistSnapshot,
+      playlistUncertain,
+      ...(PLAYLIST_ACTIONS.has(action)
+        ? {
+            playlistNotice: message.notice,
+            playlistFailed: message.failed ?? false,
+          }
+        : null),
+      ...(action === 'list-playlists' && message.playlists !== undefined
+        ? { playlists: message.playlists }
+        : null),
       ...(action === 'disconnect'
-        ? { devicesState: null, browser: null }
+        ? {
+            devicesState: null,
+            browser: null,
+            playlists: null,
+            playlistSnapshot: null,
+            playlistNotice: '',
+            playlistFailed: false,
+          }
         : {
             ...(message.devicesState === undefined ? null : { devicesState: message.devicesState }),
             ...(message.browser === undefined ? null : { browser: message.browser }),
@@ -182,6 +263,7 @@ export const updateSpotifyProvider = SpotifyProviderDef.update({
       operation,
       operationId: operation.requestId,
       notice: '',
+      failed: false,
       recovery: undefined,
       toast: null,
     }).run(PerformSpotify.make(operation))
@@ -202,6 +284,7 @@ export const updateSpotifyProvider = SpotifyProviderDef.update({
       operation,
       operationId: operation.requestId,
       notice: '',
+      failed: false,
       recovery: undefined,
     }).run(PerformSpotify.make(operation))
   },
@@ -221,6 +304,7 @@ export const updateSpotifyProvider = SpotifyProviderDef.update({
       operation,
       operationId: operation.requestId,
       notice: '',
+      failed: false,
       recovery: undefined,
       toast: null,
     }).run(PerformSpotify.make({ ...operation, deviceId }))
@@ -248,7 +332,86 @@ export const updateSpotifyProvider = SpotifyProviderDef.update({
       operation,
       operationId: operation.requestId,
       notice: '',
+      failed: false,
       recovery: undefined,
+    }).run(PerformSpotify.make(operation))
+  },
+  RequestedPlaylistList: ($) => {
+    if (!$.model.interactive || $.model.operation || $.model.identity !== $.props.identity)
+      return $.model
+
+    const operation: NonNullable<(typeof SpotifyProviderModel.Type)['operation']> = {
+      action: 'list-playlists',
+      url: '',
+      identity: $.props.identity,
+      requestId: $.model.operationId + 1,
+      revision: $.model.revision,
+    }
+
+    return $.evolve({
+      operation,
+      operationId: operation.requestId,
+      notice: '',
+      failed: false,
+      playlistNotice: '',
+      playlistFailed: false,
+      recovery: undefined,
+      toast: null,
+    }).run(PerformSpotify.make(operation))
+  },
+  RequestedPlaylistInspect: ($, { playlistId }) => {
+    if (!$.model.interactive || $.model.operation || $.model.identity !== $.props.identity)
+      return $.model
+
+    const operation: NonNullable<(typeof SpotifyProviderModel.Type)['operation']> = {
+      action: 'inspect-playlist',
+      url: playlistId,
+      identity: $.props.identity,
+      requestId: $.model.operationId + 1,
+      revision: $.model.revision,
+    }
+
+    return $.evolve({
+      operation,
+      operationId: operation.requestId,
+      notice: '',
+      failed: false,
+      playlistSnapshot: null,
+      playlistNotice: '',
+      playlistFailed: false,
+      recovery: undefined,
+      toast: null,
+    }).run(PerformSpotify.make(operation))
+  },
+  RequestedPlaylistAppend: ($, { playlistId, uris, attemptKey }) => {
+    if (
+      !$.model.interactive ||
+      $.model.operation ||
+      $.model.identity !== $.props.identity ||
+      uris.length === 0 ||
+      $.model.playlistUncertain.includes(attemptKey)
+    )
+      return $.model
+
+    const operation: NonNullable<(typeof SpotifyProviderModel.Type)['operation']> = {
+      action: 'append-playlist',
+      url: playlistId,
+      identity: $.props.identity,
+      requestId: $.model.operationId + 1,
+      revision: $.model.revision,
+      uris,
+      attemptKey,
+    }
+
+    return $.evolve({
+      operation,
+      operationId: operation.requestId,
+      notice: '',
+      failed: false,
+      playlistNotice: '',
+      playlistFailed: false,
+      recovery: undefined,
+      toast: null,
     }).run(PerformSpotify.make(operation))
   },
   RequestedDisconnect: ($) => {
@@ -266,6 +429,7 @@ export const updateSpotifyProvider = SpotifyProviderDef.update({
       operation,
       operationId: operation.requestId,
       notice: '',
+      failed: false,
       recovery: undefined,
       toast: null,
     }).run(PerformSpotify.make(operation))
@@ -285,6 +449,7 @@ export const updateSpotifyProvider = SpotifyProviderDef.update({
       operation,
       operationId: operation.requestId,
       notice: '',
+      failed: false,
       recovery: undefined,
       toast: null,
     }).run(PerformSpotify.make(operation))
@@ -304,6 +469,12 @@ export const SpotifyProvider = SpotifyProviderDef.make({
       toast: null,
       devicesState: null,
       browser: null,
+      failed: false,
+      playlists: null,
+      playlistSnapshot: null,
+      playlistUncertain: [],
+      playlistNotice: '',
+      playlistFailed: false,
     }).run(StartSpotifyClient.make({ identity: $.props.identity, revision: 0 })),
   subscriptions: ({ props }) => [
     Subscription.make('SpotifyIdentity', props.identity, () =>

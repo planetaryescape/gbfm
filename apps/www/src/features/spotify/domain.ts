@@ -4,6 +4,9 @@ import { Schema } from 'effect'
 import {
   SpotifyBrowserPlayback,
   SpotifyDevicesState,
+  SpotifyPlaylistAdded,
+  SpotifyPlaylistSnapshot,
+  SpotifyPlaylistSummary,
   SpotifyStatus,
 } from '../../spotify/connection'
 
@@ -24,6 +27,9 @@ export const SpotifyOperationAction = Schema.Literals([
   'browser-toggle',
   'browser-next',
   'browser-disconnect',
+  'list-playlists',
+  'inspect-playlist',
+  'append-playlist',
 ])
 
 export const SpotifyToastNotice = Schema.Struct({
@@ -48,6 +54,8 @@ export const SpotifyProviderModel = Schema.Struct({
       requestId: Schema.Number,
       identity: Schema.String,
       revision: Schema.Number,
+      uris: Schema.optional(Schema.Array(Schema.NonEmptyString)),
+      attemptKey: Schema.optional(Schema.String),
     }),
   ),
   target: Schema.NullOr(Schema.String),
@@ -56,6 +64,12 @@ export const SpotifyProviderModel = Schema.Struct({
   toast: Schema.optional(Schema.NullOr(SpotifyToastNotice)),
   devicesState: Schema.optional(Schema.NullOr(SpotifyDevicesState)),
   browser: Schema.optional(Schema.NullOr(SpotifyBrowserPlayback)),
+  failed: Schema.Boolean,
+  playlists: Schema.NullOr(Schema.Array(SpotifyPlaylistSummary)),
+  playlistSnapshot: Schema.NullOr(SpotifyPlaylistSnapshot),
+  playlistUncertain: Schema.Array(Schema.String),
+  playlistNotice: Schema.String,
+  playlistFailed: Schema.Boolean,
 })
 
 export const SpotifyProviderMessage = UiSchema.TaggedEnum({
@@ -68,6 +82,13 @@ export const SpotifyProviderMessage = UiSchema.TaggedEnum({
   RequestedLoadDevices: {},
   RequestedSelectDevice: { deviceId: Schema.NullOr(Schema.String) },
   RequestedBrowserPlayer: { action: SpotifyBrowserControlAction },
+  RequestedPlaylistList: {},
+  RequestedPlaylistInspect: { playlistId: Schema.NonEmptyString },
+  RequestedPlaylistAppend: {
+    playlistId: Schema.NonEmptyString,
+    uris: Schema.Array(Schema.NonEmptyString).check(Schema.isMinLength(1), Schema.isMaxLength(100)),
+    attemptKey: Schema.NonEmptyString,
+  },
   ChangedConnection: { status: SpotifyStatus },
   DismissedToast: { id: Schema.Number },
   CompletedOperation: {
@@ -81,6 +102,11 @@ export const SpotifyProviderMessage = UiSchema.TaggedEnum({
     devicesState: Schema.optional(SpotifyDevicesState),
     browser: Schema.optional(SpotifyBrowserPlayback),
     failed: Schema.optional(Schema.Boolean),
+    playlists: Schema.optional(Schema.Array(SpotifyPlaylistSummary)),
+    playlistSnapshot: Schema.optional(SpotifyPlaylistSnapshot),
+    appended: Schema.optional(SpotifyPlaylistAdded),
+    writeOutcome: Schema.optional(Schema.Literal('unknown')),
+    playlistAttempt: Schema.optional(Schema.String),
   },
 })
 
@@ -94,5 +120,8 @@ export const SpotifyControlMessage = Schema.Union([
   SpotifyProviderMessage.cases.RequestedLoadDevices,
   SpotifyProviderMessage.cases.RequestedSelectDevice,
   SpotifyProviderMessage.cases.RequestedBrowserPlayer,
+  SpotifyProviderMessage.cases.RequestedPlaylistList,
+  SpotifyProviderMessage.cases.RequestedPlaylistInspect,
+  SpotifyProviderMessage.cases.RequestedPlaylistAppend,
   SpotifyProviderMessage.cases.ChangedConnection,
 ])

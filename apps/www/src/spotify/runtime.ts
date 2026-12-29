@@ -3,9 +3,12 @@ import {
   exchangeSpotifyPkceCodeEffect,
   fetchSpotifyProfileEffect,
   getValidSpotifyAuthSessionEffect,
+  isDefiniteSpotifyRejection,
   isSpotifyForbidden,
   isSpotifyNoActiveDevice,
+  isSpotifyNotFound,
   isSpotifyPremiumRequired,
+  isSpotifyRateLimited,
   isWebPlaybackSdkSupported,
   listSpotifyDevicesEffect,
   logoutSpotifyEffect,
@@ -24,10 +27,11 @@ import {
   startSpotifyPkceLoginEffect,
   transferSpotifyPlaybackEffect,
   writePreferredSpotifyDevice,
+  type SpotifyRequestError,
   type SpotifyWebPlayerController,
   type SpotifyWebPlayerSnapshot,
 } from '@gbfm/spotify'
-import { Effect, Layer } from 'effect'
+import { Effect, Layer, Option, Schema } from 'effect'
 
 import {
   notifySpotifyBrowserPlaybackStarted,
@@ -271,9 +275,195 @@ export const makeSpotifyConnectionLayer = (
         ),
       )
 
+      const playlistReadFailure = (error: SpotifyRequestError, subject: string) => {
+        let message = `Could not load ${subject}. Try again.`
+
+        if (isSpotifyForbidden(error)) message = `Reconnect Spotify to allow reading ${subject}.`
+        else if (isSpotifyNotFound(error)) message = 'This Spotify playlist could not be found.'
+        else if (isSpotifyRateLimited(error))
+          message = 'Spotify rate-limited this request. Try again shortly.'
+
+        return new SpotifyConnectionError({ message })
+      }
+
+      const playlistAppendFailure = (error: SpotifyRequestError) => {
+        if (isDefiniteSpotifyRejection(error)) {
+          let message = 'Spotify rejected this playlist update. No tracks were added.'
+
+          if (isSpotifyForbidden(error))
+            message =
+              'Spotify did not allow changes to this playlist. Choose a playlist you own or can edit.'
+          else if (isSpotifyNotFound(error)) message = 'This Spotify playlist could not be found.'
+          else if (isSpotifyRateLimited(error))
+            message = 'Spotify rate-limited this request. Try again shortly.'
+
+          return new SpotifyConnectionError({ message })
+        }
+
+        return new SpotifyConnectionError({
+          message:
+            'Playlist update could not be confirmed. Check the playlist in Spotify before trying again.',
+          writeOutcome: 'unknown',
+        })
+      }
+
+      const playlistItemUri = Schema.Struct({ uri: Schema.String })
+
+      const listPlaylists = Effect.gen(function* () {
+        const session = yield* getValidSpotifyAuthSessionEffect().pipe(
+          Effect.provideService(SpotifyBrowser, spotify),
+          Effect.mapError(
+            () =>
+              new SpotifyConnectionError({
+                message: 'Connect Spotify to choose a playlist.',
+              }),
+          ),
+        )
+
+        if (!session)
+          return yield* new SpotifyConnectionError({
+            message: 'Connect Spotify to choose a playlist.',
+          })
+
+        const profile = yield* fetchSpotifyProfileEffect().pipe(
+          Effect.provideService(SpotifyBrowser, spotify),
+          Effect.mapError((error) => playlistReadFailure(error, 'your Spotify playlists')),
+        )
+
+        const playlists: Array<{
+          id: string
+          name: string
+          ownerName: string
+          trackCount: number
+          collaborative: boolean
+          owned: boolean
+        }> = []
+
+        let offset = 0
+
+        while (true) {
+          const page = yield* spotify.playlists.getMyPlaylists({ limit: 50, offset }).pipe(
+            Effect.provideService(SpotifyBrowser, spotify),
+            Effect.mapError((error) => playlistReadFailure(error, 'your Spotify playlists')),
+          )
+
+          for (const item of page.items) {
+            const owned = item.owner.id === profile.id
+
+            if (!owned && item.collaborative !== true) continue
+
+            playlists.push({
+              id: item.id,
+              name: item.name,
+              ownerName: item.owner.display_name ?? item.owner.id,
+              trackCount: item.tracks.total,
+              collaborative: item.collaborative === true,
+              owned,
+            })
+          }
+
+          if (!page.next || page.items.length === 0) break
+          offset += page.items.length
+        }
+
+        return playlists
+      })
+
+      const inspectPlaylist = (playlistId: string) =>
+        Effect.gen(function* () {
+          const session = yield* getValidSpotifyAuthSessionEffect().pipe(
+            Effect.provideService(SpotifyBrowser, spotify),
+            Effect.mapError(
+              () =>
+                new SpotifyConnectionError({
+                  message: 'Connect Spotify to check a playlist.',
+                }),
+            ),
+          )
+
+          if (!session)
+            return yield* new SpotifyConnectionError({
+              message: 'Connect Spotify to check a playlist.',
+            })
+
+          const uris: Array<string> = []
+          let offset = 0
+
+          while (true) {
+            const page = yield* spotify.playlists
+              .getPlaylistItems(playlistId, { limit: 100, offset })
+              .pipe(
+                Effect.provideService(SpotifyBrowser, spotify),
+                Effect.mapError((error) => playlistReadFailure(error, 'this Spotify playlist')),
+              )
+
+            for (const item of page.items) {
+              const uri = Option.getOrUndefined(
+                Schema.decodeUnknownOption(playlistItemUri)(item.track),
+              )?.uri
+
+              if (uri) uris.push(uri)
+            }
+
+            if (!page.next || page.items.length === 0) break
+            offset += page.items.length
+          }
+
+          return { playlistId, uris }
+        })
+
+      const appendPlaylist = (input: {
+        readonly playlistId: string
+        readonly uris: ReadonlyArray<string>
+      }) =>
+        Effect.gen(function* () {
+          const uris = [...new Set(input.uris)]
+
+          if (uris.length === 0) return { playlistId: input.playlistId, uris }
+
+          if (uris.some((uri) => spotifyEntityFromUrl(uri)?.kind !== 'track'))
+            return yield* new SpotifyConnectionError({
+              message: 'Only exact Spotify track links can be added to a playlist.',
+            })
+
+          if (uris.length > 100)
+            return yield* new SpotifyConnectionError({
+              message: 'Spotify accepts up to 100 tracks per playlist update.',
+            })
+
+          const session = yield* getValidSpotifyAuthSessionEffect().pipe(
+            Effect.provideService(SpotifyBrowser, spotify),
+            Effect.mapError(
+              () =>
+                new SpotifyConnectionError({
+                  message: 'Connect Spotify to update a playlist.',
+                }),
+            ),
+          )
+
+          if (!session)
+            return yield* new SpotifyConnectionError({
+              message: 'Connect Spotify to update a playlist.',
+            })
+
+          yield* spotify.playlists
+            .addItemsToPlaylist(input.playlistId, uris)
+            .pipe(
+              Effect.provideService(SpotifyBrowser, spotify),
+              Effect.mapError(playlistAppendFailure),
+            )
+
+          return { playlistId: input.playlistId, uris }
+        })
+
       return {
         status,
         devices: loadDevicesState(),
+        playlists: {
+          list: listPlaylists,
+          inspect: inspectPlaylist,
+          append: appendPlaylist,
+        },
         selectDevice: (deviceId) =>
           Effect.gen(function* () {
             yield* writePreferred(deviceId)

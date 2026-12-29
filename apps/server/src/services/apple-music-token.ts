@@ -23,13 +23,19 @@ const tokenFailure = (phase: 'key_import' | 'sign') =>
 export const signAppleMusicDeveloperToken = (
   credentials: AppleMusicCredentials,
   subtle: Pick<SubtleCrypto, 'importKey' | 'sign'> = crypto.subtle,
+  browser?: { readonly origin: string; readonly lifetimeSeconds: number },
 ) =>
   Effect.gen(function* () {
     const now = Math.floor((yield* Clock.currentTimeMillis) / 1000)
     const header = base64url(JSON.stringify({ alg: 'ES256', kid: credentials.keyId }))
 
     const claims = base64url(
-      JSON.stringify({ iss: credentials.teamId, iat: now - 30, exp: now + 300 }),
+      JSON.stringify({
+        iss: credentials.teamId,
+        iat: now - 30,
+        exp: now + (browser?.lifetimeSeconds ?? 300),
+        origin: browser ? [browser.origin] : undefined,
+      }),
     )
 
     const unsigned = `${header}.${claims}`

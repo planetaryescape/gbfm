@@ -1,6 +1,7 @@
 import { HttpApi } from 'effect/http-api'
 
 import { AdminGroup } from './admin'
+import { AppleMusicGroup } from './apple-music'
 import { AudioGroup } from './audio'
 import { EmailGroup } from './email'
 import { FavoritesGroup } from './favorites'
@@ -49,6 +50,7 @@ export const Api = HttpApi.make('gbfm')
   .add(NewsletterGroup)
   .add(FileManagerGroup)
   .add(SpotifyGroup)
+  .add(AppleMusicGroup)
   .add(ShowsGroup)
   .add(UserGroup)
   .add(UploadGroup)

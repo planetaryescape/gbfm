@@ -7,6 +7,7 @@ import { HttpApiBuilder } from 'effect/http-api'
 import * as Path from 'effect/Path'
 
 import { AdminHandlersLive } from '@/http/admin.handlers'
+import { AppleMusicHandlersLive } from '@/http/apple-music.handlers'
 import { AudioHandlersLive } from '@/http/audio.handlers'
 import { CanvasMediaRoutesLive } from '@/http/canvas-media.routes'
 import { DocsLive } from '@/http/docs'
@@ -154,7 +155,7 @@ export const createWebHandler = (options: {
       ),
     ),
     Layer.provide(FileManagerHandlersLive),
-    Layer.provide(SpotifyHandlersLive),
+    Layer.provide(Layer.mergeAll(SpotifyHandlersLive, AppleMusicHandlersLive)),
     Layer.provide(ShowsHandlersLive),
     Layer.provide(Layer.mergeAll(UserHandlersLive, UploadHandlersLive)),
     // These middleware services are also yielded directly by built handlers. Keep them in the

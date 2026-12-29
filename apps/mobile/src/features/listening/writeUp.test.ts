@@ -2,7 +2,7 @@ import type { RichContentBlock, RichContentInline } from '@gbfm/rich-content/sch
 import { Data } from 'effect'
 import { expect, test } from 'vitest'
 
-import { writeUpContent, writeUpOf } from './writeUp'
+import { writeUpContent, writeUpOf } from './writeUpContent'
 
 const blocks = Data.taggedEnum<RichContentBlock>()
 

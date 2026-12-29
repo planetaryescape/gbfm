@@ -6,7 +6,7 @@ import { AppText } from '@/components/AppText'
 import { TweetBlocks } from '@/components/Tweets/TweetBlocks'
 
 import { TextLink } from './TextLink'
-import { writeUpContent, type WriteUpPolicy } from './writeUp'
+import { writeUpContent, type WriteUpPolicy } from './writeUpContent'
 
 export function WriteUp({
   document,

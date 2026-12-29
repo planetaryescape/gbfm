@@ -5,8 +5,8 @@ import type { Reminder } from '@/api/reminders'
 import { carryOnFrom } from './carryOn'
 import { musicLinkFrom } from './musicLink'
 import { PilePreview, pilePreviewFrom } from './pilePreview'
-import { nextReleaseMorning, reminderInputFrom, requestFor } from './reminderForm'
 import { canChange, groupReminders } from './reminderGroups'
+import { nextReleaseMorning, reminderInputFrom, requestFor } from './reminderInput'
 
 const reminder = (id: string, date: string, change: Partial<Reminder> = {}): Reminder => ({
   id,

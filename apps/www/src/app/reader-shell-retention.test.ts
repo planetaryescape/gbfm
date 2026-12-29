@@ -4,7 +4,7 @@ import { Locator, TestHost } from '@effect/ui/testing'
 import { RichContentDocument } from '@gbfm/rich-content/schema'
 import { parseRichContent } from '@gbfm/rich-content/source'
 import { makeStaticSiteMetadata } from '@gbfm/site-metadata'
-import { Deferred, Effect, Layer, Schema } from 'effect'
+import { Deferred, Effect, Layer, Predicate, Schema } from 'effect'
 import { HttpClient } from 'effect/http'
 import { expect, it } from 'vitest'
 
@@ -289,6 +289,31 @@ const serveSequence =
   (sequence: ReadonlyArray<Served>) =>
   (index: number): Served =>
     sequence[index] ?? { principal: null, delayed: true }
+
+it.each([null, admin])(
+  'suspends search when authentication changes during an editorial detail load for %s',
+  (principal) =>
+    withApplication({ path: '/editorial', principal }, ({ navigate, settle, root }) =>
+      Effect.gen(function* () {
+        yield* navigate(article)
+        root.send(RoutedApplicationMessage.RequestedSearchNavigation())
+        yield* settle
+        const input = root.get(Locator.attr('aria-label', 'Search query'))
+
+        if (!Predicate.isTagged(input, 'Element')) throw new Error('Missing search input')
+        expect(input.attrs.disabled).toBeUndefined()
+        root.send(RoutedApplicationMessage.ChangedAuthentication())
+        yield* settle
+        root.send(RoutedApplicationMessage.RequestedSearchNavigation())
+        yield* settle
+        const suspended = root.get(Locator.attr('aria-label', 'Search query'))
+
+        if (!Predicate.isTagged(suspended, 'Element')) throw new Error('Missing search input')
+        expect(suspended.attrs.disabled).toBeDefined()
+        expect(root.text()).toContain('Checking account…')
+      }),
+    ),
+)
 
 it('clears the retained admin shell and advances the epoch on an explicit authentication change during a pending load', () =>
   withApplication({ path: `${article}?at=1.1`, principal: admin }, ({ navigate, settle, root }) =>

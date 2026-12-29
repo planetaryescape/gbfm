@@ -175,10 +175,24 @@ describe('native routed application', () => {
           expect(root.query(Locator.attr('aria-label', 'Loading editorial'))).toBeDefined()
           expect(root.text()).toContain('Loading editorial…')
           expect(root.text()).not.toContain('Previous listing card')
+          root.send(RoutedApplicationMessage.RequestedSearchNavigation())
+          host.drain(10_000)
+          const input = root.get(Locator.attr('aria-label', 'Search query'))
+
+          if (!Predicate.isTagged(input, 'Element')) throw new Error('Missing search input')
+          expect(input.attrs.disabled).toBeUndefined()
+          input.props.value = 'fixture'
+          Locator.fire(input, 'input', { value: 'fixture' })
+          host.drain(10_000)
           pending.resolve(Response.json(page('/editorial/fixture-article', principal, [item])))
           yield* TestHost.settle
           expect(root.query(Locator.attr('aria-label', 'Loading editorial'))).toBeUndefined()
           expect(root.text()).toContain('Previous listing card')
+          const loadedInput = root.get(Locator.attr('aria-label', 'Search query'))
+
+          if (!Predicate.isTagged(loadedInput, 'Element')) throw new Error('Missing search input')
+          expect(loadedInput.attrs.disabled).toBeUndefined()
+          expect(loadedInput.props.value).toBe('fixture')
         }).pipe(Effect.scoped),
         Layer.mergeAll(
           TestHost.layer(),

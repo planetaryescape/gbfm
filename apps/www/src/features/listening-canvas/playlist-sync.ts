@@ -4,13 +4,13 @@ import { appleMusicEntityFromUrl } from '../../apple-music/entity'
 import type { CanvasPlaylistTrack } from './contracts'
 
 export const chosenTracks = (
-  ids: ReadonlyArray<string>,
+  recordingIds: ReadonlyArray<string>,
   tracks: ReadonlyArray<CanvasPlaylistTrack>,
 ): ReadonlyArray<CanvasPlaylistTrack> => {
-  const byId = new Map(tracks.map((track) => [track.id, track]))
+  const byRecordingId = new Map(tracks.map((track) => [track.recordingId, track]))
 
-  return ids.flatMap((id) => {
-    const track = byId.get(id)
+  return recordingIds.flatMap((recordingId) => {
+    const track = byRecordingId.get(recordingId)
 
     return track ? [track] : []
   })
@@ -23,10 +23,10 @@ export const spotifyTrackUri = (url: string): string | null => {
 }
 
 export const spotifyCopyText = (
-  ids: ReadonlyArray<string>,
+  recordingIds: ReadonlyArray<string>,
   tracks: ReadonlyArray<CanvasPlaylistTrack>,
 ) =>
-  chosenTracks(ids, tracks)
+  chosenTracks(recordingIds, tracks)
     .map((track) => track.spotify)
     .join('\n')
 
@@ -35,7 +35,7 @@ export interface MissingSpotifyTracks {
   readonly linkedCount: number
   readonly unlinkedCount: number
   readonly missing: ReadonlyArray<{
-    readonly id: string
+    readonly recordingId: string
     readonly title: string
     readonly uri: string
   }>
@@ -43,26 +43,33 @@ export interface MissingSpotifyTracks {
 }
 
 export const missingSpotifyTracks = (
-  ids: ReadonlyArray<string>,
+  recordingIds: ReadonlyArray<string>,
   tracks: ReadonlyArray<CanvasPlaylistTrack>,
   existingUris: ReadonlyArray<string>,
 ): MissingSpotifyTracks => {
-  const chosen = chosenTracks(ids, tracks)
+  const chosen = chosenTracks(recordingIds, tracks)
   const existing = new Set(existingUris)
   const queued = new Set<string>()
-  const missing: Array<{ readonly id: string; readonly title: string; readonly uri: string }> = []
+
+  const missing: Array<{
+    readonly recordingId: string
+    readonly title: string
+    readonly uri: string
+  }> = []
+
   let linkedCount = 0
 
   for (const track of chosen) {
     const uri = spotifyTrackUri(track.spotify)
 
     if (uri === null) continue
+
     linkedCount += 1
 
     if (existing.has(uri) || queued.has(uri)) continue
 
     queued.add(uri)
-    missing.push({ id: track.id, title: track.title, uri })
+    missing.push({ recordingId: track.recordingId, title: track.title, uri })
   }
 
   return {
@@ -75,14 +82,15 @@ export const missingSpotifyTracks = (
 }
 
 export const appleSongLinks = (
-  ids: ReadonlyArray<string>,
+  recordingIds: ReadonlyArray<string>,
   tracks: ReadonlyArray<CanvasPlaylistTrack>,
 ): ReadonlyArray<string> => {
   const seen = new Set<string>()
   const links: Array<string> = []
 
-  for (const track of chosenTracks(ids, tracks)) {
+  for (const track of chosenTracks(recordingIds, tracks)) {
     if (!track.apple) continue
+
     const entity = appleMusicEntityFromUrl(track.apple)
 
     if (entity?.kind !== 'song' || seen.has(entity.id)) continue

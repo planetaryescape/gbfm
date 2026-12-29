@@ -51,8 +51,6 @@ const stored = <A>(key: string, schema: Schema.Codec<A, string>, fallback: A) =>
   },
 })
 
-const legacyPlaylistKey = (name: string) => `gbfm:canvas:${name}:playlist`
-
 const scopedPrefix = (name: string, scope: PlaylistScope) =>
   `gbfm:canvas:${name}:${encodeURIComponent(scope.contentId)}:${encodeURIComponent(scope.identity)}`
 
@@ -62,8 +60,7 @@ const scopedPlaylistKey = (name: string, scope: PlaylistScope) =>
 const scopedTargetKey = (name: string, scope: PlaylistScope) =>
   `${scopedPrefix(name, scope)}:target`
 
-const playlistKey = (name: string, scope: PlaylistScope) =>
-  scope.identity === 'anonymous' ? legacyPlaylistKey(name) : scopedPlaylistKey(name, scope)
+export const legacyCanvasPlaylistKey = (name: string) => `gbfm:canvas:${name}:playlist`
 
 const decodePlaylist = (raw: string | null): ReadonlyArray<string> | null => {
   if (raw === null) return null
@@ -79,34 +76,21 @@ export const playlistStorage = (name: string, scope: PlaylistScope) => ({
     if (!storage) return []
 
     try {
-      const key = playlistKey(name, scope)
-      const current = decodePlaylist(storage.getItem(key))
-
-      if (current !== null || scope.identity === 'anonymous') return current ?? []
-
-      const legacy = decodePlaylist(storage.getItem(legacyPlaylistKey(name)))
-
-      if (legacy === null) return []
-
-      try {
-        storage.setItem(scopedPlaylistKey(name, scope), Schema.encodeSync(StoredPlaylist)(legacy))
-        storage.removeItem(legacyPlaylistKey(name))
-      } catch {
-        return legacy
-      }
-
-      return legacy
+      return decodePlaylist(storage.getItem(scopedPlaylistKey(name, scope))) ?? []
     } catch {
       return []
     }
   },
-  write: (ids: ReadonlyArray<string>, storage: PlaylistStorage | null = browserStorage()) => {
+  write: (
+    recordingIds: ReadonlyArray<string>,
+    storage: PlaylistStorage | null = browserStorage(),
+  ) => {
     if (!storage) return false
 
     try {
       storage.setItem(
-        playlistKey(name, scope),
-        Schema.encodeSync(StoredPlaylist)([...new Set(ids)]),
+        scopedPlaylistKey(name, scope),
+        Schema.encodeSync(StoredPlaylist)([...new Set(recordingIds)]),
       )
 
       return true

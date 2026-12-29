@@ -4,17 +4,18 @@ import { Effect, Queue, Schema, Stream } from 'effect'
 
 import { PlayerMessage, PlayerProvider } from '../player/provider'
 import { SpotifyProvider } from '../spotify/provider'
-import { CanvasPlaylistTrack, canvasPlaylistTrack } from './contracts'
+import { CanvasPlaylistTrack } from './contracts'
 import { CanvasPlaylist } from './playlist'
 import { loadCanvas } from './registry'
 import { playlistStorage } from './storage'
+import { canvasPlaylistTrack, normalizeRecordingSelection } from './track-identity'
 
 export { hasCanvas } from './registry'
 
 type CanvasMountEvent =
   | { readonly type: 'started' }
   | { readonly type: 'tracks'; readonly tracks: ReadonlyArray<CanvasPlaylistTrack> }
-  | { readonly type: 'toggleTrack'; readonly id: string }
+  | { readonly type: 'toggleTrack'; readonly recordingId: string }
   | { readonly type: 'playlist'; readonly open: boolean }
 
 const RunCanvas = Mount.makeStream(
@@ -24,7 +25,7 @@ const RunCanvas = Mount.makeStream(
       name: Schema.String,
       mediaBase: Schema.String,
       paused: Schema.Boolean,
-      selectedIds: Schema.Array(Schema.String),
+      selectedRecordingIds: Schema.Array(Schema.String),
       playlistOpen: Schema.Boolean,
     },
   },
@@ -42,15 +43,20 @@ const RunCanvas = Mount.makeStream(
             runCanvas(host, {
               canvas,
               mediaUrl: (path) => `${args.mediaBase}/${path}`,
-              selectedIds: args.selectedIds,
+              selectedRecordingIds: args.selectedRecordingIds,
               playlistOpen: args.playlistOpen,
               onStarted: () => Queue.offerUnsafe(queue, { type: 'started' }),
               onTracks: (tracks) =>
                 Queue.offerUnsafe(queue, {
                   type: 'tracks',
-                  tracks: tracks.map(canvasPlaylistTrack),
+                  tracks: tracks.flatMap((track) => {
+                    const summary = canvasPlaylistTrack(track)
+
+                    return summary ? [summary] : []
+                  }),
                 }),
-              onToggleTrack: (id) => Queue.offerUnsafe(queue, { type: 'toggleTrack', id }),
+              onToggleTrack: (recordingId) =>
+                Queue.offerUnsafe(queue, { type: 'toggleTrack', recordingId }),
               onPlaylistOpen: (open) => Queue.offerUnsafe(queue, { type: 'playlist', open }),
             }),
           ),
@@ -61,7 +67,7 @@ const RunCanvas = Mount.makeStream(
           Effect.sync(() => {
             if (next.paused) running.pause()
             running.update({
-              selectedIds: [...next.selectedIds],
+              selectedRecordingIds: [...next.selectedRecordingIds],
               playlistOpen: next.playlistOpen,
             })
           }),
@@ -73,9 +79,9 @@ const RunCanvas = Mount.makeStream(
 export const ListeningCanvasMessage = UiSchema.TaggedEnum({
   StartedPlayback: {},
   CanvasLoaded: { tracks: Schema.Array(CanvasPlaylistTrack) },
-  RestoredPlaylist: { scope: Schema.String, ids: Schema.Array(Schema.String) },
-  ToggledTrack: { id: Schema.String },
-  ChangedSelection: { ids: Schema.Array(Schema.String) },
+  RestoredPlaylist: { scope: Schema.String, recordingIds: Schema.Array(Schema.String) },
+  ToggledTrack: { recordingId: Schema.String },
+  ChangedSelection: { recordingIds: Schema.Array(Schema.String) },
   RequestedPlaylistOpen: { open: Schema.Boolean },
 })
 
@@ -85,26 +91,19 @@ const messageFor = (event: CanvasMountEvent): typeof ListeningCanvasMessage.Type
   if (event.type === 'tracks')
     return ListeningCanvasMessage.CanvasLoaded({ tracks: [...event.tracks] })
 
-  if (event.type === 'toggleTrack') return ListeningCanvasMessage.ToggledTrack({ id: event.id })
+  if (event.type === 'toggleTrack')
+    return ListeningCanvasMessage.ToggledTrack({ recordingId: event.recordingId })
 
   return ListeningCanvasMessage.RequestedPlaylistOpen({ open: event.open })
 }
 
-const knownSelection = (
-  ids: ReadonlyArray<string>,
-  tracks: ReadonlyArray<CanvasPlaylistTrack>,
-): ReadonlyArray<string> => {
-  if (tracks.length === 0) return [...new Set(ids)]
-
-  const known = new Set(tracks.map((track) => track.id))
-
-  return [...new Set(ids)].filter((id) => known.has(id))
-}
+const sameSelection = (left: ReadonlyArray<string>, right: ReadonlyArray<string>) =>
+  left.length === right.length && left.every((value, index) => value === right[index])
 
 const ListeningCanvasModel = Schema.Struct({
   scope: Schema.String,
   playlistOpen: Schema.Boolean,
-  selectedIds: Schema.Array(Schema.String),
+  selectedRecordingIds: Schema.Array(Schema.String),
   tracks: Schema.Array(CanvasPlaylistTrack),
   restored: Schema.Boolean,
 })
@@ -114,6 +113,16 @@ const scopeOf = (props: {
   readonly identity: string
   readonly contentId: string
 }) => `${props.name}:${props.identity}:${props.contentId}`
+
+const storageFor = (props: {
+  readonly name: string
+  readonly identity: string
+  readonly contentId: string
+}) =>
+  playlistStorage(props.name, {
+    identity: props.identity,
+    contentId: props.contentId,
+  })
 
 export const ListeningCanvas = Html.component({
   name: 'ListeningCanvas',
@@ -135,7 +144,7 @@ export const ListeningCanvas = Html.component({
   init: ({ props }) => ({
     scope: scopeOf(props),
     playlistOpen: false,
-    selectedIds: [],
+    selectedRecordingIds: [],
     tracks: [],
     restored: false,
   }),
@@ -147,12 +156,7 @@ export const ListeningCanvas = Html.component({
         Stream.sync(() =>
           ListeningCanvasMessage.RestoredPlaylist({
             scope: scopeOf(props),
-            ids: [
-              ...playlistStorage(props.name, {
-                identity: props.identity,
-                contentId: props.contentId,
-              }).read(),
-            ],
+            recordingIds: [...storageFor(props).read()],
           }),
         ),
     ),
@@ -163,57 +167,62 @@ export const ListeningCanvas = Html.component({
         ? $.send(PlayerProvider, PlayerMessage.RequestedTogglePlayPause())
         : $.model,
     CanvasLoaded: ($, { tracks }) => {
-      const selectedIds = knownSelection($.model.selectedIds, tracks)
+      const selectedRecordingIds = normalizeRecordingSelection($.model.selectedRecordingIds, tracks)
 
-      return $.evolve({ tracks, selectedIds })
+      if (
+        $.model.selectedRecordingIds.length > 0 &&
+        !sameSelection(selectedRecordingIds, $.model.selectedRecordingIds)
+      )
+        storageFor($.props).write(selectedRecordingIds)
+
+      return $.evolve({ tracks, selectedRecordingIds })
     },
-    RestoredPlaylist: ($, { scope, ids }) => {
+    RestoredPlaylist: ($, { scope, recordingIds }) => {
       const currentScope = scopeOf($.props)
 
       if (scope !== currentScope) return $.model
 
       if ($.model.scope === scope && $.model.restored) return $.model
 
+      const selectedRecordingIds = normalizeRecordingSelection(recordingIds, $.model.tracks)
+
+      if ($.model.tracks.length > 0 && !sameSelection(selectedRecordingIds, recordingIds))
+        storageFor($.props).write(selectedRecordingIds)
+
       return $.evolve({
         scope,
-        selectedIds: knownSelection(ids, $.model.tracks),
+        selectedRecordingIds,
         restored: true,
       })
     },
-    ToggledTrack: ($, { id }) => {
-      if (!$.model.tracks.some((track) => track.id === id)) return $.model
+    ToggledTrack: ($, { recordingId }) => {
+      if (!$.model.tracks.some((track) => track.recordingId === recordingId)) return $.model
 
       const scope = scopeOf($.props)
+      const storage = storageFor($.props)
 
-      const storage = playlistStorage($.props.name, {
-        identity: $.props.identity,
-        contentId: $.props.contentId,
-      })
+      const raw =
+        $.model.scope === scope && $.model.restored
+          ? $.model.selectedRecordingIds
+          : [...storage.read()]
 
-      const base =
-        $.model.scope === scope && $.model.restored ? $.model.selectedIds : [...storage.read()]
+      const base = normalizeRecordingSelection(raw, $.model.tracks)
 
-      const selectedIds = base.includes(id)
-        ? base.filter((selected) => selected !== id)
-        : [...base, id]
+      const selectedRecordingIds = base.includes(recordingId)
+        ? base.filter((selected) => selected !== recordingId)
+        : [...base, recordingId]
 
-      storage.write(selectedIds)
+      storage.write(selectedRecordingIds)
 
-      return $.evolve({ scope, selectedIds, restored: true })
+      return $.evolve({ scope, selectedRecordingIds, restored: true })
     },
-    ChangedSelection: ($, { ids }) => {
+    ChangedSelection: ($, { recordingIds }) => {
       const scope = scopeOf($.props)
+      const selectedRecordingIds = normalizeRecordingSelection(recordingIds, $.model.tracks)
 
-      const storage = playlistStorage($.props.name, {
-        identity: $.props.identity,
-        contentId: $.props.contentId,
-      })
+      storageFor($.props).write(selectedRecordingIds)
 
-      const selectedIds = knownSelection(ids, $.model.tracks)
-
-      storage.write(selectedIds)
-
-      return $.evolve({ scope, selectedIds, restored: true })
+      return $.evolve({ scope, selectedRecordingIds, restored: true })
     },
     RequestedPlaylistOpen: ($, { open }) => $.evolve({ playlistOpen: open }),
   },
@@ -224,7 +233,7 @@ export const ListeningCanvas = Html.component({
           name: h.props.name,
           mediaBase: h.props.mediaBase,
           paused: h.reads.provider?.snapshot.transport.isPlaying ?? false,
-          selectedIds: model.selectedIds,
+          selectedRecordingIds: model.selectedRecordingIds,
           playlistOpen: model.playlistOpen,
         }).pipe(Mount.map(messageFor)),
       ),
@@ -237,14 +246,15 @@ export const ListeningCanvas = Html.component({
           title: h.props.title,
           mediaBase: h.props.mediaBase,
           open: model.playlistOpen,
-          selectedIds: model.selectedIds,
+          recordingIds: model.selectedRecordingIds,
           tracks: model.tracks,
           spotifyInteractive: h.reads.spotify.interactive,
           spotifyIdentity: h.reads.spotify.identity,
           spotifyRevision: h.reads.spotify.revision,
         },
         onEmit: {
-          ChangedSelection: ({ ids }) => ListeningCanvasMessage.ChangedSelection({ ids }),
+          ChangedSelection: ({ recordingIds }) =>
+            ListeningCanvasMessage.ChangedSelection({ recordingIds }),
         },
       }),
     ),

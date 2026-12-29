@@ -6,21 +6,33 @@ import { SpotifyProvider } from '../spotify/provider'
 import type { CanvasPlaylistTrack } from './contracts'
 import { ListeningCanvas, ListeningCanvasMessage } from './index'
 
+const firstRecording = 'spotify:track:1111111111111111111111'
+
+const secondRecording = 'spotify:track:2222222222222222222222'
+
+const thirdRecording = 'spotify:track:3333333333333333333333'
+
 const tracks: ReadonlyArray<CanvasPlaylistTrack> = [
   {
     id: '01',
+    recordingId: firstRecording,
+    aliases: [firstRecording, '01'],
     title: 'First',
     artist: 'Artist A',
     spotify: 'https://open.spotify.com/track/1111111111111111111111',
   },
   {
     id: '03',
+    recordingId: secondRecording,
+    aliases: [secondRecording, '03'],
     title: 'Second',
     artist: 'Artist B',
     spotify: 'https://open.spotify.com/track/2222222222222222222222',
   },
   {
     id: '06',
+    recordingId: thirdRecording,
+    aliases: [thirdRecording, '06'],
     title: 'Third',
     artist: 'Artist C',
     spotify: 'https://open.spotify.com/track/3333333333333333333333',
@@ -70,7 +82,27 @@ const withStorage = <A, E, R>(
       }),
   )
 
-it.effect('restores, orders and persists selections for the current user and content', () => {
+const sharedSpotify = {
+  identity: 'alice',
+  interactive: true,
+  revision: 0,
+  busy: false,
+  target: null,
+  notice: '',
+  recovery: undefined,
+  toast: null,
+  devicesState: null,
+  browser: null,
+  failed: false,
+  operationAction: null,
+  playlists: null,
+  playlistSnapshot: null,
+  playlistUncertain: [],
+  playlistNotice: '',
+  playlistFailed: false,
+}
+
+it.effect('restores, orders and persists canonical recording selections', () => {
   const storage = makeStorage()
 
   return withStorage(
@@ -80,44 +112,43 @@ it.effect('restores, orders and persists selections for the current user and con
       const scope = 'boneless:alice:post-1'
 
       story
-        .shared(SpotifyProvider, {
-          identity: 'alice',
-          interactive: true,
-          revision: 0,
-          busy: false,
-          target: null,
-          notice: '',
-          recovery: undefined,
-          toast: null,
-          devicesState: null,
-          browser: null,
-          failed: false,
-          operationAction: null,
-          playlists: null,
-          playlistSnapshot: null,
-          playlistUncertain: [],
-          playlistNotice: '',
-          playlistFailed: false,
-        })
+        .shared(SpotifyProvider, sharedSpotify)
         .send(ListeningCanvasMessage.CanvasLoaded({ tracks: [...tracks] }))
-        .send(ListeningCanvasMessage.RestoredPlaylist({ scope, ids: ['03', 'unknown', '01'] }))
+        .send(
+          ListeningCanvasMessage.RestoredPlaylist({
+            scope,
+            recordingIds: ['03', 'unknown', '01'],
+          }),
+        )
 
-      assert.deepEqual(story.model.selectedIds, ['03', '01'])
-
-      story.send(ListeningCanvasMessage.ToggledTrack({ id: '06' }))
-
-      assert.deepEqual(story.model.selectedIds, ['03', '01', '06'])
+      assert.deepEqual(story.model.selectedRecordingIds, [secondRecording, firstRecording])
       assert.equal(
         storage.values.get('gbfm:canvas:boneless:post-1:alice:playlist'),
-        JSON.stringify(['03', '01', '06']),
+        JSON.stringify([secondRecording, firstRecording]),
       )
 
-      story.send(ListeningCanvasMessage.ChangedSelection({ ids: ['01', '03'] }))
+      story.send(ListeningCanvasMessage.ToggledTrack({ recordingId: thirdRecording }))
 
-      assert.deepEqual(story.model.selectedIds, ['01', '03'])
+      assert.deepEqual(story.model.selectedRecordingIds, [
+        secondRecording,
+        firstRecording,
+        thirdRecording,
+      ])
       assert.equal(
         storage.values.get('gbfm:canvas:boneless:post-1:alice:playlist'),
-        JSON.stringify(['01', '03']),
+        JSON.stringify([secondRecording, firstRecording, thirdRecording]),
+      )
+
+      story.send(
+        ListeningCanvasMessage.ChangedSelection({
+          recordingIds: [firstRecording, secondRecording],
+        }),
+      )
+
+      assert.deepEqual(story.model.selectedRecordingIds, [firstRecording, secondRecording])
+      assert.equal(
+        storage.values.get('gbfm:canvas:boneless:post-1:alice:playlist'),
+        JSON.stringify([firstRecording, secondRecording]),
       )
     }),
   )

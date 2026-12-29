@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
-import { type PlaylistTarget, playlistStorage, playlistTargetStorage } from './storage'
+import {
+  legacyCanvasPlaylistKey,
+  type PlaylistTarget,
+  playlistStorage,
+  playlistTargetStorage,
+} from './storage'
 
 const makeStorage = () => {
   const values = new Map<string, string>()
@@ -17,15 +22,15 @@ const makeStorage = () => {
   }
 }
 
-const legacyKey = 'gbfm:canvas:boneless:playlist'
+const legacyKey = legacyCanvasPlaylistKey('boneless')
 
 describe('canvas playlist storage', () => {
   it('keeps ordered selections separate per user and content', () => {
     const storage = makeStorage()
     const alice = playlistStorage('boneless', { identity: 'alice', contentId: 'post-1' })
 
-    expect(alice.write(['03', '01', '06'], storage)).toBe(true)
-    expect(alice.read(storage)).toEqual(['03', '01', '06'])
+    expect(alice.write(['spotify:track:03', 'spotify:track:01'], storage)).toBe(true)
+    expect(alice.read(storage)).toEqual(['spotify:track:03', 'spotify:track:01'])
     expect(
       playlistStorage('boneless', { identity: 'bob', contentId: 'post-1' }).read(storage),
     ).toEqual([])
@@ -35,26 +40,28 @@ describe('canvas playlist storage', () => {
     expect(storage.getItem(legacyKey)).toBeNull()
   })
 
-  it('preserves anonymous legacy picks and migrates them once to the first signed-in scope', () => {
+  it('does not expose or migrate unowned legacy picks to anonymous or signed-in scopes', () => {
     const storage = makeStorage()
-    storage.setItem(legacyKey, JSON.stringify(['01', '03']))
+    const legacyRaw = JSON.stringify(['01', '03'])
+
+    storage.setItem(legacyKey, legacyRaw)
 
     const anonymous = playlistStorage('boneless', { identity: 'anonymous', contentId: 'post-1' })
-
-    expect(anonymous.read(storage)).toEqual(['01', '03'])
-    expect(storage.getItem(legacyKey)).toBe(JSON.stringify(['01', '03']))
-
-    anonymous.write(['03', '01'], storage)
-
-    expect(storage.getItem(legacyKey)).toBe(JSON.stringify(['03', '01']))
-
     const alice = playlistStorage('boneless', { identity: 'alice', contentId: 'post-1' })
+    const bob = playlistStorage('boneless', { identity: 'bob', contentId: 'post-1' })
 
-    expect(alice.read(storage)).toEqual(['03', '01'])
-    expect(storage.getItem(legacyKey)).toBeNull()
-    expect(
-      playlistStorage('boneless', { identity: 'bob', contentId: 'post-1' }).read(storage),
-    ).toEqual([])
+    expect(anonymous.read(storage)).toEqual([])
+    expect(alice.read(storage)).toEqual([])
+    expect(bob.read(storage)).toEqual([])
+    expect(storage.getItem(legacyKey)).toBe(legacyRaw)
+
+    anonymous.write(['spotify:track:01'], storage)
+    alice.write(['spotify:track:03'], storage)
+
+    expect(anonymous.read(storage)).toEqual(['spotify:track:01'])
+    expect(alice.read(storage)).toEqual(['spotify:track:03'])
+    expect(bob.read(storage)).toEqual([])
+    expect(storage.getItem(legacyKey)).toBe(legacyRaw)
   })
 
   it('ignores malformed playlist data instead of throwing', () => {

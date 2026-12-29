@@ -2,15 +2,17 @@ import { UiSchema } from '@effect/ui'
 import { Html } from '@effect/ui/html'
 import { HtmlLocator } from '@effect/ui/html/testing'
 import { Locator, TestHost } from '@effect/ui/testing'
-import { Effect, Layer, Predicate, Schema, Stream } from 'effect'
+import { Deferred, Effect, Layer, Predicate, Schema, Stream } from 'effect'
 import { describe, expect, it } from 'vitest'
 
 import { AppleConnection, emptyAppleSnapshot } from '../../apple-music/connection'
 import type { AppleOperation } from '../../apple-music/connection'
 import { SpotifyConnection, SpotifyConnectionError } from '../../spotify/connection'
+import { playlistWriteJournalKey } from '../../spotify/playlist-journal'
 import { AppleProviderNoDeps, PerformApple } from '../apple-music/provider'
 import { runWithLayer } from '../player/testing'
 import { PerformSpotify, ReadSpotifyStatus } from '../spotify/commands'
+import { SpotifyProviderMessage } from '../spotify/domain'
 import { SpotifyProvider } from '../spotify/provider'
 import type { CanvasPlaylistTrack } from './contracts'
 import { CanvasPlaylist } from './playlist'
@@ -19,9 +21,13 @@ const firstUri = 'spotify:track:1111111111111111111111'
 
 const secondUri = 'spotify:track:2222222222222222222222'
 
+const thirdUri = 'spotify:track:3333333333333333333333'
+
 const tracks: ReadonlyArray<CanvasPlaylistTrack> = [
   {
     id: '01',
+    recordingId: firstUri,
+    aliases: [firstUri, 'spotify:track:1111111111111111111111', '01'],
     title: 'First',
     artist: 'Artist A',
     spotify: 'https://open.spotify.com/track/1111111111111111111111',
@@ -29,6 +35,8 @@ const tracks: ReadonlyArray<CanvasPlaylistTrack> = [
   },
   {
     id: '03',
+    recordingId: secondUri,
+    aliases: [secondUri, '03'],
     title: 'Second',
     artist: 'Artist B',
     spotify: 'https://open.spotify.com/track/2222222222222222222222',
@@ -36,6 +44,8 @@ const tracks: ReadonlyArray<CanvasPlaylistTrack> = [
   },
   {
     id: '06',
+    recordingId: thirdUri,
+    aliases: [thirdUri, '06'],
     title: 'Third',
     artist: 'Artist C',
     spotify: 'https://open.spotify.com/track/3333333333333333333333',
@@ -43,37 +53,64 @@ const tracks: ReadonlyArray<CanvasPlaylistTrack> = [
 ]
 
 const AppMessage = UiSchema.TaggedEnum({
-  ChangedSelection: { ids: Schema.Array(Schema.String) },
+  ChangedSelection: { recordingIds: Schema.Array(Schema.String) },
+})
+
+const DisconnectMessage = UiSchema.TaggedEnum({
+  ClickedDisconnect: {},
+})
+
+const DisconnectProbe = Html.component({
+  name: 'CanvasPlaylistDisconnectProbe',
+  model: Schema.Null,
+  message: DisconnectMessage,
+  reads: { spotify: SpotifyProvider },
+}).make({
+  init: () => null,
+  update: {
+    ClickedDisconnect: ($) => $.send(SpotifyProvider, SpotifyProviderMessage.RequestedDisconnect()),
+  },
+  view: (h) =>
+    h.button
+      .attr('type', 'button')
+      .attr('aria-label', 'disconnect probe')
+      .on('click', DisconnectMessage.ClickedDisconnect())
+      .children('Disconnect'),
 })
 
 const Probe = Html.component({
   name: 'CanvasPlaylistTestProbe',
   props: Schema.Struct({ initialSelected: Schema.Array(Schema.String) }),
-  model: Schema.Struct({ selectedIds: Schema.Array(Schema.String) }),
+  model: Schema.Struct({ recordingIds: Schema.Array(Schema.String) }),
   message: AppMessage,
   reads: { spotify: SpotifyProvider },
 }).make({
-  init: ({ props }) => ({ selectedIds: [...props.initialSelected] }),
-  update: { ChangedSelection: ($, { ids }) => $.evolve({ selectedIds: [...ids] }) },
+  init: ({ props }) => ({ recordingIds: [...props.initialSelected] }),
+  update: {
+    ChangedSelection: ($, { recordingIds }) => $.evolve({ recordingIds: [...recordingIds] }),
+  },
   view: (h, model) =>
-    CanvasPlaylist(h, {
-      props: {
-        name: 'boneless',
-        identity: 'listener',
-        contentId: 'post-1',
-        title: 'Boneless',
-        mediaBase: '/canvas-media',
-        open: true,
-        selectedIds: model.selectedIds,
-        tracks,
-        spotifyInteractive: h.reads.spotify.interactive,
-        spotifyIdentity: h.reads.spotify.identity,
-        spotifyRevision: h.reads.spotify.revision,
-      },
-      onEmit: {
-        ChangedSelection: ({ ids }) => AppMessage.ChangedSelection({ ids }),
-      },
-    }),
+    h.div.children(
+      CanvasPlaylist(h, {
+        props: {
+          name: 'boneless',
+          identity: 'listener',
+          contentId: 'post-1',
+          title: 'Boneless',
+          mediaBase: '/canvas-media',
+          open: true,
+          recordingIds: model.recordingIds,
+          tracks,
+          spotifyInteractive: h.reads.spotify.interactive,
+          spotifyIdentity: h.reads.spotify.identity,
+          spotifyRevision: h.reads.spotify.revision,
+        },
+        onEmit: {
+          ChangedSelection: ({ recordingIds }) => AppMessage.ChangedSelection({ recordingIds }),
+        },
+      }),
+      DisconnectProbe(h, {}),
+    ),
 })
 
 const App = Html.component({
@@ -192,7 +229,9 @@ describe('canvas playlist panel', () => {
     await runWithLayer(
       layers(service()),
       Effect.gen(function* () {
-        const root = yield* TestHost.mount(App, { initialSelected: ['03', '01'] })
+        const root = yield* TestHost.mount(App, {
+          initialSelected: [secondUri, firstUri],
+        })
 
         yield* TestHost.settle
 
@@ -257,7 +296,11 @@ describe('canvas playlist panel', () => {
           Effect.sync(() => {
             appended.push({ playlistId: input.playlistId, uris: [...input.uris] })
 
-            return { playlistId: input.playlistId, uris: [...input.uris] }
+            return {
+              playlistId: input.playlistId,
+              uris: [...input.uris],
+              snapshot: { playlistId: input.playlistId, uris: [firstUri, ...input.uris] },
+            }
           }),
       },
     })
@@ -265,7 +308,9 @@ describe('canvas playlist panel', () => {
     await runWithLayer(
       layers(connection),
       Effect.gen(function* () {
-        const root = yield* TestHost.mount(App, { initialSelected: ['01', '03'] })
+        const root = yield* TestHost.mount(App, {
+          initialSelected: [firstUri, secondUri],
+        })
 
         yield* TestHost.settle
 
@@ -318,7 +363,7 @@ describe('canvas playlist panel', () => {
       withStorage(
         storage,
         Effect.gen(function* () {
-          const root = yield* TestHost.mount(App, { initialSelected: ['01'] })
+          const root = yield* TestHost.mount(App, { initialSelected: [firstUri] })
 
           yield* TestHost.settle
 
@@ -365,7 +410,7 @@ describe('canvas playlist panel', () => {
     await runWithLayer(
       layers(connection),
       Effect.gen(function* () {
-        const root = yield* TestHost.mount(App, { initialSelected: ['01'] })
+        const root = yield* TestHost.mount(App, { initialSelected: [firstUri] })
 
         yield* TestHost.settle
         Locator.fire(root.get(button('Choose a playlist')), 'click')
@@ -420,7 +465,7 @@ describe('canvas playlist panel', () => {
     await runWithLayer(
       layers(connection),
       Effect.gen(function* () {
-        const root = yield* TestHost.mount(App, { initialSelected: ['01'] })
+        const root = yield* TestHost.mount(App, { initialSelected: [firstUri] })
 
         yield* TestHost.settle
         Locator.fire(root.get(button('Choose a playlist')), 'click')
@@ -440,6 +485,125 @@ describe('canvas playlist panel', () => {
     )
   })
 
+  it('keeps a pending append owned when disconnect is requested, then allows disconnect after completion', async () => {
+    const gate = Deferred.makeUnsafe<{
+      readonly playlistId: string
+      readonly uris: ReadonlyArray<string>
+      readonly snapshot: { readonly playlistId: string; readonly uris: ReadonlyArray<string> }
+    }>()
+
+    let disconnects = 0
+
+    const connection = service({
+      disconnect: Effect.sync(() => {
+        disconnects += 1
+
+        return { connected: false, name: '' }
+      }),
+      playlists: {
+        list: Effect.succeed([
+          {
+            id: 'pl-1',
+            name: 'Road',
+            ownerName: 'Listener',
+            trackCount: 1,
+            collaborative: false,
+            owned: true,
+          },
+        ]),
+        inspect: (playlistId) => Effect.succeed({ playlistId, uris: [] }),
+        append: (input) =>
+          Deferred.await(gate).pipe(
+            Effect.as({
+              playlistId: input.playlistId,
+              uris: [...input.uris],
+              snapshot: { playlistId: input.playlistId, uris: [...input.uris] },
+            }),
+          ),
+      },
+    })
+
+    await runWithLayer(
+      layers(connection),
+      Effect.gen(function* () {
+        const root = yield* TestHost.mount(App, { initialSelected: [firstUri] })
+
+        yield* TestHost.settle
+        Locator.fire(root.get(button('Choose a playlist')), 'click')
+        yield* TestHost.settle
+        Locator.fire(root.get(Locator.tag('select')), 'change', { value: 'pl-1' })
+        yield* TestHost.settle
+        Locator.fire(root.get(button('Add 1 track to playlist')), 'click')
+        yield* TestHost.settle
+
+        Locator.fire(root.get(Locator.attr('aria-label', 'disconnect probe')), 'click')
+        yield* TestHost.settle
+        expect(disconnects).toBe(0)
+
+        yield* Deferred.succeed(gate, {
+          playlistId: 'pl-1',
+          uris: [firstUri],
+          snapshot: { playlistId: 'pl-1', uris: [firstUri] },
+        })
+        yield* TestHost.settle
+
+        expect(root.text()).toContain('Added 1 track to your Spotify playlist.')
+        expect(disconnects).toBe(0)
+
+        Locator.fire(root.get(Locator.attr('aria-label', 'disconnect probe')), 'click')
+        yield* TestHost.settle
+        expect(disconnects).toBe(1)
+      }),
+    )
+  })
+
+  it('shows a persistent journal block for the exact Spotify account and playlist', async () => {
+    const storage = makeStorage({
+      'gbfm:canvas:boneless:post-1:listener:target': JSON.stringify({
+        provider: 'spotify',
+        playlistId: 'pl-1',
+        name: 'Road',
+      }),
+      [playlistWriteJournalKey('me', 'pl-1')]: JSON.stringify({
+        version: 1,
+        accountId: 'me',
+        playlistId: 'pl-1',
+        uris: [firstUri],
+      }),
+    })
+
+    await runWithLayer(
+      layers(
+        service({
+          status: Effect.succeed({ connected: true, id: 'me', name: 'Listener' }),
+          playlists: {
+            list: Effect.succeed([]),
+            inspect: (playlistId) => Effect.succeed({ playlistId, uris: [] }),
+            append: (input) =>
+              Effect.succeed({
+                playlistId: input.playlistId,
+                uris: [],
+                snapshot: { playlistId: input.playlistId, uris: [] },
+              }),
+          },
+        }),
+      ),
+      withStorage(
+        storage,
+        Effect.gen(function* () {
+          const root = yield* TestHost.mount(App, { initialSelected: [firstUri] })
+
+          yield* TestHost.settle
+          Locator.fire(root.get(button('Check playlist')), 'click')
+          yield* TestHost.settle
+
+          expect(root.text()).toContain('blocked because a previous update could not be confirmed')
+          expect(root.query(button('Add 1 track to playlist'))).toBeUndefined()
+        }),
+      ),
+    )
+  })
+
   it('creates a new Apple playlist only from exact song links in the shared selection', async () => {
     const performed: Array<AppleOperation> = []
 
@@ -449,7 +613,12 @@ describe('canvas playlist panel', () => {
           playlists: {
             list: Effect.succeed([]),
             inspect: (playlistId) => Effect.succeed({ playlistId, uris: [] }),
-            append: (input) => Effect.succeed({ playlistId: input.playlistId, uris: [] }),
+            append: (input) =>
+              Effect.succeed({
+                playlistId: input.playlistId,
+                uris: [],
+                snapshot: { playlistId: input.playlistId, uris: [] },
+              }),
           },
         }),
         (operation) =>
@@ -460,7 +629,9 @@ describe('canvas playlist panel', () => {
           }),
       ),
       Effect.gen(function* () {
-        const root = yield* TestHost.mount(AppleApp, { initialSelected: ['01', '03'] })
+        const root = yield* TestHost.mount(AppleApp, {
+          initialSelected: [firstUri, secondUri],
+        })
 
         yield* TestHost.settle
 

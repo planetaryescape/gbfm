@@ -13,9 +13,13 @@ const firstUri = 'spotify:track:1111111111111111111111'
 
 const secondUri = 'spotify:track:2222222222222222222222'
 
+const firstId = 'gbfm:track:aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+
 const tracks: ReadonlyArray<CanvasPlaylistTrack> = [
   {
     id: '01',
+    recordingId: firstId,
+    aliases: [firstId, firstUri, '01'],
     title: 'First',
     artist: 'Artist A',
     spotify: 'https://open.spotify.com/track/1111111111111111111111',
@@ -23,6 +27,8 @@ const tracks: ReadonlyArray<CanvasPlaylistTrack> = [
   },
   {
     id: '03',
+    recordingId: secondUri,
+    aliases: [secondUri, '03'],
     title: 'Second',
     artist: 'Artist B',
     spotify: 'https://open.spotify.com/track/2222222222222222222222',
@@ -30,6 +36,8 @@ const tracks: ReadonlyArray<CanvasPlaylistTrack> = [
   },
   {
     id: '06',
+    recordingId: 'spotify:playlist:not-a-track',
+    aliases: ['spotify:playlist:not-a-track', '06'],
     title: 'Third',
     artist: 'Artist C',
     spotify: 'https://open.spotify.com/playlist/not-a-track',
@@ -37,6 +45,8 @@ const tracks: ReadonlyArray<CanvasPlaylistTrack> = [
   },
   {
     id: '07',
+    recordingId: 'spotify:track:4444444444444444444444',
+    aliases: ['spotify:track:4444444444444444444444', '07'],
     title: 'Fourth',
     artist: 'Artist D',
     spotify: 'https://open.spotify.com/track/2222222222222222222222',
@@ -45,12 +55,13 @@ const tracks: ReadonlyArray<CanvasPlaylistTrack> = [
 ]
 
 describe('canvas playlist sync selection', () => {
-  it('keeps the local selection order and ignores unknown ids', () => {
-    expect(chosenTracks(['06', 'missing', '01'], tracks).map((track) => track.id)).toEqual([
-      '06',
-      '01',
-    ])
-    expect(spotifyCopyText(['03', '01'], tracks)).toBe(
+  it('keeps the local recording order and ignores unknown ids', () => {
+    expect(
+      chosenTracks(['spotify:playlist:not-a-track', 'missing', firstId], tracks).map(
+        (track) => track.recordingId,
+      ),
+    ).toEqual(['spotify:playlist:not-a-track', firstId])
+    expect(spotifyCopyText([secondUri, firstId], tracks)).toBe(
       [
         'https://open.spotify.com/track/2222222222222222222222',
         'https://open.spotify.com/track/1111111111111111111111',
@@ -65,20 +76,34 @@ describe('canvas playlist sync selection', () => {
   })
 
   it('returns only missing Spotify tracks in local order without duplicates or unlinked tracks', () => {
-    const coverage = missingSpotifyTracks(['06', '03', '01', '07'], tracks, [firstUri])
+    const coverage = missingSpotifyTracks(
+      ['spotify:playlist:not-a-track', secondUri, firstId, 'spotify:track:4444444444444444444444'],
+      tracks,
+      [firstUri],
+    )
 
     expect(coverage).toEqual({
       selectedCount: 4,
       linkedCount: 3,
       unlinkedCount: 1,
-      missing: [{ id: '03', title: 'Second', uri: secondUri }],
+      missing: [{ recordingId: secondUri, title: 'Second', uri: secondUri }],
       missingUris: [secondUri],
     })
-    expect(missingSpotifyTracks(['01'], tracks, [firstUri]).missingUris).toEqual([])
+    expect(missingSpotifyTracks([firstId], tracks, [firstUri]).missingUris).toEqual([])
   })
 
   it('exports only exact Apple song links in order and deduplicates by song id', () => {
-    expect(appleSongLinks(['01', '03', '06', '07'], tracks)).toEqual([
+    expect(
+      appleSongLinks(
+        [
+          firstId,
+          secondUri,
+          'spotify:playlist:not-a-track',
+          'spotify:track:4444444444444444444444',
+        ],
+        tracks,
+      ),
+    ).toEqual([
       'https://music.apple.com/za/album/first/123?i=456',
       'https://music.apple.com/za/song/third/321',
     ])

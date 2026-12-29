@@ -2,6 +2,10 @@ import { Command, Subscription, UiSchema } from '@effect/ui'
 import { Html } from '@effect/ui/html'
 import { Data, Effect, Predicate, Schema, Stream } from 'effect'
 
+import {
+  browserPlaylistJournalStorage,
+  playlistWriteJournalState,
+} from '../../spotify/playlist-journal'
 import { AppleActions } from '../apple-music/actions'
 import { ApplePlaylist } from '../apple-music/playlist'
 import { AppleProviderNoDeps } from '../apple-music/provider'
@@ -25,7 +29,7 @@ const CanvasPlaylistProps = Schema.Struct({
   title: Schema.String,
   mediaBase: Schema.String,
   open: Schema.Boolean,
-  selectedIds: Schema.Array(Schema.String),
+  recordingIds: Schema.Array(Schema.String),
   tracks: Schema.Array(CanvasPlaylistTrack),
   spotifyInteractive: Schema.Boolean,
   spotifyIdentity: Schema.String,
@@ -39,13 +43,13 @@ const CanvasPlaylistModel = Schema.Struct({
 })
 
 export const CanvasPlaylistEvents = UiSchema.TaggedEnum({
-  ChangedSelection: { ids: Schema.Array(Schema.String) },
+  ChangedSelection: { recordingIds: Schema.Array(Schema.String) },
 })
 
 export const CanvasPlaylistMessage = UiSchema.TaggedEnum({
   RestoredTarget: { target: Schema.NullOr(PlaylistTarget) },
   SelectedTarget: { playlistId: Schema.String },
-  RemovedTrack: { id: Schema.String },
+  RemovedTrack: { recordingId: Schema.String },
   AddedWholeWalk: {},
   RequestedListPlaylists: {},
   RequestedInspect: {},
@@ -170,16 +174,21 @@ export const CanvasPlaylist = Html.component({
         SpotifyProviderMessage.RequestedPlaylistInspect({ playlistId: playlist.id }),
       )
     },
-    RemovedTrack: ($, { id }) =>
+    RemovedTrack: ($, { recordingId }) =>
       $.emit(
         CanvasPlaylistEvents.ChangedSelection({
-          ids: $.props.selectedIds.filter((selected) => selected !== id),
+          recordingIds: $.props.recordingIds.filter((selected) => selected !== recordingId),
         }),
       ),
     AddedWholeWalk: ($) =>
       $.emit(
         CanvasPlaylistEvents.ChangedSelection({
-          ids: [...new Set([...$.props.selectedIds, ...$.props.tracks.map((track) => track.id)])],
+          recordingIds: [
+            ...new Set([
+              ...$.props.recordingIds,
+              ...$.props.tracks.map((track) => track.recordingId),
+            ]),
+          ],
         }),
       ),
     RequestedListPlaylists: ($) => {
@@ -213,7 +222,7 @@ export const CanvasPlaylist = Html.component({
 
       if (provider.playlistUncertain.includes(attemptKey)) return $.model
 
-      const coverage = missingSpotifyTracks($.props.selectedIds, $.props.tracks, snapshot.uris)
+      const coverage = missingSpotifyTracks($.props.recordingIds, $.props.tracks, snapshot.uris)
 
       if (coverage.missingUris.length === 0 || coverage.missingUris.length > 100) return $.model
 
@@ -239,7 +248,7 @@ export const CanvasPlaylist = Html.component({
     RequestedRefreshStatus: ($) =>
       $.send(SpotifyProvider, SpotifyProviderMessage.RequestedRefreshStatus()),
     RequestedCopy: ($) => {
-      const text = spotifyCopyText($.props.selectedIds, $.props.tracks)
+      const text = spotifyCopyText($.props.recordingIds, $.props.tracks)
 
       if (text.length === 0) return $.model
 
@@ -251,10 +260,10 @@ export const CanvasPlaylist = Html.component({
     const props = h.props
     const provider = h.reads.spotify
     const apple = h.reads.apple
-    const byId = new Map(props.tracks.map((track) => [track.id, track]))
+    const byRecordingId = new Map(props.tracks.map((track) => [track.recordingId, track]))
 
-    const chosen = props.selectedIds.flatMap((id) => {
-      const track = byId.get(id)
+    const chosen = props.recordingIds.flatMap((recordingId) => {
+      const track = byRecordingId.get(recordingId)
 
       return track ? [track] : []
     })
@@ -277,26 +286,37 @@ export const CanvasPlaylist = Html.component({
       target !== null && snapshot?.playlistId === target.playlistId ? snapshot : null
 
     const coverage = currentSnapshot
-      ? missingSpotifyTracks(props.selectedIds, props.tracks, currentSnapshot.uris)
+      ? missingSpotifyTracks(props.recordingIds, props.tracks, currentSnapshot.uris)
       : null
 
     const attemptKey = target
       ? playlistAttemptKey(props.name, props.contentId, target.playlistId)
       : null
 
-    const locked = attemptKey !== null && provider.playlistUncertain.includes(attemptKey)
+    const accountId = status?.id ?? ''
+
+    const journalState =
+      target !== null && accountId.length > 0
+        ? playlistWriteJournalState(browserPlaylistJournalStorage(), accountId, target.playlistId)
+        : 'clear'
+
+    const journalBlocked = journalState === 'blocked'
+    const journalUnavailable = journalState === 'unavailable'
+
+    const locked =
+      (attemptKey !== null && provider.playlistUncertain.includes(attemptKey)) || journalBlocked
 
     const actionLabel = (pending: boolean, pendingText: string, label: string) =>
       pending ? pendingText : label
 
     const row = (track: CanvasPlaylistTrack) =>
-      h.li.key(track.id).children(
+      h.li.key(track.recordingId).children(
         h.img.attr('src', `${props.mediaBase}/art/${track.id}.jpg`).attr('alt', ''),
         h.div.children(h.b.children(track.title), h.span.children(track.artist)),
         h.button
           .attr('type', 'button')
           .attr('aria-label', `Remove ${track.title}`)
-          .on('click', CanvasPlaylistMessage.RemovedTrack({ id: track.id }))
+          .on('click', CanvasPlaylistMessage.RemovedTrack({ recordingId: track.recordingId }))
           .children('Remove'),
       )
 
@@ -356,7 +376,7 @@ export const CanvasPlaylist = Html.component({
         : h.div.class('canvas-playlist-picker').children(
             playlists && playlists.length === 0
               ? h.p.children(
-                  'No own or collaborative Spotify playlists were found. Create one in Spotify, then refresh.',
+                  'No owned Spotify playlists were found. Create one in Spotify, then refresh.',
                 )
               : h.select
                   .attr('aria-label', 'Choose a Spotify playlist')
@@ -414,12 +434,28 @@ export const CanvasPlaylist = Html.component({
     const sync = (() => {
       if (target === null) return null
 
+      if (journalUnavailable)
+        return h.p
+          .attr('role', 'alert')
+          .class('canvas-playlist-warning')
+          .children(
+            'Browser storage is unavailable, so playlist updates are disabled until site storage works.',
+          )
+
+      if (journalBlocked)
+        return h.p
+          .attr('role', 'alert')
+          .class('canvas-playlist-warning')
+          .children(
+            'Playlist updates for this Spotify playlist are blocked because a previous update could not be confirmed. Check Spotify before clearing the saved write record.',
+          )
+
       if (locked)
         return h.p
           .attr('role', 'alert')
           .class('canvas-playlist-warning')
           .children(
-            'A previous playlist update could not be confirmed. Check the playlist in Spotify before trying again. Syncing is locked for this session.',
+            'A previous playlist update could not be confirmed. Check the playlist in Spotify before trying again. Playlist updates are locked for this session.',
           )
 
       if (inspectPending)
@@ -474,7 +510,9 @@ export const CanvasPlaylist = Html.component({
           ),
         h.ul
           .class('canvas-playlist-missing')
-          .children(...coverage.missing.map((track) => h.li.key(track.id).children(track.title))),
+          .children(
+            ...coverage.missing.map((track) => h.li.key(track.recordingId).children(track.title)),
+          ),
         unlinked,
         h.button
           .attr('type', 'button')
@@ -499,7 +537,7 @@ export const CanvasPlaylist = Html.component({
         h.p
           .class('canvas-playlist-hint')
           .children(
-            'Only missing tracks are appended to the end. Existing playlist tracks and order are left unchanged. Nothing is added until you click.',
+            'Each update re-checks the playlist and appends only missing tracks to the end. Existing tracks and order are not removed or changed. Spotify has no conditional append, so another app adding a track at the same moment can still create a duplicate. Nothing is added until you click.',
           ),
       )
     })()
@@ -546,7 +584,9 @@ export const CanvasPlaylist = Html.component({
             ),
           h.p
             .class('canvas-playlist-hint')
-            .children('Only playlists you own or can edit in Spotify are offered.'),
+            .children(
+              'Only playlists you own in Spotify are offered. Collaborative playlists are not offered yet.',
+            ),
         )
 
       const connectedName = status?.name.length
@@ -569,7 +609,7 @@ export const CanvasPlaylist = Html.component({
         )
     })()
 
-    const appleUrls = appleSongLinks(props.selectedIds, props.tracks)
+    const appleUrls = appleSongLinks(props.recordingIds, props.tracks)
 
     const appleBody = (() => {
       if (chosen.length === 0)

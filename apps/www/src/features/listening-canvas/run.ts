@@ -9,6 +9,7 @@ import { element } from './dom'
 import { listenForGestures } from './gestures'
 import { createLanes } from './lanes'
 import { canvasStorage } from './storage'
+import { canvasRecordingId } from './track-identity'
 
 const NOTICE_MS = 4000
 
@@ -26,11 +27,11 @@ const ARROWS = new Map([
 interface CanvasOptions {
   readonly canvas: CanvasDefinition
   readonly mediaUrl: (path: string) => string
-  readonly selectedIds: ReadonlyArray<string>
+  readonly selectedRecordingIds: ReadonlyArray<string>
   readonly playlistOpen: boolean
   readonly onStarted: () => void
   readonly onTracks: (tracks: ReadonlyArray<CanvasTrack>) => void
-  readonly onToggleTrack: (id: string) => void
+  readonly onToggleTrack: (recordingId: string) => void
   readonly onPlaylistOpen: (open: boolean) => void
 }
 
@@ -49,7 +50,7 @@ export const runCanvas = (host: HTMLElement, options: CanvasOptions) => {
   let frame = 0
   let noticeTimer: ReturnType<typeof setTimeout> | undefined
   const heard = new Set<string>()
-  let selectedIds = new Set(options.selectedIds)
+  let selectedRecordingIds = new Set(options.selectedRecordingIds)
   let playlistOpen = options.playlistOpen
 
   const route = element(document, 'canvas', { class: 'canvas-route', 'aria-hidden': 'true' })
@@ -142,13 +143,17 @@ export const runCanvas = (host: HTMLElement, options: CanvasOptions) => {
     controls.play.textContent = started ? running : 'Start the walk'
     controls.previous.hidden = !neighbour(-1)
     controls.next.hidden = !neighbour(1)
-    controls.add.hidden = !started
+    const currentRecordingId = now ? canvasRecordingId(now.track) : null
+    controls.add.hidden = !started || currentRecordingId === null
     controls.restart.hidden = !started
     controls.loop.hidden = !started
     dock.sound.hidden = !started
     controls.loop.setAttribute('aria-pressed', String(deck.looping()))
-    controls.add.textContent = now && selectedIds.has(now.track.id) ? 'Added' : 'Add to playlist'
-    controls.playlist.textContent = `Your playlist (${selectedIds.size})`
+    controls.add.textContent =
+      currentRecordingId && selectedRecordingIds.has(currentRecordingId)
+        ? 'Added'
+        : 'Add to playlist'
+    controls.playlist.textContent = `Your playlist (${selectedRecordingIds.size})`
     controls.playlist.setAttribute('aria-expanded', String(playlistOpen))
     controls.resetLayout.hidden = Object.keys(moved).length === 0
     controls.mute.textContent = deck.muted() ? 'Unmute' : 'Mute'
@@ -246,7 +251,10 @@ export const runCanvas = (host: HTMLElement, options: CanvasOptions) => {
   dock.controls.overview.addEventListener('click', overview)
   dock.controls.playlist.addEventListener('click', () => options.onPlaylistOpen(!playlistOpen))
   dock.controls.add.addEventListener('click', () => {
-    if (now) options.onToggleTrack(now.track.id)
+    if (!now) return
+    const recordingId = canvasRecordingId(now.track)
+
+    if (recordingId) options.onToggleTrack(recordingId)
   })
   dock.controls.resetLayout.addEventListener('click', () => {
     moved = {}
@@ -388,10 +396,10 @@ export const runCanvas = (host: HTMLElement, options: CanvasOptions) => {
       deck.pause()
     },
     update: (next: {
-      readonly selectedIds: ReadonlyArray<string>
+      readonly selectedRecordingIds: ReadonlyArray<string>
       readonly playlistOpen: boolean
     }) => {
-      selectedIds = new Set(next.selectedIds)
+      selectedRecordingIds = new Set(next.selectedRecordingIds)
       playlistOpen = next.playlistOpen
       sync()
     },

@@ -1,3 +1,29 @@
+# [2.175.0](https://github.com/planetaryescape/gbfm/compare/v2.174.0...v2.175.0) (2026-12-29)
+
+
+### Bug Fixes
+
+* **apple:** enforce admin token issuance and safe diagnostics ([bf036b2](https://github.com/planetaryescape/gbfm/commit/bf036b2708e0c1f134d9fc04ed3df64a8f5f1021))
+* **apple:** include tracklist songs in ordered playlist exports ([6942e1b](https://github.com/planetaryescape/gbfm/commit/6942e1bc40bda2d1d639fae6062e3f759c184594))
+* **apple:** isolate listener lifecycle and guard playlist write outcomes ([7bffa52](https://github.com/planetaryescape/gbfm/commit/7bffa52b8506ba380b72cce481eb41b611aa9e31))
+* **apple:** prepare browser SDK only when a document exists ([18e08ac](https://github.com/planetaryescape/gbfm/commit/18e08ac4619d8048e53c38ed81a5c1c98da5a376))
+* **apple:** release MusicKit loader resources on every exit ([d11edae](https://github.com/planetaryescape/gbfm/commit/d11edae4bd1a51ebe40d9e106ecaeed1253238a1))
+* **auth:** simplify sign-in layout and inline password reveal ([37ed382](https://github.com/planetaryescape/gbfm/commit/37ed3827ab7047f76e620048e858d20f0933e467))
+* **canvas:** connect map navigation to editorial and text views ([cd9fc1f](https://github.com/planetaryescape/gbfm/commit/cd9fc1fc4aadc5995ff5487260e7f1249aed9184))
+* **canvas:** fit the introduction above responsive controls ([58963cf](https://github.com/planetaryescape/gbfm/commit/58963cfa668f2f18090faffe94e3fca5cacc7e01))
+
+
+### Features
+
+* **apple:** issue origin-bound browser developer tokens ([2f99254](https://github.com/planetaryescape/gbfm/commit/2f99254798168eb0c3fd7e6bfd5a9df10c054b0b))
+* **apple:** resolve editorial song links for ordered playlists ([5ec931f](https://github.com/planetaryescape/gbfm/commit/5ec931fa5c1f9542d085f936e4b179c84d8681f2))
+* **canvas:** add scoped interactive listening runtime ([a3427f1](https://github.com/planetaryescape/gbfm/commit/a3427f132c41195ddb0d3b5a88e06057976330fe))
+* **canvas:** stream private draft media ([690fac8](https://github.com/planetaryescape/gbfm/commit/690fac8f533c273f78824b8e29da53a297508dbb))
+* **editorial:** open listening canvases with article fallback ([c438785](https://github.com/planetaryescape/gbfm/commit/c43878525a5cae4d232f40fa5174822525bca8f3))
+* **editorial:** preserve listening canvas presentation ([c9c47f8](https://github.com/planetaryescape/gbfm/commit/c9c47f85511352768a2b83c5b75d38dadcaea7d9))
+* **editorial:** surface shared listening maps in the reading list ([e082602](https://github.com/planetaryescape/gbfm/commit/e08260208222e72e9910f22e31b15530415b2591))
+* **www:** add scoped Apple Music card playback and library actions ([52c18ba](https://github.com/planetaryescape/gbfm/commit/52c18ba4e490bc101be9c956f09bd59e6a459266))
+
 # [2.174.0](https://github.com/planetaryescape/gbfm/compare/v2.173.0...v2.174.0) (2026-12-29)
 
 

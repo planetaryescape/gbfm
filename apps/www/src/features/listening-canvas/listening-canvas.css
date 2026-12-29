@@ -390,11 +390,15 @@
   accent-color: var(--canvas-light);
 }
 
+.canvas-shell {
+  display: contents;
+}
+
 .canvas-playlist {
   position: absolute;
   right: 16px;
   bottom: calc(var(--canvas-dock, 80px) + 12px);
-  width: min(400px, calc(100% - 32px));
+  width: min(430px, calc(100% - 32px));
   max-height: calc(100% - var(--canvas-dock, 80px) - 28px);
   padding: 18px;
   overflow: auto;
@@ -403,10 +407,106 @@
   color: #1b2436;
 }
 
+.canvas-playlist-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+
+.canvas-playlist-count {
+  color: #55657f;
+  font-size: 13px;
+}
+
 .canvas-playlist h2 {
   margin: 0 0 4px;
   font-size: 22px;
   font-weight: 800;
+}
+
+.canvas-playlist h3 {
+  margin: 0 0 8px;
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.canvas-playlist-section {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid #d5deea;
+}
+
+.canvas-playlist-connection,
+.canvas-playlist-sync,
+.canvas-playlist-picker,
+.canvas-playlist-target {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.canvas-playlist-hint {
+  color: #55657f;
+  font-size: 13px;
+}
+
+.canvas-playlist-notice {
+  color: #273047;
+  font-size: 13px;
+}
+
+.canvas-playlist-error {
+  color: #8a2232;
+  font-size: 13px;
+}
+
+.canvas-playlist-warning {
+  padding: 8px 10px;
+  background: #fff1cc;
+  color: #5d4300;
+  font-size: 13px;
+}
+
+.canvas-playlist select {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 8px;
+  border: 1px solid #c6d1e0;
+  background: #fff;
+  color: #1b2436;
+  font: inherit;
+  font-size: 14px;
+}
+
+.canvas-playlist ul {
+  margin: 0 0 10px;
+  padding-left: 18px;
+  font-size: 13px;
+}
+
+.canvas-playlist .canvas-playlist-missing li {
+  display: list-item;
+  padding: 2px 0;
+}
+
+.listening-canvas .canvas-playlist-section button,
+.listening-canvas .canvas-playlist-connection button {
+  min-height: 44px;
+  padding: 0 12px;
+  background: #dfe7f1;
+  font-size: 14px;
+}
+
+.listening-canvas .canvas-playlist-section button.is-primary {
+  background: #1b2436;
+  color: #fff;
+}
+
+.listening-canvas .canvas-playlist button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
 }
 
 .canvas-playlist p {

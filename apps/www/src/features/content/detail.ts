@@ -347,7 +347,16 @@ export const ContentDetailPageNoDeps = Html.component({
 
     if (canvas?.active)
       return h.article.class('content-detail canvas-detail').children(
-        ListeningCanvas(h, { key: canvas.name, props: canvas }),
+        ListeningCanvas(h, {
+          key: canvas.name,
+          props: {
+            name: canvas.name,
+            mediaBase: canvas.mediaBase,
+            identity: h.props.principalId ?? 'anonymous',
+            contentId: item.id,
+            title: item.title,
+          },
+        }),
         h.nav
           .class('canvas-chrome')
           .attr('aria-label', 'Listening map navigation')

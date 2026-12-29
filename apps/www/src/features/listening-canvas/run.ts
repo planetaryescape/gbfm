@@ -1,14 +1,13 @@
 import { Option, Schema } from 'effect'
 
 import { createCamera, introView } from './camera'
-import { CanvasPeaks, type CanvasDefinition } from './contracts'
+import { CanvasPeaks, type CanvasDefinition, type CanvasTrack } from './contracts'
 import { createCover, createPassages, type PlacedTrack } from './covers'
 import { createDeck } from './deck'
 import { createDock } from './dock'
 import { element } from './dom'
 import { listenForGestures } from './gestures'
 import { createLanes } from './lanes'
-import { createPlaylist } from './playlist'
 import { canvasStorage } from './storage'
 
 const NOTICE_MS = 4000
@@ -27,7 +26,12 @@ const ARROWS = new Map([
 interface CanvasOptions {
   readonly canvas: CanvasDefinition
   readonly mediaUrl: (path: string) => string
+  readonly selectedIds: ReadonlyArray<string>
+  readonly playlistOpen: boolean
   readonly onStarted: () => void
+  readonly onTracks: (tracks: ReadonlyArray<CanvasTrack>) => void
+  readonly onToggleTrack: (id: string) => void
+  readonly onPlaylistOpen: (open: boolean) => void
 }
 
 export const runCanvas = (host: HTMLElement, options: CanvasOptions) => {
@@ -45,6 +49,8 @@ export const runCanvas = (host: HTMLElement, options: CanvasOptions) => {
   let frame = 0
   let noticeTimer: ReturnType<typeof setTimeout> | undefined
   const heard = new Set<string>()
+  let selectedIds = new Set(options.selectedIds)
+  let playlistOpen = options.playlistOpen
 
   const route = element(document, 'canvas', { class: 'canvas-route', 'aria-hidden': 'true' })
   const world = element(document, 'div', { class: 'canvas-world' })
@@ -67,16 +73,6 @@ export const runCanvas = (host: HTMLElement, options: CanvasOptions) => {
     notice.classList.add('is-shown')
     clearTimeout(noticeTimer)
     noticeTimer = setTimeout(() => notice.classList.remove('is-shown'), NOTICE_MS)
-  }
-
-  const copy = async (text: string, done: string) => {
-    try {
-      await window.navigator.clipboard.writeText(text)
-
-      if (!signal.aborted) say(done)
-    } catch {
-      if (!signal.aborted) say('Your browser blocked copying')
-    }
   }
 
   const covers = canvas.tracks.map((track) => {
@@ -111,19 +107,11 @@ export const runCanvas = (host: HTMLElement, options: CanvasOptions) => {
 
   const lanes = createLanes(document, deck)
   const dock = createDock(document, lanes.element)
-
-  const playlist = createPlaylist(document, {
-    tracks: canvas.tracks,
-    storage: storage.playlist,
-    artwork,
-    copy,
-    onChange: () => sync(),
-  })
-
   const passages = createPassages(document, canvas, artwork)
 
   world.append(...passages, ...covers.map((cover) => cover.element))
-  host.replaceChildren(route, viewport, playlist.element, notice, dock.element)
+  host.replaceChildren(route, viewport, notice, dock.element)
+  options.onTracks(canvas.tracks)
 
   const intro = passages[0]
 
@@ -142,7 +130,10 @@ export const runCanvas = (host: HTMLElement, options: CanvasOptions) => {
   const neighbour = (offset: number) => (now ? covers[covers.indexOf(now) + offset] : undefined)
 
   const measureDock = () =>
-    host.style.setProperty('--canvas-dock', `${dock.element.offsetHeight}px`)
+    (host.parentElement ?? host).style.setProperty(
+      '--canvas-dock',
+      `${dock.element.offsetHeight}px`,
+    )
 
   const sync = () => {
     const { controls } = dock
@@ -156,9 +147,9 @@ export const runCanvas = (host: HTMLElement, options: CanvasOptions) => {
     controls.loop.hidden = !started
     dock.sound.hidden = !started
     controls.loop.setAttribute('aria-pressed', String(deck.looping()))
-    controls.add.textContent = now && playlist.has(now.track.id) ? 'Added' : 'Add to playlist'
-    controls.playlist.textContent = `Your playlist (${playlist.size()})`
-    controls.playlist.setAttribute('aria-expanded', String(playlist.open()))
+    controls.add.textContent = now && selectedIds.has(now.track.id) ? 'Added' : 'Add to playlist'
+    controls.playlist.textContent = `Your playlist (${selectedIds.size})`
+    controls.playlist.setAttribute('aria-expanded', String(playlistOpen))
     controls.resetLayout.hidden = Object.keys(moved).length === 0
     controls.mute.textContent = deck.muted() ? 'Unmute' : 'Mute'
     dock.volume.value = String(deck.volume())
@@ -235,11 +226,6 @@ export const runCanvas = (host: HTMLElement, options: CanvasOptions) => {
     camera.aim({ zoom, x: 3570, y: 690 + dock.element.offsetHeight / 2 / zoom })
   }
 
-  const setPlaylistOpen = (shown: boolean) => {
-    playlist.setOpen(shown)
-    sync()
-  }
-
   const press = (cover: PlacedTrack) => (cover === now ? toggle() : open(cover))
 
   for (const cover of covers) {
@@ -258,9 +244,9 @@ export const runCanvas = (host: HTMLElement, options: CanvasOptions) => {
   dock.controls.loop.addEventListener('click', () => deck.setLoop(!deck.looping()))
   dock.controls.mute.addEventListener('click', deck.toggleMute)
   dock.controls.overview.addEventListener('click', overview)
-  dock.controls.playlist.addEventListener('click', () => setPlaylistOpen(!playlist.open()))
+  dock.controls.playlist.addEventListener('click', () => options.onPlaylistOpen(!playlistOpen))
   dock.controls.add.addEventListener('click', () => {
-    if (now) playlist.toggle(now.track.id)
+    if (now) options.onToggleTrack(now.track.id)
   })
   dock.controls.resetLayout.addEventListener('click', () => {
     moved = {}
@@ -319,7 +305,7 @@ export const runCanvas = (host: HTMLElement, options: CanvasOptions) => {
       else if (event.key === 'm' && now) deck.toggleMute()
       else if (event.key === '+' || event.key === '=') camera.zoomBy(1.25)
       else if (event.key === '-') camera.zoomBy(0.8)
-      else if (event.key === 'Escape') setPlaylistOpen(false)
+      else if (event.key === 'Escape') options.onPlaylistOpen(false)
     },
     { signal, capture: true },
   )
@@ -400,6 +386,14 @@ export const runCanvas = (host: HTMLElement, options: CanvasOptions) => {
   return {
     pause: () => {
       deck.pause()
+    },
+    update: (next: {
+      readonly selectedIds: ReadonlyArray<string>
+      readonly playlistOpen: boolean
+    }) => {
+      selectedIds = new Set(next.selectedIds)
+      playlistOpen = next.playlistOpen
+      sync()
     },
     dispose: () => {
       life.abort()

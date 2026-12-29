@@ -27,6 +27,14 @@ Every R2 object must carry matching `post-id` metadata. Keep the directive absen
 until the deployed runtime and private assets are ready. A successful release is
 not evidence that a particular draft or its audio has been provisioned.
 
+## Track collection and playlist workflow
+
+Map selections stay ordered in browser storage scoped by canvas, content ID and GBFM identity. Anonymous picks keep the legacy canvas key; the first signed-in scope that reads them migrates them into its scoped key and removes the legacy entry. The selected target playlist is stored in the same user and content scope.
+
+The playlist panel keeps the existing Spotify link copy and whole-walk actions. For connected Spotify sessions it can load the listener's owned or collaborative playlists, inspect the chosen playlist, and append only missing exact Spotify track URIs after a clear button click. It never removes, replaces or reorders remote tracks and never writes in the background. A definite Spotify rejection can be retried; an unconfirmed append locks that target for the session until the listener checks Spotify and reloads.
+
+Administrators with the existing Apple Music preview can connect Apple Music and create a new private playlist from exact Apple song links in the selection. Apple Music connections are still admin-only and do not offer existing-playlist target sync; that needs a new listener authorization, contract and consent design. Playlist operations use the existing browser Spotify scopes and add no server storage, backend endpoints or MCP tools.
+
 ## MCP coverage
 
 `get_post` and `update_draft` cover reading and selecting a draft's presentation.

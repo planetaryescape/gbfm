@@ -36,6 +36,24 @@ export interface CanvasTrack {
   }
 }
 
+export const CanvasPlaylistTrack = Schema.Struct({
+  id: Schema.String,
+  title: Schema.String,
+  artist: Schema.String,
+  spotify: Schema.String,
+  apple: Schema.optional(Schema.String),
+})
+
+export type CanvasPlaylistTrack = typeof CanvasPlaylistTrack.Type
+
+export const canvasPlaylistTrack = (track: CanvasTrack): CanvasPlaylistTrack => ({
+  id: track.id,
+  title: track.title,
+  artist: track.artist,
+  spotify: track.links.spotify,
+  ...(track.links.apple === undefined ? null : { apple: track.links.apple }),
+})
+
 export interface CanvasLink {
   readonly text: string
   readonly href: string

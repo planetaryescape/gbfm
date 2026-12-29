@@ -21,7 +21,8 @@ import { spotlightStart, spotlightView } from '../../ui/rich-content/spotlight'
 import { Video } from '../../video'
 import { AppleActions } from '../apple-music/actions'
 import { ApplePlaylist } from '../apple-music/playlist'
-import { hasCanvas, ListeningCanvas } from '../listening-canvas'
+import { ListeningCanvas } from '../listening-canvas'
+import { canvasPresentation } from '../listening-canvas/presentation'
 import { contentTrack, DraftBadge } from './cards'
 import { liftTracklist } from './mix-document'
 import { MixNotes } from './mix-notes'
@@ -160,23 +161,6 @@ const spotlightDocument = (props: typeof ContentDetailPageProps.Type) => {
   const preview = import.meta.env.DEV && requested === 'spotlight'
 
   return document.layout === 'spotlight' || preview ? document : null
-}
-
-const canvasOf = (props: typeof ContentDetailPageProps.Type) => {
-  if (props.kind !== 'editorial') return null
-
-  const requested = new URL(props.url).searchParams.get('layout')
-  const canvas = props.item.richContent?.canvas
-
-  if (import.meta.env.DEV && requested === 'boneless')
-    return { name: requested, mediaBase: '/canvas-media' }
-
-  return canvas && hasCanvas(canvas) && requested !== 'text'
-    ? {
-        name: canvas,
-        mediaBase: `/api/content/posts/${encodeURIComponent(props.item.slug)}/canvas`,
-      }
-    : null
 }
 
 export const ContentDetailPageNoDeps = Html.component({
@@ -353,18 +337,15 @@ export const ContentDetailPageNoDeps = Html.component({
           h.slots.actions,
         )
 
-    const canvas = canvasOf(h.props)
-    const availableCanvas = h.props.item.richContent?.canvas
+    const canvas = canvasPresentation({
+      kind,
+      url: h.props.url,
+      name: item.richContent?.canvas,
+      slug: item.slug,
+      preview: import.meta.env.DEV,
+    })
 
-    const canExploreCanvas =
-      kind === 'editorial' && availableCanvas !== undefined && hasCanvas(availableCanvas)
-
-    const textUrl = new URL(h.props.url)
-    textUrl.searchParams.set('layout', 'text')
-    const mapUrl = new URL(h.props.url)
-    mapUrl.searchParams.delete('layout')
-
-    if (canvas)
+    if (canvas?.active)
       return h.article.class('content-detail canvas-detail').children(
         ListeningCanvas(h, { key: canvas.name, props: canvas }),
         h.nav
@@ -374,7 +355,7 @@ export const ContentDetailPageNoDeps = Html.component({
             h.a.attr('href', '/').children('goosebumps.fm'),
             h.a.attr('href', '/editorial').children('← Editorial'),
             item.draft && DraftBadge(h),
-            h.a.attr('href', `${textUrl.pathname}${textUrl.search}`).children('Read as text'),
+            h.a.attr('href', canvas.textHref).children('Read as text'),
             h.slots.actions,
           ),
         h
@@ -402,9 +383,9 @@ export const ContentDetailPageNoDeps = Html.component({
             : 'content-detail mx-auto max-w-5xl px-4 pb-32 pt-6',
       )
       .children(
-        canExploreCanvas &&
+        canvas &&
           h.a
-            .attr('href', `${mapUrl.pathname}${mapUrl.search}`)
+            .attr('href', canvas.mapHref)
             .class('inline-flex min-h-11 items-center underline underline-offset-4')
             .children('Explore map'),
         h.div.class(lifted ? 'mix-main' : 'contents').children(

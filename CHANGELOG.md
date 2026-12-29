@@ -1,3 +1,21 @@
+# [2.176.0](https://github.com/planetaryescape/gbfm/compare/v2.175.0...v2.176.0) (2026-12-29)
+
+
+### Bug Fixes
+
+* **canvas:** scope playlist identities and block unsafe legacy reuse ([856a0c3](https://github.com/planetaryescape/gbfm/commit/856a0c31edaa971741372ff5630eb59fb8879f1d))
+* **editorial:** show detail loading during navigation ([14f94e9](https://github.com/planetaryescape/gbfm/commit/14f94e98bcbf3a1911b05875a9e1c16097c758af))
+* **search:** retain verified scope during page loads ([48485fc](https://github.com/planetaryescape/gbfm/commit/48485fcbb7fac2aac87453537e122b28a83c74fd))
+* **spotify:** journal playlist appends and verify targets ([7fc5972](https://github.com/planetaryescape/gbfm/commit/7fc597253694e54337da0ce8d759f2405bbebddf))
+
+
+### Features
+
+* add private canvas playlist snapshot ([721756f](https://github.com/planetaryescape/gbfm/commit/721756f4d2a959e03b47e2758f4279ac9afccc65))
+* **apple:** read library playlist for authorized import ([ec8f9a6](https://github.com/planetaryescape/gbfm/commit/ec8f9a60c56108f6a01ec120d09ed6451bbbabc2))
+* **canvas:** add durable playlist collection and sync workflow ([250462c](https://github.com/planetaryescape/gbfm/commit/250462cd650ce1b9f8eb362269ebf87a820248b0))
+* **spotify:** support inspected playlist appends ([7b814e8](https://github.com/planetaryescape/gbfm/commit/7b814e822177f5c8c6fb4392763df86c7a15a664))
+
 # [2.175.0](https://github.com/planetaryescape/gbfm/compare/v2.174.0...v2.175.0) (2026-12-29)
 
 

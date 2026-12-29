@@ -1,3 +1,11 @@
+# [2.177.0](https://github.com/planetaryescape/gbfm/compare/v2.176.0...v2.177.0) (2026-12-29)
+
+
+### Features
+
+* **canvas:** drive Boneless map from canonical playlist previews ([86793e2](https://github.com/planetaryescape/gbfm/commit/86793e22f314cff77cf52b2c03b9e90519b73a89))
+* **canvas:** expose safe playlist links and preview audio path ([6f73ef6](https://github.com/planetaryescape/gbfm/commit/6f73ef681a684bec101e6db861304bca6aadd6df))
+
 # [2.176.0](https://github.com/planetaryescape/gbfm/compare/v2.175.0...v2.176.0) (2026-12-29)
 
 

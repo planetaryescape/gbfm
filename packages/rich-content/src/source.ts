@@ -104,6 +104,7 @@ export interface UnresolvedDocument {
   readonly version: 1
   readonly blocks: ReadonlyArray<UnresolvedBlock>
   readonly layout?: RichContentLayout
+  readonly canvas?: string
 }
 
 export interface ParseRichContentResult {
@@ -601,6 +602,28 @@ const layoutOf = (
     return layout
   }, undefined)
 
+const isCanvasDirective = (node: Node) => node.type === 'leafDirective' && node.name === 'canvas'
+
+const CANVAS_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
+
+const canvasOf = (
+  nodes: ReadonlyArray<Node>,
+  diagnostics: Array<RichContentDiagnostic>,
+): string | undefined =>
+  nodes.filter(isCanvasDirective).reduce<string | undefined>((canvas, node) => {
+    const attrs = node.attributes ?? {}
+    const name = attrs.name ?? ''
+
+    if (attrsValid(attrs, ['name']) && name.length <= 64 && CANVAS_NAME.test(name))
+      return canvas ?? name
+
+    diagnostics.push(
+      diagnostic(node, 'warning', 'invalid-directive-attribute', 'Invalid canvas directive'),
+    )
+
+    return canvas
+  }, undefined)
+
 export const parseRichContent = (
   source: string,
   options: ParseRichContentOptions = {},
@@ -622,9 +645,10 @@ export const parseRichContent = (
   // oxlint-disable-next-line typescript/consistent-type-assertions, typescript/no-unsafe-type-assertion, anti-slop/require-safety-comment-for-type-assertion
   const nodes = root.children as Array<Node>
   const layout = layoutOf(nodes, diagnostics)
+  const canvas = canvasOf(nodes, diagnostics)
 
   const content = colonWordNodes(
-    nodes.filter((node) => !isLayoutDirective(node)),
+    nodes.filter((node) => !isLayoutDirective(node) && !isCanvasDirective(node)),
     source,
   )
 
@@ -689,7 +713,12 @@ export const parseRichContent = (
 
   const document: UnresolvedDocument = { version: 1, blocks: projected.slice(0, blockLimit) }
 
-  return { document: layout === undefined ? document : { ...document, layout }, diagnostics }
+  const presented = layout === undefined ? document : { ...document, layout }
+
+  return {
+    document: canvas === undefined ? presented : { ...presented, canvas },
+    diagnostics,
+  }
 }
 
 export const validateForWrite = (

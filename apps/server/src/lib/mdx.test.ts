@@ -155,6 +155,19 @@ describe('MdxService', () => {
 })
 
 describe('rich content layout', () => {
+  test('preserves canvas selection and the original article through embed resolution', async () => {
+    const source =
+      '::canvas{name="boneless"}\n\n## The walk\n\nhttps://www.youtube.com/watch?v=1g826StJhLk'
+
+    const document = renderRichContent(source)
+
+    expect(document.canvas).toBe('boneless')
+    expect(document).not.toHaveProperty('layout')
+    expect(document.blocks.map((block) => block._tag)).toEqual(['Heading', 'ExternalMediaEmbed'])
+    expect(renderRichContent('Original notes.')).not.toHaveProperty('canvas')
+    await expect(Effect.runPromise(validateCanonicalContent(source))).resolves.toBeUndefined()
+  })
+
   test('keeps a spotlight layout through embed resolution', async () => {
     const document = renderRichContent(
       '::layout{name="spotlight"}\n\n## London\n\nhttps://www.youtube.com/watch?v=1g826StJhLk',

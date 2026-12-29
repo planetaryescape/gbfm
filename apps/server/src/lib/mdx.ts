@@ -359,7 +359,10 @@ const resolveDocument = (
 
     const resolved: RichContentDocument = { version: 1, blocks }
 
-    return document.layout === undefined ? resolved : { ...resolved, layout: document.layout }
+    const presented =
+      document.layout === undefined ? resolved : { ...resolved, layout: document.layout }
+
+    return document.canvas === undefined ? presented : { ...presented, canvas: document.canvas }
   })
 
 export const renderRichContent = (source: string): RichContentDocument =>

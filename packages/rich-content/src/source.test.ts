@@ -6,6 +6,56 @@ import { RichContentDocument, SafeUrl } from './schema'
 import { parseRichContent, safeUrl, validateForWrite } from './source'
 
 describe('canonical rich content source', () => {
+  test('selects a canvas without consuming the article or changing its layout', async () => {
+    const source = '::canvas{name="boneless"}\n\n## The walk\n\nThe original notes.'
+    const result = parseRichContent(source)
+
+    expect(result.diagnostics).toEqual([])
+    expect(result.document.canvas).toBe('boneless')
+    expect(result.document).not.toHaveProperty('layout')
+    expect(result.document.blocks.map((block) => block._tag)).toEqual(['Heading', 'Paragraph'])
+    expect(Schema.decodeUnknownSync(RichContentDocument)(result.document)).toEqual(result.document)
+    expect(Exit.isSuccess(await Effect.runPromiseExit(validateForWrite(source)))).toBe(true)
+  })
+
+  test('keeps the first valid canvas and preserves an independent text layout', () => {
+    const result = parseRichContent(
+      '::layout{name="spotlight"}\n\n::canvas{name="first"}\n\n::canvas{name="second"}\n\nNotes.',
+    )
+
+    expect(result.document.canvas).toBe('first')
+    expect(result.document.layout).toBe('spotlight')
+    expect(result.document.blocks).toHaveLength(1)
+  })
+
+  test.each([
+    '::canvas',
+    '::canvas{name="../private"}',
+    '::canvas{name="/boneless"}',
+    '::canvas{name="UPPER"}',
+    '::canvas{name="two--hyphens"}',
+    '::canvas{name="boneless" url="https://example.com"}',
+    `::canvas{name="${'a'.repeat(65)}"}`,
+  ])('rejects invalid canvas selection %s without removing the prose', async (directive) => {
+    const source = `${directive}\n\nOriginal prose.`
+    const result = parseRichContent(source)
+
+    expect(result.document).not.toHaveProperty('canvas')
+    expect(result.document.blocks).toHaveLength(1)
+    expect(result.diagnostics).toContainEqual(
+      expect.objectContaining({ code: 'invalid-directive-attribute' }),
+    )
+    expect(Exit.isFailure(await Effect.runPromiseExit(validateForWrite(source)))).toBe(true)
+  })
+
+  test('does not activate nested canvas directives or add a canvas to plain prose', () => {
+    expect(parseRichContent('Original prose.').document).not.toHaveProperty('canvas')
+    expect(parseRichContent('> ::canvas{name="boneless"}').document).not.toHaveProperty('canvas')
+    expect(parseRichContent('```\n::canvas{name="boneless"}\n```').document).not.toHaveProperty(
+      'canvas',
+    )
+  })
+
   test.each(['re:fikks', 're:prises', 'Re:fikks', 'pre:release', '音:楽'])(
     'preserves the colon-separated word %s in normal and public prose',
     async (word) => {

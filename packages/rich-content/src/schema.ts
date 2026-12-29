@@ -231,6 +231,7 @@ export const RichContentDocument = Schema.Struct({
   version: RichContentVersion,
   blocks: Schema.Array(Block),
   layout: Schema.optional(RichContentLayout),
+  canvas: Schema.optional(Schema.String),
 })
 
 export type RichContentDocument = typeof RichContentDocument.Type

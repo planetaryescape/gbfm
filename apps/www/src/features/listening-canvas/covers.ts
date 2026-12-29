@@ -3,6 +3,14 @@ import { element, prose } from './dom'
 
 export const createCover = (document: Document, track: CanvasTrack, artwork: string) => {
   const image = element(document, 'img', { src: artwork, alt: '', draggable: 'false' })
+  let retries = 0
+
+  image.addEventListener('error', () => {
+    if (retries >= 2) return
+
+    retries += 1
+    image.src = `${artwork}${artwork.includes('?') ? '&' : '?'}retry=${retries}`
+  })
 
   const button = element(
     document,

@@ -65,7 +65,9 @@ export const NewsletterPage = Html.component({
           .children(
             header,
             StatusMessage(h, text),
-            h.a.attr('href', '/').children('Back to goosebumps.fm'),
+            h.p
+              .class('auth-footer')
+              .children(h.a.attr('href', '/').children('Back to goosebumps.fm')),
           ),
       )
     }
@@ -98,7 +100,7 @@ export const NewsletterPage = Html.component({
         subscribing ? ChallengeView(h, sitekey, model.status) : null,
         h.button
           .attr('type', 'submit')
-          .class('auth-submit')
+          .class('btn btn-primary auth-submit')
           .disabled(subscribing && (model.status !== 'ready' || !sitekey))
           .children(submit),
         h.p

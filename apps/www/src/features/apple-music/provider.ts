@@ -113,7 +113,7 @@ export const AppleProviderNoDeps = Provider.make({
   }),
   subscriptions: ({ props }) => [
     Subscription.make('applePrepare', props.enabled, () =>
-      props.enabled && typeof window !== 'undefined'
+      props.enabled && typeof window !== 'undefined' && typeof document !== 'undefined'
         ? Stream.fromEffect(
             Effect.flatMap(AppleConnection, (connection) =>
               connection.prepare.pipe(

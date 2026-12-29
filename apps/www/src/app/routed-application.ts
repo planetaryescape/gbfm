@@ -8,6 +8,8 @@ import * as AsyncResult from 'effect/reactivity/AsyncResult'
 
 import { PageDocument } from '../domain/page'
 import { Principal } from '../domain/principal'
+import { AppleProvider, appleCommandsLayer } from '../features/apple-music/provider'
+import { AppleStatus } from '../features/apple-music/status'
 import { MediaPreviewBoundary } from '../features/media-preview/mount'
 import { StationNavigation } from '../features/navigation/station-navigation'
 import { PlayerProvider } from '../features/player/provider'
@@ -953,6 +955,7 @@ const RoutedChrome = Html.component({
         ),
       PersistentPlayer(h, { props: { renderMini: false } }),
       SpotifyToast(h, {}),
+      AppleStatus(h, {}),
     )
 
     return MediaPreviewBoundary(h, {
@@ -1102,7 +1105,7 @@ const retryPage = RoutedApplicationDefinition.update(($) => {
   return $.model.pending ? next : next.run(startedNavigation())
 })
 
-export const RoutedApplicationUnprovided = RoutedApplicationDefinition.make({
+const RoutedApplicationWithApple = RoutedApplicationDefinition.make({
   init: ({ props }) => ({
     route: routeFromUrl(props.url),
     identity: props.identity,
@@ -1796,91 +1799,108 @@ export const RoutedApplicationUnprovided = RoutedApplicationDefinition.make({
       }
     }
 
-    return SpotifyProvider(h, {
+    return AppleProvider(h, {
       props: {
         identity:
           page && page.principalKnown !== false
             ? (principal?.id ?? 'anonymous')
             : model.spotifyIdentity,
+        enabled: shellVisible && model.shellPrincipal?.role === 'admin',
       },
       view: () =>
-        PlayerProvider(h, {
+        SpotifyProvider(h, {
           props: {
-            principalId: membershipPrincipalKnown ? membershipPrincipalId : null,
-            principalKnown: membershipPrincipalKnown,
-            authorizationSuspended: !membershipPrincipalKnown,
-            returnTo: pathOf(url),
+            identity:
+              page && page.principalKnown !== false
+                ? (principal?.id ?? 'anonymous')
+                : model.spotifyIdentity,
           },
           view: () =>
-            MembershipProvider(h, {
+            PlayerProvider(h, {
               props: {
                 principalId: membershipPrincipalKnown ? membershipPrincipalId : null,
                 principalKnown: membershipPrincipalKnown,
-                lifecycle: {
-                  navigationId: model.navigationId,
-                  pending: freshPage === undefined || model.pending,
-                },
-              },
-              onEmit: {
-                RequestedPrincipalRefresh: () => RoutedApplicationMessage.ChangedAuthentication(),
+                authorizationSuspended: !membershipPrincipalKnown,
+                returnTo: pathOf(url),
               },
               view: () =>
-                RoutedChrome(h, {
+                MembershipProvider(h, {
                   props: {
-                    url,
-                    realm: h.props.realm,
-                    epoch: model.identity.epoch,
-                    page: page ?? null,
-                    reader: reader ?? null,
-                    readerUrl,
-                    readerPrincipalId,
-                    dashboardPrincipalId: membershipPrincipalKnown ? membershipPrincipalId : null,
-                    readerActive,
-                    readerPending,
-                    preview,
-                    previewNeighbours,
-                    refreshing: h.queries.page.waiting && concreteSlug(url) !== null,
-                    spotlightPending: spotlight !== undefined,
-                    readerPrefetchPages: neighbourPages,
-                    navigationId: model.navigationId,
-                    navigationAction: model.navigationAction,
-                    pending: model.pending,
-                    failed:
-                      AsyncResult.isFailure(h.queries.page) ||
-                      (freshPage !== undefined &&
-                        PageRoute.guards.Composer(parseRoute(url.pathname)) &&
-                        freshPage.principalKnown !== true),
-                    readerError:
-                      !model.pending &&
-                      model.navigationAction !== null &&
-                      AsyncResult.isFailure(h.queries.page) &&
-                      !h.queries.page.waiting &&
-                      Option.getOrUndefined(AsyncResult.error(h.queries.page))?.reason ===
-                        'transport' &&
-                      (PageRoute.guards.Detail(readerRoute) ||
-                        PageRoute.guards.Listing(readerRoute)) &&
-                      readerRoute.kind === 'tweets',
-                    acceptedReaderNavigation: model.acceptedReaderNavigation,
-                    creatorLease: model.creatorLease,
-                    creatorVerificationPending:
-                      model.pending && h.queries.page.waiting && !currentUnauthorized,
-                    searchOpen: model.searchOpen,
-                    shellPrincipal: shellVisible ? model.shellPrincipal : null,
-                    shellPrincipalKnown: shellVisible,
+                    principalId: membershipPrincipalKnown ? membershipPrincipalId : null,
+                    principalKnown: membershipPrincipalKnown,
+                    lifecycle: {
+                      navigationId: model.navigationId,
+                      pending: freshPage === undefined || model.pending,
+                    },
                   },
                   onEmit: {
-                    RequestedSearch: () => RoutedApplicationMessage.RequestedSearchNavigation(),
-                    RequestedCloseSearch: () => RoutedApplicationMessage.RequestedCloseSearch(),
-                    RequestedRefresh: () => RoutedApplicationMessage.ClickedRetryPage(),
-                    RequestedCreatorRefresh: ({ lease }) =>
-                      RoutedApplicationMessage.RequestedCreatorRefresh({ lease }),
+                    RequestedPrincipalRefresh: () =>
+                      RoutedApplicationMessage.ChangedAuthentication(),
                   },
+                  view: () =>
+                    RoutedChrome(h, {
+                      props: {
+                        url,
+                        realm: h.props.realm,
+                        epoch: model.identity.epoch,
+                        page: page ?? null,
+                        reader: reader ?? null,
+                        readerUrl,
+                        readerPrincipalId,
+                        dashboardPrincipalId: membershipPrincipalKnown
+                          ? membershipPrincipalId
+                          : null,
+                        readerActive,
+                        readerPending,
+                        preview,
+                        previewNeighbours,
+                        refreshing: h.queries.page.waiting && concreteSlug(url) !== null,
+                        spotlightPending: spotlight !== undefined,
+                        readerPrefetchPages: neighbourPages,
+                        navigationId: model.navigationId,
+                        navigationAction: model.navigationAction,
+                        pending: model.pending,
+                        failed:
+                          AsyncResult.isFailure(h.queries.page) ||
+                          (freshPage !== undefined &&
+                            PageRoute.guards.Composer(parseRoute(url.pathname)) &&
+                            freshPage.principalKnown !== true),
+                        readerError:
+                          !model.pending &&
+                          model.navigationAction !== null &&
+                          AsyncResult.isFailure(h.queries.page) &&
+                          !h.queries.page.waiting &&
+                          Option.getOrUndefined(AsyncResult.error(h.queries.page))?.reason ===
+                            'transport' &&
+                          (PageRoute.guards.Detail(readerRoute) ||
+                            PageRoute.guards.Listing(readerRoute)) &&
+                          readerRoute.kind === 'tweets',
+                        acceptedReaderNavigation: model.acceptedReaderNavigation,
+                        creatorLease: model.creatorLease,
+                        creatorVerificationPending:
+                          model.pending && h.queries.page.waiting && !currentUnauthorized,
+                        searchOpen: model.searchOpen,
+                        shellPrincipal: shellVisible ? model.shellPrincipal : null,
+                        shellPrincipalKnown: shellVisible,
+                      },
+                      onEmit: {
+                        RequestedSearch: () => RoutedApplicationMessage.RequestedSearchNavigation(),
+                        RequestedCloseSearch: () => RoutedApplicationMessage.RequestedCloseSearch(),
+                        RequestedRefresh: () => RoutedApplicationMessage.ClickedRetryPage(),
+                        RequestedCreatorRefresh: ({ lease }) =>
+                          RoutedApplicationMessage.RequestedCreatorRefresh({ lease }),
+                      },
+                    }),
                 }),
             }),
         }),
     })
   },
 })
+
+export const RoutedApplicationUnprovided = RoutedApplicationWithApple.pipe(
+  Component.provide(appleCommandsLayer),
+)
 
 export const RoutedApplicationNoDeps = RoutedApplicationUnprovided.pipe(
   Component.provide(publicReaderScreenLayer()),

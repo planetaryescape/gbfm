@@ -24,6 +24,7 @@ import {
 import {
   notifyMixPlaybackStarted,
   onSpotifyBrowserPlaybackStarted,
+  onAppleBrowserPlaybackStarted,
 } from '../spotify/audio-coordination'
 import { reportPlayerTelemetry } from '../telemetry/browser'
 import { createCreatorLookup } from './creator-lookup'
@@ -413,6 +414,16 @@ export const makeHtmlAudioEngineLayer = (
       })
 
       yield* Effect.addFinalizer(() => Effect.sync(stopSpotifyCoordination))
+
+      const stopAppleCoordination = onAppleBrowserPlaybackStarted(() => {
+        if (!active || active.audio.paused) return
+        journey.cancel()
+        playRequestedVersion = null
+        playVersion++
+        active.audio.pause()
+      })
+
+      yield* Effect.addFinalizer(() => Effect.sync(stopAppleCoordination))
 
       const setHandlers = (handlers: PlaybackCommandHandlers | null) =>
         Effect.sync(() => {

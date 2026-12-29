@@ -29,7 +29,11 @@ import {
 } from '@gbfm/spotify'
 import { Effect, Layer } from 'effect'
 
-import { notifySpotifyBrowserPlaybackStarted, onMixPlaybackStarted } from './audio-coordination'
+import {
+  notifySpotifyBrowserPlaybackStarted,
+  onAppleBrowserPlaybackStarted,
+  onMixPlaybackStarted,
+} from './audio-coordination'
 import {
   disconnected,
   emptyBrowserPlayback,
@@ -130,6 +134,16 @@ const getSharedBrowserPlayer = (spotify: SpotifyBrowser['Service']): SpotifyWebP
       void Effect.runPromise(controller.pause().pipe(Effect.ignore))
     }
   })
+  const unsubscribeMix = sharedBrowserPlayerUnsubscribeMix
+
+  const unsubscribeApple = onAppleBrowserPlaybackStarted(() => {
+    void Effect.runPromise(controller.pause().pipe(Effect.ignore))
+  })
+
+  sharedBrowserPlayerUnsubscribeMix = () => {
+    unsubscribeMix()
+    unsubscribeApple()
+  }
 
   if (!pagehideInstalled && typeof window !== 'undefined') {
     pagehideInstalled = true

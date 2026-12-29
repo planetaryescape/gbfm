@@ -701,6 +701,17 @@
   gap: 0.5rem;
   pointer-events: none;
 }
+.apple-music-status {
+  position: fixed;
+  z-index: 46;
+  right: max(0.75rem, env(safe-area-inset-right));
+  left: max(0.75rem, env(safe-area-inset-left));
+  bottom: calc(var(--mobile-dock-height, 4.75rem) + env(safe-area-inset-bottom) + 4.5rem);
+  display: grid;
+  justify-items: center;
+  gap: 0.5rem;
+  pointer-events: none;
+}
 .spotify-browser-bar {
   pointer-events: auto;
   display: flex;

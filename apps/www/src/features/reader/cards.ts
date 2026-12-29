@@ -12,6 +12,7 @@ import { artwork } from '../../ui/artwork'
 import { glyph } from '../../ui/icons'
 import { richContent } from '../../ui/rich-content/fallback'
 import { richContentView } from '../../ui/rich-content/render'
+import { AppleActions } from '../apple-music/actions'
 import { SpotifyActions } from '../spotify/actions'
 import type { ReaderListItem } from './contracts'
 
@@ -178,6 +179,9 @@ export const MusicCard = <M>(
             ),
         ),
       ),
+    music.links
+      .filter((link) => link.platform === 'apple_music')
+      .map((link) => AppleActions(h, { props: { url: link.url } })),
     h.div
       .class('flex flex-wrap gap-3 p-4')
       .children(

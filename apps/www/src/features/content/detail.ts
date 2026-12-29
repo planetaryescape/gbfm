@@ -10,6 +10,7 @@ import {
 import { Effect, Schema, Stream } from 'effect'
 
 import { ContentItem } from '../../domain/content-item'
+import { applePlaylistLinks } from '../../domain/editorial/apple-playlist'
 import { normalizeSpotlightProgress } from '../../domain/editorial/spotlight-location'
 import { spotlightPresentation } from '../../domain/editorial/spotlight-presentation'
 import { spotlightKeys } from '../../spotlight-keys'
@@ -18,6 +19,8 @@ import { richContent } from '../../ui/rich-content/fallback'
 import { richContentView } from '../../ui/rich-content/render'
 import { spotlightStart, spotlightView } from '../../ui/rich-content/spotlight'
 import { Video } from '../../video'
+import { AppleActions } from '../apple-music/actions'
+import { ApplePlaylist } from '../apple-music/playlist'
 import { hasCanvas, ListeningCanvas } from '../listening-canvas'
 import { contentTrack, DraftBadge } from './cards'
 import { liftTracklist } from './mix-document'
@@ -400,14 +403,17 @@ export const ContentDetailPageNoDeps = Html.component({
               spotlight
                 ? spotlightStart(h, spotlight, {
                     onStep: (at) => ContentDetailPageMessage.SteppedSpotlight({ at }),
-                    onboarding: SpotlightSpotify(h, {
-                      key: `${h.props.principalId ?? 'anonymous'}:onboarding`,
-                      props: {
-                        url: 'spotify:onboarding',
-                        identity: h.props.principalId ?? 'anonymous',
-                        onboarding: true,
-                      },
-                    }),
+                    onboarding: h.div.class('space-y-3').children(
+                      SpotlightSpotify(h, {
+                        key: `${h.props.principalId ?? 'anonymous'}:onboarding`,
+                        props: {
+                          url: 'spotify:onboarding',
+                          identity: h.props.principalId ?? 'anonymous',
+                          onboarding: true,
+                        },
+                      }),
+                      AppleActions(h, { props: { url: '', onboarding: true } }),
+                    ),
                   })
                 : undefined,
               kind === 'mixes' && actions ? actions : undefined,
@@ -436,16 +442,21 @@ export const ContentDetailPageNoDeps = Html.component({
                     musicActions: (music) => {
                       const spotify = music.links.find((link) => link.platform === 'spotify')
 
-                      return spotify
-                        ? SpotlightSpotify(h, {
-                            key: `${h.props.principalId ?? 'anonymous'}:${music.canonicalUrl}`,
-                            props: {
-                              url: spotify.url,
-                              identity: h.props.principalId ?? 'anonymous',
-                              onboarding: false,
-                            },
-                          })
-                        : h.text('')
+                      const apple = music.links.find((link) => link.platform === 'apple_music')
+
+                      return h.div.class('space-y-2').children(
+                        spotify
+                          ? SpotlightSpotify(h, {
+                              key: `${h.props.principalId ?? 'anonymous'}:${music.canonicalUrl}`,
+                              props: {
+                                url: spotify.url,
+                                identity: h.props.principalId ?? 'anonymous',
+                                onboarding: false,
+                              },
+                            })
+                          : h.text(''),
+                        apple && AppleActions(h, { props: { url: apple.url } }),
+                      )
                     },
                   })
                 : body,
@@ -454,6 +465,12 @@ export const ContentDetailPageNoDeps = Html.component({
           spotlight &&
             model.at === 'end' &&
             h.div.class('spotlight-filed').children(ContentMeta(h, item)),
+          spotlight &&
+            model.at === 'end' &&
+            ApplePlaylist(h, {
+              key: item.id,
+              props: { name: item.title, urls: applePlaylistLinks(spotlight) },
+            }),
           (!spotlight || model.at === 'end') &&
             (kind === 'mixes' || kind === 'editorial') &&
             EmailUpdatesInvite(h),

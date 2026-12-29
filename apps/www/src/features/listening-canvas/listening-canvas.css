@@ -495,8 +495,26 @@
 }
 
 @media (max-width: 47.5rem) {
+  .canvas-passage h1 {
+    font-size: 112px;
+  }
+
   .canvas-player {
     grid-template-columns: 1fr;
+  }
+
+  .listening-canvas:not(.is-started) .canvas-bar {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    overflow: visible;
+  }
+
+  .listening-canvas:not(.is-started) .canvas-bar > .is-primary {
+    grid-column: 1 / -1;
+  }
+
+  .listening-canvas:not(.is-started) .canvas-bar > i {
+    display: none;
   }
 
   .canvas-now .canvas-prompt {
@@ -505,7 +523,15 @@
 
   .canvas-lane {
     grid-template-columns: 118px 50px 1fr;
-    height: 36px;
+    height: 44px;
+  }
+
+  .listening-canvas .canvas-lane button {
+    height: 44px;
+  }
+
+  .canvas-lane canvas {
+    height: 42px;
   }
 
   .listening-canvas .canvas-bar button {

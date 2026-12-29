@@ -7,6 +7,32 @@ export interface View extends Point {
   readonly zoom: number
 }
 
+interface Size {
+  readonly width: number
+  readonly height: number
+}
+
+export const introView = (viewport: Size, content: Size, dockHeight: number): View => {
+  const top = 72
+  const bottom = 24
+  const room = Math.max(1, viewport.height - dockHeight - top - bottom)
+
+  const zoom = Math.max(
+    0.04,
+    Math.min(
+      0.85,
+      Math.max(1, viewport.width - 48) / Math.max(1, content.width),
+      room / Math.max(1, content.height),
+    ),
+  )
+
+  return {
+    x: content.width / 2,
+    y: content.height / 2 + (dockHeight + bottom - top) / (2 * zoom),
+    zoom,
+  }
+}
+
 const LIMITS = { left: -500, right: 7500, top: -500, bottom: 2000, near: 2.4, far: 0.04 }
 
 const EASE = 0.13

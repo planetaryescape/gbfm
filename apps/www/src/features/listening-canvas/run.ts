@@ -1,6 +1,6 @@
 import { Option, Schema } from 'effect'
 
-import { createCamera } from './camera'
+import { createCamera, introView } from './camera'
 import { CanvasPeaks, type CanvasDefinition } from './contracts'
 import { createCover, createPassages, type PlacedTrack } from './covers'
 import { createDeck } from './deck'
@@ -120,17 +120,24 @@ export const runCanvas = (host: HTMLElement, options: CanvasOptions) => {
     onChange: () => sync(),
   })
 
-  world.append(
-    ...createPassages(document, canvas, artwork),
-    ...covers.map((cover) => cover.element),
-  )
+  const passages = createPassages(document, canvas, artwork)
+
+  world.append(...passages, ...covers.map((cover) => cover.element))
   host.replaceChildren(route, viewport, playlist.element, notice, dock.element)
 
-  const camera = createCamera(
-    viewport,
-    { x: 620, y: 480, zoom: Math.min(0.85, Math.max(0.36, host.clientWidth / 1560)) },
-    still,
-  )
+  const intro = passages[0]
+
+  const frameIntro = () => {
+    if (intro) intro.style.width = host.clientWidth < 760 ? '620px' : '900px'
+
+    return introView(
+      { width: host.clientWidth, height: host.clientHeight },
+      { width: intro?.offsetWidth ?? 900, height: intro?.offsetHeight ?? 900 },
+      dock.element.offsetHeight,
+    )
+  }
+
+  const camera = createCamera(viewport, frameIntro(), still)
 
   const neighbour = (offset: number) => (now ? covers[covers.indexOf(now) + offset] : undefined)
 
@@ -367,8 +374,16 @@ export const runCanvas = (host: HTMLElement, options: CanvasOptions) => {
     frame = window.requestAnimationFrame(tick)
   }
 
-  const resized = new ResizeObserver(() => sync())
+  const resized = new ResizeObserver(() => {
+    sync()
+
+    if (!now) camera.aim(frameIntro())
+  })
+
   resized.observe(host)
+  resized.observe(dock.element)
+
+  if (intro) resized.observe(intro)
 
   fetch(mediaUrl('peaks.json'), { signal })
     .then((response) => (response.ok ? response.json() : null))

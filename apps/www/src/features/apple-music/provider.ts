@@ -21,6 +21,7 @@ export const AppleMessage = UiSchema.TaggedEnum({
     requestId: Schema.Number,
     notice: Schema.String,
     failed: Schema.Boolean,
+    attemptedExport: Schema.NullOr(Schema.String),
   },
   DismissedNotice: {},
 })
@@ -50,6 +51,9 @@ export class PerformApple extends Command.Service<PerformApple>()('appleMusic/Pe
                 requestId: args.requestId,
                 notice,
                 failed: false,
+                attemptedExport: AppleOperation.guards.CreatePlaylist(args.operation)
+                  ? args.operation.exportId
+                  : null,
               }),
             onFailure: (error) =>
               AppleMessage.Completed({
@@ -57,6 +61,11 @@ export class PerformApple extends Command.Service<PerformApple>()('appleMusic/Pe
                 requestId: args.requestId,
                 notice: error.message,
                 failed: true,
+                attemptedExport:
+                  AppleOperation.guards.CreatePlaylist(args.operation) &&
+                  error.writeOutcome === 'unknown'
+                    ? args.operation.exportId
+                    : null,
               }),
           }),
         ),
@@ -115,6 +124,7 @@ export const AppleProviderNoDeps = Provider.make({
                       requestId: 0,
                       notice: '',
                       failed: false,
+                      attemptedExport: null,
                     }),
                   onFailure: (error) =>
                     AppleMessage.Completed({
@@ -122,6 +132,7 @@ export const AppleProviderNoDeps = Provider.make({
                       requestId: 0,
                       notice: error.message,
                       failed: true,
+                      attemptedExport: null,
                     }),
                 }),
               ),
@@ -170,9 +181,15 @@ export const AppleProviderNoDeps = Provider.make({
       )
     },
     ChangedSnapshot: ($, { snapshot, identity }) => {
-      if (identity !== $.props.identity || ($.model.resetting && snapshot.connected)) return $.model
+      if (
+        identity !== $.props.identity ||
+        identity !== $.model.identity ||
+        ($.model.resetting && snapshot.connected)
+      )
+        return $.model
 
-      if (snapshot.error) return $.evolve({ snapshot, notice: snapshot.error, failed: true })
+      if (snapshot.error && snapshot.errorSequence !== $.model.snapshot.errorSequence)
+        return $.evolve({ snapshot, notice: snapshot.error, failed: true })
 
       return $.evolve({ snapshot })
     },
@@ -181,7 +198,7 @@ export const AppleProviderNoDeps = Provider.make({
 
       if (
         AppleOperation.guards.CreatePlaylist(args.operation) &&
-        $.model.playlistAttempts.includes(args.operation.name)
+        $.model.playlistAttempts.includes(args.operation.exportId)
       )
         return $.model
 
@@ -192,14 +209,19 @@ export const AppleProviderNoDeps = Provider.make({
         requestId,
         notice: '',
         failed: false,
-        playlistAttempts: AppleOperation.guards.CreatePlaylist(args.operation)
-          ? [...$.model.playlistAttempts, args.operation.name]
-          : $.model.playlistAttempts,
       }).run(PerformApple.make({ ...args, requestId, identity: $.props.identity }))
     },
     Completed: ($, result) =>
       result.identity === $.props.identity && result.requestId === $.model.requestId
-        ? $.evolve({ busy: false, resetting: false, notice: result.notice, failed: result.failed })
+        ? $.evolve({
+            busy: false,
+            resetting: false,
+            notice: result.notice,
+            failed: result.failed,
+            playlistAttempts: result.attemptedExport
+              ? [...new Set([...$.model.playlistAttempts, result.attemptedExport])]
+              : $.model.playlistAttempts,
+          })
         : $.model,
     DismissedNotice: ($) => $.evolve({ notice: '', failed: false }),
   },

@@ -1,4 +1,14 @@
-import { Clock, Effect, FiberSet, Layer, Option, Schema, Semaphore, SubscriptionRef } from 'effect'
+import {
+  Clock,
+  Effect,
+  FiberSet,
+  Layer,
+  Option,
+  Result,
+  Schema,
+  Semaphore,
+  SubscriptionRef,
+} from 'effect'
 
 import {
   notifyAppleBrowserPlaybackStarted,
@@ -54,31 +64,40 @@ export const AppleConnectionLayer = Layer.effect(
     const sourceIds = new Map<string, string>()
     let music: MusicKitInstance | undefined
     let expiresAt = 0
+    let errorSequence = 0
     let unsubscribe = () => {}
 
     const publish = () =>
-      SubscriptionRef.update(state, (previous) => {
-        if (!music) return previous
-        const item = music.nowPlayingItem
+      Effect.gen(function* () {
+        const current = music
+
+        if (!current) return
+        const previous = yield* SubscriptionRef.get(state)
+        const item = current.nowPlayingItem
         const id = item?.attributes?.playParams?.catalogId ?? item?.id ?? null
 
-        return {
+        if (current.isPlaying && !previous.playing) notifyAppleBrowserPlaybackStarted()
+
+        yield* SubscriptionRef.set(state, {
           ...previous,
           ready: true,
-          connected: music.isAuthorized,
-          playing: music.isPlaying,
+          connected: current.isAuthorized,
+          playing: current.isPlaying,
           currentId: id ? (sourceIds.get(id) ?? id) : null,
           trackName: item?.attributes?.name ?? '',
-          canSkip: music.nowPlayingItemIndex < music.queue.length - 1,
-        }
+          canSkip: current.nowPlayingItemIndex < current.queue.length - 1,
+        })
       })
 
     const invoke = <A>(operation: () => Promise<A>) =>
       Effect.tryPromise({ try: operation, catch: parseAppleFailure })
 
+    const stopKit = (current: MusicKitInstance) =>
+      invoke(() => current.stop()).pipe(Effect.catch(() => invoke(() => current.pause())))
+
     const prepare = lock.withPermit(
       Effect.gen(function* () {
-        if (music) return
+        if (music) return yield* publish()
         const api = yield* browser.load
         const token = yield* browser.token
         yield* invoke(() =>
@@ -88,16 +107,22 @@ export const AppleConnectionLayer = Layer.effect(
           }),
         )
         expiresAt = token.expiresAt
-        music = api.getInstance()
-        const current = music
+        const current = api.getInstance()
+
+        if (current.isAuthorized) {
+          yield* stopKit(current).pipe(Effect.ignore)
+          yield* invoke(() => current.unauthorize())
+        }
+
+        music = current
         const changed = () => runSync(publish())
 
-        const failed = () =>
+        const failed = (cause: unknown) =>
           runSync(
             SubscriptionRef.update(state, (previous) => ({
               ...previous,
-              error:
-                'Apple could not play this music. Check your subscription or open it in Apple Music.',
+              error: parseAppleFailure(cause).message,
+              errorSequence: ++errorSequence,
             })),
           )
 
@@ -127,7 +152,7 @@ export const AppleConnectionLayer = Layer.effect(
           current.removeEventListener('mediaPlaybackError', failed)
         }
 
-        yield* publish()
+        return yield* publish()
       }),
     )
 
@@ -137,7 +162,8 @@ export const AppleConnectionLayer = Layer.effect(
 
         if (music) {
           const current = music
-          yield* invoke(() => current.stop()).pipe(Effect.ignore)
+          yield* stopKit(current).pipe(Effect.ignore)
+          yield* invoke(() => current.unauthorize()).pipe(Effect.ignore)
         }
 
         music = undefined
@@ -209,6 +235,21 @@ export const AppleConnectionLayer = Layer.effect(
         }),
       )
 
+    const playback = (
+      operation: (current: MusicKitInstance) => Effect.Effect<void, AppleMusicError>,
+    ) =>
+      authorized((current) =>
+        Effect.gen(function* () {
+          yield* operation(current)
+          yield* publish()
+          const snapshot = yield* SubscriptionRef.get(state)
+
+          if (snapshot.error) return yield* new AppleMusicError({ message: snapshot.error })
+
+          return ''
+        }),
+      )
+
     const entityFor = (url: string) =>
       Effect.gen(function* () {
         const entity = appleMusicEntityFromUrl(url)
@@ -248,44 +289,43 @@ export const AppleConnectionLayer = Layer.effect(
           music
             ? withMusic((current) =>
                 Effect.gen(function* () {
-                  yield* invoke(() => current.stop())
-                  yield* invoke(() => current.unauthorize())
+                  const stopped = yield* Effect.result(stopKit(current))
+                  const signedOut = yield* Effect.result(invoke(() => current.unauthorize()))
+                  sourceIds.clear()
+
+                  if (Result.isFailure(signedOut)) {
+                    unsubscribe()
+                    music = undefined
+                    yield* SubscriptionRef.set(state, emptyAppleSnapshot)
+
+                    return yield* new AppleMusicError({
+                      message: 'Apple sign-out could not be confirmed. Reload before reconnecting.',
+                    })
+                  }
+
                   yield* SubscriptionRef.set(state, { ...emptyAppleSnapshot, ready: true })
+
+                  if (Result.isFailure(stopped))
+                    return yield* new AppleMusicError({
+                      message:
+                        'Apple Music is disconnected, but playback could not be stopped. Close this tab.',
+                    })
 
                   return 'Disconnected from Apple Music.'
                 }),
               )
             : Effect.succeed(''),
         Pause: () => withMusic((current) => invoke(() => current.pause()).pipe(Effect.as(''))),
-        Resume: () =>
-          authorized((current) =>
-            Effect.gen(function* () {
-              notifyAppleBrowserPlaybackStarted()
-              yield* invoke(() => current.play())
-
-              return ''
-            }),
-          ),
-        Next: () =>
-          authorized((current) =>
-            Effect.gen(function* () {
-              notifyAppleBrowserPlaybackStarted()
-              yield* invoke(() => current.skipToNextItem())
-
-              return ''
-            }),
-          ),
+        Resume: () => playback((current) => invoke(() => current.play())),
+        Next: () => playback((current) => invoke(() => current.skipToNextItem())),
         Play: ({ url }) =>
-          authorized((current) =>
+          playback((current) =>
             Effect.gen(function* () {
               const { entity, descriptor } = yield* descriptorFor(current, url)
               const snapshot = yield* SubscriptionRef.get(state)
-              notifyAppleBrowserPlaybackStarted()
 
               if (snapshot.currentId === entity.id) yield* invoke(() => current.play())
               else yield* invoke(() => current.setQueue({ ...descriptor, startPlaying: true }))
-
-              return ''
             }),
           ),
         Queue: ({ url }) =>
@@ -361,6 +401,7 @@ export const AppleConnectionLayer = Layer.effect(
                     new AppleMusicError({
                       message:
                         'Playlist creation could not be confirmed. Check Apple Music before creating another.',
+                      writeOutcome: 'unknown',
                     }),
                 ),
               )

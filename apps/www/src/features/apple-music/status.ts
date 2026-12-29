@@ -14,9 +14,9 @@ export const AppleStatus = Html.component({
   init: () => null,
   update: ($, message) => $.send(AppleProviderNoDeps, message),
   view: (h) => {
-    const { enabled, busy, snapshot, notice, failed } = h.reads.apple
+    const { interactive, busy, snapshot, notice, failed } = h.reads.apple
 
-    if (!enabled || (!snapshot.currentId && !notice)) return h.text('')
+    if (!interactive || (!snapshot.currentId && !notice)) return h.text('')
 
     return h.aside
       .class('apple-music-status')

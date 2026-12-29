@@ -469,7 +469,7 @@ export const ContentDetailPageNoDeps = Html.component({
             model.at === 'end' &&
             ApplePlaylist(h, {
               key: item.id,
-              props: { name: item.title, urls: applePlaylistLinks(spotlight) },
+              props: { exportId: item.id, name: item.title, urls: applePlaylistLinks(spotlight) },
             }),
           (!spotlight || model.at === 'end') &&
             (kind === 'mixes' || kind === 'editorial') &&

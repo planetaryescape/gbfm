@@ -6,7 +6,11 @@ import { AppleControlMessage, AppleMessage, AppleProviderNoDeps } from './provid
 
 export const ApplePlaylist = Html.component({
   name: 'ApplePlaylist',
-  props: Schema.Struct({ name: Schema.String, urls: Schema.Array(Schema.String) }),
+  props: Schema.Struct({
+    exportId: Schema.NonEmptyString,
+    name: Schema.String,
+    urls: Schema.Array(Schema.String),
+  }),
   model: Schema.Null,
   message: AppleControlMessage,
   reads: { apple: { owner: AppleProviderNoDeps, optional: true } },
@@ -15,16 +19,16 @@ export const ApplePlaylist = Html.component({
   update: ($, message) => $.send(AppleProviderNoDeps, message),
   view: (h) => {
     if (!h.reads.apple) return h.text('')
-    const { enabled, snapshot, busy, playlistAttempts } = h.reads.apple
+    const { interactive, snapshot, busy, playlistAttempts } = h.reads.apple
 
-    if (!enabled || !snapshot.connected || h.props.urls.length === 0) return h.text('')
+    if (!interactive || !snapshot.connected || h.props.urls.length === 0) return h.text('')
 
     if (h.props.urls.length > 100)
       return h.p
         .class('text-xs text-muted-foreground')
         .children('Apple playlist export supports up to 100 linked tracks.')
 
-    const attempted = playlistAttempts.includes(h.props.name)
+    const attempted = playlistAttempts.includes(h.props.exportId)
 
     return h.div.class('not-prose my-4 space-y-2').children(
       h.button
@@ -34,7 +38,11 @@ export const ApplePlaylist = Html.component({
         .on(
           'click',
           AppleMessage.Requested({
-            operation: AppleOperation.CreatePlaylist({ name: h.props.name, urls: h.props.urls }),
+            operation: AppleOperation.CreatePlaylist({
+              exportId: h.props.exportId,
+              name: h.props.name,
+              urls: h.props.urls,
+            }),
           }),
         )
         .children(`Save ${h.props.urls.length} linked tracks as an Apple playlist`),

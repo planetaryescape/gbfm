@@ -33,7 +33,7 @@ export const introView = (viewport: Size, content: Size, dockHeight: number): Vi
   }
 }
 
-const LIMITS = { left: -500, right: 7500, top: -500, bottom: 2000, near: 2.4, far: 0.04 }
+const LIMITS = { left: -500, right: 7500, top: -500, bottom: 4600, near: 2.4, far: 0.04 }
 
 const EASE = 0.13
 

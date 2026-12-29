@@ -66,14 +66,26 @@ Larger playlists fail closed. The server reads
 `post-id` metadata and JSON `{ "postId": "...", "playlistId": "..." }`.
 
 When the snapshot is available, the Boneless canvas renders its tracks in
-playlist order instead of the prototype list. Each canonical track plays a
-private official preview clip from `audio/<trackId>.mp3` and shows a single
-preview waveform with loop and seek controls instead of four stem lanes.
-Private artwork is served from `art/<trackId>.jpg`. Prototype stem playback
-remains the fallback when no snapshot is available. The canvas media route
-accepts `audio/<id>.mp3` with the same authorization, byte-range and
-`post-id` metadata checks as stem assets. Regenerating the private peaks file
-must preserve both prototype stems and preview waveform entries.
+playlist order instead of the hardcoded prototype list. The canonical playlist
+mirrors Guide's Apple Music local Boneless playlist (68 tracks at this writing).
+Private `presentation.json` supplies per-track measured stem shares and colors;
+tracks with presentation metadata play four private stems from
+`stems/<trackId>/{drums,bass,vocals,other}.mp3` and use the original per-part
+lanes, solo, seek and loop interactions. Tracks without presentation metadata
+fall back to a single official preview clip from `audio/<trackId>.mp3` with a
+preview waveform. Private artwork is served from `art/<trackId>.jpg`. The
+prototype stem playback remains available when no snapshot is available.
+
+Canonical stems are prepared from 30-second official previews with Demucs
+`htdemucs`, converted to mp3, with loudness shares and 300-bar waveform peaks
+computed the same way as the prototype: K-weighted stem energy for shares and
+RMS bars normalized to the track peak. Local files are used only where no
+provider preview exists, limited to a short clip. All splits remain private
+and local/authorized use only. The canvas media route accepts
+`audio/<id>.mp3`, `stems/<id>/<part>.mp3` and `presentation.json` with the same
+authorization, byte-range and `post-id` metadata checks as other map assets.
+Regenerating the private peaks file must preserve both stem and preview
+waveform entries.
 
 Regression coverage exercises shared discovery, counts and pagination,
 anonymous exclusion, revocation, private media authorization, summary-to-card

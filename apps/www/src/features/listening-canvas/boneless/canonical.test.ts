@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { CanvasPlaylistSnapshot } from '../contracts'
+import type { CanvasPlaylistSnapshot, CanvasPresentation } from '../contracts'
 import { canonicalCanvas } from './canonical'
 import { boneless } from './index'
 
@@ -21,24 +21,33 @@ const snapshot: CanvasPlaylistSnapshot = {
       ],
     },
     {
-      trackId: 'daff1491-eab6-464f-9e5f-79f55d47e298',
+      trackId: '75c2aa7d-2d29-450e-8fd5-d441498c6147',
       position: 1,
-      title: 'Nobles (feat. Earl Sweatshirt & Navy Blue)',
-      artistNames: ['The Alchemist', 'Earl Sweatshirt', 'Navy Blue'],
+      title: 'EAST',
+      artistNames: ['Earl Sweatshirt'],
       coverImageUrl: 'https://cdn.example/cover.jpg',
       links: [
         {
           platform: 'apple_music',
-          url: 'https://music.apple.com/us/album/nobles/123?i=456',
+          url: 'https://music.apple.com/us/album/east/123?i=456',
         },
-        { platform: 'spotify', url: 'https://open.spotify.com/track/6Ecv0YG6QR0Zggsdw3u3mb' },
+        { platform: 'spotify', url: 'https://open.spotify.com/track/1Q7iiCL2o5MyLI0wxEpryG' },
       ],
     },
   ],
 }
 
+const presentation: CanvasPresentation = {
+  tracks: {
+    '511cc5b2-367d-470c-80a0-839aba19446c': {
+      share: { drums: 12.5, bass: 30, vocals: 40, other: 17.5 },
+      rgb: [154, 128, 109],
+    },
+  },
+}
+
 describe('canonical Boneless canvas', () => {
-  it('maps the playlist snapshot in order with preview audio and preserved notes', () => {
+  it('maps the playlist snapshot in order with preserved notes', () => {
     const canvas = canonicalCanvas(boneless, snapshot)
 
     expect(canvas.tracks).toHaveLength(2)
@@ -52,15 +61,26 @@ describe('canonical Boneless canvas', () => {
       links: { spotify: 'https://open.spotify.com/track/77Zm1VR4gVmpUL9n7QOcmD' },
     })
     expect(canvas.tracks[1]).toMatchObject({
-      title: 'Nobles (feat. Earl Sweatshirt & Navy Blue)',
-      artist: 'The Alchemist, Earl Sweatshirt, Navy Blue',
-      prompt: 'boneless and gliding over the beat. its like drumless boom bap',
+      title: 'EAST',
+      artist: 'Earl Sweatshirt',
+      prompt: 'this curation would be incomplete without EAST 💀',
       links: {
-        spotify: 'https://open.spotify.com/track/6Ecv0YG6QR0Zggsdw3u3mb',
-        apple: 'https://music.apple.com/us/album/nobles/123?i=456',
+        spotify: 'https://open.spotify.com/track/1Q7iiCL2o5MyLI0wxEpryG',
+        apple: 'https://music.apple.com/us/album/east/123?i=456',
       },
     })
     expect(canvas.tracks[0]?.x).toBeLessThan(canvas.tracks[1]?.x ?? 0)
+  })
+
+  it('uses private presentation metadata for stem playback and colors', () => {
+    const canvas = canonicalCanvas(boneless, snapshot, presentation)
+
+    expect(canvas.tracks[0]).toMatchObject({
+      source: 'stems',
+      share: { drums: 12.5, bass: 30, vocals: 40, other: 17.5 },
+      rgb: [154, 128, 109],
+    })
+    expect(canvas.tracks[1]).toMatchObject({ source: 'preview' })
   })
 
   it('keeps the guide copy and adds the offbeat and closing sections', () => {
@@ -74,7 +94,7 @@ describe('canonical Boneless canvas', () => {
     ])
     expect(JSON.stringify(canvas.sections)).toContain('love letter to Griselda')
     expect(JSON.stringify(canvas.sections)).toContain('Boneless on Spotify')
-    expect(JSON.stringify(canvas.intro)).toContain('preview clip')
+    expect(JSON.stringify(canvas.intro)).toContain('official preview')
   })
 
   it('lays out additional snapshot tracks with deterministic fallback presentation', () => {

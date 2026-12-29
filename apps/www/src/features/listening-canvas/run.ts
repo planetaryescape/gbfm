@@ -227,8 +227,21 @@ export const runCanvas = (host: HTMLElement, options: CanvasOptions) => {
 
   const overview = () => {
     const { width, height } = camera.size()
-    const zoom = Math.min(width / 7400, (height - dock.element.offsetHeight) / 1600)
-    camera.aim({ zoom, x: 3570, y: 690 + dock.element.offsetHeight / 2 / zoom })
+    const left = Math.min(...covers.map((cover) => cover.x()), 0) - 500
+    const right = Math.max(...covers.map((cover) => cover.x()), 6300) + 500
+    const top = -300
+    const bottom = Math.max(...covers.map((cover) => cover.y()), 1400) + 500
+
+    const zoom = Math.min(
+      width / (right - left),
+      (height - dock.element.offsetHeight) / (bottom - top),
+    )
+
+    camera.aim({
+      zoom,
+      x: (left + right) / 2,
+      y: (top + bottom) / 2 + dock.element.offsetHeight / 2 / zoom,
+    })
   }
 
   const press = (cover: PlacedTrack) => (cover === now ? toggle() : open(cover))

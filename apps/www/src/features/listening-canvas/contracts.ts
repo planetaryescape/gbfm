@@ -73,6 +73,23 @@ export type CanvasPlaylistSnapshotTrack = typeof CanvasPlaylistSnapshotTrack.Typ
 
 export type CanvasPlaylistSnapshot = typeof CanvasPlaylistSnapshot.Type
 
+export const CanvasPresentation = Schema.Struct({
+  tracks: Schema.Record(
+    Schema.String,
+    Schema.Struct({
+      share: Schema.Struct({
+        drums: Schema.Number,
+        bass: Schema.Number,
+        vocals: Schema.Number,
+        other: Schema.Number,
+      }),
+      rgb: Schema.Tuple([Schema.Number, Schema.Number, Schema.Number]),
+    }),
+  ),
+})
+
+export type CanvasPresentation = typeof CanvasPresentation.Type
+
 export interface CanvasLink {
   readonly text: string
   readonly href: string

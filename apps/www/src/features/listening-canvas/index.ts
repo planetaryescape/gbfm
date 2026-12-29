@@ -5,7 +5,7 @@ import { Effect, Option, Queue, Schema, Stream } from 'effect'
 import { PlayerMessage, PlayerProvider } from '../player/provider'
 import { SpotifyProvider } from '../spotify/provider'
 import { canonicalCanvas } from './boneless/canonical'
-import { CanvasPlaylistSnapshot, CanvasPlaylistTrack } from './contracts'
+import { CanvasPlaylistSnapshot, CanvasPlaylistTrack, CanvasPresentation } from './contracts'
 import { CanvasPlaylist } from './playlist'
 import { loadCanvas } from './registry'
 import { playlistStorage } from './storage'
@@ -13,20 +13,39 @@ import { canvasPlaylistTrack, normalizeRecordingSelection } from './track-identi
 
 export { hasCanvas } from './registry'
 
+const fetchBody = async (url: string) => {
+  const response = await fetch(url, {
+    headers: { accept: 'application/json' },
+    credentials: 'same-origin',
+  })
+
+  if (!response.ok) return undefined
+
+  const body: unknown = await response.json()
+
+  return body
+}
+
 const loadSnapshot = async (mediaBase: string) => {
   if (!mediaBase.startsWith('/api/')) return undefined
 
   try {
-    const response = await fetch(`${mediaBase}/playlist`, {
-      headers: { accept: 'application/json' },
-      credentials: 'same-origin',
-    })
+    const [snapshotBody, presentationBody] = await Promise.all([
+      fetchBody(`${mediaBase}/playlist`),
+      fetchBody(`${mediaBase}/presentation.json`),
+    ])
 
-    if (!response.ok) return undefined
+    const snapshot = Option.getOrUndefined(
+      Schema.decodeUnknownOption(CanvasPlaylistSnapshot)(snapshotBody),
+    )
 
-    const body: unknown = await response.json()
+    if (!snapshot) return undefined
 
-    return Option.getOrUndefined(Schema.decodeUnknownOption(CanvasPlaylistSnapshot)(body))
+    const presentation = Option.getOrUndefined(
+      Schema.decodeUnknownOption(CanvasPresentation)(presentationBody),
+    )
+
+    return { snapshot, presentation }
   } catch {
     return undefined
   }
@@ -58,11 +77,11 @@ const RunCanvas = Mount.makeStream(
 
         if (!canvas) return
 
-        const snapshot = yield* Effect.promise(() => loadSnapshot(args.mediaBase))
+        const loaded = yield* Effect.promise(() => loadSnapshot(args.mediaBase))
 
         const definition =
-          canvas.name === 'boneless' && snapshot && snapshot.tracks.length > 0
-            ? canonicalCanvas(canvas, snapshot)
+          canvas.name === 'boneless' && loaded && loaded.snapshot.tracks.length > 0
+            ? canonicalCanvas(canvas, loaded.snapshot, loaded.presentation)
             : canvas
 
         const running = yield* Effect.acquireRelease(

@@ -120,3 +120,36 @@ test('link enrichment uses supported public providers and never invents metadata
     ).toBeNull()
   expect(requests).toEqual(['https://fixture.test/api/spotify/enrich'])
 })
+
+test('treats blank provider artwork as no artwork', async () => {
+  for (const thumbnailUrl of ['', '   ']) {
+    const httpClient = HttpClient.make((request) =>
+      Effect.succeed(
+        HttpClientResponse.fromWeb(
+          request,
+          Response.json({
+            title: 'Fixture record',
+            artist: 'Fixture artist',
+            platform: 'bandcamp',
+            url: 'https://artist.bandcamp.com/album/night-vigil',
+            thumbnailUrl,
+          }),
+        ),
+      ),
+    )
+
+    const details = await Effect.runPromise(
+      findMusicDetailsWith(
+        httpClient,
+        'https://fixture.test',
+        'https://artist.bandcamp.com/album/night-vigil',
+      ),
+    )
+
+    expect(details).toEqual({
+      title: 'Fixture record',
+      artist: 'Fixture artist',
+      artworkUrl: null,
+    })
+  }
+})

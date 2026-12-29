@@ -16,7 +16,7 @@ type DateFieldProps = {
 
 function DateDialogs({ date, onChange }: DateFieldProps) {
   const isDark = useIsDark()
-  const [earliest] = useState(() => new Date())
+  const [earliest] = useState(() => new Date(Math.min(date.getTime(), Date.now())))
   const [open, setOpen] = useState<'date' | 'time' | null>(null)
 
   return (
@@ -51,7 +51,7 @@ function DateDialogs({ date, onChange }: DateFieldProps) {
 function InlineDate({ date, onChange }: DateFieldProps) {
   const colors = useThemeColors()
   const isDark = useIsDark()
-  const [earliest] = useState(() => new Date())
+  const [earliest] = useState(() => new Date(Math.min(date.getTime(), Date.now())))
 
   return (
     <DateTimePicker

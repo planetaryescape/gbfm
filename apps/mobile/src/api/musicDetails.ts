@@ -41,10 +41,12 @@ export const findMusicDetailsWith = Effect.fn('MusicDetails.find')(function* (
     client.enrichSpotifyTrackFromUrl({ payload: { url: new URL(url) } }),
   )
 
+  const artwork = track.thumbnailUrl?.trim()
+
   const details: MusicDetails = {
     title: track.title,
     artist: known(track.artist),
-    artworkUrl: track.thumbnailUrl ?? null,
+    artworkUrl: artwork ? artwork : null,
   }
 
   return details

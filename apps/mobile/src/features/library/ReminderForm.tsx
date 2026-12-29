@@ -19,7 +19,8 @@ import { musicLinkFrom } from './musicLink'
 import { openMusic } from './openMusic'
 import { ReminderDateField } from './ReminderDateField'
 import {
-  nextReleaseMorning,
+  initialReminderDate,
+  isPastReminderDate,
   reminderInputFrom,
   requestFor,
   type ReminderInput,
@@ -38,13 +39,6 @@ const detailsOf = ({ musicTitle, artistName, albumCoverUrl }: Reminder): MusicDe
   artworkUrl: albumCoverUrl,
 })
 
-const startDate = (reminder: Reminder | null) => {
-  const now = new Date()
-  const saved = reminder ? new Date(reminder.reminderDate) : null
-
-  return saved && saved > now ? saved : nextReleaseMorning(now)
-}
-
 const sendReminder = (
   { token }: Session,
   reminder: Reminder | null,
@@ -53,6 +47,10 @@ const sendReminder = (
   reminder
     ? updateReminder(token, reminder.id, {
         ...input,
+        reminderDate:
+          new Date(input.reminderDate).getTime() === new Date(reminder.reminderDate).getTime()
+            ? undefined
+            : input.reminderDate,
         requestId,
         expectedRevision: reminder.commandRevision,
         albumCoverUrl: input.albumCoverUrl ?? null,
@@ -82,7 +80,8 @@ export function ReminderForm({
   const lastRequest = useRef<ReminderRequest | null>(null)
   const [text, setText] = useState(reminder?.musicUrl ?? params.url ?? '')
   const [typed, setTyped] = useState<MusicDetails | null>(null)
-  const [date, setDate] = useState(() => startDate(reminder))
+  const savedDate = reminder ? new Date(reminder.reminderDate) : null
+  const [date, setDate] = useState(() => initialReminderDate(savedDate, new Date()))
   const [dateError, setDateError] = useState<string | null>(null)
   const [notes, setNotes] = useState(reminder?.notes ?? '')
 
@@ -94,7 +93,7 @@ export function ReminderForm({
   const input = reminderInputFrom({ link: text, details, date, notes })
 
   const save = (next: ReminderInput) => {
-    if (date <= new Date()) {
+    if (isPastReminderDate(date, new Date(), savedDate)) {
       setDateError('Choose a time that has not passed.')
 
       return

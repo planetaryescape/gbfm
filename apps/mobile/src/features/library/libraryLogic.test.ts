@@ -6,7 +6,13 @@ import { carryOnFrom } from './carryOn'
 import { musicLinkFrom } from './musicLink'
 import { PilePreview, pilePreviewFrom } from './pilePreview'
 import { canChange, groupReminders } from './reminderGroups'
-import { nextReleaseMorning, reminderInputFrom, requestFor } from './reminderInput'
+import {
+  initialReminderDate,
+  isPastReminderDate,
+  nextReleaseMorning,
+  reminderInputFrom,
+  requestFor,
+} from './reminderInput'
 
 const reminder = (id: string, date: string, change: Partial<Reminder> = {}): Reminder => ({
   id,
@@ -122,6 +128,27 @@ describe('Library inputs and ordering', () => {
     })
 
     if (!input) throw new Error('Expected valid input')
+    for (const artworkUrl of ['', '   '])
+      expect(
+        reminderInputFrom({
+          link: 'example.com/music',
+          details: { title: 'Record', artist: 'Artist', artworkUrl },
+          date: new Date('2027-01-08T09:00:00Z'),
+          notes: '',
+        })?.albumCoverUrl,
+      ).toBeUndefined()
+    expect(
+      reminderInputFrom({
+        link: 'example.com/music',
+        details: {
+          title: 'Record',
+          artist: 'Artist',
+          artworkUrl: ' https://fixture.test/art.jpg ',
+        },
+        date: new Date('2027-01-08T09:00:00Z'),
+        notes: '',
+      })?.albumCoverUrl,
+    ).toBe('https://fixture.test/art.jpg')
     const first = requestFor(null, input, () => 'first')
     expect(requestFor(first, { ...input }, () => 'wrong')).toBe(first)
     expect(requestFor(first, { ...input, notes: 'Changed' }, () => 'next').requestId).toBe('next')
@@ -146,5 +173,19 @@ describe('Library inputs and ordering', () => {
   test('defaults to the next Friday morning in local time, including when today is Friday', () => {
     expect(nextReleaseMorning(new Date(2027, 0, 7, 15))).toEqual(new Date(2027, 0, 8, 9))
     expect(nextReleaseMorning(new Date(2027, 0, 8, 10))).toEqual(new Date(2027, 0, 15, 9))
+  })
+
+  test('keeps a saved date for edits, even when past, and rejects newly selected past dates', () => {
+    const now = new Date(2027, 0, 8, 10)
+    const past = new Date(2027, 0, 1, 9)
+    const future = new Date(2027, 0, 9, 9)
+
+    expect(initialReminderDate(null, now)).toEqual(new Date(2027, 0, 15, 9))
+    expect(initialReminderDate(past, now)).toBe(past)
+    expect(initialReminderDate(future, now)).toBe(future)
+    expect(isPastReminderDate(new Date(now.getTime()), now, null)).toBe(true)
+    expect(isPastReminderDate(past, now, past)).toBe(false)
+    expect(isPastReminderDate(new Date(2027, 0, 1, 10), now, past)).toBe(true)
+    expect(isPastReminderDate(future, now, past)).toBe(false)
   })
 })

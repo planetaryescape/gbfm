@@ -30,10 +30,11 @@ export const reminderInputFrom = ({
 
   const input = { musicTitle, artistName, musicUrl, reminderDate: date.toISOString() }
   const trimmedNotes = notes.trim()
+  const artworkUrl = details.artworkUrl?.trim()
 
   return {
     ...input,
-    albumCoverUrl: details.artworkUrl ?? undefined,
+    albumCoverUrl: artworkUrl ? artworkUrl : undefined,
     notes: trimmedNotes || undefined,
   }
 }
@@ -54,3 +55,9 @@ export const nextReleaseMorning = (now: Date): Date => {
 
   return new Date(now.getFullYear(), now.getMonth(), now.getDate() + days, 9)
 }
+
+export const initialReminderDate = (saved: Date | null, now: Date) =>
+  saved && Number.isFinite(saved.getTime()) ? saved : nextReleaseMorning(now)
+
+export const isPastReminderDate = (date: Date, now: Date, saved: Date | null) =>
+  date.getTime() <= now.getTime() && (saved === null || date.getTime() !== saved.getTime())

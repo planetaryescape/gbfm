@@ -13,6 +13,7 @@ import { ConfigService } from '@/services/config.service'
 import { R2ObjectStoreClientLayer } from '@/services/storage/r2-object-store-client'
 import { createEditorialOAuthFixture, OAuthTokens } from '@/test/editorial-oauth'
 import { createTestWebHandler } from '@/test/http-handler'
+import { testR2Bucket } from '@/test/r2-bucket'
 
 test.each(['draft', 'published'])(
   'production MCP route edits %s artwork with persisted OAuth, D1 and R2',
@@ -54,6 +55,7 @@ test.each(['draft', 'published'])(
     })
 
     const bucket = await runtime.getR2Bucket('ARTWORK')
+    const storage = testR2Bucket(bucket)
 
     const configuration = Layer.succeed(ConfigService, {
       ...fixture.config,
@@ -73,7 +75,7 @@ test.each(['draft', 'published'])(
     const handler = createTestWebHandler(
       fixture.db.$client,
       undefined,
-      R2ObjectStoreClientLayer({ userContent: bucket, mixes: bucket }, async (request) => {
+      R2ObjectStoreClientLayer({ userContent: storage, mixes: storage }, async (request) => {
         const source = request.headers?.['x-amz-copy-source']
 
         if (!source) throw new Error('Unexpected storage request')

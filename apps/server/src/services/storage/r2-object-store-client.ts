@@ -4,6 +4,7 @@ import { omitUndefined } from '@/lib/omit-undefined'
 import { ConfigService } from '@/services/config.service'
 
 import {
+  type ObjectByteRange,
   ObjectStoreClient,
   type ObjectStoreClient as ObjectStoreClientType,
 } from './object-store-client'
@@ -27,6 +28,10 @@ interface R2MultipartUpload {
 }
 
 export interface R2BucketCapability {
+  get(
+    key: string,
+    options?: { readonly range: ObjectByteRange },
+  ): Promise<(R2Object & { readonly body: ReadableStream }) | null>
   put(
     key: string,
     body: Uint8Array | string,
@@ -156,6 +161,16 @@ export const R2ObjectStoreClientLayer = (
           if (!object) return null
 
           return { size: object.size, metadata: object.customMetadata ?? {} }
+        },
+        readObject: async (bucketName, key, range) => {
+          const object = await bucket(bucketName).get(
+            key,
+            range === undefined ? undefined : { range },
+          )
+
+          return object === null
+            ? null
+            : { body: object.body, size: object.size, metadata: object.customMetadata ?? {} }
         },
         listObjects: async (bucketName, prefix) => {
           const objects: Array<{ key: string; lastModified: Date; size: number }> = []

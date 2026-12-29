@@ -16,6 +16,7 @@ import { ObjectStoreClient } from '@/services/storage/object-store-client'
 import { R2ObjectStoreClientLayer } from '@/services/storage/r2-object-store-client'
 import { DatabaseTestLayer, db } from '@/test/database'
 import { withTestLayer } from '@/test/effect'
+import { testR2Bucket } from '@/test/r2-bucket'
 
 import { McpActor } from '../authorization'
 import { CommandAuthority } from '../command-authority'
@@ -73,22 +74,27 @@ let failCopies = false
 
 let copies: Array<string> = []
 
-const store = R2ObjectStoreClientLayer({ userContent: bucket, mixes: bucket }, async (request) => {
-  if (failCopies) throw new Error('Disposable copy outage')
-  const source = request.headers?.['x-amz-copy-source']
+const storage = testR2Bucket(bucket)
 
-  if (!source) throw new Error('Unexpected storage request')
-  const original = await bucket.get(source.split('/').slice(2).join('/'))
+const store = R2ObjectStoreClientLayer(
+  { userContent: storage, mixes: storage },
+  async (request) => {
+    if (failCopies) throw new Error('Disposable copy outage')
+    const source = request.headers?.['x-amz-copy-source']
 
-  if (!original) throw new Error('Missing private original')
-  await bucket.put(request.key, await original.arrayBuffer(), {
-    httpMetadata: original.httpMetadata ?? {},
-    customMetadata: original.customMetadata ?? {},
-  })
-  copies.push(request.key)
+    if (!source) throw new Error('Unexpected storage request')
+    const original = await bucket.get(source.split('/').slice(2).join('/'))
 
-  return new Response('<CopyObjectResult><ETag>fixture</ETag></CopyObjectResult>')
-}).pipe(Layer.provide(configuration))
+    if (!original) throw new Error('Missing private original')
+    await bucket.put(request.key, await original.arrayBuffer(), {
+      httpMetadata: original.httpMetadata ?? {},
+      customMetadata: original.customMetadata ?? {},
+    })
+    copies.push(request.key)
+
+    return new Response('<CopyObjectResult><ETag>fixture</ETag></CopyObjectResult>')
+  },
+).pipe(Layer.provide(configuration))
 
 const makeLayer = (storage = store) =>
   DraftArtworkServiceLayer.pipe(

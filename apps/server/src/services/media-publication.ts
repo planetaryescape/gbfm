@@ -1,4 +1,5 @@
 import type { Actor } from '@gbfm/api/middleware/actor'
+import { PRIVATE_CANVAS_PREFIX } from '@gbfm/core/media-preview'
 import { Effect } from 'effect'
 import type { Definition, Image, ImageReference, Root, RootContent } from 'mdast'
 import remarkDirective from 'remark-directive'
@@ -146,9 +147,12 @@ export const makeMediaPublication = (
       const isPrivate = key.startsWith('private/')
       // Never trust a caller relabeling an unpublished private key as public.
       const destination = isPrivate ? `public/${key.slice('private/'.length)}` : key
+      const source = `private/${destination.slice('public/'.length)}`
+
+      if (source.startsWith(PRIVATE_CANVAS_PREFIX))
+        return yield* new ValidationError({ message: 'Canvas assets cannot be attached as media' })
 
       if (!isPrivate && (yield* head(key)) !== null) continue
-      const source = `private/${destination.slice('public/'.length)}`
       const owner = source.split('/')[1]
       const uploader = actor?.userId.replace(/[^a-zA-Z0-9.-]/g, '_')
 

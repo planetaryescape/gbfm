@@ -18,6 +18,7 @@ import { R2ObjectStoreClientLayer } from '@/services/storage/r2-object-store-cli
 import { createEditorialOAuthFixture, OAuthTokens } from '@/test/editorial-oauth'
 import { withTestLayer } from '@/test/effect'
 import { createTestWebHandler } from '@/test/http-handler'
+import { testR2Bucket } from '@/test/r2-bucket'
 import { reminderClock } from '@/test/reminder-clock'
 
 import { McpActor } from '../authorization'
@@ -70,7 +71,9 @@ const harness = async () => {
     },
   })
 
-  const storage = R2ObjectStoreClientLayer({ userContent: bucket, mixes: bucket }).pipe(
+  const binding = testR2Bucket(bucket)
+
+  const storage = R2ObjectStoreClientLayer({ userContent: binding, mixes: binding }).pipe(
     Layer.provide(configuration),
   )
 

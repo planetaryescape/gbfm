@@ -95,6 +95,22 @@ describe('preview grant codec in Workers', () => {
 })
 
 describe('private CDN access through real R2 bindings', () => {
+  test('canvas objects cannot be read with a correctly signed generic preview cookie', async () => {
+    const key = 'private/canvases/boneless/stems/fixture/drums.mp3'
+    const asset = `/user-content/${key}`
+    await env.USER_CONTENT.put(key, 'fixture bytes')
+
+    const cookie = `${cookieName}=${await grant(asset)}`
+
+    for (const init of [{}, { method: 'HEAD' }, { headers: { range: 'bytes=0-2' } }]) {
+      const response = await read(cookie, asset, init)
+      expect(response.status).toBe(404)
+      expect(response.headers.get('cache-control')).toBe('private, no-store')
+      expect(response.headers.get('etag')).toBeNull()
+      expect(await response.text()).toBe('')
+    }
+  })
+
   test('denies anonymous GET, HEAD, ranges and conditionals before revealing object metadata', async () => {
     await env.USER_CONTENT.put(path.slice('/user-content/'.length), 'private audio', {
       httpMetadata: { cacheControl: 'public, max-age=3600' },

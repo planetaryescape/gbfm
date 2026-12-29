@@ -8,6 +8,7 @@ import * as Path from 'effect/Path'
 
 import { AdminHandlersLive } from '@/http/admin.handlers'
 import { AudioHandlersLive } from '@/http/audio.handlers'
+import { CanvasMediaRoutesLive } from '@/http/canvas-media.routes'
 import { DocsLive } from '@/http/docs'
 import { EditorialMcpRoutesLive, privateEditorialResponse } from '@/http/editorial-mcp.routes'
 import { EmailHandlersLive } from '@/http/email.handlers'
@@ -178,6 +179,7 @@ export const createWebHandler = (options: {
       betterAuthRoute,
       SearchCacheHeaderLive,
       SiteRoutesLive,
+      CanvasMediaRoutesLive,
       DocsLive,
       CorsLive.pipe(Layer.provide(appServices)),
       EditorialMcpRoutesLive,

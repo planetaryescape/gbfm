@@ -3,6 +3,7 @@ import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import * as Option from 'effect/Option'
 
+import { PRIVATE_CANVAS_PREFIX } from '../../../packages/core/src/media-preview'
 import { type ImageOptions, parseImageOptions } from './image-options'
 import { approvedPreviewOrigin, hasPreviewCookie, previewSession, privateResponse } from './preview'
 import { type BucketName, matchRoute } from './route'
@@ -321,6 +322,7 @@ const handlePrivateRequest = Effect.fn('CdnRouter.handlePrivateRequest')(functio
   const reply = (response: Response) => privateResponse(response, request, env)
 
   if (
+    route.key.startsWith(PRIVATE_CANVAS_PREFIX) ||
     /[\\%]/.test(url.pathname) ||
     route.key.split('/').some((part) => part === '' || part === '.' || part === '..')
   ) {

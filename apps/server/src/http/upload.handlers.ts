@@ -1,7 +1,12 @@
 import { Api } from '@gbfm/api/api'
 import { FileTooLargeError } from '@gbfm/api/errors'
 import { AuthSession } from '@gbfm/api/middleware/auth'
-import { createPreviewGrant, isPrivateMediaPath, PREVIEW_TTL_MS } from '@gbfm/core/media-preview'
+import {
+  createPreviewGrant,
+  isPrivateMediaPath,
+  PREVIEW_TTL_MS,
+  PRIVATE_CANVAS_PREFIX,
+} from '@gbfm/core/media-preview'
 import { eq, or } from 'drizzle-orm'
 import { Clock, Effect, Layer, Redacted } from 'effect'
 import { HttpServerResponse } from 'effect/http'
@@ -87,7 +92,8 @@ const UploadHandlers = HttpApiBuilder.group(Api, 'upload', (handlers) =>
           url.password ||
           url.hash ||
           !isPrivateMediaPath(url.pathname) ||
-          !url.pathname.startsWith('/user-content/private/')
+          !url.pathname.startsWith('/user-content/private/') ||
+          url.pathname.startsWith(`/user-content/${PRIVATE_CANVAS_PREFIX}`)
         )
           return yield* new HttpApiError.BadRequest()
 

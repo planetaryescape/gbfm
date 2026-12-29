@@ -7,6 +7,15 @@ export interface StoredObjectMetadata {
   readonly metadata: Readonly<Record<string, string>>
 }
 
+export interface StoredObjectBody extends StoredObjectMetadata {
+  readonly body: ReadableStream
+}
+
+export interface ObjectByteRange {
+  readonly offset: number
+  readonly length: number
+}
+
 export interface StoredObject {
   readonly key: string
   readonly lastModified: Date
@@ -42,6 +51,11 @@ export interface ObjectStoreClient {
   /** Server-side copy; source bytes and metadata are preserved. */
   readonly copyObject: (bucketName: string, sourceKey: string, key: string) => Promise<void>
   readonly headObject: (bucketName: string, key: string) => Promise<StoredObjectMetadata | null>
+  readonly readObject?: (
+    bucketName: string,
+    key: string,
+    range?: ObjectByteRange,
+  ) => Promise<StoredObjectBody | null>
   readonly listObjects: (bucketName: string, prefix: string) => Promise<Array<StoredObject>>
   readonly listBuckets: () => Promise<Array<string>>
   readonly createMultipartUpload: (input: {

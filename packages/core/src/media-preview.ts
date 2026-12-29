@@ -4,6 +4,8 @@ import * as Schema from 'effect/Schema'
 /** Maximum remaining lifetime of a preview bearer grant, in milliseconds. */
 export const PREVIEW_TTL_MS = 300_000
 
+export const PRIVATE_CANVAS_PREFIX = 'private/canvases/'
+
 /** Signed access to one canonical CDN asset at one CDN origin. */
 export interface PreviewGrantClaims {
   readonly path: string

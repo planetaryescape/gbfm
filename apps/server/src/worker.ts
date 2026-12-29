@@ -87,7 +87,10 @@ import {
   canonicalSpotifyImportResolverName,
   SpotifyImportResolver,
 } from '@/services/spotify-import-resolver.service'
-import { R2ObjectStoreClientLayer } from '@/services/storage/r2-object-store-client'
+import {
+  R2ObjectStoreClientLayer,
+  type R2BucketCapability,
+} from '@/services/storage/r2-object-store-client'
 
 export { NavigationLockDurableObject } from '@/durable-objects/navigation-lock.do'
 
@@ -188,7 +191,8 @@ const scopedD1Database = (resolve: () => D1Database): D1Database => ({
   dump: () => resolve().dump(),
 })
 
-const scopedR2Bucket = (resolve: () => R2Bucket) => ({
+const scopedR2Bucket = (resolve: () => R2Bucket): R2BucketCapability => ({
+  get: (key, options) => resolve().get(key, options),
   put: (
     key: string,
     body: Uint8Array | string,

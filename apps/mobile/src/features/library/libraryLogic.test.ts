@@ -128,6 +128,7 @@ describe('Library inputs and ordering', () => {
     })
 
     if (!input) throw new Error('Expected valid input')
+
     for (const artworkUrl of ['', '   '])
       expect(
         reminderInputFrom({

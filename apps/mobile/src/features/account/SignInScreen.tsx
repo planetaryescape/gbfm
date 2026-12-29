@@ -38,6 +38,7 @@ export function SignInScreen() {
       const destination = loginDestination(params)
 
       if (!destination) return close()
+
       if (loginReturnsToCaller(params, rootNavigationState)) router.back()
       else router.dismissTo(destination.href)
 

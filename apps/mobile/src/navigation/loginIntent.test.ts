@@ -166,6 +166,7 @@ test('mix-save and show-follow resume the existing tab caller and fall back with
       { name: 'sign-in' },
     ],
   }
+
   expect(loginReturnsToCaller({ intent: 'mix-save', slug: 'a-mix' }, anchoredTabs)).toBe(false)
   expect(loginReturnsToCaller({ intent: 'mix-save', slug: 'a-mix' }, null)).toBe(false)
   expect(

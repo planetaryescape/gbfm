@@ -108,7 +108,9 @@ test.each(['already-stale', 'account-replaced', 'track-replaced'])(
       }),
       pause: Effect.sync(() => {
         paused = true
+
         if (replacement === 'account-replaced') active = false
+
         if (replacement === 'track-replaced') current = { ...failed, id: 'replacement' }
       }),
       removeFromQueue: () =>

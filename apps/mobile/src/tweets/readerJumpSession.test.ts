@@ -75,6 +75,7 @@ test('empty-current reset stays focused, exclusive and cancellable while random 
 
   session.focus()
   const next = session.start('reset')
+
   if (!next) throw new Error('Expected a fresh reset after refocus')
   expect(session.accepts(next.controller)).toBe(true)
   expect(session.finish(next.controller)).toBe(true)

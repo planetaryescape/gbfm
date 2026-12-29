@@ -20,6 +20,7 @@ test('reads every page by reported offset and limit, including empty pages', asy
     [2, { data: [], pagination: { total: 4, limit: 2, offset: 2, hasMore: true } }],
     [4, { data: ['b', 'c'], pagination: { total: 4, limit: 2, offset: 4, hasMore: false } }],
   ])
+
   const offsets: Array<number> = []
 
   const result = await Effect.runPromise(

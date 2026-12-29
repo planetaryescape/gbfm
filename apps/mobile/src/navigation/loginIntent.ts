@@ -61,12 +61,17 @@ export const loginContinuation = (params: RouterLoginParams): LoginContinuation 
   const parsed = decodeLoginParams(params)
 
   if (!parsed) return null
+
   const { intent, reply, slug } = parsed
+
   if (intent === undefined && reply === undefined && slug === undefined) return null
 
   const continuation: LoginContinuation = {}
+
   if (intent !== undefined) continuation.intent = intent
+
   if (reply !== undefined) continuation.reply = reply
+
   if (slug !== undefined) continuation.slug = slug
 
   return continuation
@@ -85,6 +90,7 @@ type LoginNavigationState = {
 
 const focusedLoginRoute = (state: LoginNavigationState): LoginNavigationRoute | null => {
   const index = state.index ?? state.routes.length - 1
+
   return state.routes[index] ?? null
 }
 
@@ -101,6 +107,7 @@ export const loginReturnsToCaller = (
   const parsed = decodeLoginParams(params)
 
   if (!parsed?.slug || parsed.reply || !navigationState) return false
+
   const routeName = Match.value(parsed.intent).pipe(
     Match.when('mix-save', () => 'mix/[slug]'),
     Match.when('show-follow', () => 'show/[slug]'),
@@ -115,20 +122,26 @@ export const loginReturnsToCaller = (
     ),
     Match.exhaustive,
   )
+
   if (!routeName) return false
 
   const activeIndex = navigationState.index ?? navigationState.routes.length - 1
   const active = navigationState.routes[activeIndex]
+
   if (!active || active.name !== 'sign-in' || activeIndex < 1) return false
 
   let route: LoginNavigationRoute | null = navigationState.routes[activeIndex - 1] ?? null
+
   while (route) {
     if (route.name === routeName) {
       const routeParams = Option.getOrNull(Schema.decodeUnknownOption(callerSlug)(route.params))
+
       return routeParams?.slug === parsed.slug
     }
+
     route = route.state ? focusedLoginRoute(route.state) : null
   }
+
   return false
 }
 

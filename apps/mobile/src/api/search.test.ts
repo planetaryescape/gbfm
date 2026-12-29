@@ -90,6 +90,7 @@ const pagedSearch = () => {
 
     const offset = Number(url.searchParams.get('offset'))
     const limit = Number(url.searchParams.get('limit'))
+
     const page =
       offset === 0
         ? {
@@ -166,6 +167,7 @@ test('interrupting a paged tweet search aborts the page request in flight', asyn
           Effect.provideService(HttpClient.HttpClient, httpClient),
           Effect.flatMap((clients) => searchWithClients(clients, 'ambient')),
         )
+
         const fiber = yield* searchPage.pipe(Effect.forkScoped)
 
         const pageSignal = yield* Deferred.await(secondPageStarted)

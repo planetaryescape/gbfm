@@ -354,6 +354,7 @@ describe('makePlayerCore', () => {
   it('clears completed replay state only for a successful explicit seek away from the end', async () => {
     await Effect.gen(function* () {
       let failSeek = false
+
       const recording = yield* makeRecordingEngine({
         seekPosition: (seconds) => {
           if (failSeek) throw new Error('seek failed in test engine')
@@ -361,6 +362,7 @@ describe('makePlayerCore', () => {
           return Math.min(300, seconds)
         },
       })
+
       const storage = makeRecordingStorage()
       const reporter = makeRecordingReporter()
       let finished = 0

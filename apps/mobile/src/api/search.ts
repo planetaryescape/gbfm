@@ -4,6 +4,7 @@ import { Effect } from 'effect'
 import { publicApi, type GroupClient } from '@/api/client'
 import type { Tweet } from '@/api/tweets'
 
+import { everyPage } from './pagination'
 import { publishedOnly } from './publicContent'
 
 export type SearchHit = SearchResultItem
@@ -35,12 +36,12 @@ export const searchWithClients = Effect.fn('Search.everything')(function* (
   const [content, tweets] = yield* Effect.all(
     [
       clients.search.searchContent({ query: { q, limit: 50 } }),
-      clients.post.searchMicroPosts({ query: { q, limit: 20, offset: 0 } }),
+      everyPage((offset) => clients.post.searchMicroPosts({ query: { q, limit: 20, offset } })),
     ],
     { concurrency: 2 },
   )
 
-  return groupResults(content, tweets.data)
+  return groupResults(content, tweets)
 })
 
 export const searchEverything = (query: string) =>

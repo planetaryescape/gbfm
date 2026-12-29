@@ -1,29 +1,10 @@
-import { Data, Effect, Option, Stream } from 'effect'
+import { Effect } from 'effect'
 
 import { publicApi } from '@/api/client'
 import { getTweetTags } from '@/api/tweets'
 
+import { everyPage } from './pagination'
 import { publishedOnly } from './publicContent'
-
-type Page<Item> = {
-  readonly data: ReadonlyArray<Item>
-  readonly pagination: { readonly hasMore: boolean }
-}
-
-class IncompleteTag extends Data.TaggedError('IncompleteTag')<{ readonly offset: number }> {}
-
-export const everyPage = <Item, E, R>(load: (offset: number) => Effect.Effect<Page<Item>, E, R>) =>
-  Stream.paginate(0, (offset) =>
-    Effect.gen(function* () {
-      const { data, pagination } = yield* load(offset)
-
-      if (!pagination.hasMore) return [data, Option.none<number>()] as const
-
-      if (data.length === 0) return yield* new IncompleteTag({ offset })
-
-      return [data, Option.some(offset + data.length)] as const
-    }),
-  ).pipe(Stream.runCollect)
 
 export const getTaggedTweets = Effect.fn('Tags.tweets')((tag: string) =>
   publicApi.post.pipe(

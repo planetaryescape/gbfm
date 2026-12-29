@@ -144,6 +144,9 @@ beforeAll(async () => {
   await bucket.put('private/canvases/boneless/peaks.json', '{}', {
     customMetadata: { 'post-id': postId },
   })
+  await bucket.put('private/canvases/boneless/presentation.json', '{"tracks":{}}', {
+    customMetadata: { 'post-id': postId },
+  })
   await bucket.put('private/canvases/boneless/art/fixture.jpg', bytes, {
     customMetadata: { 'post-id': postId },
   })
@@ -205,6 +208,9 @@ test('only a current creator, admin, or granted viewer can read draft canvas ass
   const json = await request(`${directory}peaks.json`, viewer)
   expect(json.headers.get('content-type')).toBe('application/json')
   expect(await json.json()).toEqual({})
+  const presentation = await request(`${directory}presentation.json`, viewer)
+  expect(presentation.headers.get('content-type')).toBe('application/json')
+  expect(await presentation.json()).toEqual({ tracks: {} })
   const art = await request(`${directory}art/fixture.jpg`, viewer)
   expect(art.headers.get('content-type')).toBe('image/jpeg')
   expect(new Uint8Array(await art.arrayBuffer())).toEqual(bytes)

@@ -24,7 +24,7 @@ const notFound = HttpServerResponse.empty({ status: 404, headers: privateHeaders
 const unavailable = () => new HttpApiError.ServiceUnavailable()
 
 const assetType = (path: string) => {
-  if (path === 'peaks.json') return 'application/json'
+  if (path === 'peaks.json' || path === 'presentation.json') return 'application/json'
 
   if (/^art\/[a-z0-9][a-z0-9-]{0,79}\.jpg$/.test(path)) return 'image/jpeg'
 

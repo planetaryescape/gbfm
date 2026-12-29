@@ -1,5 +1,24 @@
 import type { Html } from '@effect/ui/html'
 
+export const editorialDetailSkeleton = <Message>(h: Html.H<Message>) =>
+  h.article
+    .class('page max-w-2xl space-y-6')
+    .attr('role', 'status')
+    .attr('aria-label', 'Loading editorial')
+    .children(
+      h.span.class('sr-only').children('Loading editorial…'),
+      h.div
+        .attr('aria-hidden', 'true')
+        .class('space-y-5 motion-safe:animate-pulse')
+        .children(
+          h.div.class('h-8 w-3/4 bg-muted'),
+          h.div.class('h-4 w-1/3 bg-muted'),
+          h.div.class('h-48 w-full bg-muted'),
+          h.div.class('h-4 w-full bg-muted'),
+          h.div.class('h-4 w-4/5 bg-muted'),
+        ),
+    )
+
 export const pageSkeleton = <Message>(h: Html.H<Message>) =>
   h.section
     .class('page max-w-2xl space-y-6')

@@ -113,6 +113,87 @@ const noRequestsLayer = Layer.succeed(
 )
 
 describe('native routed application', () => {
+  it.each([null, 'owner-a'])(
+    'shows editorial destination loading rather than the previous listing for %s',
+    async (principal) => {
+      const props = AppBootstrap.make({
+        ...bootstrap(),
+        url: new URL('https://goosebumps.fm/editorial'),
+        identity: { principalId: principal, known: true, epoch: 0 },
+      })
+
+      const pending = Promise.withResolvers<Response>()
+      const requested = Promise.withResolvers<void>()
+
+      const item = ContentItem.make({
+        id: 'fixture-article',
+        slug: 'fixture-article',
+        title: 'Previous listing card',
+        description: null,
+        imageUrl: null,
+        href: '/editorial/fixture-article',
+        meta: null,
+        content: '',
+        richContent: null,
+        audioUrl: null,
+        audioType: null,
+        show: null,
+        creators: [],
+        tags: [],
+        streamingLinks: [],
+        draft: principal !== null,
+      })
+
+      const pages = browserPageLayer(props.url, props.realm, async (input) => {
+        const url = new URL(new Request(input).url)
+
+        if (url.pathname === '/editorial/fixture-article') {
+          requested.resolve()
+
+          return pending.promise
+        }
+
+        return Response.json(page('/editorial', principal, [item]))
+      })
+
+      const controllers = Layer.mergeAll(
+        FollowPageLocation.layer,
+        ReadRouteLocation.layer,
+        InvalidatePages.layer,
+      ).pipe(Layer.provideMerge(Router.memory({ routes: AppRoute, url: '/editorial' })))
+
+      await runWithLayer(
+        Effect.gen(function* () {
+          const router = yield* Router.Router
+          const host = yield* TestHost.TestHost
+          const root = yield* TestHost.mount(RoutedApplicationNoDeps, props)
+          yield* TestHost.settle
+          expect(root.text()).toContain('Previous listing card')
+          yield* router.navigate('/editorial/fixture-article')
+          host.drain(10_000)
+          yield* Effect.promise(() => requested.promise)
+          expect(root.query(Locator.attr('aria-label', 'Loading editorial'))).toBeDefined()
+          expect(root.text()).toContain('Loading editorial…')
+          expect(root.text()).not.toContain('Previous listing card')
+          pending.resolve(Response.json(page('/editorial/fixture-article', principal, [item])))
+          yield* TestHost.settle
+          expect(root.query(Locator.attr('aria-label', 'Loading editorial'))).toBeUndefined()
+          expect(root.text()).toContain('Previous listing card')
+        }).pipe(Effect.scoped),
+        Layer.mergeAll(
+          TestHost.layer(),
+          pages,
+          controllers,
+          nativePlayerServerLayer,
+          membershipLayer,
+          spotifyLayer,
+          noRequestsLayer,
+          ReportNavigation.toLayer(() => Effect.void),
+        ),
+      )
+    },
+  )
+
   it.each(['network', 'server', 'rate-limit'])(
     'retains verified anonymous public content across a %s public navigation failure',
     async (failure) => {

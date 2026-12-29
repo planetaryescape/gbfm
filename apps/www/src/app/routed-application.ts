@@ -29,7 +29,7 @@ import { SpotifyProviderMessage } from '../features/spotify/domain'
 import { spotifyCommandsLayer, SpotifyProvider } from '../features/spotify/provider'
 import { SpotifyToast } from '../features/spotify/toast'
 import { parseRoute, Route as PageRoute } from '../route'
-import { pageSkeleton } from '../ui/page-skeleton'
+import { editorialDetailSkeleton, pageSkeleton } from '../ui/page-skeleton'
 import { siteHead } from './head'
 import { navigationCompleted, navigationStarted } from './navigation-events'
 import { PageContent, ReaderContent } from './page-content'
@@ -839,7 +839,11 @@ const RoutedChrome = Html.component({
               ),
           )
 
-      return pageSkeleton(h)
+      const route = parseRoute(url.pathname)
+
+      return PageRoute.guards.Detail(route) && route.kind === 'editorial'
+        ? editorialDetailSkeleton(h)
+        : pageSkeleton(h)
     }
 
     const site = h.div.class('site').children(
@@ -1668,7 +1672,7 @@ const RoutedApplicationWithApple = RoutedApplicationDefinition.make({
         )
       : undefined
 
-    const page =
+    const visiblePage =
       visiblePageDocument(h.queries.page, routeUrl(model.route, h.props.url), model.identity, {
         page: retainedPublicSnapshot(
           h.queries.retainedPublic,
@@ -1679,6 +1683,19 @@ const RoutedApplicationWithApple = RoutedApplicationDefinition.make({
         realm: model.retainedPublicRealm,
         currentRealm: h.props.realm,
       }) ?? spotlight
+
+    const destination = routeUrl(model.route, h.props.url)
+    const destinationRoute = parseRoute(destination.pathname)
+    const visibleUrl = visiblePage ? URL.parse(visiblePage.url, destination) : null
+
+    const page =
+      model.pending &&
+      PageRoute.guards.Detail(destinationRoute) &&
+      destinationRoute.kind === 'editorial' &&
+      visibleUrl !== null &&
+      visibleUrl.pathname !== destination.pathname
+        ? undefined
+        : visiblePage
 
     const principal = page?.principal ?? null
 

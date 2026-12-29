@@ -30,27 +30,113 @@ const continuationSlug = Schema.String.check(
   Schema.isPattern(/^[^\s/\\?#]+$/),
 )
 
+const loginIntents = [
+  'mix-save',
+  'show-follow',
+  'player-save',
+  'share-pile',
+  'share-reminder',
+  'drafts',
+  'compose',
+] as const
+
+type LoginIntentKind = (typeof loginIntents)[number]
+
 const loginParams = Schema.Struct({
-  intent: Schema.optional(
-    Schema.Literals([
-      'mix-save',
-      'show-follow',
+  intent: Schema.optional(Schema.Literals(loginIntents)),
+  slug: Schema.optional(continuationSlug),
+  reply: Schema.optional(continuationSlug),
+})
+
+type LoginContinuation = {
+  intent?: LoginIntentKind
+  slug?: string
+  reply?: string
+}
+
+const decodeLoginParams = (params: RouterLoginParams) =>
+  Option.getOrNull(Schema.decodeUnknownOption(loginParams)(params))
+
+export const loginContinuation = (params: RouterLoginParams): LoginContinuation | null => {
+  const parsed = decodeLoginParams(params)
+
+  if (!parsed) return null
+  const { intent, reply, slug } = parsed
+  if (intent === undefined && reply === undefined && slug === undefined) return null
+
+  const continuation: LoginContinuation = {}
+  if (intent !== undefined) continuation.intent = intent
+  if (reply !== undefined) continuation.reply = reply
+  if (slug !== undefined) continuation.slug = slug
+
+  return continuation
+}
+
+type LoginNavigationRoute = {
+  readonly name: string
+  readonly params?: object | undefined
+  readonly state?: LoginNavigationState | undefined
+}
+
+type LoginNavigationState = {
+  readonly index?: number | undefined
+  readonly routes: ReadonlyArray<LoginNavigationRoute>
+}
+
+const focusedLoginRoute = (state: LoginNavigationState): LoginNavigationRoute | null => {
+  const index = state.index ?? state.routes.length - 1
+  return state.routes[index] ?? null
+}
+
+const callerSlug = Schema.Struct({ slug: Schema.String })
+
+/**
+ * Mix and show screens live in each tab stack. A root sign-in modal can dismiss back to that
+ * caller instead of rebuilding the route; deep links without a caller keep destination fallback.
+ */
+export const loginReturnsToCaller = (
+  params: RouterLoginParams,
+  navigationState: LoginNavigationState | null | undefined,
+): boolean => {
+  const parsed = decodeLoginParams(params)
+
+  if (!parsed?.slug || parsed.reply || !navigationState) return false
+  const routeName = Match.value(parsed.intent).pipe(
+    Match.when('mix-save', () => 'mix/[slug]'),
+    Match.when('show-follow', () => 'show/[slug]'),
+    Match.whenOr(
       'player-save',
       'share-pile',
       'share-reminder',
       'drafts',
       'compose',
-    ]),
-  ),
-  slug: Schema.optional(continuationSlug),
-  reply: Schema.optional(continuationSlug),
-})
+      undefined,
+      () => null,
+    ),
+    Match.exhaustive,
+  )
+  if (!routeName) return false
+
+  const activeIndex = navigationState.index ?? navigationState.routes.length - 1
+  const active = navigationState.routes[activeIndex]
+  if (!active || active.name !== 'sign-in' || activeIndex < 1) return false
+
+  let route: LoginNavigationRoute | null = navigationState.routes[activeIndex - 1] ?? null
+  while (route) {
+    if (route.name === routeName) {
+      const routeParams = Option.getOrNull(Schema.decodeUnknownOption(callerSlug)(route.params))
+      return routeParams?.slug === parsed.slug
+    }
+    route = route.state ? focusedLoginRoute(route.state) : null
+  }
+  return false
+}
 
 /** Continuations navigate only. Membership writes and shared-content saves still need a tap. */
 export const loginDestination = (
   params: RouterLoginParams,
 ): { readonly href: Href; readonly notice: string | null } | null => {
-  const parsed = Option.getOrNull(Schema.decodeUnknownOption(loginParams)(params))
+  const parsed = decodeLoginParams(params)
 
   if (!parsed) return null
   const { reply, slug } = parsed

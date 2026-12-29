@@ -8,6 +8,7 @@ const contentRoutes = new Map([
   ['labels', 'label'],
   ['tags', 'tag'],
   ['djs', 'dj'],
+  ['profile', 'dj'],
 ])
 
 export const redirectSystemPath: NativeIntent['redirectSystemPath'] = ({ path }) => {

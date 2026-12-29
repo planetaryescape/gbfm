@@ -6,10 +6,14 @@ import { authState } from './auth'
 import type { Session } from './useSession'
 
 /** In-memory invalidation and write gates are shared only by the exact account and token. */
-export const membershipScope = Atom.family((session: Session) => ({
-  version: Atom.make(0),
-  pending: Atom.make<ReadonlySet<string>>(new Set<string>()).pipe(Atom.keepAlive),
-  active: Atom.make((get) => {
+const membershipVersion = Atom.family((_session: Session) => Atom.make(0))
+
+const membershipPending = Atom.family((_session: Session) =>
+  Atom.make<ReadonlySet<string>>(new Set<string>()).pipe(Atom.keepAlive),
+)
+
+const membershipActive = Atom.family((session: Session) =>
+  Atom.make((get) => {
     const current = get(authState)
 
     return (
@@ -17,7 +21,13 @@ export const membershipScope = Atom.family((session: Session) => ({
       current.sessionToken === Redacted.value(session.token)
     )
   }),
-}))
+)
+
+export const membershipScope = (session: Session) => ({
+  version: membershipVersion(session),
+  pending: membershipPending(session),
+  active: membershipActive(session),
+})
 
 /** Serializes a target's writes, refreshes all membership readers and ignores a replaced session. */
 export const writeMembership = Effect.fn('Membership.write')(function* <A, E>(

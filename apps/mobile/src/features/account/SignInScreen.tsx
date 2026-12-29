@@ -1,5 +1,5 @@
 import { Effect } from 'effect'
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
+import { Stack, useLocalSearchParams, useRootNavigationState, useRouter } from 'expo-router'
 import { type ComponentRef, useRef, useState } from 'react'
 import { Alert, type TextInput, View } from 'react-native'
 
@@ -7,7 +7,7 @@ import { normalizeEmail } from '@/api/account'
 import { login } from '@/api/auth'
 import { AppText } from '@/components/AppText'
 import { Button } from '@/components/Button'
-import { loginDestination } from '@/navigation/loginIntent'
+import { loginContinuation, loginDestination, loginReturnsToCaller } from '@/navigation/loginIntent'
 import { routes } from '@/navigation/routes'
 import { useSetAuth } from '@/store/auth'
 import { useLoginSubmission } from '@/store/useLoginSubmission'
@@ -27,6 +27,7 @@ export function SignInScreen() {
   const { busy, error, submit } = useLoginSubmission()
   const setAuth = useSetAuth()
   const router = useRouter()
+  const rootNavigationState = useRootNavigationState()
   const params = useLocalSearchParams<{ reply?: string; intent?: string; slug?: string }>()
   const close = useClose()
   const ready = email.trim().length > 0 && password.length > 0 && !busy
@@ -37,7 +38,8 @@ export function SignInScreen() {
       const destination = loginDestination(params)
 
       if (!destination) return close()
-      router.dismissTo(destination.href)
+      if (loginReturnsToCaller(params, rootNavigationState)) router.back()
+      else router.dismissTo(destination.href)
 
       if (destination.notice) Alert.alert('Signed in', destination.notice)
     })
@@ -80,7 +82,17 @@ export function SignInScreen() {
             router.push({ pathname: routes.resetPassword, params: { email: email.trim() } })
           }
         />
-        <TextLink label='Create an account' onPress={() => router.push(routes.createAccount)} />
+        <TextLink
+          label='Create an account'
+          onPress={() => {
+            const continuation = loginContinuation(params)
+            router.push(
+              continuation
+                ? { pathname: routes.createAccount, params: continuation }
+                : routes.createAccount,
+            )
+          }}
+        />
       </View>
     </FormScreen>
   )

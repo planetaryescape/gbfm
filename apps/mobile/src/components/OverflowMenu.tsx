@@ -1,6 +1,7 @@
-import { MenuView } from '@expo/ui/community/menu'
+import { MenuView, type MenuComponentRef } from '@expo/ui/community/menu'
 import { Stack } from 'expo-router'
-import { Platform, View } from 'react-native'
+import { useRef } from 'react'
+import { Platform, Pressable, View } from 'react-native'
 
 import { GlassRound } from './GlassButton'
 
@@ -17,8 +18,11 @@ type OverflowMenuProps = {
 }
 
 export function OverflowMenu({ items, label = 'More' }: OverflowMenuProps) {
+  const menu = useRef<MenuComponentRef>(null)
+
   return (
     <MenuView
+      ref={menu}
       actions={items.map(({ title, destructive = false, disabled = false }) => ({
         id: title,
         title,
@@ -27,9 +31,18 @@ export function OverflowMenu({ items, label = 'More' }: OverflowMenuProps) {
       onPressAction={({ nativeEvent }) =>
         items.find((item) => item.title === nativeEvent.event)?.onPress()
       }>
-      <View accessible accessibilityRole='button' accessibilityLabel={label}>
-        <GlassRound symbol='more' />
-      </View>
+      {Platform.OS === 'android' ? (
+        <Pressable
+          accessibilityRole='button'
+          accessibilityLabel={label}
+          onPress={() => menu.current?.show()}>
+          <GlassRound symbol='more' />
+        </Pressable>
+      ) : (
+        <View accessible accessibilityRole='button' accessibilityLabel={label}>
+          <GlassRound symbol='more' />
+        </View>
+      )}
     </MenuView>
   )
 }

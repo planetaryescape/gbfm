@@ -1,10 +1,11 @@
-import { Stack, useRouter } from 'expo-router'
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router'
 import * as WebBrowser from 'expo-web-browser'
 import { useState } from 'react'
 import { Alert } from 'react-native'
 
 import { AppText } from '@/components/AppText'
 import { Button } from '@/components/Button'
+import { loginContinuation } from '@/navigation/loginIntent'
 import { routes } from '@/navigation/routes'
 
 import { FormScreen } from './FormScreen'
@@ -16,6 +17,7 @@ const SIGN_UP_PAGE = 'https://goosebumps.fm/auth/sign-up'
 export function CreateAccountScreen() {
   const [returned, setReturned] = useState(false)
   const router = useRouter()
+  const params = useLocalSearchParams<{ reply?: string; intent?: string; slug?: string }>()
   const close = useClose()
 
   const openSignUp = () => {
@@ -25,7 +27,12 @@ export function CreateAccountScreen() {
     )
   }
 
-  const signIn = () => router.dismissTo(routes.signIn)
+  const signIn = () => {
+    const continuation = loginContinuation(params)
+    router.dismissTo(
+      continuation ? { pathname: routes.signIn, params: continuation } : routes.signIn,
+    )
+  }
 
   return (
     <FormScreen>

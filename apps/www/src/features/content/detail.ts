@@ -18,7 +18,8 @@ import { richContent } from '../../ui/rich-content/fallback'
 import { richContentView } from '../../ui/rich-content/render'
 import { spotlightStart, spotlightView } from '../../ui/rich-content/spotlight'
 import { Video } from '../../video'
-import { contentTrack } from './cards'
+import { hasCanvas, ListeningCanvas } from '../listening-canvas'
+import { contentTrack, DraftBadge } from './cards'
 import { liftTracklist } from './mix-document'
 import { MixNotes } from './mix-notes'
 import { annotateMix } from './mix-notes-document'
@@ -149,10 +150,30 @@ const spotlightDocument = (props: typeof ContentDetailPageProps.Type) => {
 
   if (props.kind !== 'editorial' || !document) return null
 
-  const preview =
-    import.meta.env.DEV && new URL(props.url).searchParams.get('layout') === 'spotlight'
+  const requested = new URL(props.url).searchParams.get('layout')
+
+  if (requested === 'text') return null
+
+  const preview = import.meta.env.DEV && requested === 'spotlight'
 
   return document.layout === 'spotlight' || preview ? document : null
+}
+
+const canvasOf = (props: typeof ContentDetailPageProps.Type) => {
+  if (props.kind !== 'editorial') return null
+
+  const requested = new URL(props.url).searchParams.get('layout')
+  const canvas = props.item.richContent?.canvas
+
+  if (import.meta.env.DEV && requested === 'boneless')
+    return { name: requested, mediaBase: '/canvas-media' }
+
+  return canvas && hasCanvas(canvas) && requested !== 'text'
+    ? {
+        name: canvas,
+        mediaBase: `/api/content/posts/${encodeURIComponent(props.item.slug)}/canvas`,
+      }
+    : null
 }
 
 export const ContentDetailPageNoDeps = Html.component({
@@ -327,6 +348,36 @@ export const ContentDetailPageNoDeps = Html.component({
         .children(
           track && PlaybackControls(h, { props: { track, enqueue: true } }),
           h.slots.actions,
+        )
+
+    const canvas = canvasOf(h.props)
+
+    if (canvas)
+      return h.article
+        .class('content-detail canvas-detail')
+        .children(
+          ListeningCanvas(h, { key: canvas.name, props: canvas }),
+          h.div
+            .class('canvas-chrome')
+            .children(
+              item.draft && DraftBadge(h),
+              h.a.attr('href', '?layout=text').children('Read as text'),
+              h.slots.actions,
+            ),
+          h
+            .el('noscript')
+            .children(
+              h.div
+                .class('canvas-fallback')
+                .children(
+                  h.div
+                    .class('mx-auto max-w-prose px-4 pb-8 pt-20')
+                    .children(
+                      ContentMasthead(h, item, kind, null),
+                      h.div.class('mt-8').children(writeup),
+                    ),
+                ),
+            ),
         )
 
     return h.article

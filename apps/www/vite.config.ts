@@ -101,6 +101,10 @@ export default defineConfig(({ command, mode }) => ({
       '/.well-known/oauth-authorization-server': vpsProxy,
       '/api': vpsProxy,
       '/health': vpsProxy,
+      '/canvas-media': {
+        target: 'http://127.0.0.1:5180',
+        rewrite: (path) => path.replace('/canvas-media', ''),
+      },
       '/rss.xml': vpsProxy,
       '/sitemap.xml': vpsProxy,
       '/s/': vpsProxy,

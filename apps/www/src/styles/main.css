@@ -7,6 +7,7 @@
 @import '../view/rich-content/classic.css';
 @import '../view/rich-content/spotlight.css';
 @import './mix-notes.css';
+@import '../features/listening-canvas/listening-canvas.css';
 
 @plugin "@tailwindcss/typography";
 @plugin "tailwindcss-animate";

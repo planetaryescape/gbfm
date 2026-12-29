@@ -5,6 +5,7 @@ import { UserId } from '@gbfm/core/identity'
 import { Role } from '@gbfm/core/roles'
 import { LINK_STATUS } from '@gbfm/core/status'
 import type { RichContentDocument } from '@gbfm/rich-content/schema'
+import { parseRichContent } from '@gbfm/rich-content/source'
 import type { TweetCardEntityInput, TweetCardPresentationInput } from '@gbfm/social-card'
 import {
   and,
@@ -117,6 +118,7 @@ type EditorialSummary = {
   creators: NonNullable<SelectMdxCompiledPost['creators']>
   tags: SelectMdxCompiledPost['tags']
   draft: boolean
+  canvas?: string
 }
 
 export const PostSourceAccess = Schema.TaggedUnion({
@@ -613,7 +615,14 @@ const getPostRowsEffect = (
             : undefined
 
     const visibilityCondition = Match.value(actor).pipe(
-      Match.when(undefined, () => publishedOrAuthoredPosts(db, options.readerId)),
+      Match.when(undefined, () =>
+        or(
+          eq(postsTable.draft, false),
+          options.readerId
+            ? draftPostReader(db, options.readerId, 'requires-authorship-or-grant')
+            : undefined,
+        ),
+      ),
       Match.when(
         (currentActor) => currentActor.userRole === 'admin' && currentActor.access !== 'owned',
         () => undefined,
@@ -1212,6 +1221,7 @@ const getEditorialSummariesEffect = (
 
     const data = rows.flatMap((post) => {
       if (!isNonBlankString(post.title) || !isNonBlankString(post.content)) return []
+      const { canvas } = parseRichContent(post.content).document
 
       return [
         {
@@ -1225,6 +1235,7 @@ const getEditorialSummariesEffect = (
           creators: creatorsByPostId.get(post.id) ?? [],
           tags: post.tags,
           draft: post.draft,
+          ...(canvas && { canvas }),
         },
       ]
     })

@@ -34,6 +34,10 @@ export const contentItems = (payload: Schema.Json, path: string): ReadonlyArray<
       Schema.decodeUnknownOption(RichContentDocument)(item.richContent),
     )
 
+    const canvas = Option.getOrUndefined(
+      Schema.decodeUnknownOption(ContentItem.fields.canvas)(item.canvas),
+    )
+
     const title = text(item.title, text(item.name, text(item.username, content.slice(0, 80))))
 
     if (!slug) return []
@@ -68,6 +72,7 @@ export const contentItems = (payload: Schema.Json, path: string): ReadonlyArray<
         href: `${path}/${encodeURIComponent(slug)}`,
         meta: text(item.releaseDate, text(item.createdAt)) || null,
         draft: item.draft === true,
+        ...(canvas !== undefined && { canvas }),
       },
     ]
   })

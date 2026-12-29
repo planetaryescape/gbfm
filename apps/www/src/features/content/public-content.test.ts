@@ -147,8 +147,7 @@ it.effect('preserves editorial draft visibility notices and deterministic recenc
       document: publicPage('/editorial', [draft, { ...publicMix, href: '/editorial/published' }]),
     })
 
-    assert.include(result.html, 'Your drafts are marked below.')
-    assert.include(result.html, 'They are only visible to their authors.')
+    assert.include(result.html, 'Drafts are visible only to their authors and invited readers.')
     assert.include(result.html, 'Draft')
     assert.include(result.html, 'href="/editorial/draft"')
     assert.include(result.html, 'href="/editorial/published"')

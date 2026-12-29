@@ -7,6 +7,7 @@ import { formatDate } from '../../domain/format/date'
 import { artwork } from '../../ui/artwork'
 import { glyph } from '../../ui/icons'
 import { CreatorLinks, DraftBadge } from '../content/cards'
+import { hasCanvas } from '../listening-canvas'
 
 export const EditorialListPageProps = Schema.Struct({
   items: Schema.Array(ContentItem),
@@ -28,7 +29,7 @@ export const EditorialListPage = Html.component({
       h.props.items.some((item) => item.draft) &&
         h.p
           .class('mb-4 text-sm text-muted-foreground')
-          .children('Your drafts are marked below. They are only visible to their authors.'),
+          .children('Drafts are visible only to their authors and invited readers.'),
       h.props.failure &&
         h.p
           .attr('role', 'alert')
@@ -54,6 +55,10 @@ export const EditorialListPage = Html.component({
               ),
               h.div.class('flex-1 min-w-0').children(
                 item.draft && h.div.class('mb-1 flex').children(DraftBadge(h)),
+                hasCanvas(item.canvas ?? item.richContent?.canvas ?? '') &&
+                  h.p
+                    .class('mb-1 text-xs font-semibold text-muted-foreground')
+                    .children('Listening map'),
                 !item.draft &&
                   label &&
                   h.div

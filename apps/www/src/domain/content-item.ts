@@ -20,6 +20,7 @@ export const ContentItem = Schema.Struct({
   tags: ReleaseResponse.fields.tags,
   streamingLinks: ReleaseResponse.fields.streamingLinks,
   draft: Schema.optional(Schema.Boolean),
+  canvas: Schema.optional(Schema.String),
 })
 
 export type ContentItem = typeof ContentItem.Type

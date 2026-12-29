@@ -152,6 +152,7 @@ export const EditorialPostSummary = Schema.Struct({
   creators: Schema.Array(Creator),
   tags: PostResponse.fields.tags,
   draft: Schema.optional(Schema.Boolean),
+  canvas: Schema.optional(Schema.String),
 })
 
 export const GetEditorialSummariesResponse = Schema.Struct({

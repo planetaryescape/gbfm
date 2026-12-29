@@ -69,7 +69,7 @@ beforeAll(async () => {
       id: slug,
       slug,
       title: slug,
-      content: `## Listening notes\n\n${slug} body.`,
+      content: `${slug === draftSlug ? '::canvas{name="boneless"}\n\n' : ''}## Listening notes\n\n${slug} body.`,
       type: 'post' as const,
       draft: slug !== publishedSlug,
       createdAt: new Date(Date.UTC(2026, 9, 30, index)),
@@ -177,7 +177,7 @@ describe('editorial draft reading', () => {
     ).toBe(404)
   })
 
-  test('named viewers can only read the direct draft and lose access immediately on revoke', async () => {
+  test('named viewers discover shared drafts only in their private reading list and lose access on revoke', async () => {
     const path = `/api/content/posts/${draftSlug}`
     const detail = `/api/content/posts/editorials/${draftSlug}`
     const viewers = `${path}/viewers`
@@ -233,6 +233,32 @@ describe('editorial draft reading', () => {
     expect(post.creators?.map(({ id }) => id)).toContain(ownerId)
     expect(post.creators?.map(({ id }) => id)).not.toContain(viewerId)
 
+    const readingList = await request('/api/content/editorial-summaries', viewer)
+    expect(readingList.headers.get('cache-control')).toBe('private, no-store')
+    expect(readingList.headers.get('vary')).toMatch(/cookie, authorization/i)
+
+    const summaries = Schema.decodeUnknownSync(GetEditorialSummariesResponse)(
+      await readingList.json(),
+    )
+
+    expect(summaries.data.map((post) => post.slug)).toEqual([draftSlug, publishedSlug])
+    expect(summaries.pagination.total).toBe(2)
+    expect(summaries.data[0]?.draft).toBe(true)
+    expect(summaries.data[0]?.canvas).toBe('boneless')
+
+    const secondPage = Schema.decodeUnknownSync(GetEditorialSummariesResponse)(
+      await (await request('/api/content/editorial-summaries?limit=1&offset=1', viewer)).json(),
+    )
+
+    expect(secondPage.data.map((post) => post.slug)).toEqual([publishedSlug])
+    expect(secondPage.pagination).toMatchObject({ total: 2, hasMore: false })
+
+    const anonymous = Schema.decodeUnknownSync(GetEditorialSummariesResponse)(
+      await (await request('/api/content/editorial-summaries')).json(),
+    )
+
+    expect(anonymous.data.map((post) => post.slug)).toEqual([publishedSlug])
+
     for (const token of [other, undefined]) {
       const denied = await request(detail, token)
       expect(denied.status).toBe(404)
@@ -253,7 +279,6 @@ describe('editorial draft reading', () => {
     expect((await request(path, viewer, 'PATCH', { title: 'Unpermitted change' })).status).toBe(401)
 
     for (const endpoint of [
-      '/api/content/editorial-summaries',
       '/api/content/posts/editorials',
       `/api/search?q=${draftSlug}`,
       `/api/profile/${ownerId}`,
@@ -277,6 +302,13 @@ describe('editorial draft reading', () => {
     expect((await request(grant, admin, 'DELETE')).status).toBe(204)
     expect(await policy(draftSlug, viewerId)).toBe(false)
     expect((await request(detail, viewer)).status).toBe(404)
+
+    const revokedList = Schema.decodeUnknownSync(GetEditorialSummariesResponse)(
+      await (await request('/api/content/editorial-summaries', viewer)).json(),
+    )
+
+    expect(revokedList.data.map((post) => post.slug)).toEqual([publishedSlug])
+    expect(revokedList.pagination.total).toBe(1)
     expect((await request(detail, owner)).status).toBe(200)
     expect((await request(`/api/content/posts/editorials/${publishedSlug}`, viewer)).status).toBe(
       200,

@@ -14,6 +14,7 @@ import { describe, expect, it } from 'vitest'
 import { runWithLayer } from '../features/player/testing'
 import { onSpotifyBrowserPlaybackStarted } from './audio-coordination'
 import { SpotifyConnection } from './connection'
+import { playlistWriteJournalKey } from './playlist-journal'
 import { makeSpotifyConnectionLayer } from './runtime'
 
 const trackUrl = 'https://open.spotify.com/track/4iV5W9uYEdYUVa79Axb7Rh'
@@ -529,7 +530,7 @@ const playlistConnection = (connection: SpotifyConnection['Service']) => {
 }
 
 describe('Spotify playlist inspection and append', () => {
-  it('lists only owned or collaborative playlists across pages', async () => {
+  it('lists only owned playlists across pages', async () => {
     const fixture = makeSpotifyBrowserFixture({
       devices: [],
       respond: ({ url }) => {
@@ -569,21 +570,17 @@ describe('Spotify playlist inspection and append', () => {
         collaborative: false,
         owned: true,
       },
-      {
-        id: 'shared',
-        name: 'Playlist shared',
-        ownerName: 'Someone else',
-        trackCount: 1,
-        collaborative: true,
-        owned: false,
-      },
     ])
   })
 
-  it('inspects every playlist page and appends only the submitted track URIs', async () => {
+  it('inspects every playlist page and appends only missing track URIs after a fresh read', async () => {
+    const storage = makeStorage()
+
     const fixture = makeSpotifyBrowserFixture({
       devices: [],
       respond: ({ url, method }) => {
+        if (url.pathname === '/v1/me') return Response.json(profile)
+
         if (url.pathname === '/v1/playlists/pl-1/tracks' && method === 'GET') {
           if (url.searchParams.get('offset') === '0')
             return Response.json(
@@ -619,7 +616,7 @@ describe('Spotify playlist inspection and append', () => {
       },
     })
 
-    const layer = makeSpotifyConnectionLayer().pipe(Layer.provide(fixture.layer))
+    const layer = makeSpotifyConnectionLayer({ storage }).pipe(Layer.provide(fixture.layer))
 
     const result = await runWithLayer(
       layer,
@@ -641,7 +638,14 @@ describe('Spotify playlist inspection and append', () => {
         playlistId: 'pl-1',
         uris: ['spotify:track:existing', 'spotify:track:second'],
       },
-      added: { playlistId: 'pl-1', uris: ['spotify:track:new'] },
+      added: {
+        playlistId: 'pl-1',
+        uris: ['spotify:track:new'],
+        snapshot: {
+          playlistId: 'pl-1',
+          uris: ['spotify:track:existing', 'spotify:track:second', 'spotify:track:new'],
+        },
+      },
     })
 
     const appendRequest = fixture.requests.find(
@@ -654,50 +658,259 @@ describe('Spotify playlist inspection and append', () => {
       .filter((request) => request.url.includes('/v1/playlists/pl-1/tracks'))
       .map((request) => request.method)
 
-    expect(requestMethods).toEqual(['GET', 'GET', 'POST'])
+    expect(requestMethods).toEqual(['GET', 'GET', 'GET', 'GET', 'POST'])
+    expect(storage.getItem(playlistWriteJournalKey('me', 'pl-1'))).toBeNull()
   })
 
-  it('marks an ambiguous append failure as an unknown write outcome and a rejection as known', async () => {
-    const failing = (status: number) => {
-      const fixture = makeSpotifyBrowserFixture({
-        devices: [],
-        respond: ({ url, method }) => {
-          if (url.pathname === '/v1/playlists/pl-1/tracks' && method === 'POST') {
-            if (status === 200) return Response.json({})
+  it('re-reads the target before POST and skips tracks already present remotely', async () => {
+    const fixture = makeSpotifyBrowserFixture({
+      devices: [],
+      respond: ({ url, method }) => {
+        if (url.pathname === '/v1/me') return Response.json(profile)
 
-            return Response.json({ error: { status, message: 'Playlist failure' } }, { status })
+        if (url.pathname === '/v1/playlists/pl-1/tracks' && method === 'GET')
+          return Response.json(
+            page([
+              {
+                added_at: null,
+                added_by: null,
+                is_local: false,
+                track: { uri: trackUri },
+              },
+            ]),
+          )
+
+        if (url.pathname === '/v1/playlists/pl-1/tracks' && method === 'POST')
+          return Response.json({ snapshot_id: 'should-not-run' })
+
+        return null
+      },
+    })
+
+    const layer = makeSpotifyConnectionLayer({ storage: makeStorage() }).pipe(
+      Layer.provide(fixture.layer),
+    )
+
+    const added = await runWithLayer(
+      layer,
+      Effect.flatMap(SpotifyConnection, (connection) =>
+        playlistConnection(connection).append({ playlistId: 'pl-1', uris: [trackUri] }),
+      ),
+    )
+
+    expect(added).toEqual({
+      playlistId: 'pl-1',
+      uris: [],
+      snapshot: { playlistId: 'pl-1', uris: [trackUri] },
+    })
+    expect(fixture.requests.some((request) => request.method === 'POST')).toBe(false)
+  })
+
+  it('persists an ambiguous append block across connections and disconnect, and inspection alone does not clear it', async () => {
+    const storage = makeStorage()
+
+    const firstFixture = makeSpotifyBrowserFixture({
+      devices: [],
+      respond: ({ url, method }) => {
+        if (url.pathname === '/v1/me') return Response.json(profile)
+
+        if (url.pathname === '/v1/playlists/pl-1/tracks' && method === 'GET')
+          return Response.json(page([]))
+
+        if (url.pathname === '/v1/playlists/pl-1/tracks' && method === 'POST')
+          return Response.json({})
+
+        return null
+      },
+    })
+
+    const firstLayer = makeSpotifyConnectionLayer({ storage }).pipe(
+      Layer.provide(firstFixture.layer),
+    )
+
+    const failure = await runWithLayer(
+      firstLayer,
+      Effect.flatMap(SpotifyConnection, (connection) =>
+        Effect.flip(
+          playlistConnection(connection).append({ playlistId: 'pl-1', uris: [trackUri] }),
+        ),
+      ),
+    )
+
+    expect(failure.writeOutcome).toBe('unknown')
+    expect(failure.message).toContain('could not be confirmed')
+    expect(storage.getItem(playlistWriteJournalKey('me', 'pl-1'))).not.toBeNull()
+
+    const secondFixture = makeSpotifyBrowserFixture({
+      devices: [],
+      respond: ({ url, method }) => {
+        if (url.pathname === '/v1/me') return Response.json(profile)
+
+        if (url.pathname === '/v1/playlists/pl-1/tracks' && method === 'GET')
+          return Response.json(page([]))
+
+        if (url.pathname === '/v1/playlists/pl-1/tracks' && method === 'POST')
+          return Response.json({ snapshot_id: 'unexpected' })
+
+        return null
+      },
+    })
+
+    const secondLayer = makeSpotifyConnectionLayer({ storage }).pipe(
+      Layer.provide(secondFixture.layer),
+    )
+
+    const blocked = await runWithLayer(
+      secondLayer,
+      Effect.gen(function* () {
+        const connection = playlistConnection(yield* SpotifyConnection)
+
+        const appendError = yield* Effect.flip(
+          connection.append({ playlistId: 'pl-1', uris: [trackUri] }),
+        )
+
+        const inspected = yield* connection.inspect('pl-1')
+        const disconnected = yield* (yield* SpotifyConnection).disconnect
+
+        return { appendError, inspected, disconnected }
+      }),
+    )
+
+    expect(blocked.appendError.writeOutcome).toBe('unknown')
+    expect(blocked.appendError.message).toContain('blocked')
+    expect(blocked.inspected.uris).toEqual([])
+    expect(blocked.disconnected.connected).toBe(false)
+    expect(storage.getItem(playlistWriteJournalKey('me', 'pl-1'))).not.toBeNull()
+    expect(secondFixture.requests.some((request) => request.method === 'POST')).toBe(false)
+    expect(
+      secondFixture.requests.filter((request) => request.url.includes('/v1/playlists/pl-1/tracks'))
+        .length,
+    ).toBe(1)
+  })
+
+  it('keys the persistent journal to the exact Spotify account and playlist', async () => {
+    const storage = makeStorage()
+    const blockedKey = playlistWriteJournalKey('me', 'pl-1')
+
+    storage.setItem(blockedKey, JSON.stringify({ version: 1, accountId: 'me', playlistId: 'pl-1' }))
+
+    const fixture = makeSpotifyBrowserFixture({
+      devices: [],
+      respond: ({ url, method }) => {
+        if (url.pathname === '/v1/me') return Response.json({ ...profile, id: 'other' })
+
+        if (url.pathname === '/v1/playlists/pl-1/tracks' && method === 'GET')
+          return Response.json(page([]))
+
+        if (url.pathname === '/v1/playlists/pl-1/tracks' && method === 'POST')
+          return Response.json({ snapshot_id: 'snapshot-1' })
+
+        return null
+      },
+    })
+
+    const layer = makeSpotifyConnectionLayer({ storage }).pipe(Layer.provide(fixture.layer))
+
+    const added = await runWithLayer(
+      layer,
+      Effect.flatMap(SpotifyConnection, (connection) =>
+        playlistConnection(connection).append({ playlistId: 'pl-1', uris: [trackUri] }),
+      ),
+    )
+
+    expect(added.uris).toEqual([trackUri])
+    expect(storage.getItem(blockedKey)).not.toBeNull()
+    expect(storage.getItem(playlistWriteJournalKey('other', 'pl-1'))).toBeNull()
+  })
+
+  it('clears the journal only for a definitive rejection or acknowledged success, then allows retry', async () => {
+    const storage = makeStorage()
+    let phase = 0
+
+    const fixture = makeSpotifyBrowserFixture({
+      devices: [],
+      respond: ({ url, method }) => {
+        if (url.pathname === '/v1/me') return Response.json(profile)
+
+        if (url.pathname === '/v1/playlists/pl-1/tracks' && method === 'GET')
+          return Response.json(page([]))
+
+        if (url.pathname === '/v1/playlists/pl-1/tracks' && method === 'POST') {
+          if (phase === 0) {
+            phase = 1
+
+            return Response.json({ error: { status: 403, message: 'Forbidden' } }, { status: 403 })
           }
 
-          return null
-        },
-      })
+          return Response.json({ snapshot_id: 'snapshot-1' })
+        }
 
-      const layer = makeSpotifyConnectionLayer().pipe(Layer.provide(fixture.layer))
+        return null
+      },
+    })
 
-      return runWithLayer(
-        layer,
-        Effect.flatMap(SpotifyConnection, (connection) =>
-          Effect.flip(
-            playlistConnection(connection).append({ playlistId: 'pl-1', uris: [trackUri] }),
-          ),
-        ),
-      )
+    const layer = makeSpotifyConnectionLayer({ storage }).pipe(Layer.provide(fixture.layer))
+
+    const result = await runWithLayer(
+      layer,
+      Effect.gen(function* () {
+        const connection = playlistConnection(yield* SpotifyConnection)
+
+        const rejected = yield* Effect.flip(
+          connection.append({ playlistId: 'pl-1', uris: [trackUri] }),
+        )
+
+        const afterRejection = storage.getItem(playlistWriteJournalKey('me', 'pl-1'))
+        const added = yield* connection.append({ playlistId: 'pl-1', uris: [trackUri] })
+
+        return { rejected, afterRejection, added }
+      }),
+    )
+
+    expect(result.rejected.writeOutcome).toBeUndefined()
+    expect(result.rejected.message).toContain('did not allow changes')
+    expect(result.afterRejection).toBeNull()
+    expect(result.added.uris).toEqual([trackUri])
+    expect(storage.getItem(playlistWriteJournalKey('me', 'pl-1'))).toBeNull()
+  })
+
+  it('refuses to write when browser storage is unavailable', async () => {
+    const storage = makeStorage()
+
+    storage.getItem = () => {
+      throw new Error('Storage blocked')
     }
 
-    const rejected = await failing(403)
-    const ambiguous = await failing(200)
+    const fixture = makeSpotifyBrowserFixture({
+      devices: [],
+      respond: ({ url }) => {
+        if (url.pathname === '/v1/me') return Response.json(profile)
 
-    expect(rejected.writeOutcome).toBeUndefined()
-    expect(rejected.message).toContain('did not allow changes')
-    expect(ambiguous.writeOutcome).toBe('unknown')
-    expect(ambiguous.message).toContain('could not be confirmed')
+        return null
+      },
+    })
+
+    const layer = makeSpotifyConnectionLayer({ storage }).pipe(Layer.provide(fixture.layer))
+
+    const failure = await runWithLayer(
+      layer,
+      Effect.flatMap(SpotifyConnection, (connection) =>
+        Effect.flip(
+          playlistConnection(connection).append({ playlistId: 'pl-1', uris: [trackUri] }),
+        ),
+      ),
+    )
+
+    expect(failure.message).toContain('Browser storage is unavailable')
+    expect(fixture.requests.some((request) => request.url.includes('/v1/playlists'))).toBe(false)
+    expect(fixture.requests.some((request) => request.method === 'POST')).toBe(false)
   })
 
   it('rejects non-track URIs and empty updates without writing', async () => {
     const fixture = makeSpotifyBrowserFixture({ devices: [] })
     const layer = makeSpotifyConnectionLayer().pipe(Layer.provide(fixture.layer))
 
-    const failure = await runWithLayer(
+    const nonTrack = await runWithLayer(
       layer,
       Effect.flatMap(SpotifyConnection, (connection) =>
         Effect.flip(
@@ -709,7 +922,15 @@ describe('Spotify playlist inspection and append', () => {
       ),
     )
 
-    expect(failure.message).toContain('Only exact Spotify track links')
+    const empty = await runWithLayer(
+      layer,
+      Effect.flatMap(SpotifyConnection, (connection) =>
+        Effect.flip(playlistConnection(connection).append({ playlistId: 'pl-1', uris: [] })),
+      ),
+    )
+
+    expect(nonTrack.message).toContain('Only exact Spotify track links')
+    expect(empty.message).toContain('Select at least one Spotify track')
     expect(fixture.requests).toEqual([])
   })
 })

@@ -175,9 +175,12 @@ export class PerformSpotify extends Command.Service<PerformSpotify>()('spotify/P
                 return connection.playlists
                   ? connection.playlists.append({ playlistId: url, uris: uris ?? [] }).pipe(
                       Effect.map((appended) => ({
-                        notice: `Added ${appended.uris.length} ${
-                          appended.uris.length === 1 ? 'track' : 'tracks'
-                        } to your Spotify playlist.`,
+                        notice:
+                          appended.uris.length === 0
+                            ? 'No tracks were added because the playlist already contains the selected tracks.'
+                            : `Added ${appended.uris.length} ${
+                                appended.uris.length === 1 ? 'track' : 'tracks'
+                              } to your Spotify playlist.`,
                         status: null,
                         appended,
                       })),

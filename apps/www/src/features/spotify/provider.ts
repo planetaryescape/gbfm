@@ -188,16 +188,14 @@ export const updateSpotifyProvider = SpotifyProviderDef.update({
 
     let playlistSnapshot = $.model.playlistSnapshot
 
-    if (
-      action === 'append-playlist' &&
-      message.appended &&
-      playlistSnapshot?.playlistId === message.appended.playlistId
-    )
-      playlistSnapshot = {
-        ...playlistSnapshot,
-        uris: [...new Set([...playlistSnapshot.uris, ...message.appended.uris])],
-      }
-    else if (message.playlistSnapshot !== undefined) playlistSnapshot = message.playlistSnapshot
+    if (action === 'append-playlist' && message.appended) {
+      if (message.appended.snapshot) playlistSnapshot = message.appended.snapshot
+      else if (playlistSnapshot?.playlistId === message.appended.playlistId)
+        playlistSnapshot = {
+          ...playlistSnapshot,
+          uris: [...new Set([...playlistSnapshot.uris, ...message.appended.uris])],
+        }
+    } else if (message.playlistSnapshot !== undefined) playlistSnapshot = message.playlistSnapshot
 
     const playlistUncertain =
       action === 'append-playlist' && message.writeOutcome === 'unknown' && message.playlistAttempt
@@ -415,7 +413,12 @@ export const updateSpotifyProvider = SpotifyProviderDef.update({
     }).run(PerformSpotify.make(operation))
   },
   RequestedDisconnect: ($) => {
-    if (!$.model.interactive || $.model.identity !== $.props.identity) return $.model
+    if (
+      !$.model.interactive ||
+      $.model.identity !== $.props.identity ||
+      $.model.operation?.action === 'append-playlist'
+    )
+      return $.model
 
     const operation: NonNullable<(typeof SpotifyProviderModel.Type)['operation']> = {
       action: 'disconnect',

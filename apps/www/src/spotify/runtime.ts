@@ -31,7 +31,7 @@ import {
   type SpotifyWebPlayerController,
   type SpotifyWebPlayerSnapshot,
 } from '@gbfm/spotify'
-import { Effect, Layer, Option, Schema } from 'effect'
+import { Effect, Layer, Option, Result, Schema } from 'effect'
 
 import {
   notifySpotifyBrowserPlaybackStarted,
@@ -47,6 +47,11 @@ import {
   type SpotifyDevicesState,
 } from './connection'
 import { spotifyHttpClientLayer } from './http-client'
+import {
+  clearPlaylistWriteIntent,
+  playlistWriteJournalState,
+  recordPlaylistWriteIntent,
+} from './playlist-journal'
 
 const stateKey = 'gbfm:spotify-oauth-state'
 
@@ -261,6 +266,7 @@ export const makeSpotifyConnectionLayer = (
             ? fetchSpotifyProfileEffect().pipe(
                 Effect.map((profile) => ({
                   connected: true,
+                  id: profile.id,
                   name: profile.display_name ?? profile.id,
                 })),
               )
@@ -292,7 +298,7 @@ export const makeSpotifyConnectionLayer = (
 
           if (isSpotifyForbidden(error))
             message =
-              'Spotify did not allow changes to this playlist. Choose a playlist you own or can edit.'
+              'Spotify did not allow changes to this playlist. Choose a playlist you own in Spotify.'
           else if (isSpotifyNotFound(error)) message = 'This Spotify playlist could not be found.'
           else if (isSpotifyRateLimited(error))
             message = 'Spotify rate-limited this request. Try again shortly.'
@@ -348,9 +354,7 @@ export const makeSpotifyConnectionLayer = (
           )
 
           for (const item of page.items) {
-            const owned = item.owner.id === profile.id
-
-            if (!owned && item.collaborative !== true) continue
+            if (item.owner.id !== profile.id) continue
 
             playlists.push({
               id: item.id,
@@ -358,7 +362,7 @@ export const makeSpotifyConnectionLayer = (
               ownerName: item.owner.display_name ?? item.owner.id,
               trackCount: item.tracks.total,
               collaborative: item.collaborative === true,
-              owned,
+              owned: true,
             })
           }
 
@@ -369,7 +373,7 @@ export const makeSpotifyConnectionLayer = (
         return playlists
       })
 
-      const inspectPlaylist = (playlistId: string) =>
+      const readPlaylistUris = (playlistId: string) =>
         Effect.gen(function* () {
           const session = yield* getValidSpotifyAuthSessionEffect().pipe(
             Effect.provideService(SpotifyBrowser, spotify),
@@ -412,6 +416,16 @@ export const makeSpotifyConnectionLayer = (
           return { playlistId, uris }
         })
 
+      const inspectPlaylist = readPlaylistUris
+
+      const journalStorage = () => {
+        try {
+          return dependencies.storage ?? globalThis.localStorage ?? null
+        } catch {
+          return null
+        }
+      }
+
       const appendPlaylist = (input: {
         readonly playlistId: string
         readonly uris: ReadonlyArray<string>
@@ -419,7 +433,10 @@ export const makeSpotifyConnectionLayer = (
         Effect.gen(function* () {
           const uris = [...new Set(input.uris)]
 
-          if (uris.length === 0) return { playlistId: input.playlistId, uris }
+          if (uris.length === 0)
+            return yield* new SpotifyConnectionError({
+              message: 'Select at least one Spotify track before updating a playlist.',
+            })
 
           if (uris.some((uri) => spotifyEntityFromUrl(uri)?.kind !== 'track'))
             return yield* new SpotifyConnectionError({
@@ -446,14 +463,84 @@ export const makeSpotifyConnectionLayer = (
               message: 'Connect Spotify to update a playlist.',
             })
 
-          yield* spotify.playlists
-            .addItemsToPlaylist(input.playlistId, uris)
-            .pipe(
-              Effect.provideService(SpotifyBrowser, spotify),
-              Effect.mapError(playlistAppendFailure),
-            )
+          const profile = yield* fetchSpotifyProfileEffect().pipe(
+            Effect.provideService(SpotifyBrowser, spotify),
+            Effect.mapError(
+              () =>
+                new SpotifyConnectionError({
+                  message: 'Could not confirm your Spotify account. No tracks were added.',
+                }),
+            ),
+          )
 
-          return { playlistId: input.playlistId, uris }
+          const storage = journalStorage()
+          const journalState = playlistWriteJournalState(storage, profile.id, input.playlistId)
+
+          if (journalState === 'unavailable')
+            return yield* new SpotifyConnectionError({
+              message: 'Browser storage is unavailable. Playlist updates are disabled.',
+            })
+
+          if (journalState === 'blocked')
+            return yield* new SpotifyConnectionError({
+              message:
+                'Playlist updates for this Spotify playlist are blocked because a previous update could not be confirmed. Check Spotify before clearing the saved write record.',
+              writeOutcome: 'unknown',
+            })
+
+          const snapshot = yield* readPlaylistUris(input.playlistId)
+          const existing = new Set(snapshot.uris)
+          const missing = uris.filter((uri) => !existing.has(uri))
+
+          if (missing.length === 0)
+            return {
+              playlistId: input.playlistId,
+              uris: [],
+              snapshot,
+            }
+
+          if (
+            !recordPlaylistWriteIntent(storage, {
+              accountId: profile.id,
+              playlistId: input.playlistId,
+              uris: missing,
+            })
+          )
+            return yield* new SpotifyConnectionError({
+              message: 'Browser storage is unavailable. Playlist updates are disabled.',
+            })
+
+          const result = yield* spotify.playlists
+            .addItemsToPlaylist(input.playlistId, missing)
+            .pipe(Effect.provideService(SpotifyBrowser, spotify), Effect.result)
+
+          if (Result.isFailure(result)) {
+            const error = playlistAppendFailure(result.failure)
+
+            if (error.writeOutcome === 'unknown') return yield* error
+
+            if (!clearPlaylistWriteIntent(storage, profile.id, input.playlistId))
+              return yield* new SpotifyConnectionError({
+                message:
+                  'Spotify rejected the playlist update, but the local write record could not be cleared. No tracks were added.',
+                writeOutcome: 'unknown',
+              })
+
+            return yield* error
+          }
+
+          if (!clearPlaylistWriteIntent(storage, profile.id, input.playlistId))
+            return yield* new SpotifyConnectionError({
+              message:
+                'Tracks were added, but the local write record could not be cleared. Check Spotify before trying again.',
+              writeOutcome: 'unknown',
+            })
+
+          return {
+            playlistId: input.playlistId,
+            uris: missing,
+            snapshot: { playlistId: input.playlistId, uris: [...snapshot.uris, ...missing] },
+          }
         })
 
       return {

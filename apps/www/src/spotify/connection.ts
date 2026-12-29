@@ -2,6 +2,7 @@ import { Context, Data, Effect, Layer, Schema } from 'effect'
 
 export const SpotifyStatus = Schema.Struct({
   connected: Schema.Boolean,
+  id: Schema.optional(Schema.String),
   name: Schema.String,
 })
 
@@ -66,6 +67,7 @@ export type SpotifyPlaylistSnapshot = typeof SpotifyPlaylistSnapshot.Type
 export const SpotifyPlaylistAdded = Schema.Struct({
   playlistId: Schema.NonEmptyString,
   uris: Schema.Array(Schema.NonEmptyString),
+  snapshot: Schema.optional(SpotifyPlaylistSnapshot),
 })
 
 export type SpotifyPlaylistAdded = typeof SpotifyPlaylistAdded.Type

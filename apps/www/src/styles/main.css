@@ -1741,41 +1741,24 @@
   color: var(--muted-foreground);
 }
 .auth-page {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  min-height: calc(100dvh - 3.5rem);
   display: grid;
   place-items: start center;
-  padding: clamp(1.5rem, 8vh, 5rem) 1rem;
-}
-.auth-backdrop {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  display: grid;
-  place-items: end center;
-  padding-bottom: 2rem;
-  color: var(--foreground);
-  opacity: 0.06;
-  pointer-events: none;
-}
-.auth-backdrop svg {
-  width: min(60%, 18rem, 28vh);
+  padding: 1.5rem 1rem;
 }
 .auth-panel {
   width: min(100%, 26rem);
   display: grid;
   gap: 1.5rem;
-  padding: 2.25rem 2rem 1.75rem;
+  padding: 2rem 2rem 1.25rem;
   border: 1px solid var(--border);
   background: var(--card);
   color: var(--card-foreground);
   line-height: 1.4;
 }
-.auth-header h1 {
+.auth-panel h1 {
   margin: 0;
   font-size: 1.75rem;
+  text-wrap: balance;
   line-height: 1.15;
   letter-spacing: -0.02em;
 }
@@ -1792,6 +1775,7 @@
 .auth-field {
   display: grid;
   gap: 0.5rem;
+  min-width: 0;
 }
 .auth-field-with-link {
   grid-template-columns: 1fr auto;
@@ -1827,6 +1811,17 @@
 .auth-field input:focus-visible {
   border-color: var(--highlight);
 }
+.auth-field input[aria-invalid='true'] {
+  border-color: var(--destructive);
+}
+:is(.dark, [data-theme='dark']) .auth-field input[aria-invalid='true'] {
+  border-color: var(--error);
+}
+.auth-field input:autofill {
+  box-shadow: inset 0 0 0 100px var(--background);
+  -webkit-text-fill-color: var(--card-foreground);
+  caret-color: var(--card-foreground);
+}
 .auth-password-wrap {
   position: relative;
 }
@@ -1840,12 +1835,20 @@
   padding: 0 0.875rem;
   border: 0;
   background: transparent;
-  color: var(--muted-foreground);
+  color: var(--card-foreground);
   font-size: 0.75rem;
   font-weight: 600;
 }
 .auth-reveal:hover {
-  color: var(--card-foreground);
+  text-decoration: underline;
+}
+.auth-reveal:focus-visible {
+  outline-offset: -4px;
+}
+@media (scripting: none) {
+  .auth-reveal {
+    display: none;
+  }
 }
 .auth-hint {
   font-size: 0.75rem;
@@ -1877,28 +1880,22 @@
   border-color: var(--muted-foreground);
 }
 .auth-subtle-link {
-  margin: -0.875rem -0.5rem -0.375rem;
-  padding: 0.875rem 0.5rem 0.375rem;
+  display: inline-flex;
+  align-items: flex-end;
+  align-self: end;
+  min-height: var(--control-height);
+  margin: -1.625rem -0.5rem 0;
+  padding: 0 0.5rem;
   font-size: 0.75rem;
+  line-height: 1.4;
   color: var(--muted-foreground);
 }
 .auth-submit {
   width: 100%;
-  padding: 0.8rem 1rem;
-  border-color: var(--highlight);
-  background: var(--highlight);
-  color: var(--highlight-foreground);
-  font-weight: 700;
-}
-.auth-submit:hover {
-  filter: brightness(1.08);
-}
-.auth-submit:active {
-  filter: brightness(0.95);
+  border-radius: 0;
 }
 .auth-submit:disabled {
   opacity: 0.7;
-  filter: none;
   cursor: progress;
 }
 .auth-status {
@@ -1916,41 +1913,30 @@
   border-left-color: var(--error);
 }
 .auth-footer {
-  padding-top: 1.25rem;
+  padding-top: 0.75rem;
   border-top: 1px solid var(--border);
   font-size: 0.8rem;
   color: var(--muted-foreground);
 }
 .auth-footer a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-height);
   margin-inline: -0.5rem;
-  padding: 0.875rem 0.5rem;
+  padding-inline: 0.5rem;
   color: var(--card-foreground);
   font-weight: 600;
 }
 @media (max-width: 30rem) {
   .auth-panel {
-    padding: 1.75rem 1.25rem 1.5rem;
+    padding: 1.5rem 1.25rem 1rem;
   }
 }
 @media (min-width: 64rem) {
   .auth-page {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    min-height: calc(100dvh - 3.5rem);
     place-items: center;
-    column-gap: 4rem;
-    max-width: 72rem;
-    margin-inline: auto;
-    padding-inline: 2rem;
-  }
-  .auth-backdrop {
-    position: static;
-    z-index: auto;
-    place-items: center;
-    padding: 0;
-    width: 100%;
-    opacity: 0.1;
-  }
-  .auth-backdrop svg {
-    width: min(100%, 28rem);
+    padding-block: 3rem;
   }
 }
 /* Buttons: one hierarchy for actions across the site. Default is secondary; primary marks the

@@ -10,7 +10,7 @@ import { authHref } from '../../domain/auth/links'
 import { verificationState } from '../../domain/auth/verification'
 import { SignupChallenge } from '../signup-challenge/mount'
 import { ChallengeView } from '../signup-challenge/view'
-import { HiddenField, StatusMessage, TextField } from './fields'
+import { HiddenField, PasswordField, StatusMessage, TextField } from './fields'
 import { FormToken, FormUrl, safeFormLocation } from './safe-props'
 import { AuthShell } from './shell'
 import { TrackAuthSubmission } from './submission'
@@ -71,7 +71,11 @@ export const AuthPage = Html.component({
       AuthShell(h).children(
         h.div
           .class('auth-panel')
-          .children(h.h1.children(title), StatusMessage(h, subtitle), link(href, label)),
+          .children(
+            h.h1.children(title),
+            StatusMessage(h, subtitle),
+            h.p.class('auth-footer').children(link(href, label)),
+          ),
       )
 
     if (action === 'verify-email') {
@@ -132,9 +136,15 @@ export const AuthPage = Html.component({
         h.header
           .class('auth-header')
           .children(h.h1.children(copy.title), h.p.class('auth-subtitle').children(copy.subtitle)),
-        error ? StatusMessage(h, error, true).attr('id', 'auth-error') : null,
-        errorAction
-          ? link(authHref(errorAction.path, { email, returnTo }), errorAction.label)
+        error
+          ? StatusMessage(
+              h,
+              error,
+              true,
+              errorAction
+                ? link(authHref(errorAction.path, { email, returnTo }), errorAction.label)
+                : null,
+            ).attr('id', 'auth-error')
           : null,
         url.searchParams.has('reset')
           ? StatusMessage(h, 'Your password has been reset. Sign in with your new password.')
@@ -160,41 +170,18 @@ export const AuthPage = Html.component({
               })
             : null,
           fields.includes('password')
-            ? h.div.class('auth-field').children(
-                h.label.children(
-                  h.span.class('auth-label').children('Password'),
-                  h.input
-                    .attr('id', 'auth-password')
-                    .attr('name', 'password')
-                    .attr('type', model.passwordVisible ? 'text' : 'password')
-                    .attr('required', '')
-                    .attr('minlength', action === 'sign-in' ? '1' : '8')
-                    .attr('maxlength', action === 'sign-in' ? undefined : '128')
-                    .attr('autocapitalize', 'off')
-                    .attr('spellcheck', 'false')
-                    .attr(
-                      'autocomplete',
-                      action === 'sign-in' ? 'current-password' : 'new-password',
-                    )
-                    .attr('aria-invalid', String(states.password.invalid))
-                    .attr('aria-describedby', states.password.invalid ? 'auth-error' : undefined)
-                    .attr('autofocus', states.password.focus ? '' : undefined),
-                ),
-                h.button
-                  .attr('type', 'button')
-                  .attr('aria-controls', 'auth-password')
-                  .attr('aria-label', model.passwordVisible ? 'Hide password' : 'Show password')
-                  .on('click', AuthPageMessage.ClickedPasswordReveal())
-                  .children(model.passwordVisible ? 'Hide' : 'Show'),
-                action === 'sign-in'
-                  ? link(authHref('/auth/forgot-password', { returnTo }), 'Forgot password?')
-                  : null,
-              )
+            ? PasswordField(h, {
+                visible: model.passwordVisible,
+                onToggle: AuthPageMessage.ClickedPasswordReveal(),
+                current: action === 'sign-in',
+                forgotHref: authHref('/auth/forgot-password', { returnTo }),
+                ...states.password,
+              })
             : null,
         ),
         signup ? ChallengeView(h, sitekey, model.challengeStatus) : null,
         h.button
-          .class('auth-submit')
+          .class('btn btn-primary auth-submit')
           .attr('type', 'submit')
           .attr('aria-busy', String(model.submitting || model.challengeStatus === 'submitting'))
           .disabled(model.submitting || (signup && (model.challengeStatus !== 'ready' || !sitekey)))

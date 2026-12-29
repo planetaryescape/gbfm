@@ -321,6 +321,11 @@ input:not([type=hidden]) {
   font: 600 14px/1.4 'JetBrainsMono', ui-monospace, monospace;
   transition: border-color 150ms ease-out;
 }
+input:not([type=hidden]):autofill {
+  box-shadow: inset 0 0 0 100px var(--background);
+  -webkit-text-fill-color: var(--card-foreground);
+  caret-color: var(--card-foreground);
+}
 input:not([type=hidden]):hover { border-color: var(--muted-foreground); }
 input:not([type=hidden]):focus-visible { border-color: var(--highlight); outline: 3px solid var(--ring); outline-offset: 2px; }
 .actions { display: flex; flex-wrap: wrap; gap: 0.75rem; }

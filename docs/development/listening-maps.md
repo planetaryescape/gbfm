@@ -145,6 +145,35 @@ an operator study aid, not a production route or MCP capability.
 
 Method reference: [Beat This](https://github.com/CPJKU/beat_this), ISMIR 2024.
 
+## Loop preparation
+
+Optional private presentation `loop` bounds select the preferred repeating
+region when Loop is enabled. Normal playback still uses the complete,
+unmodified decoded clip. Operator preparation prefers complete estimated
+bar spans, then beat spans where the tempo is supported. Without a usable
+grid it ranks nearby clip-boundary pairs across all four stems by spectral,
+waveform and level similarity, with a penalty for high vocal energy at the
+cut. These are loop candidates, not listening-verified phrase annotations.
+
+Looped playback uses temporary buffer copies. A shared 25 ms cosine-shaped
+crossfade blends the tail into audio immediately before the loop start,
+preserving both the loop period and the original attack at the start.
+If only end post-roll exists, the head is blended instead. A full-buffer
+selection without either handle uses a short 3 ms boundary bridge. It
+removes a sample discontinuity without inserting silence or shortening
+the selected period. The same frame plan applies to all stems and stereo
+channels; source files and cached decoded originals are never modified.
+
+Dragged selections snap to the beat grid only when both edges are within
+140 ms of a beat. Otherwise the existing nearby-onset selection remains.
+Mute, solo, volume, seek, pause and loop controls continue to share one
+audio clock. Loop changes rebuild playback buffers with the current clock
+position retained. Selecting a point outside a region clears that region
+and restores full-clip looping.
+
+Loop analysis and private asset preparation remain operator-only. This adds
+no server mutation, publication, permissions or MCP contract.
+
 Regression coverage exercises shared discovery, counts and pagination,
 anonymous exclusion, revocation, private media authorization, summary-to-card
 projection, map navigation and text fallback through the existing D1 and WWW

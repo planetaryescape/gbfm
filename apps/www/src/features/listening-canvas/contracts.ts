@@ -1,5 +1,6 @@
 import { Schema } from 'effect'
 
+import type { LoopRegion } from './loop'
 import { CanvasRhythm } from './rhythm'
 
 export const PARTS = ['drums', 'bass', 'vocals', 'other'] as const
@@ -32,6 +33,7 @@ export interface CanvasTrack {
   readonly observation?: string
   readonly area?: string
   readonly rhythm?: CanvasRhythm
+  readonly loop?: LoopRegion
   readonly x: number
   readonly y: number
   readonly rgb: readonly [number, number, number]
@@ -78,6 +80,12 @@ export type CanvasPlaylistSnapshotTrack = typeof CanvasPlaylistSnapshotTrack.Typ
 
 export type CanvasPlaylistSnapshot = typeof CanvasPlaylistSnapshot.Type
 
+const CanvasLoop = Schema.Tuple([Schema.Number, Schema.Number]).check(
+  Schema.makeFilter(
+    ([start, end]) => Number.isFinite(start) && Number.isFinite(end) && start >= 0 && end > start,
+  ),
+)
+
 export const CanvasPresentation = Schema.Struct({
   tracks: Schema.Record(
     Schema.String,
@@ -90,6 +98,7 @@ export const CanvasPresentation = Schema.Struct({
       }),
       rgb: Schema.Tuple([Schema.Number, Schema.Number, Schema.Number]),
       rhythm: Schema.optional(CanvasRhythm),
+      loop: Schema.optional(CanvasLoop),
     }),
   ),
 })

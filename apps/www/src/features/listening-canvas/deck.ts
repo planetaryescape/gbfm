@@ -1,5 +1,6 @@
 import { byPart, PARTS, type ByPart, type Part } from './contracts'
-import { playhead, snapToHit, type LoopRegion } from './loop'
+import { playhead, snapLoopToGrid, snapToHit, type LoopRegion } from './loop'
+import { planSeam, prepareLoopBuffer } from './seam'
 
 const CLIP_SECONDS = 29.9
 
@@ -39,6 +40,11 @@ export interface DeckOptions {
   readonly onFailed: () => void
 }
 
+interface TrackTiming {
+  readonly loop?: LoopRegion
+  readonly beats?: ReadonlyArray<number>
+}
+
 export const createDeck = (options: DeckOptions) => {
   const requests = new AbortController()
   const cache = new Map<string, Promise<Loaded>>()
@@ -50,6 +56,8 @@ export const createDeck = (options: DeckOptions) => {
   let turn = 0
   let looping = false
   let region: LoopRegion | null = null
+  let preferredLoop: LoopRegion | null = null
+  let beatGrid: ReadonlyArray<number> = []
   let volume = options.volume
   let muted = false
   let audible: (part: Part) => boolean = () => true
@@ -143,7 +151,7 @@ export const createDeck = (options: DeckOptions) => {
 
   const loopBounds = (end: number): LoopRegion => (looping && region ? region : [0, end])
 
-  const start = async (from: number) => {
+  const start = async (from: number, anchoredAt?: number) => {
     const id = track
 
     if (id === null) return
@@ -151,6 +159,8 @@ export const createDeck = (options: DeckOptions) => {
     const current = ++turn
     const { context, analyser } = openGraph()
     halt()
+
+    if (anchoredAt !== undefined) position = from
     let loaded: Loaded
 
     try {
@@ -163,13 +173,45 @@ export const createDeck = (options: DeckOptions) => {
 
     if (turn !== current) return
 
+    const end =
+      loaded.kind === 'preview'
+        ? loaded.buffer.duration
+        : Math.min(...PARTS.map((part) => loaded.buffers[part].duration))
+
+    if (region) {
+      const first = Math.max(0, region[0])
+      const last = Math.min(end, region[1])
+      region = last - first >= SHORTEST_LOOP ? [first, last] : null
+    }
+
+    const [loopStart, loopEnd] = loopBounds(end)
+
+    const rate =
+      loaded.kind === 'preview' ? loaded.buffer.sampleRate : loaded.buffers.drums.sampleRate
+
+    const frames =
+      loaded.kind === 'preview'
+        ? loaded.buffer.length
+        : Math.min(...PARTS.map((part) => loaded.buffers[part].length))
+
+    const seam = looping ? planSeam(rate, frames, [loopStart, loopEnd]) : null
+    const prepared = new Map<AudioBuffer, AudioBuffer>()
+
+    if (seam) {
+      const originals =
+        loaded.kind === 'preview' ? [loaded.buffer] : PARTS.map((part) => loaded.buffers[part])
+
+      for (const buffer of originals) prepared.set(buffer, prepareLoopBuffer(context, buffer, seam))
+    }
+
     const when = context.currentTime + 0.03
     const gain = context.createGain()
     gain.gain.setValueAtTime(0, when)
     gain.gain.linearRampToValueAtTime(0.9, when + 0.15)
     gain.connect(analyser)
-
-    let end: number
+    const requested = anchoredAt === undefined ? from : from + Math.max(0, when - anchoredAt)
+    const at = playhead(requested, end, looping, region)
+    const offset = Math.max(0, Math.min(at, end - 0.05))
     let sources: ReadonlyArray<AudioBufferSourceNode>
     let parts: ByPart<GainNode> | null
     let buffers: ByPart<AudioBuffer> | null
@@ -177,11 +219,8 @@ export const createDeck = (options: DeckOptions) => {
 
     if (loaded.kind === 'preview') {
       const buffer = loaded.buffer
-      end = buffer.duration
-      const offset = Math.max(0, Math.min(from, end - 0.05))
-      const [loopStart, loopEnd] = loopBounds(end)
       const source = context.createBufferSource()
-      source.buffer = buffer
+      source.buffer = prepared.get(buffer) ?? buffer
       source.loop = looping
       source.loopStart = loopStart
       source.loopEnd = loopEnd
@@ -193,13 +232,10 @@ export const createDeck = (options: DeckOptions) => {
       preview = buffer
     } else {
       const stems = loaded.buffers
-      end = Math.min(...PARTS.map((part) => stems[part].duration))
-      const offset = Math.max(0, Math.min(from, end - 0.05))
       const partGains = byPart(() => context.createGain())
       sources = PARTS.map((part) => {
         const source = context.createBufferSource()
-        const [loopStart, loopEnd] = loopBounds(end)
-        source.buffer = stems[part]
+        source.buffer = prepared.get(stems[part]) ?? stems[part]
         source.loop = looping
         source.loopStart = loopStart
         source.loopEnd = loopEnd
@@ -214,7 +250,6 @@ export const createDeck = (options: DeckOptions) => {
       preview = null
     }
 
-    const offset = Math.max(0, Math.min(from, end - 0.05))
     voice = { sources, gain, parts, buffers, preview, startedAt: when - offset, length: end }
     const [first] = sources
 
@@ -227,20 +262,13 @@ export const createDeck = (options: DeckOptions) => {
     options.onChange()
   }
 
-  const setLoop = (on: boolean) => {
+  const setLoop = (on: boolean, bounds: LoopRegion | null = preferredLoop) => {
     const at = time()
+    const anchoredAt = graph?.context.currentTime
     looping = on
-    region = null
+    region = on ? bounds : null
 
-    if (voice && graph) {
-      voice.startedAt = graph.context.currentTime - at
-
-      for (const source of voice.sources) {
-        source.loopStart = 0
-        source.loopEnd = voice.length
-        source.loop = on
-      }
-    }
+    if (voice) void start(at, anchoredAt)
 
     options.onChange()
   }
@@ -282,12 +310,14 @@ export const createDeck = (options: DeckOptions) => {
 
       return ((graph.bins[1] ?? 0) + (graph.bins[2] ?? 0) + (graph.bins[3] ?? 0)) / 765
     },
-    open: (id: string, mode: TrackMode = 'stems') => {
+    open: (id: string, mode: TrackMode = 'stems', timing: TrackTiming = {}) => {
       track = id
       trackMode = mode
       position = 0
       region = null
       looping = false
+      preferredLoop = timing.loop ?? null
+      beatGrid = timing.beats ?? []
 
       return start(0)
     },
@@ -317,8 +347,9 @@ export const createDeck = (options: DeckOptions) => {
         : []
 
       const rate = voice?.preview?.sampleRate ?? voice?.buffers?.drums.sampleRate ?? 1
-      const start = snapToHit(Math.min(from, to), length(), channels, rate)
-      const end = snapToHit(Math.max(from, to), length(), channels, rate)
+      const grid = snapLoopToGrid(from, to, length(), beatGrid)
+      const start = grid?.[0] ?? snapToHit(Math.min(from, to), length(), channels, rate)
+      const end = grid?.[1] ?? snapToHit(Math.max(from, to), length(), channels, rate)
 
       if (end - start < SHORTEST_LOOP) return
 

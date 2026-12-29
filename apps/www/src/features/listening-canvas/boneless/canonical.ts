@@ -57,6 +57,7 @@ const trackFromSnapshot = (
     rgb: meta?.rgb ?? PALETTE[index % PALETTE.length] ?? PALETTE[0] ?? [96, 96, 104],
     share: meta?.share ?? NO_SHARE,
     rhythm: meta?.rhythm,
+    loop: meta?.loop,
     links: {
       spotify,
       ...(apple === undefined ? null : { apple }),

@@ -208,7 +208,8 @@ export const createLanes = (document: Document, deck: Deck) => {
 
       const region = deck.region()
 
-      if (region && (finished.from < region[0] || finished.from > region[1])) deck.setLoop(true)
+      if (region && (finished.from < region[0] || finished.from > region[1]))
+        deck.setLoop(true, null)
 
       deck.seek(finished.from)
     })

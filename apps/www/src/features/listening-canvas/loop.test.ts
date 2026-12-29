@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 
-import { playhead, snapToHit } from './loop'
+import { playhead, snapLoopToGrid, snapToHit } from './loop'
 
 describe('canvas loop position', () => {
   test('clamps a stopped transport to the recording bounds', () => {
@@ -23,6 +23,14 @@ describe('canvas loop position', () => {
 })
 
 describe('canvas loop edges', () => {
+  test('snaps both ends to the same beat grid only when both are close', () => {
+    expect(snapLoopToGrid(1.04, 3.96, 10, [1, 2, 3, 4])).toEqual([1, 4])
+    expect(snapLoopToGrid(3.96, 1.04, 10, [1, 2, 3, 4])).toEqual([1, 4])
+    expect(snapLoopToGrid(1.04, 3.7, 10, [1, 2, 3, 4])).toBeNull()
+    expect(snapLoopToGrid(1.04, 1.1, 10, [1, 2, 3, 4])).toBeNull()
+    expect(snapLoopToGrid(1.04, 3.96, 10, [])).toBeNull()
+  })
+
   test('clamps edges when no waveform is available', () => {
     expect(snapToHit(-1, 30, [], 1000)).toBe(0)
     expect(snapToHit(31, 30, [], 1000)).toBe(30)

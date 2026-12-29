@@ -215,7 +215,10 @@ export const runCanvas = (host: HTMLElement, options: CanvasOptions) => {
     host.classList.add('is-started')
     tint(cover.track.rgb)
     dock.showTrack(cover.track)
-    void deck.open(cover.track.id, cover.track.source ?? 'stems')
+    void deck.open(cover.track.id, cover.track.source ?? 'stems', {
+      loop: cover.track.loop,
+      beats: cover.track.rhythm?.bpm ? cover.track.rhythm.beats : [],
+    })
     lanes.show(
       cover.track.share,
       peaks[cover.track.id] ?? null,

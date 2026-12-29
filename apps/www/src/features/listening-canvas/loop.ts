@@ -20,6 +20,23 @@ const REACH = 0.14
 
 const HOP = 0.005
 
+export const snapLoopToGrid = (
+  from: number,
+  to: number,
+  length: number,
+  beats: ReadonlyArray<number>,
+): LoopRegion | null => {
+  const nearest = (at: number) =>
+    beats
+      .filter((beat) => beat >= 0 && beat <= length && Math.abs(beat - at) <= REACH)
+      .sort((a, b) => Math.abs(a - at) - Math.abs(b - at))[0]
+
+  const start = nearest(Math.min(from, to))
+  const end = nearest(Math.max(from, to))
+
+  return start !== undefined && end !== undefined && end > start ? [start, end] : null
+}
+
 export const snapToHit = (
   at: number,
   length: number,

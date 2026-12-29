@@ -1,6 +1,7 @@
+import { Option, Schema } from 'effect'
 import { describe, expect, it } from 'vitest'
 
-import type { CanvasPlaylistSnapshot, CanvasPresentation } from '../contracts'
+import { CanvasPresentation, type CanvasPlaylistSnapshot } from '../contracts'
 import { canonicalCanvas } from './canonical'
 import { boneless } from './index'
 
@@ -42,6 +43,7 @@ const presentation: CanvasPresentation = {
     '511cc5b2-367d-470c-80a0-839aba19446c': {
       share: { drums: 12.5, bass: 30, vocals: 40, other: 17.5 },
       rgb: [154, 128, 109],
+      loop: [1, 9],
       rhythm: {
         status: 'candidate',
         bpm: 90,
@@ -54,6 +56,22 @@ const presentation: CanvasPresentation = {
 }
 
 describe('canonical Boneless canvas', () => {
+  it('accepts old metadata and rejects invalid preferred loop bounds', () => {
+    const meta = { share: { drums: 25, bass: 25, vocals: 25, other: 25 }, rgb: [90, 90, 90] }
+    const parse = Schema.decodeUnknownOption(CanvasPresentation)
+    expect(Option.isSome(parse({ tracks: { sample: meta } }))).toBe(true)
+    expect(Option.isSome(parse({ tracks: { sample: { ...meta, loop: [1, 9] } } }))).toBe(true)
+
+    for (const loop of [
+      [-1, 9],
+      [9, 1],
+      [1, 1],
+      [1, Number.POSITIVE_INFINITY],
+    ]) {
+      expect(Option.isNone(parse({ tracks: { sample: { ...meta, loop } } }))).toBe(true)
+    }
+  })
+
   it('maps the playlist snapshot in order with preserved notes', () => {
     const canvas = canonicalCanvas(boneless, snapshot)
 
@@ -89,6 +107,7 @@ describe('canonical Boneless canvas', () => {
       share: { drums: 12.5, bass: 30, vocals: 40, other: 17.5 },
       rgb: [154, 128, 109],
       rhythm: { status: 'candidate', bpm: 90, beatsPerBar: 4 },
+      loop: [1, 9],
     })
     expect(canvas.tracks[1]).toMatchObject({ source: 'preview' })
   })

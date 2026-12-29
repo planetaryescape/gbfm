@@ -24,6 +24,8 @@ export * from './newsletter.schema.ts'
 
 export * from './post.schema.ts'
 
+export * from './post-viewer-grant.schema.ts'
+
 export * from './release.schema.ts'
 
 export * from './show.schema.ts'

@@ -123,6 +123,7 @@ export const CreatorPageNoDeps = D.make({
       legacyBusy: false,
       recovered: false,
       savedDraft: emptyDraft(kind, $.props.principal.id, slug),
+      savedAsDraft: false,
       ready: !slug,
       revision: 0,
       savedRevision: 0,
@@ -359,6 +360,7 @@ export const CreatorPageNoDeps = D.make({
         draft: result.value,
         tagsInput: result.value.tags.join(', '),
         savedDraft: result.value,
+        savedAsDraft: result.value.draft,
         ready: true,
         recovered: true,
         bodyOpen: Boolean(result.value.content.trim()),
@@ -543,6 +545,7 @@ export const CreatorPageNoDeps = D.make({
           expectedUpdatedAt: saved.updatedAt ?? draft.expectedUpdatedAt,
         },
         published: publish && !retained,
+        savedAsDraft: !publish,
         notice,
         localRevision: retained ? -1 : revision,
       })

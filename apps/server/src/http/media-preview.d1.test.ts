@@ -6,6 +6,8 @@ import { afterAll, beforeAll, expect, test } from 'vitest'
 import { audioCreators, audioTable } from '@/db/audio.schema'
 import { session, user } from '@/db/auth.schema'
 import { musicLabelCreatorsTable, musicLabelsTable } from '@/db/music-entity.schema'
+import { postViewerGrants } from '@/db/post-viewer-grant.schema'
+import { postCreators, postsTable } from '@/db/post.schema'
 import { releasesTable } from '@/db/release.schema'
 import { showCreators, showsTable } from '@/db/show.schema'
 import { ConfigService, createConfig } from '@/services/config.service'
@@ -200,6 +202,49 @@ test('release collaborators can preview attached relative cover and inline image
     expect((await request(url, 'collaborator')).status).toBe(200)
     expect((await request(url, 'stranger')).status).toBe(403)
   }
+})
+
+test('editorial viewers can preview attached artwork and cannot sign other uploads', async () => {
+  const postId = 'preview-editorial'
+  const cover = `${cdn}/user-content/private/preview-owner/image/editorial/cover.png`
+  const inlinePath = '/user-content/private/preview-owner/image/editorial/inline.png'
+  const viewerId = 'preview-stranger'
+
+  await db.insert(postsTable).values({
+    id: postId,
+    slug: postId,
+    title: 'Draft with artwork',
+    type: 'post',
+    draft: true,
+    thumbnailUrl: cover,
+    content: `![Inline](${inlinePath})`,
+  })
+  await db.insert(postCreators).values({ postId, creatorId: 'preview-owner' })
+  expect((await request(cover, 'stranger')).status).toBe(403)
+
+  await db.insert(postViewerGrants).values({
+    postId,
+    userId: viewerId,
+    grantedByUserId: 'preview-owner',
+    grantedAt: new Date(),
+  })
+
+  for (const url of [cover, `${cdn}${inlinePath}`]) {
+    const allowed = await request(url, 'stranger')
+    expect(allowed.status).toBe(200)
+    const grant = Schema.decodeUnknownSync(GrantResponse)(await allowed.json())
+    expect((await verifyPreviewGrant(grant.grant, secret, cdn, Date.now()))?.path).toBe(
+      new URL(url).pathname,
+    )
+    expect((await request(url, 'collaborator')).status).toBe(403)
+  }
+
+  expect((await request(`${cdn}${path}`, 'stranger')).status).toBe(403)
+  expect((await request(`${cdn}${artwork}`, 'stranger')).status).toBe(403)
+  expect((await request(cover)).status).toBe(401)
+
+  await db.delete(postViewerGrants).where(eq(postViewerGrants.postId, postId))
+  expect((await request(cover, 'stranger')).status).toBe(403)
 })
 
 test('neither arbitrary origins, public files nor another uploader scope can be signed', async () => {

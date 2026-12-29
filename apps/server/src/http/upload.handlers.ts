@@ -2,18 +2,20 @@ import { Api } from '@gbfm/api/api'
 import { FileTooLargeError } from '@gbfm/api/errors'
 import { AuthSession } from '@gbfm/api/middleware/auth'
 import { createPreviewGrant, isPrivateMediaPath, PREVIEW_TTL_MS } from '@gbfm/core/media-preview'
-import { eq } from 'drizzle-orm'
+import { eq, or } from 'drizzle-orm'
 import { Clock, Effect, Layer, Redacted } from 'effect'
 import { HttpServerResponse } from 'effect/http'
 import { HttpApiBuilder, HttpApiError } from 'effect/http-api'
 
 import { audioCreators, audioTable } from '@/db/audio.schema'
+import { postIdsForCreator } from '@/db/creator-membership'
 import { Database } from '@/db/layer'
 import { musicLabelCreatorsTable } from '@/db/music-entity.schema'
-import { postCreators, postsTable } from '@/db/post.schema'
+import { postsTable } from '@/db/post.schema'
 import { releasesTable } from '@/db/release.schema'
 import { showCreators, showsTable } from '@/db/show.schema'
 import { dieOnS3Error as makeDieOnS3Error } from '@/http/handler-utils'
+import { draftPostReader } from '@/lib/draft-post-authorization'
 import { ConfigService } from '@/services/config.service'
 import { attachedMediaUrls } from '@/services/media-publication'
 import {
@@ -117,8 +119,7 @@ const UploadHandlers = HttpApiBuilder.group(Api, 'upload', (handlers) =>
                     content: postsTable.content,
                   })
                   .from(postsTable)
-                  .innerJoin(postCreators, eq(postCreators.postId, postsTable.id))
-                  .where(eq(postCreators.creatorId, user.id)),
+                  .where(or(postIdsForCreator(db, user.id), draftPostReader(db, user.id))),
                 db
                   .select({
                     thumbnailUrl: showsTable.thumbnailUrl,

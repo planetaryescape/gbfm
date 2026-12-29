@@ -17,11 +17,17 @@ import { HttpServerResponse } from 'effect/http'
 import { HttpApiBuilder, HttpApiError } from 'effect/http-api'
 
 import {
+  appendReadCacheHeaders,
   dieOnDatabaseError as makeDieOnDatabaseError,
   getOptionalActor,
 } from '@/http/handler-utils'
 import { requireKeyScope } from '@/lib/key-post-authorization'
 import { omitUndefined } from '@/lib/omit-undefined'
+import {
+  changeDraftPostViewer,
+  listDraftPostViewers,
+  type DraftPostViewerChange,
+} from '@/services/draft-post-viewers'
 import { resolvePostMusic } from '@/services/post-music-resolution'
 import { PostService } from '@/services/post.service'
 
@@ -29,6 +35,16 @@ import { cachedEditorialList } from './editorial-list-cache'
 import { mapMusicIdentityErrors } from './music-identity-http'
 
 const dieOnDatabaseError = makeDieOnDatabaseError('post')
+
+const changeViewer = Effect.fn('post.changeViewer')(function* (change: DraftPostViewerChange) {
+  const { user } = yield* AuthSession
+  yield* appendReadCacheHeaders({ isPrivate: true })
+  yield* dieOnDatabaseError(
+    changeDraftPostViewer(change, { userId: user.id, access: 'creator-or-admin' }).pipe(
+      Effect.catchTag('NotFoundError', () => new HttpApiError.NotFound()),
+    ),
+  )
+})
 
 const toDateStrings = <
   T extends {
@@ -182,6 +198,7 @@ export const PostHandlersLive = HttpApiBuilder.group(Api, 'post', (handlers) =>
       Effect.gen(function* () {
         const svc = yield* PostService
         const actor = yield* getOptionalActor
+        yield* appendReadCacheHeaders({ isPrivate: true })
 
         const post = yield* dieOnDatabaseError(
           svc
@@ -193,10 +210,7 @@ export const PostHandlersLive = HttpApiBuilder.group(Api, 'post', (handlers) =>
           toDateStrings(post),
         ).pipe(Effect.orDie)
 
-        const response = (yield* HttpServerResponse.json(body).pipe(Effect.orDie)).pipe(
-          HttpServerResponse.setHeader('Cache-Control', 'private, no-store'),
-          HttpServerResponse.setHeader('Vary', 'Cookie, Authorization'),
-        )
+        const response = yield* HttpServerResponse.json(body).pipe(Effect.orDie)
 
         return post.draft
           ? HttpServerResponse.setHeader(response, 'X-Robots-Tag', 'noindex, nofollow')
@@ -485,6 +499,22 @@ export const PostHandlersLive = HttpApiBuilder.group(Api, 'post', (handlers) =>
         return toDateStrings(post)
       }),
     )
+    .handle('listDraftPostViewers', ({ params, query }) =>
+      Effect.gen(function* () {
+        const { user } = yield* AuthSession
+        yield* appendReadCacheHeaders({ isPrivate: true })
+
+        return yield* dieOnDatabaseError(
+          listDraftPostViewers(
+            params.postId,
+            { userId: user.id, access: 'creator-or-admin' },
+            query.after,
+          ).pipe(Effect.catchTag('NotFoundError', () => new HttpApiError.NotFound())),
+        )
+      }),
+    )
+    .handle('addDraftPostViewer', ({ params }) => changeViewer({ ...params, action: 'add' }))
+    .handle('revokeDraftPostViewer', ({ params }) => changeViewer({ ...params, action: 'revoke' }))
     .handle('previewPostContent', ({ payload }) =>
       Effect.gen(function* () {
         const actor = yield* AuthenticatedActor

@@ -1,6 +1,6 @@
 import { RichContentDocument } from '@gbfm/rich-content/schema'
 import { Schema } from 'effect'
-import { HttpApiEndpoint, HttpApiError, HttpApiGroup } from 'effect/http-api'
+import { HttpApiEndpoint, HttpApiError, HttpApiGroup, HttpApiSchema } from 'effect/http-api'
 
 import { MusicServiceUnavailableHttpError } from './errors'
 import { ActorMiddleware } from './middleware/actor'
@@ -84,6 +84,15 @@ export const CompiledEditorialPostResponse = Schema.Struct({
   content: Schema.String,
   type: Schema.Literal('post'),
 })
+
+const ViewerId = Schema.NonEmptyString.check(Schema.isMaxLength(200))
+
+export const DraftPostViewerPage = Schema.Struct({
+  viewers: Schema.Array(Creator.mapFields(({ id, name, username }) => ({ id, name, username }))),
+  next: Schema.NullOr(ViewerId),
+})
+
+const DraftPostViewerParams = { postId: Schema.NonEmptyString.check(Schema.isMaxLength(200)) }
 
 export const CompiledMicroPostResponse = Schema.Struct({
   ...CompiledPostResponse.fields,
@@ -477,6 +486,32 @@ export const PostGroup = /* @__PURE__ */ (() =>
           KeyAccessDenied,
         ],
       }).middleware(ActorMiddleware),
+    )
+    .add(
+      HttpApiEndpoint.get('listDraftPostViewers', '/api/content/posts/:postId/viewers', {
+        params: DraftPostViewerParams,
+        query: { after: Schema.optionalKey(ViewerId) },
+        success: DraftPostViewerPage,
+        error: HttpApiError.NotFound,
+      }).middleware(AuthMiddleware),
+    )
+    .add(
+      HttpApiEndpoint.put('addDraftPostViewer', '/api/content/posts/:postId/viewers/:viewerId', {
+        params: { ...DraftPostViewerParams, viewerId: ViewerId },
+        success: HttpApiSchema.NoContent,
+        error: HttpApiError.NotFound,
+      }).middleware(AuthMiddleware),
+    )
+    .add(
+      HttpApiEndpoint.delete(
+        'revokeDraftPostViewer',
+        '/api/content/posts/:postId/viewers/:viewerId',
+        {
+          params: { ...DraftPostViewerParams, viewerId: ViewerId },
+          success: HttpApiSchema.NoContent,
+          error: HttpApiError.NotFound,
+        },
+      ).middleware(AuthMiddleware),
     )
     .add(
       HttpApiEndpoint.post('previewPostContent', '/api/content/posts/preview', {

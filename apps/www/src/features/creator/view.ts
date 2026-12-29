@@ -18,6 +18,7 @@ import {
 } from './controls'
 import { CreatorPageDef as D } from './definition'
 import { publicHref, savedEditorHref } from './domain'
+import { DraftViewers } from './draft-viewers'
 import { AttachMarkdownEditor, WarnBeforeLeave } from './editor'
 import { CreatorPageMessage as M, type CreatorPageModel } from './state'
 
@@ -118,6 +119,8 @@ export const CreatorView = D.view((h, state) => {
       ? {
           ...state,
           draft: editable.value,
+          savedDraft: editable.value,
+          savedAsDraft: editable.value.draft,
           ready: true,
           bodyOpen: Boolean(editable.value.content.trim()),
         }
@@ -226,6 +229,18 @@ export const CreatorView = D.view((h, state) => {
           })
           .children('Open latest saved version (new tab)'),
       model.draft.editSlug && h.a.attr('href', publicHref(model.draft)).children('← Back to post'),
+      model.savedAsDraft &&
+        model.savedDraft.kind === 'post' &&
+        model.savedDraft.postId &&
+        DraftViewers(h, {
+          key: model.savedDraft.postId,
+          props: {
+            postId: model.savedDraft.postId,
+            principalId: h.props.principal.id,
+            slug: model.savedDraft.slug,
+            creatorIds: model.savedDraft.creatorIds,
+          },
+        }),
       h.details.children(
         h.summary('Search native music catalogue'),
         h.input

@@ -145,6 +145,7 @@ export const CreatorPageModel = Schema.Struct({
   draft: CreatorDraftSchema,
   checkpointSlug: Schema.NullOr(Schema.String),
   savedDraft: CreatorDraftSchema,
+  savedAsDraft: Schema.Boolean,
   choosing: Schema.Boolean,
   recovery: Schema.NullOr(CreatorDraftSchema),
   legacyRecovery: Schema.NullOr(LegacyRecoveryToken),

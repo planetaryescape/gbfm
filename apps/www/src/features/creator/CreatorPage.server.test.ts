@@ -161,6 +161,8 @@ describe('native creator server boundaries', () => {
       assert.include(rendered.html, 'A private editorial')
       assert.include(rendered.html, 'Readable SSR draft body')
       assert.include(rendered.html, '/actions/creator/save')
+      assert.include(rendered.html, 'People who can view')
+      assert.include(rendered.html, 'href="/editorial/private-essay">Open draft link')
       assert.deepEqual(paths, ['/api/content/posts/private-essay/edit'])
       assert.isFalse(rendered.html.includes('Forbidden'))
       assert.notInclude(HtmlServer.serializeState(rendered.state), 'private-http-only-fixture')

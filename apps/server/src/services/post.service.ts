@@ -67,6 +67,7 @@ import {
   type S3Error,
 } from '@/errors'
 import { checkCreatorAuthorship, requireCreatorOrAdmin } from '@/lib/authorization'
+import { draftPostReader } from '@/lib/draft-post-authorization'
 import { authorizeKeyPostWrite } from '@/lib/key-post-authorization'
 import { MdxService, validateCanonicalContent } from '@/lib/mdx'
 import { createPaginationMetadata, type PaginationMetadata } from '@/lib/pagination'
@@ -580,7 +581,7 @@ const fetchReplyCountsByParentId = (postIds: Array<string>) =>
     return replyCountsByParentId
   })
 
-const readablePosts = (db: DatabaseClient, readerId?: string) =>
+const publishedOrAuthoredPosts = (db: DatabaseClient, readerId?: string) =>
   or(eq(postsTable.draft, false), readerId ? postIdsForCreator(db, readerId) : undefined)
 
 const getPostRowsEffect = (
@@ -612,7 +613,7 @@ const getPostRowsEffect = (
             : undefined
 
     const visibilityCondition = Match.value(actor).pipe(
-      Match.when(undefined, () => readablePosts(db, options.readerId)),
+      Match.when(undefined, () => publishedOrAuthoredPosts(db, options.readerId)),
       Match.when(
         (currentActor) => currentActor.userRole === 'admin' && currentActor.access !== 'owned',
         () => undefined,
@@ -753,7 +754,7 @@ const getSourceByIdEffect = Effect.fn('post.getSourceById')(function* (
       db
         .select()
         .from(postsTable)
-        .where(and(eq(postsTable.id, postId), readablePosts(db, readerId)))
+        .where(and(eq(postsTable.id, postId), publishedOrAuthoredPosts(db, readerId)))
         .limit(1),
     catch: () =>
       new DatabaseError({
@@ -1427,7 +1428,15 @@ const getBySlugEffect = (slug: string, mdx: MdxService, includeDrafts = false, r
           .where(
             includeDrafts
               ? eq(postsTable.slug, slug)
-              : and(eq(postsTable.slug, slug), readablePosts(db, readerId)),
+              : and(
+                  eq(postsTable.slug, slug),
+                  or(
+                    eq(postsTable.draft, false),
+                    readerId
+                      ? draftPostReader(db, readerId, 'requires-authorship-or-grant')
+                      : undefined,
+                  ),
+                ),
           )
           .limit(1),
       catch: (error) =>
@@ -2190,9 +2199,6 @@ const createMicroPostReplyEffect = (
       })
     }
 
-    // Matches getBySlugEffect's public-read visibility policy: a draft is
-    // invisible to non-creators, so replying to one fails the same way an
-    // ordinary read would (NotFoundError), rather than leaking its existence.
     if (parent.draft) {
       const isCreator = yield* checkCreatorAuthorship('post', parent.id, actorUserId)
 

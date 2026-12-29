@@ -10,6 +10,12 @@ export const useProductionStorage = (target: string | undefined, isLocalDev: boo
   return true
 }
 
+export const scheduledJobs = (
+  target: string | undefined,
+  isLocalDev: boolean,
+  crons: Array<string>,
+): Array<string> => (useProductionStorage(target, isLocalDev) ? [] : crons)
+
 export const productionStorage = () => ({
   db: Cloudflare.D1.Database.lookup({ databaseId: 'b362a006-e543-4b65-bac2-0012d9297818' }),
   userContent: Cloudflare.R2.Bucket.lookup({ name: 'gbfm-usercontent-prod-2qaxujeklu4sdgz5' }),

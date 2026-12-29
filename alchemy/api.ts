@@ -12,6 +12,7 @@ import {
   sitemapRegenerationCron,
 } from '../apps/server/src/scheduled'
 import type { CdnRouter } from './cdn'
+import { scheduledJobs } from './dev-storage'
 import type { EmailResources } from './email'
 import { privateSourceMaps, workerObservability } from './observability'
 import type { QrPdfWorker } from './qr-pdf'
@@ -72,7 +73,11 @@ export const apiWorker = ({
       compatibility: { date: '2026-07-04', flags: ['nodejs_compat'] },
       ...(config.isProduction && !config.isLocalDev ? { placement: { mode: 'smart' } } : undefined),
       build: privateSourceMaps,
-      crons: [reminderSweepCron, sitemapRegenerationCron, maintenanceSweepCron],
+      crons: scheduledJobs(process.env.GBFM_DEV_REMOTE, config.isLocalDev, [
+        reminderSweepCron,
+        sitemapRegenerationCron,
+        maintenanceSweepCron,
+      ]),
       observability: workerObservability(config.isProduction),
       env: {
         DB: store.db,

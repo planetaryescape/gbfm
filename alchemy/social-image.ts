@@ -1,6 +1,7 @@
 import * as Cloudflare from '@alchemy.run/cloudflare'
 import * as Effect from 'effect/Effect'
 
+import { scheduledJobs } from './dev-storage'
 import { privateSourceMaps, workerObservability } from './observability'
 import type { StageConfig } from './stage'
 import type { Storage } from './storage'
@@ -13,7 +14,7 @@ export const socialImageWorker = (config: StageConfig, store: Storage, api: Clou
       workersDev: false,
       compatibility: { date: '2026-07-04', flags: ['nodejs_compat'] },
       build: privateSourceMaps,
-      crons: ['17 3 * * *'],
+      crons: scheduledJobs(process.env.GBFM_DEV_REMOTE, config.isLocalDev, ['17 3 * * *']),
       observability: workerObservability(config.isProduction),
       assets: {
         directory: './apps/social-image/assets',

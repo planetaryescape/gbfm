@@ -20,7 +20,8 @@ sitemap KV namespace. Reads and writes affect real production data.
 This mode uses Alchemy external lookups, not managed resource declarations or
 production-stage deployment. Existing resources are never migrated, updated or
 deleted by startup. Its separate `gbfm-remote-dev` stack preserves ordinary local
-dev state. Queues, consumers, Durable Objects and email remain local.
+dev state. Queues, consumers, Durable Objects and email remain local. Scheduled jobs
+are off, so a local run cannot claim live reminders or clean up live data.
 
 Use `bun run dev:alchemy` for fully local storage. Do not run both API modes at
 once: they share local ports. `GBFM_DEV_REMOTE=prod` is rejected outside local dev.

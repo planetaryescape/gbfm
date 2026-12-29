@@ -1,0 +1,398 @@
+import { Option, Schema } from 'effect'
+
+import { createCamera } from './camera'
+import { CanvasPeaks, type CanvasDefinition } from './contracts'
+import { createCover, createPassages, type PlacedTrack } from './covers'
+import { createDeck } from './deck'
+import { createDock } from './dock'
+import { element } from './dom'
+import { listenForGestures } from './gestures'
+import { createLanes } from './lanes'
+import { createPlaylist } from './playlist'
+import { canvasStorage } from './storage'
+
+const NOTICE_MS = 4000
+
+const ARROW_STEP = 180
+
+const FAR_ZOOM = 0.4
+
+const ARROWS = new Map([
+  ['ArrowLeft', { x: -ARROW_STEP, y: 0 }],
+  ['ArrowRight', { x: ARROW_STEP, y: 0 }],
+  ['ArrowUp', { x: 0, y: -ARROW_STEP }],
+  ['ArrowDown', { x: 0, y: ARROW_STEP }],
+])
+
+interface CanvasOptions {
+  readonly canvas: CanvasDefinition
+  readonly mediaUrl: (path: string) => string
+  readonly onStarted: () => void
+}
+
+export const runCanvas = (host: HTMLElement, options: CanvasOptions) => {
+  const { canvas, mediaUrl } = options
+  const document = host.ownerDocument
+  const window = document.defaultView ?? globalThis.window
+  const life = new AbortController()
+  const { signal } = life
+  const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  const storage = canvasStorage(canvas.name)
+  const artwork = (id: string) => mediaUrl(`art/${id}.jpg`)
+  let moved = storage.layout.read()
+  let now: PlacedTrack | null = null
+  let peaks: CanvasPeaks = {}
+  let frame = 0
+  let noticeTimer: ReturnType<typeof setTimeout> | undefined
+  const heard = new Set<string>()
+
+  const route = element(document, 'canvas', { class: 'canvas-route', 'aria-hidden': 'true' })
+  const world = element(document, 'div', { class: 'canvas-world' })
+
+  const viewport = element(
+    document,
+    'div',
+    {
+      class: 'canvas-viewport',
+      role: 'region',
+      'aria-label': 'Listening canvas. Drag to move, scroll or pinch to zoom.',
+    },
+    world,
+  )
+
+  const notice = element(document, 'p', { class: 'canvas-notice', role: 'status' })
+
+  const say = (text: string) => {
+    notice.textContent = text
+    notice.classList.add('is-shown')
+    clearTimeout(noticeTimer)
+    noticeTimer = setTimeout(() => notice.classList.remove('is-shown'), NOTICE_MS)
+  }
+
+  const copy = async (text: string, done: string) => {
+    try {
+      await window.navigator.clipboard.writeText(text)
+
+      if (!signal.aborted) say(done)
+    } catch {
+      if (!signal.aborted) say('Your browser blocked copying')
+    }
+  }
+
+  const covers = canvas.tracks.map((track) => {
+    const cover = createCover(document, track, artwork(track.id))
+    const place = moved[track.id]
+
+    if (place) cover.moveTo(place[0], place[1])
+
+    return cover
+  })
+
+  const deck = createDeck({
+    mediaUrl,
+    volume: Math.max(0.05, Math.min(1, storage.volume.read())),
+    onStarted: () => {
+      if (now) heard.add(now.track.id)
+
+      const next = neighbour(1)
+
+      if (next) deck.preload(next.track.id)
+
+      options.onStarted()
+    },
+    onChange: () => sync(),
+    onEnded: () => step(1),
+    onFailed: () => {
+      if (now) say(`Couldn't load ${now.track.title}`)
+
+      sync()
+    },
+  })
+
+  const lanes = createLanes(document, deck)
+  const dock = createDock(document, lanes.element)
+
+  const playlist = createPlaylist(document, {
+    tracks: canvas.tracks,
+    storage: storage.playlist,
+    artwork,
+    copy,
+    onChange: () => sync(),
+  })
+
+  world.append(
+    ...createPassages(document, canvas, artwork),
+    ...covers.map((cover) => cover.element),
+  )
+  host.replaceChildren(route, viewport, playlist.element, notice, dock.element)
+
+  const camera = createCamera(
+    viewport,
+    { x: 620, y: 480, zoom: Math.min(0.85, Math.max(0.36, host.clientWidth / 1560)) },
+    still,
+  )
+
+  const neighbour = (offset: number) => (now ? covers[covers.indexOf(now) + offset] : undefined)
+
+  const measureDock = () =>
+    host.style.setProperty('--canvas-dock', `${dock.element.offsetHeight}px`)
+
+  const sync = () => {
+    const { controls } = dock
+    const started = now !== null
+    const running = deck.playing() ? 'Pause' : 'Play'
+    controls.play.textContent = started ? running : 'Start the walk'
+    controls.previous.hidden = !neighbour(-1)
+    controls.next.hidden = !neighbour(1)
+    controls.add.hidden = !started
+    controls.restart.hidden = !started
+    controls.loop.hidden = !started
+    dock.sound.hidden = !started
+    controls.loop.setAttribute('aria-pressed', String(deck.looping()))
+    controls.add.textContent = now && playlist.has(now.track.id) ? 'Added' : 'Add to playlist'
+    controls.playlist.textContent = `Your playlist (${playlist.size()})`
+    controls.playlist.setAttribute('aria-expanded', String(playlist.open()))
+    controls.resetLayout.hidden = Object.keys(moved).length === 0
+    controls.mute.textContent = deck.muted() ? 'Unmute' : 'Mute'
+    dock.volume.value = String(deck.volume())
+    dock.showTime(deck.time(), deck.length())
+    lanes.draw()
+    measureDock()
+  }
+
+  const tint = ([red, green, blue]: readonly [number, number, number]) => {
+    const scale = Math.min(1, 95 / Math.max(red, green, blue, 1))
+
+    host.style.backgroundColor = `rgb(${Math.round(red * scale)}, ${Math.round(green * scale)}, ${Math.round(blue * scale)})`
+  }
+
+  const focusOn = (cover: PlacedTrack) => {
+    const { width, height } = camera.size()
+    const room = height - dock.element.offsetHeight
+    const upper = cover.y() < 640
+    const zoom = Math.min(width < 760 ? 0.55 : 0.8, upper ? room / 830 : 1)
+    camera.aim({
+      zoom,
+      x: cover.x(),
+      y: (upper ? cover.y() - 165 : cover.y()) + dock.element.offsetHeight / 2 / zoom,
+    })
+  }
+
+  const open = (cover: PlacedTrack) => {
+    now?.element.classList.remove('is-playing')
+    now = cover
+    cover.element.classList.add('is-playing')
+    host.classList.add('is-started')
+    tint(cover.track.rgb)
+    dock.showTrack(cover.track)
+    void deck.open(cover.track.id)
+    lanes.show(cover.track.share, peaks[cover.track.id] ?? null)
+    sync()
+    focusOn(cover)
+  }
+
+  const toggle = () => {
+    const [first] = covers
+
+    if (!now) {
+      if (first) open(first)
+    } else if (deck.playing()) deck.pause()
+    else void deck.play()
+  }
+
+  const step = (offset: number) => {
+    const next = neighbour(offset)
+
+    if (next) {
+      open(next)
+
+      return
+    }
+
+    if (offset < 0) return
+
+    const ending = canvas.sections.at(-1)
+    deck.rewind()
+
+    if (ending)
+      camera.aim({
+        x: ending.x + (ending.width ?? 800) / 2,
+        y: 480,
+        zoom: Math.min(0.8, camera.size().width / 900),
+      })
+  }
+
+  const overview = () => {
+    const { width, height } = camera.size()
+    const zoom = Math.min(width / 7400, (height - dock.element.offsetHeight) / 1600)
+    camera.aim({ zoom, x: 3570, y: 690 + dock.element.offsetHeight / 2 / zoom })
+  }
+
+  const setPlaylistOpen = (shown: boolean) => {
+    playlist.setOpen(shown)
+    sync()
+  }
+
+  const press = (cover: PlacedTrack) => (cover === now ? toggle() : open(cover))
+
+  for (const cover of covers) {
+    cover.button.addEventListener('focus', () => {
+      if (cover.button.matches(':focus-visible')) camera.aim({ x: cover.x(), y: cover.y() })
+    })
+    cover.button.addEventListener('click', (event) => {
+      if (event.detail === 0) press(cover)
+    })
+  }
+
+  dock.controls.play.addEventListener('click', toggle)
+  dock.controls.previous.addEventListener('click', () => step(-1))
+  dock.controls.next.addEventListener('click', () => step(1))
+  dock.controls.restart.addEventListener('click', () => void deck.restart())
+  dock.controls.loop.addEventListener('click', () => deck.setLoop(!deck.looping()))
+  dock.controls.mute.addEventListener('click', deck.toggleMute)
+  dock.controls.overview.addEventListener('click', overview)
+  dock.controls.playlist.addEventListener('click', () => setPlaylistOpen(!playlist.open()))
+  dock.controls.add.addEventListener('click', () => {
+    if (now) playlist.toggle(now.track.id)
+  })
+  dock.controls.resetLayout.addEventListener('click', () => {
+    moved = {}
+    storage.layout.write(moved)
+
+    for (const cover of covers) cover.sendHome()
+
+    sync()
+  })
+  dock.volume.addEventListener('input', () => {
+    const volume = Number(dock.volume.value)
+    deck.setVolume(volume)
+
+    if (volume > 0) storage.volume.write(volume)
+  })
+
+  listenForGestures({
+    viewport,
+    camera,
+    still,
+    signal,
+    trackAt: (target) =>
+      covers.find((cover) => target instanceof Node && cover.button.contains(target)),
+    onPressed: press,
+    onMoved: (cover) => {
+      moved = {
+        ...moved,
+        [cover.track.id]: [Math.round(cover.x()), Math.round(cover.y())],
+      }
+      storage.layout.write(moved)
+      sync()
+    },
+  })
+
+  document.addEventListener(
+    'keydown',
+    (event) => {
+      if (event.ctrlKey || event.metaKey || event.altKey || event.defaultPrevented) return
+
+      const { target } = event
+
+      if (target instanceof Element && target !== document.body && !host.contains(target)) return
+
+      if (target === dock.volume || document.querySelector(':popover-open, dialog[open]')) return
+
+      const arrow = ARROWS.get(event.key)
+
+      if (arrow) {
+        event.preventDefault()
+        camera.drift(arrow.x, arrow.y)
+      } else if (event.key === ' ' && !(target instanceof Element && target.closest('button, a'))) {
+        event.preventDefault()
+        event.stopPropagation()
+        toggle()
+      } else if (event.key === 'l' && now) deck.setLoop(!deck.looping())
+      else if (event.key === 'm' && now) deck.toggleMute()
+      else if (event.key === '+' || event.key === '=') camera.zoomBy(1.25)
+      else if (event.key === '-') camera.zoomBy(0.8)
+      else if (event.key === 'Escape') setPlaylistOpen(false)
+    },
+    { signal, capture: true },
+  )
+
+  const drawRoute = (zoom: number) => {
+    const context = route.getContext('2d')
+
+    if (!context) return
+
+    const ratio = Math.min(2, window.devicePixelRatio)
+    const { width, height } = camera.size()
+
+    if (route.width !== Math.round(width * ratio) || route.height !== Math.round(height * ratio)) {
+      route.width = Math.round(width * ratio)
+      route.height = Math.round(height * ratio)
+    }
+
+    context.setTransform(ratio, 0, 0, ratio, 0, 0)
+    context.clearRect(0, 0, width, height)
+    context.strokeStyle = now ? '#ffffff' : '#1b2436'
+    context.lineWidth = Math.max(1.5, 4 * zoom)
+
+    for (const [index, cover] of covers.entries()) {
+      const previous = covers[index - 1]
+
+      if (!previous) continue
+
+      const from = camera.project({ x: previous.x(), y: previous.y() })
+      const to = camera.project({ x: cover.x(), y: cover.y() })
+      const walked = heard.has(previous.track.id) && heard.has(cover.track.id)
+      context.globalAlpha = walked ? 0.8 : 0.22
+      context.beginPath()
+      context.moveTo(from.x, from.y)
+      context.lineTo(to.x, to.y)
+      context.stroke()
+    }
+  }
+
+  const tick = () => {
+    const { zoom } = camera.advance()
+    const origin = camera.project({ x: 0, y: 0 })
+    world.style.transform = `translate(${origin.x}px, ${origin.y}px) scale(${zoom})`
+    world.classList.toggle('is-far', zoom < FAR_ZOOM)
+    drawRoute(zoom)
+    now?.button.style.setProperty('--beat', String(still ? 1 : 1.02 + deck.bass() * 0.06))
+
+    if (deck.playing()) {
+      dock.showTime(deck.time(), deck.length())
+      lanes.draw()
+    }
+
+    frame = window.requestAnimationFrame(tick)
+  }
+
+  const resized = new ResizeObserver(() => sync())
+  resized.observe(host)
+
+  fetch(mediaUrl('peaks.json'), { signal })
+    .then((response) => (response.ok ? response.json() : null))
+    .then((body) => {
+      peaks = Option.getOrElse(Schema.decodeUnknownOption(CanvasPeaks)(body), () => ({}))
+
+      if (now) lanes.setPeaks(peaks[now.track.id] ?? null)
+    })
+    .catch(() => undefined)
+
+  sync()
+  tick()
+
+  return {
+    pause: () => {
+      deck.pause()
+    },
+    dispose: () => {
+      life.abort()
+      window.cancelAnimationFrame(frame)
+      clearTimeout(noticeTimer)
+      resized.disconnect()
+      deck.dispose()
+      host.replaceChildren()
+    },
+  }
+}

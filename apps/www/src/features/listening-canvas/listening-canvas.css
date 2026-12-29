@@ -1,0 +1,522 @@
+.canvas-detail {
+  --canvas-ink: #121826;
+  --canvas-raised: #273047;
+  --canvas-light: #f4f6fa;
+  position: fixed;
+  inset: 0;
+  bottom: calc(var(--mobile-dock-height, 4.75rem) + env(safe-area-inset-bottom) + 0.25rem);
+}
+
+@media (min-width: 64rem) {
+  .canvas-detail {
+    bottom: calc(3rem + env(safe-area-inset-bottom));
+  }
+}
+
+.listening-canvas {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: #e4ecf5;
+  color: #1b2436;
+  --canvas-quiet: #55657f;
+  transition:
+    background-color 0.9s,
+    color 0.9s;
+}
+
+.listening-canvas.is-started {
+  color: var(--canvas-light);
+  --canvas-quiet: #d3d9e3;
+}
+
+.listening-canvas button {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.listening-canvas [hidden] {
+  display: none;
+}
+
+.listening-canvas :focus-visible {
+  outline: 3px solid #2f86f6;
+  outline-offset: 3px;
+}
+
+.canvas-chrome {
+  position: absolute;
+  top: max(0.75rem, env(safe-area-inset-top));
+  right: 0.75rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  z-index: 2;
+}
+
+.canvas-fallback {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  background: var(--background);
+  color: var(--foreground);
+}
+
+.canvas-chrome > a {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  padding: 0 0.875rem;
+  background: var(--canvas-ink);
+  color: var(--canvas-light);
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.canvas-chrome > a:hover {
+  background: var(--canvas-raised);
+}
+
+.canvas-route,
+.canvas-viewport {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.canvas-viewport {
+  overflow: hidden;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.canvas-viewport.is-panning {
+  cursor: grabbing;
+}
+
+.canvas-world {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  transform-origin: 0 0;
+}
+
+.canvas-cover,
+.canvas-passage {
+  position: absolute;
+}
+
+.canvas-cover {
+  width: 230px;
+  margin: -115px 0 0 -115px;
+  transition: opacity 0.5s;
+}
+
+.canvas-cover > button {
+  display: block;
+  width: 230px;
+  height: 230px;
+  touch-action: none;
+  transform: scale(var(--beat, 1));
+  transition: transform 0.12s linear;
+}
+
+.canvas-cover img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.18);
+}
+
+.canvas-cover.is-held {
+  z-index: 9;
+}
+
+.canvas-cover.is-held > button {
+  cursor: grabbing;
+  transform: scale(1.08);
+}
+
+.canvas-cover.is-playing {
+  z-index: 8;
+}
+
+.canvas-cover.is-playing img {
+  outline: 5px solid #fff;
+  outline-offset: -5px;
+}
+
+.is-started .canvas-cover:not(.is-playing) {
+  opacity: 0.55;
+}
+
+.is-started .canvas-cover:not(.is-playing):hover {
+  opacity: 1;
+}
+
+.canvas-caption {
+  margin-top: 10px;
+  pointer-events: none;
+}
+
+.canvas-caption > * {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.canvas-caption b {
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1.3;
+}
+
+.canvas-caption span {
+  color: var(--canvas-quiet);
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+.canvas-world.is-far .canvas-caption {
+  opacity: 0;
+}
+
+.canvas-passage {
+  pointer-events: none;
+}
+
+.canvas-passage h1 {
+  margin: 0 0 44px;
+  font-size: 150px;
+  font-weight: 800;
+  letter-spacing: -0.05em;
+  line-height: 0.86;
+}
+
+.canvas-passage h2 {
+  margin: 0;
+  font-size: 52px;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.canvas-passage p {
+  margin: 18px 0 0;
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.canvas-passage a {
+  pointer-events: auto;
+  text-decoration: underline;
+}
+
+.canvas-origin {
+  display: flex;
+  align-items: end;
+  gap: 24px;
+  margin: 28px 0 32px;
+}
+
+.canvas-origin p {
+  margin: 0;
+}
+
+.canvas-dock {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  padding: 10px 16px;
+  background: var(--canvas-ink);
+  color: var(--canvas-light);
+}
+
+.canvas-player {
+  display: grid;
+  grid-template-columns: minmax(200px, 300px) 1fr;
+  gap: 10px 28px;
+  padding-bottom: 10px;
+}
+
+.canvas-now h3 {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+.canvas-now p {
+  margin: 2px 0 0;
+  color: #b4bfd0;
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.canvas-now .canvas-prompt {
+  margin-top: 8px;
+  color: var(--canvas-light);
+}
+
+.canvas-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 16px;
+  font-size: 14px;
+}
+
+.canvas-links a {
+  display: inline-flex;
+  min-height: 32px;
+  align-items: center;
+  text-decoration: underline;
+}
+
+.canvas-lane {
+  display: grid;
+  grid-template-columns: 148px 56px 1fr;
+  height: 38px;
+  align-items: center;
+  gap: 8px;
+}
+
+.listening-canvas .canvas-lane button {
+  height: 32px;
+  padding: 0 10px;
+  font-size: 14px;
+  text-align: left;
+}
+
+.listening-canvas .canvas-lane button:hover,
+.listening-canvas .canvas-part {
+  background: var(--canvas-raised);
+}
+
+.canvas-part {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.listening-canvas .canvas-part[aria-pressed='false'] {
+  background: none;
+  color: #8794aa;
+  text-decoration: line-through;
+}
+
+.listening-canvas .canvas-solo[aria-pressed='true'] {
+  background: var(--canvas-light);
+  color: var(--canvas-ink);
+}
+
+.canvas-lane canvas {
+  display: block;
+  width: 100%;
+  height: 34px;
+  cursor: pointer;
+  touch-action: none;
+}
+
+.canvas-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  overflow-x: auto;
+}
+
+.listening-canvas .canvas-bar button {
+  min-height: 44px;
+  flex: none;
+  padding: 0 14px;
+  font-size: 15px;
+  white-space: nowrap;
+}
+
+.listening-canvas .canvas-bar button:hover {
+  background: var(--canvas-raised);
+}
+
+.listening-canvas .canvas-bar button.is-primary {
+  min-width: 92px;
+  background: var(--canvas-light);
+  color: var(--canvas-ink);
+}
+
+.listening-canvas .canvas-bar button[aria-pressed='true'] {
+  background: #2f6fd0;
+  color: #fff;
+}
+
+.canvas-bar > i {
+  flex: 1;
+}
+
+.canvas-sound {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  color: #b4bfd0;
+  font-size: 14px;
+}
+
+.canvas-time {
+  padding-left: 10px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.canvas-sound input {
+  width: 90px;
+  height: 44px;
+  accent-color: var(--canvas-light);
+}
+
+.canvas-playlist {
+  position: absolute;
+  right: 16px;
+  bottom: calc(var(--canvas-dock, 80px) + 12px);
+  width: min(400px, calc(100% - 32px));
+  max-height: calc(100% - var(--canvas-dock, 80px) - 28px);
+  padding: 18px;
+  overflow: auto;
+  background: #f7f9fc;
+  box-shadow: 0 8px 30px rgb(0 0 0 / 0.3);
+  color: #1b2436;
+}
+
+.canvas-playlist h2 {
+  margin: 0 0 4px;
+  font-size: 22px;
+  font-weight: 800;
+}
+
+.canvas-playlist p {
+  margin: 0 0 10px;
+  font-size: 14px;
+}
+
+.canvas-playlist ol {
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.canvas-playlist li {
+  display: grid;
+  grid-template-columns: 44px 1fr auto;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+}
+
+.canvas-playlist li > div {
+  min-width: 0;
+}
+
+.canvas-playlist img {
+  display: block;
+  width: 44px;
+  height: 44px;
+}
+
+.canvas-playlist li b,
+.canvas-playlist li span {
+  display: block;
+  overflow: hidden;
+  font-size: 14px;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.canvas-playlist li span {
+  color: #55657f;
+}
+
+.listening-canvas .canvas-playlist li button {
+  min-height: 44px;
+  padding: 0 6px;
+  font-size: 13px;
+  text-decoration: underline;
+}
+
+.canvas-playlist-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.listening-canvas .canvas-playlist-actions button {
+  min-height: 44px;
+  padding: 0 14px;
+  background: #dfe7f1;
+  font-size: 14px;
+}
+
+.listening-canvas .canvas-playlist-actions .is-primary {
+  background: #1b2436;
+  color: #fff;
+}
+
+.canvas-notice {
+  position: absolute;
+  bottom: calc(var(--canvas-dock, 80px) + 14px);
+  left: 50%;
+  max-width: calc(100% - 24px);
+  margin: 0;
+  padding: 8px 14px;
+  background: #f7f9fc;
+  color: #1b2436;
+  font-size: 14px;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(-50%);
+  transition: opacity 0.3s;
+}
+
+.canvas-notice.is-shown {
+  opacity: 1;
+}
+
+@media (max-width: 47.5rem) {
+  .canvas-player {
+    grid-template-columns: 1fr;
+  }
+
+  .canvas-now .canvas-prompt {
+    display: none;
+  }
+
+  .canvas-lane {
+    grid-template-columns: 118px 50px 1fr;
+    height: 36px;
+  }
+
+  .listening-canvas .canvas-bar button {
+    padding: 0 11px;
+    font-size: 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .listening-canvas,
+  .listening-canvas * {
+    transition: none;
+  }
+}

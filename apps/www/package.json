@@ -60,6 +60,7 @@
     "@tailwindcss/vite": "4.3.3",
     "@types/node": "26.6.5",
     "globals": "17.13.0",
+    "happy-dom": "21.0.4",
     "miniflare": "5.20260801.1-alpha",
     "tailwindcss": "4.3.3",
     "typescript": "7.0.2",

@@ -15,5 +15,13 @@ export default defineConfig({
   test: {
     include: ['plugins/**/*.test.ts', 'src/**/*.test.ts'],
     maxWorkers: 4,
+    environmentOptions: {
+      happyDOM: {
+        settings: {
+          disableJavaScriptFileLoading: true,
+          handleDisabledFileLoadingAsSuccess: true,
+        },
+      },
+    },
   },
 })

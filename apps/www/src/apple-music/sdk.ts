@@ -1,5 +1,5 @@
 import { AppleMusicBrowserToken } from '@gbfm/api/apple-music'
-import { Context, Effect, Layer, Schema } from 'effect'
+import { Context, Deferred, Effect, Layer, Schema } from 'effect'
 
 import { AppleMusicError } from './connection'
 
@@ -33,8 +33,8 @@ export interface MusicKitInstance {
   pause(): Promise<void>
   stop(): Promise<void>
   skipToNextItem(): Promise<void>
-  addEventListener(name: string, listener: () => void): void
-  removeEventListener(name: string, listener: () => void): void
+  addEventListener(name: string, listener: (cause: unknown) => void): void
+  removeEventListener(name: string, listener: (cause: unknown) => void): void
   readonly api: {
     music(
       path: string,
@@ -58,36 +58,45 @@ declare global {
   }
 }
 
-export const loadMusicKit = Effect.callback<MusicKitApi, AppleMusicError>((resume) => {
-  if (window.MusicKit) {
-    resume(Effect.succeed(window.MusicKit))
+export const loadMusicKit = Effect.scoped(
+  Effect.gen(function* () {
+    if (window.MusicKit) return window.MusicKit
+    const ready = yield* Deferred.make<MusicKitApi, AppleMusicError>()
 
-    return Effect.void
-  }
+    yield* Effect.acquireRelease(
+      Effect.sync(() => {
+        const script = document.createElement('script')
+        script.src = 'https://js-cdn.music.apple.com/musickit/v3/musickit.js'
+        script.async = true
 
-  const script = document.createElement('script')
-  script.src = 'https://js-cdn.music.apple.com/musickit/v3/musickit.js'
-  script.async = true
+        const loaded = () => {
+          if (window.MusicKit) Deferred.doneUnsafe(ready, Effect.succeed(window.MusicKit))
+        }
 
-  const loaded = () => {
-    if (window.MusicKit) resume(Effect.succeed(window.MusicKit))
-  }
+        const failed = () =>
+          Deferred.doneUnsafe(
+            ready,
+            Effect.fail(new AppleMusicError({ message: 'Apple Music could not load. Try again.' })),
+          )
 
-  const failed = () =>
-    resume(Effect.fail(new AppleMusicError({ message: 'Apple Music could not load. Try again.' })))
+        document.addEventListener('musickitloaded', loaded)
+        script.addEventListener('error', failed)
+        const timeout = setTimeout(failed, 20_000)
+        document.head.append(script)
 
-  document.addEventListener('musickitloaded', loaded)
-  script.addEventListener('error', failed)
-  const timeout = setTimeout(failed, 20_000)
-  document.head.append(script)
+        return () => {
+          clearTimeout(timeout)
+          document.removeEventListener('musickitloaded', loaded)
+          script.removeEventListener('error', failed)
+          script.remove()
+        }
+      }),
+      (cleanup) => Effect.sync(cleanup),
+    )
 
-  return Effect.sync(() => {
-    clearTimeout(timeout)
-    document.removeEventListener('musickitloaded', loaded)
-    script.removeEventListener('error', failed)
-    script.remove()
-  })
-})
+    return yield* Deferred.await(ready)
+  }),
+)
 
 export class MusicKitBrowser extends Context.Service<
   MusicKitBrowser,

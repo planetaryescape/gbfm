@@ -291,6 +291,18 @@
   border-radius: var(--radius-round);
 }
 
+.canvas-bar:not([data-started]) .is-primary {
+  width: auto;
+  gap: 0.5rem;
+  padding-inline: 1rem 1.25rem;
+}
+
+.canvas-bar:not([data-started]) .is-primary::after {
+  content: 'Start listening' / '';
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+
 .canvas-icon-button svg {
   width: var(--control-icon-size);
   height: var(--control-icon-size);
@@ -382,4 +394,9 @@
     opacity: 0;
     transform: translateY(24px);
   }
+}
+
+.canvas-story-about[open] ~ .canvas-bar .canvas-menu {
+  top: auto;
+  bottom: calc(100% + 0.5rem);
 }

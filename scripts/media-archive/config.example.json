@@ -1,0 +1,13 @@
+{
+  "accountId": "REPLACE_WITH_CLOUDFLARE_ACCOUNT_ID",
+  "source": "~/goosebumps media",
+  "hostname": "gbfm-mac",
+  "resticPath": "/opt/homebrew/bin/restic",
+  "deadboltPath": "~/.local/bin/deadbolt",
+  "accessKeyReference": "deadbolt://GBFM Media Archive/access-key-id",
+  "secretKeyReference": "deadbolt://GBFM Media Archive/secret-access-key",
+  "passwordReference": "deadbolt://GBFM Media Archive/password",
+  "backupIntervalSeconds": 86400,
+  "checkIntervalSeconds": 604800,
+  "notifications": true
+}

@@ -145,6 +145,12 @@
   },
   "overrides": [
     {
+      "files": ["scripts/media-archive/cli.ts"],
+      "rules": {
+        "effecttsgo/strict-effect-provide": "off"
+      }
+    },
+    {
       "files": ["apps/www/src/entry.effect.client.ts", "apps/www/src/entry.effect.server.ts"],
       "rules": {
         "import/no-unassigned-import": ["error", { "allow": ["**/*.css"] }],

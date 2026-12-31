@@ -333,6 +333,44 @@
   height: var(--control-icon-size);
 }
 
+.canvas-spinner {
+  display: flex;
+  gap: 3px;
+}
+
+.canvas-spinner i {
+  width: 8px;
+  height: 8px;
+  background: currentcolor;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .canvas-spinner i {
+    animation: canvas-chase 720ms steps(1) infinite;
+  }
+
+  .canvas-spinner i:nth-child(2) {
+    animation-delay: 240ms;
+  }
+
+  .canvas-spinner i:nth-child(3) {
+    animation-delay: 480ms;
+  }
+}
+
+@keyframes canvas-chase {
+  0% {
+    opacity: 1;
+    translate: 0 -3px;
+  }
+
+  34%,
+  100% {
+    opacity: 0.4;
+    translate: 0 0;
+  }
+}
+
 .canvas-controls .btn-quiet:where(:not(.canvas-menu .btn)):is(:hover, :active):not(:disabled) {
   border-color: transparent;
   background: transparent;

@@ -243,7 +243,8 @@ export const runCanvas = (host: HTMLElement, options: CanvasOptions) => {
   const sync = () => {
     const { controls } = dock
     const started = now !== null
-    dock.showPlayback(deck.playing(), deck.muted(), trail.leftOff()?.track.title)
+    const loading = deck.loading()
+    dock.showPlayback(deck.playing(), loading !== null, deck.muted(), trail.leftOff()?.track.title)
     controls.previous.hidden = !started
     controls.next.hidden = !started
     controls.next.disabled = !neighbour(1)
@@ -262,7 +263,15 @@ export const runCanvas = (host: HTMLElement, options: CanvasOptions) => {
     controls.resetLayout.hidden = Object.keys(moved).length === 0
     controls.clearTrail.hidden = !trail.travelled()
     dock.volume.value = String(deck.volume())
-    dock.showTime(deck.time(), deck.length())
+
+    if (loading) dock.showLoading(loading)
+    else dock.showTime(deck.time(), deck.length())
+
+    now?.element.classList.toggle('is-loading', loading !== null)
+    now?.element.style.setProperty(
+      '--canvas-loaded',
+      String(loading ? loading.arrived / loading.total : 0),
+    )
     lanes.draw()
     measureDock()
   }
@@ -279,7 +288,7 @@ export const runCanvas = (host: HTMLElement, options: CanvasOptions) => {
 
   const open = (cover: PlacedTrack) => {
     preview.hide()
-    now?.element.classList.remove('is-playing')
+    now?.element.classList.remove('is-playing', 'is-loading')
     now = cover
     cover.element.classList.add('is-playing')
     host.classList.add('is-started')
@@ -308,7 +317,7 @@ export const runCanvas = (host: HTMLElement, options: CanvasOptions) => {
       if (leftOff) trail.resume()
 
       if (first) open(first)
-    } else if (deck.playing()) deck.pause()
+    } else if (deck.playing() || deck.pending()) deck.pause()
     else void deck.play()
   }
 
@@ -461,7 +470,7 @@ export const runCanvas = (host: HTMLElement, options: CanvasOptions) => {
         event.stopPropagation()
 
         if (event.repeat) return
-        cues.play(switchCue(!deck.playing()), deck.volume())
+        cues.play(switchCue(!deck.playing() && !deck.pending()), deck.volume())
         toggle()
 
         return

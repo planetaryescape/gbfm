@@ -129,6 +129,9 @@ server. Covers opened on any remembered walk are dimmed,
 except the playing one, and brighten on hover or focus. Clear trail in the actions menu
 forgets the walks and the dimming.
 
+If audio takes longer than 120 ms to arrive, the play button, card and cover show it loading,
+counting stems as they decode. Pressing play or Space again cancels it.
+
 Stems opens a sheet along the bottom with a shared time ruler and aligned waveforms;
 it is hidden otherwise.
 The drum comparison changes gain on the running sources without seeking,

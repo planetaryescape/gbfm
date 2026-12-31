@@ -14,6 +14,8 @@ const CLIP_SECONDS = 29.9
 
 const CACHED_TRACKS = 3
 
+const LOADING_DELAY_MS = 120
+
 const SHORTEST_LOOP = 0.05
 
 type TrackMode = 'stems' | 'preview'
@@ -64,6 +66,10 @@ export const createDeck = (options: DeckOptions) => {
   let position = 0
   let duration = CLIP_SECONDS
   let turn = 0
+  let pending = false
+  let loading = false
+  let loadingTimer: ReturnType<typeof setTimeout> | undefined
+  const arrived = new Map<string, number>()
   let looping = false
   let region: LoopRegion | null = null
   let preferredLoop: LoopRegion | null = null
@@ -88,6 +94,21 @@ export const createDeck = (options: DeckOptions) => {
     return graph
   }
 
+  const beginLoading = () => {
+    pending = true
+    clearTimeout(loadingTimer)
+    loadingTimer = setTimeout(() => {
+      loading = true
+      options.onChange()
+    }, LOADING_DELAY_MS)
+  }
+
+  const endLoading = () => {
+    pending = false
+    loading = false
+    clearTimeout(loadingTimer)
+  }
+
   const decodeStem = async (id: string, part: Part, context: AudioContext) => {
     const response = await fetch(options.mediaUrl(`stems/${id}/${part}.mp3`), {
       signal: requests.signal,
@@ -95,7 +116,12 @@ export const createDeck = (options: DeckOptions) => {
 
     if (!response.ok) throw new Error(`Could not load ${part}`)
 
-    return context.decodeAudioData(await response.arrayBuffer())
+    const buffer = await context.decodeAudioData(await response.arrayBuffer())
+    arrived.set(id, (arrived.get(id) ?? 0) + 1)
+
+    if (loading && id === track) options.onChange()
+
+    return buffer
   }
 
   const load = (id: string, mode: TrackMode, context: AudioContext) => {
@@ -103,6 +129,8 @@ export const createDeck = (options: DeckOptions) => {
     const held = cache.get(key)
 
     if (held) return held
+
+    arrived.set(id, 0)
 
     const job: Promise<Loaded> =
       mode === 'preview'
@@ -171,18 +199,23 @@ export const createDeck = (options: DeckOptions) => {
     halt()
 
     if (anchoredAt !== undefined) position = from
+    beginLoading()
     let loaded: Loaded
 
     try {
       loaded = await load(id, trackMode, context)
     } catch {
-      if (turn === current) options.onFailed()
+      if (turn !== current) return
+
+      endLoading()
+      options.onFailed()
 
       return
     }
 
     if (turn !== current) return
 
+    endLoading()
     decoded = loaded
 
     const end =
@@ -303,6 +336,7 @@ export const createDeck = (options: DeckOptions) => {
 
   const pause = () => {
     turn++
+    endLoading()
     halt()
     options.onChange()
   }
@@ -358,6 +392,14 @@ export const createDeck = (options: DeckOptions) => {
     time,
     length,
     playing: () => voice !== null,
+    pending: () => pending,
+    loading: () => {
+      if (!loading || track === null) return null
+
+      return trackMode === 'preview'
+        ? { arrived: 0, total: 1 }
+        : { arrived: Math.min(PARTS.length, arrived.get(track) ?? 0), total: PARTS.length }
+    },
     buffer: (part: Part) => {
       if (!decoded) return null
 
@@ -433,6 +475,7 @@ export const createDeck = (options: DeckOptions) => {
     },
     dispose: () => {
       turn++
+      endLoading()
       requests.abort()
       halt()
       cache.clear()

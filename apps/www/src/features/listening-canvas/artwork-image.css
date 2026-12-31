@@ -16,6 +16,18 @@
   box-shadow: 0 2px 6px color-mix(in srgb, var(--shadow) 18%, transparent);
 }
 
+.canvas-cover.is-loading > button[type]::after {
+  position: absolute;
+  inset: auto 0 0;
+  height: 10px;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 8px, var(--card) 8px 10px),
+    linear-gradient(var(--highlight), var(--highlight)) 0 0 / calc(var(--canvas-loaded) * 100%) 100%
+      no-repeat,
+    var(--card);
+  content: '';
+}
+
 .canvas-art-frame {
   flex: none;
   overflow: hidden;
@@ -23,6 +35,10 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  .canvas-cover.is-loading img {
+    animation: canvas-wait 960ms steps(3, jump-none) infinite alternate;
+  }
+
   .canvas-artwork {
     filter: blur(14px);
     scale: 1.06;
@@ -35,5 +51,11 @@
       opacity 350ms ease-out,
       filter 600ms ease-out,
       scale 600ms ease-out;
+  }
+}
+
+@keyframes canvas-wait {
+  to {
+    opacity: 0.45;
   }
 }

@@ -116,6 +116,16 @@ export const createDock = (
     return { details, close }
   }
 
+  const spinner = () =>
+    element(
+      document,
+      'span',
+      { class: 'canvas-spinner', 'aria-hidden': 'true' },
+      element(document, 'i'),
+      element(document, 'i'),
+      element(document, 'i'),
+    )
+
   const artworkImage = element(document, 'img', { class: 'canvas-art', alt: '' })
   const artworkFrame = element(document, 'div', { class: 'canvas-art-frame' }, artworkImage)
   const title = element(document, 'h3')
@@ -238,13 +248,16 @@ export const createDock = (
     menu: more.details,
     expanded,
     setExpanded,
-    showPlayback: (playing: boolean, muted: boolean, leftOff?: string) => {
-      const transport = playing ? 'Pause' : 'Play'
+    showPlayback: (playing: boolean, loading: boolean, muted: boolean, leftOff?: string) => {
+      const settled = playing ? 'Pause' : 'Play'
+      const transport = loading ? 'Stop loading' : settled
       const startLabel = leftOff === undefined ? 'Start listening' : `Continue: ${leftOff}`
       const playLabel = player.hidden ? startLabel : transport
 
       if (controls.play.getAttribute('aria-label') !== playLabel) {
-        controls.play.replaceChildren(controlIcon(document, playing ? 'pause' : 'play'))
+        controls.play.replaceChildren(
+          loading ? spinner() : controlIcon(document, playing ? 'pause' : 'play'),
+        )
         controls.play.setAttribute('aria-label', playLabel)
         controls.play.title = `${playLabel} (Space)`
         controls.play.dataset.label = playLabel
@@ -290,6 +303,9 @@ export const createDock = (
       player.hidden = false
       study.hidden = false
       bar.setAttribute('data-started', '')
+    },
+    showLoading: ({ arrived, total }: { readonly arrived: number; readonly total: number }) => {
+      time.textContent = total > 1 ? `Loading stems ${arrived}/${total}` : 'Loading audio'
     },
     showTime: (seconds: number, length: number) => {
       const text = `${clock(seconds)} / ${clock(length)}`

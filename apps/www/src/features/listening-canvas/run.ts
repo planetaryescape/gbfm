@@ -427,6 +427,18 @@ export const runCanvas = (host: HTMLElement, options: CanvasOptions) => {
     },
   })
 
+  host.addEventListener(
+    'mousedown',
+    (event) => {
+      if (!(event.target instanceof Element && event.target.closest('button'))) return
+
+      event.preventDefault()
+
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+    },
+    { signal },
+  )
+
   document.addEventListener(
     'keydown',
     (event) => {

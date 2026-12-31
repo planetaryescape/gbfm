@@ -8,6 +8,12 @@
   background: var(--card);
   color: var(--foreground);
   z-index: 2;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.listening-canvas .canvas-dock :focus-visible {
+  outline-offset: -8px;
 }
 
 .canvas-controls .btn {
@@ -16,7 +22,8 @@
 
 .canvas-analysis {
   max-height: min(45dvh, 24rem);
-  margin-bottom: 0.75rem;
+  margin: 0 -0.75rem 0.75rem;
+  padding-inline: 0.75rem;
   overflow-y: auto;
 }
 

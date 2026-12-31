@@ -132,8 +132,15 @@ forgets the walks and the dimming.
 Stems opens a sheet along the bottom with a shared time ruler and aligned waveforms;
 it is hidden otherwise.
 The drum comparison changes gain on the running sources without seeking,
-retiming or rewriting audio. Volume, restart and collection/export actions remain
-available in the actions menu. The collection panel has an explicit close action;
+retiming or rewriting audio. Repeat sits with the transport in the card, and the back
+button restarts the track after three seconds. Volume and collection/export actions
+remain in the actions menu.
+
+Keyboard shortcuts: Space plays or pauses even when a button has focus (Enter still
+presses it), left and right skip tracks, R toggles repeat, M mutes, 1 to 4 toggle drums,
+bass, vocals and other, and Shift with a number solos that stem. Stem keys open the Stems
+sheet. Up, down and Shift with any arrow pan the map. Handled shortcuts play a short Web
+Audio cue that follows the volume and stays silent while muted; mouse clicks do not. The collection panel has an explicit close action;
 Spotify export controls are disclosed separately. No listening-note editor,
 tagging interface or user-scoring feature is included.
 

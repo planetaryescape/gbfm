@@ -441,6 +441,20 @@
   color: var(--stem-color);
 }
 
+.canvas-part kbd {
+  display: inline-block;
+  width: 1.75ch;
+  color: var(--muted-foreground);
+  font: inherit;
+  font-size: 10px;
+}
+
+@media (pointer: coarse) {
+  .canvas-part kbd {
+    display: none;
+  }
+}
+
 .canvas-part > span:last-child {
   color: var(--muted-foreground);
   font-size: 10px;

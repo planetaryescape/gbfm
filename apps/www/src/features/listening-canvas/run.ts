@@ -1,8 +1,9 @@
 import { Option, Schema } from 'effect'
 
 import { createCamera } from './camera'
-import { CanvasPeaks, type CanvasDefinition, type CanvasTrack } from './contracts'
+import { CanvasPeaks, PARTS, type CanvasDefinition, type CanvasTrack } from './contracts'
 import { createCover, type PlacedTrack } from './covers'
+import { createCues, skipCue, soloCue, stemCue, switchCue } from './cues'
 import { createDeck } from './deck'
 import { createDock } from './dock'
 import { element } from './dom'
@@ -22,6 +23,15 @@ const NOTICE_MS = 4000
 const ARROW_STEP = 180
 
 const FAR_ZOOM = 0.4
+
+const SKIPS = new Map([
+  ['ArrowLeft', -1],
+  ['ArrowRight', 1],
+])
+
+const STEM_KEY = /^(?:Digit|Numpad)([1-4])$/
+
+const RESTART_AFTER = 3
 
 const ARROWS = new Map([
   ['ArrowLeft', { x: -ARROW_STEP, y: 0 }],
@@ -117,6 +127,8 @@ export const runCanvas = (host: HTMLElement, options: CanvasOptions) => {
 
     return cover
   })
+
+  const cues = createCues()
 
   const deck = createDeck({
     mediaUrl,
@@ -234,16 +246,13 @@ export const runCanvas = (host: HTMLElement, options: CanvasOptions) => {
     dock.showPlayback(deck.playing(), deck.muted(), trail.leftOff()?.track.title)
     controls.previous.hidden = !started
     controls.next.hidden = !started
-    controls.previous.disabled = !neighbour(-1)
     controls.next.disabled = !neighbour(1)
     const currentRecordingId = now ? canvasRecordingId(now.track) : null
     controls.add.hidden = !started || currentRecordingId === null
-    controls.restart.hidden = !started
     controls.loop.hidden = !started
     controls.compare.hidden = !started || now?.track.source === 'preview'
     controls.compare.setAttribute('aria-pressed', String(lanes.drumsExcluded()))
     controls.closer.hidden = !started
-    dock.sound.hidden = !started
     controls.loop.setAttribute('aria-pressed', String(deck.looping()))
     const saved = currentRecordingId !== null && selectedRecordingIds.has(currentRecordingId)
     controls.add.setAttribute('aria-pressed', String(saved))
@@ -317,6 +326,13 @@ export const runCanvas = (host: HTMLElement, options: CanvasOptions) => {
     deck.rewind()
   }
 
+  const back = () => {
+    const elapsed = deck.time() - (deck.region()?.[0] ?? 0)
+
+    if (elapsed > RESTART_AFTER || !neighbour(-1)) void deck.restart()
+    else step(-1)
+  }
+
   const overview = () => {
     const { width, height } = camera.size()
     const visible = covers.filter((cover) => !cover.element.hidden)
@@ -346,9 +362,8 @@ export const runCanvas = (host: HTMLElement, options: CanvasOptions) => {
   }
 
   dock.controls.play.addEventListener('click', toggle)
-  dock.controls.previous.addEventListener('click', () => step(-1))
+  dock.controls.previous.addEventListener('click', back)
   dock.controls.next.addEventListener('click', () => step(1))
-  dock.controls.restart.addEventListener('click', () => void deck.restart())
   dock.controls.loop.addEventListener('click', () => deck.setLoop(!deck.looping()))
   dock.controls.mute.addEventListener('click', deck.toggleMute)
   dock.controls.overview.addEventListener('click', overview)
@@ -421,29 +436,71 @@ export const runCanvas = (host: HTMLElement, options: CanvasOptions) => {
 
       if (target instanceof Element && target !== document.body && !host.contains(target)) return
 
-      if (
+      const typing =
         target instanceof Element &&
-        target.closest('input, textarea, select, [contenteditable="true"]')
-      )
-        return
+        target.closest('input:not([type="range"]), textarea, select, [contenteditable="true"]')
+
+      if (typing) return
 
       if (document.querySelector(':popover-open, dialog[open]')) return
+
+      if (event.key === ' ') {
+        event.preventDefault()
+        event.stopPropagation()
+
+        if (event.repeat) return
+        cues.play(switchCue(!deck.playing()), deck.volume())
+        toggle()
+
+        return
+      }
+
+      if (target instanceof Element && target.closest('input')) return
+
+      const part = PARTS[Number(STEM_KEY.exec(event.code)?.[1]) - 1]
+
+      if (part) {
+        if (!now || !lanes.hasStems() || event.repeat) return
+
+        event.preventDefault()
+        dock.setExpanded(true)
+
+        if (event.shiftKey) {
+          lanes.soloPart(part)
+          cues.play(soloCue(part, lanes.soloed(part)), deck.volume())
+        } else {
+          lanes.togglePart(part)
+          cues.play(stemCue(part, lanes.audible(part)), deck.volume())
+        }
+
+        return
+      }
+
+      const skip = event.shiftKey ? undefined : SKIPS.get(event.key)
+
+      if (skip) {
+        event.preventDefault()
+
+        if (event.repeat || !neighbour(skip)) return
+        cues.play(skipCue(skip), deck.volume())
+        step(skip)
+
+        return
+      }
 
       const arrow = ARROWS.get(event.key)
 
       if (arrow) {
         event.preventDefault()
         camera.drift(arrow.x, arrow.y)
-      } else if (
-        event.key === ' ' &&
-        !(target instanceof Element && target.closest('button, a, summary'))
-      ) {
-        event.preventDefault()
-        event.stopPropagation()
-        toggle()
-      } else if (event.key === 'l' && now) deck.setLoop(!deck.looping())
-      else if (event.key === 'm' && now) deck.toggleMute()
-      else if (event.key === '+' || event.key === '=') camera.zoomBy(1.25)
+      } else if (event.key.toLowerCase() === 'r' && now && !event.repeat) {
+        deck.setLoop(!deck.looping())
+        cues.play(switchCue(deck.looping()), deck.volume())
+      } else if (event.key === 'm' && now) {
+        const before = deck.volume()
+        deck.toggleMute()
+        cues.play(switchCue(!deck.muted()), before || deck.volume())
+      } else if (event.key === '+' || event.key === '=') camera.zoomBy(1.25)
       else if (event.key === '-') camera.zoomBy(0.8)
       else if (event.key === 'Escape') {
         preview.hide()
@@ -525,6 +582,7 @@ export const runCanvas = (host: HTMLElement, options: CanvasOptions) => {
       resized.disconnect()
       themed.disconnect()
       images.disconnect()
+      cues.dispose()
       deck.dispose()
       host.classList.remove('canvas-reading', 'is-map', 'is-started')
       host.replaceChildren()

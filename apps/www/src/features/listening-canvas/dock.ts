@@ -48,11 +48,10 @@ export const createDock = (document: Document, lanes: HTMLElement, textHref: str
     )
 
   const controls = {
-    previous: iconButton('Previous track', 'previous', 'btn-quiet canvas-step'),
+    previous: iconButton('Restart or previous track', 'previous', 'btn-quiet canvas-step'),
     play: iconButton('Play', 'play', 'btn-primary is-primary canvas-step'),
     next: iconButton('Next track', 'next', 'btn-quiet canvas-step'),
-    restart: iconButton('Restart', 'restart'),
-    loop: iconButton('Loop', 'loop'),
+    loop: iconButton('Repeat', 'loop', 'btn-quiet canvas-step'),
     add: iconButton('Save track', 'save', 'btn-quiet canvas-save'),
     mute: iconButton('Mute', 'volume'),
     resetLayout: button('Reset layout'),
@@ -62,6 +61,14 @@ export const createDock = (document: Document, lanes: HTMLElement, textHref: str
     closer: button('Stems', 'canvas-closer'),
     compare: button('Without drums', 'canvas-compare'),
   }
+
+  controls.play.setAttribute('aria-keyshortcuts', 'Space')
+  controls.next.setAttribute('aria-keyshortcuts', 'ArrowRight')
+  controls.next.title = 'Next track (→)'
+  controls.previous.setAttribute('aria-keyshortcuts', 'ArrowLeft')
+  controls.previous.title = 'Restart or previous track (←)'
+  controls.loop.setAttribute('aria-keyshortcuts', 'R')
+  controls.loop.title = 'Repeat (R)'
 
   controls.closer.setAttribute('aria-controls', 'canvas-analysis')
   controls.closer.setAttribute('aria-expanded', 'false')
@@ -110,12 +117,14 @@ export const createDock = (document: Document, lanes: HTMLElement, textHref: str
   const artist = element(document, 'p', { class: 'canvas-artist' })
   const links = element(document, 'div', { class: 'canvas-links' })
 
+  const time = element(document, 'span', { class: 'canvas-time' })
+
   const player = element(
     document,
     'div',
     { class: 'canvas-player', hidden: true },
     artworkFrame,
-    element(document, 'div', { class: 'canvas-now' }, title, artist),
+    element(document, 'div', { class: 'canvas-now' }, title, artist, time),
     controls.add,
   )
 
@@ -130,24 +139,9 @@ export const createDock = (document: Document, lanes: HTMLElement, textHref: str
       role: 'region',
       'aria-label': 'Track analysis',
     },
-    element(
-      document,
-      'div',
-      { class: 'canvas-analysis-heading' },
-      rhythm,
-      element(
-        document,
-        'div',
-        { class: 'canvas-analysis-tools' },
-        controls.compare,
-        controls.restart,
-        controls.loop,
-      ),
-    ),
+    element(document, 'div', { class: 'canvas-analysis-heading' }, rhythm, controls.compare),
     lanes,
   )
-
-  const time = element(document, 'span', { class: 'canvas-time' })
 
   const volume = element(document, 'input', {
     type: 'range',
@@ -156,8 +150,6 @@ export const createDock = (document: Document, lanes: HTMLElement, textHref: str
     step: '0.01',
     'aria-label': 'Volume',
   })
-
-  const sound = element(document, 'div', { class: 'canvas-sound' }, time)
 
   const more = disclosure(
     'More',
@@ -209,16 +201,11 @@ export const createDock = (document: Document, lanes: HTMLElement, textHref: str
     element(
       document,
       'div',
-      { class: 'canvas-center' },
-      element(
-        document,
-        'div',
-        { class: 'canvas-transport', role: 'group', 'aria-label': 'Playback' },
-        controls.previous,
-        controls.play,
-        controls.next,
-      ),
-      sound,
+      { class: 'canvas-transport', role: 'group', 'aria-label': 'Playback' },
+      controls.play,
+      controls.previous,
+      controls.next,
+      controls.loop,
     ),
     element(document, 'div', { class: 'canvas-actions' }, study, more.details),
   )
@@ -237,7 +224,6 @@ export const createDock = (document: Document, lanes: HTMLElement, textHref: str
     bar,
     controls,
     volume,
-    sound,
     menu: more.details,
     expanded,
     setExpanded,
@@ -249,7 +235,7 @@ export const createDock = (document: Document, lanes: HTMLElement, textHref: str
       if (controls.play.getAttribute('aria-label') !== playLabel) {
         controls.play.replaceChildren(controlIcon(document, playing ? 'pause' : 'play'))
         controls.play.setAttribute('aria-label', playLabel)
-        controls.play.title = playLabel
+        controls.play.title = `${playLabel} (Space)`
         controls.play.dataset.label = playLabel
       }
 

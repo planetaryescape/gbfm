@@ -5,7 +5,6 @@ const glyphNames = {
   pause: 'pause',
   previous: 'skipBack',
   next: 'skipForward',
-  restart: 'seekBack',
   loop: 'refresh',
   volume: 'volume',
   muted: 'volumeOff',

@@ -30,6 +30,7 @@ export const createLanes = (document: Document, deck: Deck, onChange: () => void
 
   const rows = byPart((part) => {
     const share = element(document, 'span')
+    const key = String(PARTS.indexOf(part) + 1)
 
     const toggle = element(
       document,
@@ -38,8 +39,16 @@ export const createLanes = (document: Document, deck: Deck, onChange: () => void
         type: 'button',
         class: 'btn btn-quiet canvas-part',
         'aria-label': `Toggle ${PART_NAMES[part]}`,
+        'aria-keyshortcuts': key,
+        title: `Toggle ${PART_NAMES[part]} (${key})`,
       },
-      element(document, 'span', {}, PART_NAMES[part]),
+      element(
+        document,
+        'span',
+        {},
+        element(document, 'kbd', { 'aria-hidden': 'true' }, key),
+        PART_NAMES[part],
+      ),
       share,
     )
 
@@ -50,6 +59,8 @@ export const createLanes = (document: Document, deck: Deck, onChange: () => void
         type: 'button',
         class: 'btn btn-quiet canvas-solo',
         'aria-label': `Solo ${PART_NAMES[part]}`,
+        'aria-keyshortcuts': `Shift+${key}`,
+        title: `Solo ${PART_NAMES[part]} (Shift+${key})`,
       },
       'Solo',
     )
@@ -230,6 +241,21 @@ export const createLanes = (document: Document, deck: Deck, onChange: () => void
     onChange()
   }
 
+  const togglePart = (part: Part) => {
+    if (solo !== null) {
+      solo = null
+      muted.clear()
+    } else if (muted.has(part)) muted.delete(part)
+    else muted.add(part)
+
+    changed()
+  }
+
+  const soloPart = (part: Part) => {
+    solo = solo === part ? null : part
+    changed()
+  }
+
   const bindWave = (wave: HTMLCanvasElement) => {
     const secondsAt = (event: PointerEvent) => {
       const box = wave.getBoundingClientRect()
@@ -276,19 +302,8 @@ export const createLanes = (document: Document, deck: Deck, onChange: () => void
   }
 
   for (const { part, toggle, only, wave } of PARTS.map((part) => rows[part])) {
-    toggle.addEventListener('click', () => {
-      if (solo !== null) {
-        solo = null
-        muted.clear()
-      } else if (muted.has(part)) muted.delete(part)
-      else muted.add(part)
-
-      changed()
-    })
-    only.addEventListener('click', () => {
-      solo = solo === part ? null : part
-      changed()
-    })
+    toggle.addEventListener('click', () => togglePart(part))
+    only.addEventListener('click', () => soloPart(part))
     bindWave(wave)
   }
 
@@ -333,6 +348,11 @@ export const createLanes = (document: Document, deck: Deck, onChange: () => void
       draw()
     },
     draw,
+    hasStems: () => !previewMode,
+    togglePart,
+    soloPart,
+    audible,
+    soloed: (part: Part) => solo === part,
     drumsExcluded: () => !audible('drums'),
     compareDrums: (excluded: boolean) => {
       solo = null

@@ -1,4 +1,8 @@
 .canvas-story {
+  --card-art: 64px;
+  --card-gutter: 12px;
+  --icon-inset: 15px;
+
   position: absolute;
   z-index: 3;
   top: 24px;
@@ -18,7 +22,7 @@
 .canvas-story > .canvas-back {
   position: absolute;
   top: 4px;
-  left: 4px;
+  left: -2px;
   display: grid;
   width: var(--control-height);
   height: var(--control-height);
@@ -33,7 +37,7 @@
 
 .canvas-story-about > summary {
   min-height: 20px;
-  padding-left: 28px;
+  padding-left: calc(var(--card-art) + var(--card-gutter));
   display: flex;
   align-items: center;
   justify-content: space-between;

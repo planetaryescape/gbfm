@@ -1,7 +1,9 @@
 import { DRUM_ENERGY_AXIS, drumEnergyX } from './boneless/landscape'
 import { element } from './dom'
 
-export const createMapAxis = (document: Document) => {
+const CONTRAST_FROM = 48
+
+export const createMapAxis = (document: Document, contrast?: string) => {
   const { left, right } = DRUM_ENERGY_AXIS
 
   const root = element(
@@ -21,6 +23,12 @@ export const createMapAxis = (document: Document) => {
     const tick = element(document, 'span', {}, `${value}%`)
     tick.style.left = `${drumEnergyX(value) - left}px`
     root.append(tick)
+  }
+
+  if (contrast !== undefined) {
+    const note = element(document, 'p', { class: 'canvas-contrast' }, contrast)
+    note.style.left = `${drumEnergyX(CONTRAST_FROM) - left}px`
+    root.append(note)
   }
 
   return root

@@ -31,6 +31,7 @@ export interface CanvasTrack {
   readonly artist: string
   readonly notes?: ReadonlyArray<CanvasProse>
   readonly annotated?: boolean
+  readonly related?: ReadonlyArray<string>
   readonly observation?: string
   readonly area?: string
   readonly rhythm?: CanvasRhythm
@@ -135,6 +136,7 @@ export interface CanvasDefinition {
   readonly origin: CanvasOrigin
   readonly intro: ReadonlyArray<CanvasProse>
   readonly sections: ReadonlyArray<CanvasSection>
+  readonly contrast?: string
   readonly tracks: ReadonlyArray<CanvasTrack>
 }
 

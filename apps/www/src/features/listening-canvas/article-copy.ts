@@ -13,6 +13,7 @@ export interface ArticleCopy {
   readonly intro: ReadonlyArray<CanvasProse>
   readonly notes: ReadonlyMap<string, ReadonlyArray<CanvasProse>>
   readonly annotated: ReadonlySet<string>
+  readonly related: ReadonlyMap<string, ReadonlyArray<string>>
 }
 
 const plain = (items: ReadonlyArray<RichContentInline>): string =>
@@ -53,6 +54,7 @@ export const articleCopy = (document: RichContentDocument | undefined): ArticleC
   const intro: Array<CanvasProse> = []
   const notes = new Map<string, ReadonlyArray<CanvasProse>>()
   const annotated = new Set<string>()
+  const related = new Map<string, ReadonlyArray<string>>()
   let heading = ''
   let chapter: Array<CanvasProse> = intro
   let section: Array<CanvasProse> = intro
@@ -70,6 +72,12 @@ export const articleCopy = (document: RichContentDocument | undefined): ArticleC
       const copy = own ? written : chapter
 
       if (own) annotated.add(id)
+
+      if (own && ids.length > 1)
+        related.set(
+          id,
+          ids.filter((other) => other !== id),
+        )
 
       if (copy.length > 0 && !notes.has(id)) notes.set(id, copy)
     }
@@ -97,5 +105,5 @@ export const articleCopy = (document: RichContentDocument | undefined): ArticleC
 
   finish()
 
-  return { intro, notes, annotated }
+  return { intro, notes, annotated, related }
 }

@@ -139,7 +139,12 @@ export const runCanvas = (host: HTMLElement, options: CanvasOptions) => {
 
   const lanes = createLanes(document, deck, () => sync())
   const dock = createDock(document, lanes.element, options.textHref)
-  const story = createStory(document, canvas, artwork, dock.bar)
+
+  const story = createStory(document, canvas, artwork, dock.bar, (id) => {
+    const cover = covers.find((candidate) => candidate.track.id === id)
+
+    if (cover) open(cover)
+  })
 
   const leftOffId = lastStop(storage.walks.read(), (id) =>
     covers.some((cover) => cover.track.id === id),
@@ -178,7 +183,7 @@ export const runCanvas = (host: HTMLElement, options: CanvasOptions) => {
   world.append(glow.element, trail.path, ...covers.map((cover) => cover.element))
 
   if (canvas.sections.some((section) => section.area === 'drum-energy'))
-    world.prepend(createMapAxis(document))
+    world.prepend(createMapAxis(document, canvas.contrast))
   host.replaceChildren(
     viewport,
     preview.element,

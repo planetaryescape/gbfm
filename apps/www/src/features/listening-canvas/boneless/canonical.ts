@@ -11,9 +11,30 @@ import { arrangeLandscape } from './landscape'
 
 const NO_SHARE = { drums: 0, bass: 0, vocals: 0, other: 0 }
 
+const CROWN_ROYAL_BAG = '4dfaa172-23b8-427b-b2aa-9ac00c2fea31'
+
+const STORMZYFREE = '1fb18bb3-96b0-42d8-832b-95799a392b55'
+
+const LONELIEST_MAN = 'e3a8f13c-0b5d-4c40-979f-9e894387475d'
+
+const CONTRAST =
+  "I know the tracks on this side of the energy scale aren't boneless tracks. I'm just adding them as a palette cleanser, for contrast, so you can see what the other side looks like."
+
 const NOTES = new Map<string, string>([
   ['75c2aa7d-2d29-450e-8fd5-d441498c6147', 'this curation would be incomplete without EAST 💀'],
+  [STORMZYFREE, CONTRAST],
+  [LONELIEST_MAN, 'The shared sample.'],
 ])
+
+const SAMPLE_FAMILY = [CROWN_ROYAL_BAG, STORMZYFREE, LONELIEST_MAN]
+
+const relatedTo = (id: string, article: ArticleCopy | undefined) => {
+  const family = SAMPLE_FAMILY.includes(id) ? SAMPLE_FAMILY : []
+
+  return [...new Set([...(article?.related.get(id) ?? []), ...family])].filter(
+    (other) => other !== id,
+  )
+}
 
 const PALETTE: ReadonlyArray<readonly [number, number, number]> = [
   [112, 86, 70],
@@ -55,6 +76,7 @@ const trackFromSnapshot = (
     title: track.title,
     artist: track.artistNames.join(', '),
     notes: [...(article?.notes.get(track.trackId) ?? []), ...(note ? [note] : [])],
+    related: relatedTo(track.trackId, article),
     annotated: note !== undefined || (article?.annotated.has(track.trackId) ?? false),
     x: 0,
     y: 0,
@@ -102,6 +124,7 @@ export const canonicalCanvas = (
   return {
     ...base,
     intro: article?.intro ?? [],
+    contrast: CONTRAST,
     sections: [...landscape.sections, ...CANONICAL_SECTIONS],
     tracks: landscape.tracks,
   }

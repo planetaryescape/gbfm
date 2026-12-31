@@ -42,7 +42,7 @@ describe('article copy', () => {
   })
 
   it('gives each track the prose from its own section, quotes included', () => {
-    const { notes, annotated } = copyOf(
+    const { notes, annotated, related } = copyOf(
       heading(2, 'Chapter'),
       heading(3, 'First'),
       track('a'),
@@ -58,6 +58,10 @@ describe('article copy', () => {
     expect(notes.get('b')).toEqual([['Pair'], ['Before'], ['After']])
     expect(notes.get('c')).toEqual(notes.get('b'))
     expect([...annotated]).toEqual(['a', 'b', 'c'])
+    expect([...related]).toEqual([
+      ['b', ['c']],
+      ['c', ['b']],
+    ])
   })
 
   it('falls back to the chapter opening when a track has no note of its own', () => {
@@ -96,6 +100,11 @@ describe('article copy', () => {
   })
 
   it('is empty without an article', () => {
-    expect(articleCopy(undefined)).toEqual({ intro: [], notes: new Map(), annotated: new Set() })
+    expect(articleCopy(undefined)).toEqual({
+      intro: [],
+      notes: new Map(),
+      annotated: new Set(),
+      related: new Map(),
+    })
   })
 })

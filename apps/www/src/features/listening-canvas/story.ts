@@ -1,4 +1,4 @@
-import { showArtwork } from './artwork-image'
+import { showArtwork, tint } from './artwork-image'
 import type { CanvasDefinition, CanvasTrack } from './contracts'
 import { element, prose } from './dom'
 
@@ -7,6 +7,7 @@ export const createStory = (
   canvas: CanvasDefinition,
   artwork: (id: string) => string,
   player: HTMLElement,
+  onOpen: (id: string) => void,
 ) => {
   const originImage = element(document, 'img', {
     alt: canvas.origin.alt,
@@ -48,6 +49,43 @@ export const createStory = (
     intro,
   )
 
+  const relatedRow = (track: CanvasTrack) => {
+    const image = element(document, 'img', { alt: '', width: '40', height: '40' })
+    const frame = element(document, 'div', { class: 'canvas-art-frame' }, image)
+    frame.style.setProperty('--canvas-tint', tint(track.rgb))
+    showArtwork(image, artwork(track.id))
+
+    const row = element(
+      document,
+      'button',
+      {
+        type: 'button',
+        class: 'canvas-related',
+        'aria-label': `Go to ${track.title} by ${track.artist}`,
+      },
+      frame,
+      element(
+        document,
+        'span',
+        {},
+        element(document, 'b', {}, track.title),
+        element(document, 'small', {}, track.artist),
+      ),
+      element(document, 'i', { 'aria-hidden': 'true' }, '→'),
+    )
+
+    row.addEventListener('click', () => onOpen(track.id))
+
+    return row
+  }
+
+  const relatedTo = (track: CanvasTrack) =>
+    (track.related ?? []).flatMap((id) => {
+      const other = canvas.tracks.find((candidate) => candidate.id === id)
+
+      return other ? [relatedRow(other)] : []
+    })
+
   const copy = element(document, 'div', { class: 'canvas-story-copy', 'aria-live': 'polite' })
 
   return {
@@ -71,7 +109,11 @@ export const createStory = (
       copy,
     ),
     showTrack: (track: CanvasTrack) => {
-      copy.replaceChildren(...(track.notes ?? []).map((body) => prose(document, body)))
+      copy.replaceChildren(
+        ...(track.notes ?? []).map((body) => prose(document, body)),
+        ...relatedTo(track),
+      )
+      copy.scrollTop = 0
       about.open = false
     },
   }

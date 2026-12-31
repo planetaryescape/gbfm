@@ -67,7 +67,8 @@ Larger playlists fail closed. The server reads
 
 When the snapshot is available, the Boneless canvas renders its tracks in
 playlist order instead of the hardcoded prototype list. The canonical playlist
-mirrors Guide's Apple Music local Boneless playlist (66 tracks at this writing).
+mirrors Guide's Apple Music local Boneless playlist (66 tracks at this writing), plus
+the Side Effect sample source shared by two of them.
 Private `presentation.json` supplies per-track measured stem shares and colors;
 tracks with presentation metadata play four private stems from
 `stems/<trackId>/{drums,bass,vocals,other}.mp3` and use the original per-part
@@ -113,7 +114,8 @@ Track copy is read from the editorial post itself, so editing the post updates t
 map. A track gets the prose in its own section, or its chapter's opening when it has
 none. The prototype chapter "The walk" is skipped. Covers
 with their own note carry a small quote mark and show that note on hover or keyboard
-focus, without playing; borrowed chapter openings do neither. Copy is
+focus, without playing; borrowed chapter openings do neither. Tracks sharing an article section link to each other from the card, as do the tracks in
+the shared-sample family. A contrast note sits at the drum-heavy end of the axis. Copy is
 never generated; a track
 without any shows only its title and artist.
 

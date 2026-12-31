@@ -135,10 +135,6 @@ export const runCanvas = (host: HTMLElement, options: CanvasOptions) => {
   const dock = createDock(document, lanes.element)
   const story = createStory(document, canvas, artwork)
 
-  const showReading = (track: CanvasTrack) => {
-    story.showTrack(track)
-  }
-
   const firstCover = covers[0]
 
   const camera = createCamera(
@@ -162,7 +158,7 @@ export const runCanvas = (host: HTMLElement, options: CanvasOptions) => {
 
   if (canvas.sections.some((section) => section.area === 'drum-energy'))
     world.prepend(createMapAxis(document))
-  host.replaceChildren(viewport, story.element, story.note, notice, dock.element, navigation)
+  host.replaceChildren(viewport, story.element, notice, dock.element, navigation)
 
   const images = new IntersectionObserver(
     (entries) => {
@@ -233,7 +229,7 @@ export const runCanvas = (host: HTMLElement, options: CanvasOptions) => {
     cover.element.classList.add('is-playing')
     host.classList.add('is-started')
     dock.showTrack(cover.track, artwork(cover.track.id))
-    showReading(cover.track)
+    story.showTrack(cover.track)
     void deck.open(cover.track.id, cover.track.source ?? 'stems', {
       loop: cover.track.loop,
       beats: cover.track.rhythm?.bpm ? cover.track.rhythm.beats : [],

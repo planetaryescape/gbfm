@@ -6,62 +6,83 @@ export const createStory = (
   canvas: CanvasDefinition,
   artwork: (id: string) => string,
 ) => {
-  const title = element(document, 'h1', {}, canvas.title.join(' '))
+  const name = canvas.title.join(' ')
+
+  const intro = element(
+    document,
+    'div',
+    { class: 'canvas-story-intro' },
+    prose(document, canvas.lead),
+    element(
+      document,
+      'div',
+      { class: 'canvas-story-origin' },
+      element(document, 'img', {
+        src: artwork(canvas.origin.cover),
+        alt: canvas.origin.alt,
+        width: '88',
+        height: '88',
+        loading: 'lazy',
+      }),
+      prose(document, canvas.origin.body),
+    ),
+    element(
+      document,
+      'details',
+      { class: 'canvas-story-notes' },
+      element(document, 'summary', {}, 'Notes'),
+      ...canvas.sections
+        .filter((section) => !section.area)
+        .flatMap((section) => section.body.map((body) => prose(document, body))),
+    ),
+  )
+
+  const title = element(document, 'h2')
+  const artist = element(document, 'p', { class: 'canvas-story-artist' })
+  const copy = element(document, 'p', { class: 'canvas-story-copy' })
+
+  const back = element(
+    document,
+    'button',
+    { type: 'button', class: 'canvas-story-back' },
+    '← About this map',
+  )
+
+  const reading = element(
+    document,
+    'div',
+    { class: 'canvas-story-track', hidden: true },
+    element(document, 'div', { 'aria-live': 'polite' }, title, artist, copy),
+    back,
+  )
 
   const root = element(
     document,
     'details',
     { class: 'canvas-story', open: true },
-    element(document, 'summary', {}, title),
-    element(
-      document,
-      'div',
-      { class: 'canvas-story-body' },
-      prose(document, canvas.lead),
-      element(
-        document,
-        'div',
-        { class: 'canvas-story-origin' },
-        element(document, 'img', {
-          src: artwork(canvas.origin.cover),
-          alt: canvas.origin.alt,
-          width: '88',
-          height: '88',
-          loading: 'lazy',
-        }),
-        prose(document, canvas.origin.body),
-      ),
-      element(
-        document,
-        'details',
-        { class: 'canvas-story-notes' },
-        element(document, 'summary', {}, 'Notes'),
-        ...canvas.sections
-          .filter((section) => !section.area)
-          .flatMap((section) => section.body.map((body) => prose(document, body))),
-      ),
-    ),
+    element(document, 'summary', {}, element(document, 'h1', {}, name)),
+    element(document, 'div', { class: 'canvas-story-body' }, intro, reading),
   )
 
-  const noteTitle = element(document, 'h2')
-  const noteBody = element(document, 'p')
+  const showReading = (shown: boolean) => {
+    root.classList.toggle('is-reading', shown)
+    intro.hidden = shown
+    reading.hidden = !shown
+  }
 
-  const note = element(
-    document,
-    'aside',
-    { class: 'canvas-listening-note', hidden: true },
-    noteTitle,
-    noteBody,
-  )
+  back.addEventListener('click', () => {
+    showReading(false)
+    root.querySelector('summary')?.focus({ preventScroll: true })
+  })
 
   return {
     element: root,
-    note,
     showTrack: (track: CanvasTrack) => {
-      noteTitle.textContent = track.title
-      noteBody.textContent = track.prompt
-      note.hidden = !track.prompt
-      root.open = false
+      title.textContent = track.title
+      artist.textContent = track.artist
+      copy.textContent = track.prompt
+      copy.hidden = !track.prompt
+      showReading(true)
     },
   }
 }

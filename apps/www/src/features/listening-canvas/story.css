@@ -54,6 +54,43 @@
   font-size: var(--font-size-2);
 }
 
+.canvas-story.is-reading h1 {
+  color: var(--muted-foreground);
+  font-size: var(--font-size-1);
+  font-weight: 600;
+  letter-spacing: normal;
+}
+
+.canvas-story-track h2 {
+  margin: 0;
+  font-size: var(--font-size-3);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.canvas-story-body .canvas-story-artist {
+  margin: 6px 0 0;
+  color: var(--muted-foreground);
+}
+
+.canvas-story-body .canvas-story-copy {
+  margin: 16px 0 0;
+  font-size: 15px;
+}
+
+.listening-canvas .canvas-story-back {
+  min-height: var(--control-height);
+  margin-top: 8px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+
+.listening-canvas .canvas-story-back:hover {
+  color: var(--foreground);
+}
+
 .canvas-story-body {
   max-height: calc(100dvh - var(--canvas-dock, 100px) - 180px);
   padding-top: 12px;
@@ -125,37 +162,6 @@
   pointer-events: none;
 }
 
-.canvas-listening-note {
-  position: absolute;
-  z-index: 1;
-  bottom: calc(var(--canvas-dock, 100px) + 20px);
-  left: 24px;
-  width: min(360px, calc(100% - 48px));
-  padding: 16px 0;
-  isolation: isolate;
-}
-
-.canvas-listening-note::before {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  inset: -12px;
-  background: var(--background);
-  filter: blur(28px);
-  pointer-events: none;
-}
-
-.canvas-listening-note h2 {
-  margin: 0 0 8px;
-  font-size: 14px;
-}
-
-.canvas-listening-note p {
-  margin: 0;
-  font-size: 13px;
-  line-height: 1.65;
-}
-
 .canvas-map-axis {
   position: absolute;
   top: 180px;
@@ -189,12 +195,5 @@
 
   .canvas-story:not([open]) h1 {
     font-size: 16px;
-  }
-
-  .canvas-listening-note {
-    left: 12px;
-    width: calc(100% - 24px);
-    max-height: 140px;
-    overflow-y: auto;
   }
 }

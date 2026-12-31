@@ -1,0 +1,119 @@
+.canvas-trail {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.canvas-trail-line,
+.canvas-trail-arrow {
+  fill: none;
+  stroke: var(--highlight);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.canvas-trail .canvas-trail-line {
+  stroke-width: calc(3px * var(--canvas-unscale, 1));
+}
+
+.canvas-trail .canvas-trail-arrow {
+  stroke-width: 3px;
+  transform: scale(var(--canvas-unscale, 1));
+}
+
+.canvas-visits {
+  position: absolute;
+  top: 0;
+  left: 0;
+  min-width: 24px;
+  padding: 0 6px;
+  border-radius: var(--radius-round);
+  background: var(--highlight);
+  color: var(--highlight-foreground);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 24px;
+  text-align: center;
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translate(-50%, -50%) scale(var(--canvas-unscale, 1));
+}
+
+.canvas-minimap {
+  position: absolute;
+  z-index: 1;
+  right: 16px;
+  bottom: calc(var(--canvas-dock, 100px) + 8px);
+  display: none;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--card);
+  cursor: pointer;
+}
+
+.canvas-minimap.is-shown {
+  display: block;
+}
+
+.canvas-minimap-window {
+  fill: var(--muted);
+  opacity: 0.7;
+}
+
+.canvas-minimap-dot {
+  fill: var(--muted-foreground);
+}
+
+.canvas-minimap-dot:is(.is-visited, .is-current) {
+  fill: var(--highlight);
+}
+
+.canvas-minimap-dot.is-current {
+  stroke: var(--foreground);
+  stroke-width: 1.5px;
+}
+
+.canvas-minimap .canvas-trail-line {
+  stroke-width: 1.5px;
+}
+
+.canvas-minimap .canvas-trail-arrow {
+  stroke-width: 2.5px;
+  transform: scale(0.55);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .canvas-trail .is-new .canvas-trail-line {
+    stroke-dasharray: 1;
+    animation: canvas-trail-draw 700ms ease-out;
+  }
+
+  .canvas-trail .is-new .canvas-trail-arrow {
+    animation: canvas-trail-arrive 300ms 500ms ease-out backwards;
+  }
+}
+
+@keyframes canvas-trail-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+@keyframes canvas-trail-arrive {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (max-width: 47.5rem) {
+  .canvas-minimap {
+    right: 12px;
+    width: 124px;
+    height: auto;
+  }
+}

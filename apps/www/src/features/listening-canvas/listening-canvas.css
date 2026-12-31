@@ -1,6 +1,7 @@
 @import './site-navigation.css';
 @import './dock.css';
 @import './story.css';
+@import './trail.css';
 
 .canvas-detail {
   --canvas-ink: var(--card);
@@ -132,6 +133,10 @@
   transition: transform 0.12s linear;
 }
 
+.listening-canvas .canvas-cover > button {
+  background: var(--background);
+}
+
 .canvas-cover img {
   display: block;
   width: 100%;
@@ -158,11 +163,11 @@
   outline-offset: -5px;
 }
 
-.is-started .canvas-cover:not(.is-playing) {
+.is-started .canvas-cover:not(.is-playing) :is(img, .canvas-caption) {
   opacity: 0.85;
 }
 
-.is-started .canvas-cover:not(.is-playing):hover {
+.is-started .canvas-cover:not(.is-playing):hover :is(img, .canvas-caption) {
   opacity: 1;
 }
 

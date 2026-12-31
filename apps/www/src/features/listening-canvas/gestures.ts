@@ -25,6 +25,7 @@ interface GestureOptions {
   readonly signal: AbortSignal
   readonly trackAt: (target: EventTarget | null) => PlacedTrack | undefined
   readonly onPressed: (track: PlacedTrack) => void
+  readonly onMoving: () => void
   readonly onMoved: (track: PlacedTrack) => void
 }
 
@@ -143,6 +144,7 @@ export const listenForGestures = (options: GestureOptions) => {
       if (press.held && press.track) {
         const { zoom } = camera.view()
         press.track.moveTo(press.track.x() + dx / zoom, press.track.y() + dy / zoom)
+        options.onMoving()
 
         return
       }

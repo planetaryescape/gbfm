@@ -61,6 +61,14 @@ export const createCover = (document: Document, track: CanvasTrack, artwork: str
     root.append(element(document, 'p', { class: 'canvas-rhythm-note' }, rhythm))
   }
 
+  const visits = element(document, 'span', {
+    class: 'canvas-visits',
+    'aria-hidden': 'true',
+    hidden: true,
+  })
+
+  root.append(visits)
+
   let x = track.x
   let y = track.y
 
@@ -80,6 +88,10 @@ export const createCover = (document: Document, track: CanvasTrack, artwork: str
     x: () => x,
     y: () => y,
     moveTo,
+    showVisits: (numbers: ReadonlyArray<number>) => {
+      visits.textContent = numbers.join(' · ')
+      visits.hidden = numbers.length === 0
+    },
     sendHome: () => moveTo(track.x, track.y),
     loadArtwork: () => {
       if (loaded) return

@@ -12,6 +12,7 @@ import { createMapAxis } from './map-axis'
 import { canvasStorage } from './storage'
 import { createStory } from './story'
 import { canvasRecordingId } from './track-identity'
+import { createTrail } from './trail-view'
 
 const NOTICE_MS = 4000
 
@@ -50,6 +51,7 @@ export const runCanvas = (host: HTMLElement, options: CanvasOptions) => {
   let now: PlacedTrack | null = null
   let peaks: CanvasPeaks = {}
   let frame = 0
+  let drawnZoom = 0
   let noticeTimer: ReturnType<typeof setTimeout> | undefined
   let selectedRecordingIds = new Set(options.selectedRecordingIds)
   let playlistOpen = options.playlistOpen
@@ -154,11 +156,17 @@ export const runCanvas = (host: HTMLElement, options: CanvasOptions) => {
     camera.aim({ x: first.x() - 180, y: first.y() + 180, zoom: 0.7 })
   }
 
-  world.append(...covers.map((cover) => cover.element))
+  const trail = createTrail({
+    document,
+    covers,
+    onTravel: (point) => camera.aim(point),
+  })
+
+  world.append(trail.path, ...covers.map((cover) => cover.element))
 
   if (canvas.sections.some((section) => section.area === 'drum-energy'))
     world.prepend(createMapAxis(document))
-  host.replaceChildren(viewport, story.element, notice, dock.element, navigation)
+  host.replaceChildren(viewport, story.element, trail.minimap, notice, dock.element, navigation)
 
   const images = new IntersectionObserver(
     (entries) => {
@@ -230,6 +238,7 @@ export const runCanvas = (host: HTMLElement, options: CanvasOptions) => {
     host.classList.add('is-started')
     dock.showTrack(cover.track, artwork(cover.track.id))
     story.showTrack(cover.track)
+    trail.visit(cover)
     void deck.open(cover.track.id, cover.track.source ?? 'stems', {
       loop: cover.track.loop,
       beats: cover.track.rhythm?.bpm ? cover.track.rhythm.beats : [],
@@ -318,6 +327,8 @@ export const runCanvas = (host: HTMLElement, options: CanvasOptions) => {
 
     for (const cover of covers) cover.sendHome()
 
+    trail.redraw()
+
     sync()
   })
   dock.volume.addEventListener('input', () => {
@@ -335,6 +346,7 @@ export const runCanvas = (host: HTMLElement, options: CanvasOptions) => {
     trackAt: (target) =>
       covers.find((cover) => target instanceof Node && cover.button.contains(target)),
     onPressed: press,
+    onMoving: trail.redraw,
     onMoved: (cover) => {
       moved = {
         ...moved,
@@ -387,10 +399,18 @@ export const runCanvas = (host: HTMLElement, options: CanvasOptions) => {
   )
 
   const tick = () => {
-    const { zoom } = camera.advance()
+    const view = camera.advance()
+    const { zoom } = view
     const origin = camera.project({ x: 0, y: 0 })
     world.style.transform = `translate(${origin.x}px, ${origin.y}px) scale(${zoom})`
     world.classList.toggle('is-far', zoom < FAR_ZOOM)
+
+    if (Math.abs(zoom - drawnZoom) > 0.001) {
+      drawnZoom = zoom
+      world.style.setProperty('--canvas-unscale', String(1 / zoom))
+    }
+
+    if (now) trail.follow(view, camera.size())
 
     if (deck.playing()) {
       dock.showTime(deck.time(), deck.length())

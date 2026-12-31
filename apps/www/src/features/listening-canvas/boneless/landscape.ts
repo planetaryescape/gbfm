@@ -1,32 +1,25 @@
 import type { CanvasSection, CanvasTrack } from '../contracts'
 
-const AREAS = [
-  { id: 'accompaniment', title: 'Less drums', x: 2300, y: 1400 },
-  { id: 'bass', title: 'More bass', x: 5200, y: 1400 },
-  { id: 'voice', title: 'More voice', x: 2300, y: 4300 },
-  { id: 'drums', title: 'More drums', x: 5200, y: 4300 },
-  { id: 'unmeasured', title: 'Not analysed', x: 7500, y: 1400 },
-] as const
+export const DRUM_ENERGY_AXIS = { left: 1400, right: 7000, min: 0, max: 100 } as const
 
-const DESCRIPTIONS = {
-  accompaniment: 'Drums below 10%, voice below 60%, bass below 30%.',
-  bass: 'Bass at least 30%, drums below 10%, voice below 60%.',
-  voice: 'Voice at least 60%, drums below 10%.',
-  drums: 'Drums at least 10%.',
-  unmeasured: 'No stem measurements available.',
+export const drumEnergyX = (share: number) => {
+  const { left, right, min, max } = DRUM_ENERGY_AXIS
+  const clamped = Math.max(min, Math.min(max, share))
+
+  return Math.round(left + (right - left) * Math.sqrt((clamped - min) / (max - min)))
 }
 
-const areaOf = (track: CanvasTrack) => {
-  if (track.source !== 'stems') return 'unmeasured'
+const TOP = 600
 
-  if (track.share.drums >= 10) return 'drums'
+const DEEPEST = 6900
 
-  if (track.share.vocals >= 60) return 'voice'
+const COVER_ROOM = 250
 
-  if (track.share.bass >= 30) return 'bass'
+const ROW_ROOM = 410
 
-  return 'accompaniment'
-}
+const UNMEASURED_LEFT = 7600
+
+const UNMEASURED_COLUMNS = 8
 
 const observation = (track: CanvasTrack) => {
   if (track.source !== 'stems') return ''
@@ -44,43 +37,71 @@ const observation = (track: CanvasTrack) => {
   return `${first} Drums have the largest share.`
 }
 
+const placeMeasured = (tracks: ReadonlyArray<CanvasTrack>) => {
+  const laneEnds: Array<number> = []
+
+  const lanes = [...tracks]
+    .sort((left, right) => left.share.drums - right.share.drums)
+    .map((track) => {
+      const x = drumEnergyX(track.share.drums)
+      const free = laneEnds.findIndex((end) => x - end >= COVER_ROOM)
+      const lane = free === -1 ? laneEnds.length : free
+      laneEnds[lane] = x
+
+      return { track, x, lane }
+    })
+
+  const pitch = Math.min(ROW_ROOM, (DEEPEST - TOP) / Math.max(1, laneEnds.length - 1))
+
+  return lanes.map(({ track, x, lane }) => ({
+    ...track,
+    area: 'drum-energy',
+    observation: observation(track),
+    x,
+    y: Math.round(TOP + lane * pitch),
+  }))
+}
+
+const placeUnmeasured = (tracks: ReadonlyArray<CanvasTrack>) =>
+  tracks.map((track, index) => ({
+    ...track,
+    area: 'unmeasured',
+    observation: '',
+    x: UNMEASURED_LEFT + (index % UNMEASURED_COLUMNS) * COVER_ROOM,
+    y: TOP + Math.floor(index / UNMEASURED_COLUMNS) * ROW_ROOM,
+  }))
+
+const heading = (area: string, title: string, left: number, body: string): CanvasSection => ({
+  area,
+  title,
+  x: left - 115,
+  y: TOP - 400,
+  width: 1100,
+  body: [body],
+})
+
 export const arrangeLandscape = (tracks: ReadonlyArray<CanvasTrack>) => {
-  const placed: Array<CanvasTrack> = []
+  const measured = placeMeasured(tracks.filter((track) => track.source === 'stems'))
+  const unmeasured = placeUnmeasured(tracks.filter((track) => track.source !== 'stems'))
+  const byId = new Map([...measured, ...unmeasured].map((track) => [track.id, track]))
   const sections: Array<CanvasSection> = []
 
-  for (const area of AREAS) {
-    const members = tracks.filter((track) => areaOf(track) === area.id)
-
-    if (members.length === 0) continue
-
-    const group: Array<CanvasTrack> = []
-
-    for (const [index, track] of members.entries()) {
-      const angle = index * 2.399963229728653
-      const radius = 320 * Math.sqrt(index + 1)
-      group.push({
-        ...track,
-        area: area.id,
-        observation: observation(track),
-        x: Math.round(area.x + Math.cos(angle) * radius),
-        y: Math.round(area.y + Math.sin(angle) * radius),
-      })
-    }
-
-    placed.push(...group)
-    sections.push({
-      area: area.id,
-      title: area.title,
-      x: Math.min(...group.map((track) => track.x)) - 115,
-      y: Math.min(...group.map((track) => track.y)) - 400,
-      width: 1100,
-      body: [
-        `${members.length} tracks. ${DESCRIPTIONS[area.id]} Estimated energy in these excerpts.`,
-      ],
-    })
+  if (measured.length > 0) {
+    sections.push(
+      heading(
+        'drum-energy',
+        'Drum energy',
+        DRUM_ENERGY_AXIS.left,
+        'Fewer drums on the left, more on the right.',
+      ),
+    )
   }
 
-  const byId = new Map(placed.map((track) => [track.id, track]))
+  if (unmeasured.length > 0) {
+    sections.push(
+      heading('unmeasured', 'Not analysed', UNMEASURED_LEFT, 'No drum measurements yet.'),
+    )
+  }
 
   return {
     tracks: tracks.map((track) => byId.get(track.id) ?? track),

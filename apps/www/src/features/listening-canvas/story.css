@@ -182,3 +182,23 @@
     max-height: 22dvh;
   }
 }
+
+.canvas-annotated {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-round);
+  background: var(--card);
+  color: var(--card-foreground);
+  font-family: Georgia, serif;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 30px;
+  text-align: center;
+  overflow: hidden;
+  pointer-events: none;
+  transform: translate(50%, -50%) scale(var(--canvas-unscale, 1));
+}

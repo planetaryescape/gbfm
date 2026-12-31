@@ -109,7 +109,9 @@ menu links to the text version. The stems sheet overlays the map without moving 
 
 Track copy is read from the editorial post itself, so editing the post updates the
 map. A track gets the prose in its own section, or its chapter's opening when it has
-none. The prototype chapter "The walk" is skipped. Copy is never generated; a track
+none. The prototype chapter "The walk" is skipped. Covers
+with their own note carry a small quote mark; borrowed chapter openings do not. Copy is
+never generated; a track
 without any shows only its title and artist.
 
 A listening trail joins tracks in the order they were opened, including returns.

@@ -55,6 +55,7 @@ const trackFromSnapshot = (
     title: track.title,
     artist: track.artistNames.join(', '),
     notes: [...(article?.notes.get(track.trackId) ?? []), ...(note ? [note] : [])],
+    annotated: note !== undefined || (article?.annotated.has(track.trackId) ?? false),
     x: 0,
     y: 0,
     rgb: meta?.rgb ?? PALETTE[index % PALETTE.length] ?? PALETTE[0] ?? [96, 96, 104],

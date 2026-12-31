@@ -30,6 +30,7 @@ export interface CanvasTrack {
   readonly title: string
   readonly artist: string
   readonly notes?: ReadonlyArray<CanvasProse>
+  readonly annotated?: boolean
   readonly observation?: string
   readonly area?: string
   readonly rhythm?: CanvasRhythm

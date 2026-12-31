@@ -18,7 +18,10 @@ export const createCover = (document: Document, track: CanvasTrack, artwork: str
   const button = element(
     document,
     'button',
-    { type: 'button', 'aria-label': `Play ${track.title} by ${track.artist}` },
+    {
+      type: 'button',
+      'aria-label': `Play ${track.title} by ${track.artist}${track.annotated ? ', has a note' : ''}`,
+    },
     image,
   )
 
@@ -52,6 +55,12 @@ export const createCover = (document: Document, track: CanvasTrack, artwork: str
 
   if (rhythm) {
     root.append(element(document, 'p', { class: 'canvas-rhythm-note' }, rhythm))
+  }
+
+  if (track.annotated) {
+    root.append(
+      element(document, 'span', { class: 'canvas-annotated', 'aria-hidden': 'true' }, '“'),
+    )
   }
 
   const visits = element(document, 'span', {

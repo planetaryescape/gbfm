@@ -103,6 +103,7 @@ describe('canonical Boneless canvas', () => {
     const canvas = canonicalCanvas(boneless, snapshot, undefined, {
       intro: ['From the article'],
       notes: new Map([['75c2aa7d-2d29-450e-8fd5-d441498c6147', ['Article note']]]),
+      annotated: new Set(),
     })
 
     expect(canvas.intro).toEqual(['From the article'])

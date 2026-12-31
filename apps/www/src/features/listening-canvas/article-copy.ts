@@ -12,6 +12,7 @@ const PROTOTYPE_CHAPTER = 'The walk'
 export interface ArticleCopy {
   readonly intro: ReadonlyArray<CanvasProse>
   readonly notes: ReadonlyMap<string, ReadonlyArray<CanvasProse>>
+  readonly annotated: ReadonlySet<string>
 }
 
 const plain = (items: ReadonlyArray<RichContentInline>): string =>
@@ -51,13 +52,24 @@ const trackIds = (block: RichContentBlock): ReadonlyArray<string> => {
 export const articleCopy = (document: RichContentDocument | undefined): ArticleCopy => {
   const intro: Array<CanvasProse> = []
   const notes = new Map<string, ReadonlyArray<CanvasProse>>()
+  const annotated = new Set<string>()
+  let heading = ''
   let chapter: Array<CanvasProse> = intro
   let section: Array<CanvasProse> = intro
   let ids: Array<string> = []
 
   const finish = () => {
+    const own = section !== chapter && section.length > 0
+    const opening = section[0]?.[0]
+
+    const repeated = Predicate.isString(opening) && opening.startsWith(heading)
+
+    const written = own && ids.length > 1 && !repeated ? [[heading], ...section] : section
+
     for (const id of ids) {
-      const copy = section.length > 0 ? section : chapter
+      const copy = own ? written : chapter
+
+      if (own) annotated.add(id)
 
       if (copy.length > 0 && !notes.has(id)) notes.set(id, copy)
     }
@@ -68,9 +80,10 @@ export const articleCopy = (document: RichContentDocument | undefined): ArticleC
   for (const block of document?.blocks ?? []) {
     if (Predicate.isTagged(block, 'Heading')) {
       finish()
+      heading = plain(block.children)
 
       if (block.level <= 2) {
-        if (plain(block.children) === PROTOTYPE_CHAPTER) break
+        if (heading === PROTOTYPE_CHAPTER) break
         chapter = []
         section = chapter
       } else section = []
@@ -84,5 +97,5 @@ export const articleCopy = (document: RichContentDocument | undefined): ArticleC
 
   finish()
 
-  return { intro, notes }
+  return { intro, notes, annotated }
 }

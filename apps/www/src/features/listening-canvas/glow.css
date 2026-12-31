@@ -1,0 +1,15 @@
+.canvas-glow {
+  position: absolute;
+  width: 1300px;
+  height: 1300px;
+  margin: -650px 0 0 -650px;
+  background: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--canvas-glow-colour) 75%, transparent),
+    color-mix(in srgb, var(--canvas-glow-colour) 28%, transparent) 50%,
+    transparent
+  );
+  opacity: 0;
+  pointer-events: none;
+  will-change: transform, opacity;
+}

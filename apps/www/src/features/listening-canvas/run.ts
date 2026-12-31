@@ -7,6 +7,7 @@ import { createDeck } from './deck'
 import { createDock } from './dock'
 import { element } from './dom'
 import { listenForGestures } from './gestures'
+import { createGlow } from './glow'
 import { createLanes } from './lanes'
 import { createMapAxis } from './map-axis'
 import { canvasStorage } from './storage'
@@ -156,13 +157,15 @@ export const runCanvas = (host: HTMLElement, options: CanvasOptions) => {
     camera.aim({ x: first.x() - 180, y: first.y() + 180, zoom: 0.7 })
   }
 
+  const glow = createGlow(document, still)
+
   const trail = createTrail({
     document,
     covers,
     onTravel: (point) => camera.aim(point),
   })
 
-  world.append(trail.path, ...covers.map((cover) => cover.element))
+  world.append(glow.element, trail.path, ...covers.map((cover) => cover.element))
 
   if (canvas.sections.some((section) => section.area === 'drum-energy'))
     world.prepend(createMapAxis(document))
@@ -409,6 +412,8 @@ export const runCanvas = (host: HTMLElement, options: CanvasOptions) => {
       drawnZoom = zoom
       world.style.setProperty('--canvas-unscale', String(1 / zoom))
     }
+
+    glow.follow(now, deck.playing() ? deck.bass() : 0)
 
     if (now) trail.follow(view, camera.size())
 

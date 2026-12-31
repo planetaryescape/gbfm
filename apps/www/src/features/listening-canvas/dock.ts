@@ -1,3 +1,4 @@
+import { showArtwork, tint } from './artwork-image'
 import type { CanvasTrack } from './contracts'
 import { controlIcon } from './control-icon'
 import { element } from './dom'
@@ -103,7 +104,8 @@ export const createDock = (document: Document, lanes: HTMLElement) => {
     return { details, close }
   }
 
-  const artworkImage = element(document, 'img', { class: 'canvas-art', alt: '', hidden: true })
+  const artworkImage = element(document, 'img', { class: 'canvas-art', alt: '' })
+  const artworkFrame = element(document, 'div', { class: 'canvas-art-frame' }, artworkImage)
   const title = element(document, 'h3')
   const artist = element(document, 'p', { class: 'canvas-artist' })
   const prompt = element(document, 'p', { class: 'canvas-prompt' })
@@ -119,7 +121,7 @@ export const createDock = (document: Document, lanes: HTMLElement) => {
     document,
     'div',
     { class: 'canvas-player', hidden: true },
-    artworkImage,
+    artworkFrame,
     element(document, 'div', { class: 'canvas-now' }, title, artist),
   )
 
@@ -248,8 +250,11 @@ export const createDock = (document: Document, lanes: HTMLElement) => {
       }
     },
     showTrack: (track: CanvasTrack, artwork?: string) => {
-      if (artwork) artworkImage.src = artwork
-      artworkImage.hidden = !artwork
+      artworkFrame.hidden = !artwork
+      artworkFrame.style.setProperty('--canvas-tint', tint(track.rgb))
+
+      if (artwork) showArtwork(artworkImage, artwork)
+
       title.textContent = track.title
       title.title = track.title
       artist.textContent = track.artist

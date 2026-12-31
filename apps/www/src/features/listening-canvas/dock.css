@@ -109,7 +109,7 @@
 .canvas-art {
   width: 4rem;
   height: 4rem;
-  flex: none;
+  display: block;
   border-radius: var(--radius-artwork);
   object-fit: cover;
 }

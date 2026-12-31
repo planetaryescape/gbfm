@@ -173,14 +173,25 @@ export const runCanvas = (host: HTMLElement, options: CanvasOptions) => {
 
   const images = new IntersectionObserver(
     (entries) => {
-      for (const entry of entries) {
-        if (!entry.isIntersecting) continue
+      const centre = camera.view()
+
+      const distance = ({ target }: IntersectionObserverEntry) => {
+        const cover = covers.find((candidate) => candidate.element === target)
+
+        return cover ? Math.hypot(cover.x() - centre.x, cover.y() - centre.y) : 0
+      }
+
+      const arriving = entries
+        .filter((entry) => entry.isIntersecting)
+        .sort((left, right) => distance(left) - distance(right))
+
+      for (const entry of arriving) {
         const cover = covers.find((candidate) => candidate.element === entry.target)
         cover?.loadArtwork()
         images.unobserve(entry.target)
       }
     },
-    { root: viewport, rootMargin: '300px' },
+    { root: viewport, rootMargin: '900px' },
   )
 
   for (const cover of covers) images.observe(cover.element)

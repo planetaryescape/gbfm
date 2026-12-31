@@ -125,10 +125,6 @@
   display: none;
 }
 
-.canvas-reading .canvas-cover img:not([src]) {
-  background: var(--muted);
-}
-
 .canvas-map-axis {
   position: absolute;
   top: 180px;

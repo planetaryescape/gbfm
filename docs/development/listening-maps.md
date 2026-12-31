@@ -125,7 +125,8 @@ Spotify export controls are disclosed separately. No listening-note editor,
 tagging interface or user-scoring feature is included.
 
 Artwork requests are deferred with an IntersectionObserver rooted in the canvas,
-including a 300px prefetch margin. The deck fetches audio on selection, preloads
+including a 900px prefetch margin, nearest covers first. Each cover holds its place with
+a tile in its own colour, then the decoded image fades and sharpens in. The deck fetches audio on selection, preloads
 the next playlist track and retains at most three decoded track entries in memory.
 Private media responses remain `private, no-store`; in-session buffer reuse is
 not persistent HTTP caching. Authorization and private response headers are

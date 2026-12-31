@@ -1,0 +1,39 @@
+.canvas-artwork {
+  opacity: 0;
+}
+
+.canvas-artwork.is-ready {
+  opacity: 1;
+}
+
+.listening-canvas .canvas-cover > button {
+  overflow: hidden;
+  background: linear-gradient(
+    150deg,
+    color-mix(in srgb, var(--canvas-tint) 45%, var(--card)),
+    color-mix(in srgb, var(--canvas-tint) 75%, var(--card))
+  );
+  box-shadow: 0 2px 6px color-mix(in srgb, var(--shadow) 18%, transparent);
+}
+
+.canvas-art-frame {
+  flex: none;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--canvas-tint, var(--muted)) 60%, var(--card));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .canvas-artwork {
+    filter: blur(14px);
+    scale: 1.06;
+  }
+
+  .canvas-artwork.is-ready {
+    filter: none;
+    scale: 1;
+    transition:
+      opacity 350ms ease-out,
+      filter 600ms ease-out,
+      scale 600ms ease-out;
+  }
+}

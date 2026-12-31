@@ -1,3 +1,4 @@
+import { showArtwork } from './artwork-image'
 import type { CanvasDefinition, CanvasTrack } from './contracts'
 import { element, prose } from './dom'
 
@@ -7,6 +8,14 @@ export const createStory = (
   artwork: (id: string) => string,
   player: HTMLElement,
 ) => {
+  const originImage = element(document, 'img', {
+    alt: canvas.origin.alt,
+    width: '88',
+    height: '88',
+  })
+
+  showArtwork(originImage, artwork(canvas.origin.cover))
+
   const intro = element(
     document,
     'div',
@@ -17,13 +26,7 @@ export const createStory = (
       document,
       'div',
       { class: 'canvas-story-origin' },
-      element(document, 'img', {
-        src: artwork(canvas.origin.cover),
-        alt: canvas.origin.alt,
-        width: '88',
-        height: '88',
-        loading: 'lazy',
-      }),
+      element(document, 'div', { class: 'canvas-art-frame' }, originImage),
       prose(document, canvas.origin.body),
     ),
     element(

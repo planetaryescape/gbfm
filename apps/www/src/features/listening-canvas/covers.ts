@@ -1,3 +1,4 @@
+import { showArtwork, tint } from './artwork-image'
 import type { CanvasDefinition, CanvasTrack } from './contracts'
 import { PARTS } from './contracts'
 import { element, prose } from './dom'
@@ -13,14 +14,6 @@ export const createCover = (document: Document, track: CanvasTrack, artwork: str
   })
 
   let loaded = false
-  let retries = 0
-
-  image.addEventListener('error', () => {
-    if (retries >= 2) return
-
-    retries += 1
-    image.src = `${artwork}${artwork.includes('?') ? '&' : '?'}retry=${retries}`
-  })
 
   const button = element(
     document,
@@ -69,6 +62,8 @@ export const createCover = (document: Document, track: CanvasTrack, artwork: str
 
   root.append(visits)
 
+  button.style.setProperty('--canvas-tint', tint(track.rgb))
+
   let x = track.x
   let y = track.y
 
@@ -96,7 +91,7 @@ export const createCover = (document: Document, track: CanvasTrack, artwork: str
     loadArtwork: () => {
       if (loaded) return
       loaded = true
-      image.src = artwork
+      showArtwork(image, artwork)
     },
   }
 }

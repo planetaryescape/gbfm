@@ -1,3 +1,4 @@
+import { tint } from './artwork-image'
 import type { PlacedTrack } from './covers'
 import { element } from './dom'
 
@@ -20,7 +21,7 @@ export const createGlow = (document: Document, still: boolean) => {
       level += (target - level) * (target > level ? RISE : FALL)
       light.style.left = `${cover.x()}px`
       light.style.top = `${cover.y()}px`
-      light.style.setProperty('--canvas-glow-colour', `rgb(${cover.track.rgb.join(' ')})`)
+      light.style.setProperty('--canvas-glow-colour', tint(cover.track.rgb))
       light.style.opacity = String(RESTING_OPACITY + level * 0.5)
       light.style.transform = `scale(${0.8 + level * 0.35})`
     },

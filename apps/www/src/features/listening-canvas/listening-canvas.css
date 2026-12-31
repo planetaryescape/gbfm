@@ -174,11 +174,15 @@
   outline-offset: -5px;
 }
 
-.is-started .canvas-cover:not(.is-playing) :is(.is-ready, .canvas-caption) {
-  opacity: 0.85;
+.canvas-cover.is-heard:not(.is-playing) .is-ready {
+  opacity: 0.6;
 }
 
-.is-started .canvas-cover:not(.is-playing):hover :is(.is-ready, .canvas-caption) {
+.canvas-cover.is-heard:not(.is-playing) .canvas-caption {
+  opacity: 0.8;
+}
+
+.canvas-cover.is-heard:is(:hover, :focus-within) :is(.is-ready, .canvas-caption) {
   opacity: 1;
 }
 

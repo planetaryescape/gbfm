@@ -168,7 +168,10 @@ export const createTrail = ({ document, covers, storage, onTravel }: TrailOption
       ...dots,
     )
 
-    for (const cover of covers) cover.showVisits(numbers.get(cover.track.id) ?? [])
+    for (const cover of covers) {
+      const { id } = cover.track
+      cover.showVisits(numbers.get(id) ?? [], numbers.has(id) || known.has(id))
+    }
 
     minimap.classList.toggle('is-shown', visits.length > 0 || earlier.length > 0)
     minimap.setAttribute(

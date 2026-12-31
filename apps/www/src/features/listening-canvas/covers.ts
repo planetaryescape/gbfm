@@ -92,7 +92,8 @@ export const createCover = (document: Document, track: CanvasTrack, artwork: str
     x: () => x,
     y: () => y,
     moveTo,
-    showVisits: (numbers: ReadonlyArray<number>) => {
+    showVisits: (numbers: ReadonlyArray<number>, heard: boolean) => {
+      root.classList.toggle('is-heard', heard)
       visits.textContent = numbers.join(' · ')
       visits.hidden = numbers.length === 0
     },

@@ -123,7 +123,9 @@ minimap shows the same trail and the current view; clicking it moves the camera.
 On return the map opens at the last stop and the play button continues that walk;
 opening any other cover first starts a new one. The last 20 walks stay in local storage for that
 browser and map, drawn as faint lines without stop numbers. They are never sent to the
-server. Clear trail in the actions menu forgets them.
+server. Covers opened on any remembered walk are dimmed,
+except the playing one, and brighten on hover or focus. Clear trail in the actions menu
+forgets the walks and the dimming.
 
 Stems opens a sheet along the bottom with a shared time ruler and aligned waveforms;
 it is hidden otherwise.

@@ -104,7 +104,8 @@ establish whether its contents are sampled.
 The map fills the viewport. Site navigation tucks away until revealed from the
 bottom edge, by its handle, or by keyboard focus. One floating card holds
 the introduction, then the playing track: artwork, title, controls and copy. There
-is no side or bottom bar.
+is no top, side or bottom bar: the card's arrow returns to editorial and the actions
+menu links to the text version. The stems sheet overlays the map without moving it.
 
 Track copy is read from the editorial post itself, so editing the post updates the
 map. A track gets the prose in its own section, or its chapter's opening when it has

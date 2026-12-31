@@ -66,6 +66,7 @@ const RunCanvas = Mount.makeStream(
       name: Schema.String,
       mediaBase: Schema.String,
       article: Schema.optional(RichContentDocument),
+      textHref: Schema.String,
       paused: Schema.Boolean,
       selectedRecordingIds: Schema.Array(Schema.String),
       playlistOpen: Schema.Boolean,
@@ -96,6 +97,7 @@ const RunCanvas = Mount.makeStream(
           Effect.sync(() =>
             runCanvas(host, {
               canvas: definition,
+              textHref: args.textHref,
               mediaUrl: (path) => `${args.mediaBase}/${path}`,
               selectedRecordingIds: args.selectedRecordingIds,
               playlistOpen: args.playlistOpen,
@@ -187,6 +189,7 @@ export const ListeningCanvas = Html.component({
     contentId: Schema.String,
     title: Schema.String,
     article: Schema.optional(RichContentDocument),
+    textHref: Schema.String,
   }),
   model: ListeningCanvasModel,
   message: ListeningCanvasMessage,
@@ -288,6 +291,7 @@ export const ListeningCanvas = Html.component({
           name: h.props.name,
           mediaBase: h.props.mediaBase,
           article: h.props.article,
+          textHref: h.props.textHref,
           paused: h.reads.provider?.snapshot.transport.isPlaying ?? false,
           selectedRecordingIds: model.selectedRecordingIds,
           playlistOpen: model.playlistOpen,

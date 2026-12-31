@@ -378,3 +378,16 @@
     white-space: nowrap;
   }
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  .canvas-dock {
+    animation: canvas-dock-rise 220ms ease-out;
+  }
+}
+
+@keyframes canvas-dock-rise {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}

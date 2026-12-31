@@ -26,7 +26,7 @@ const analysisLabel = (rhythm: CanvasRhythm | undefined) => {
   return [estimate, hasOptions || hasMeter ? '' : 'Meter unresolved'].filter(Boolean).join(' · ')
 }
 
-export const createDock = (document: Document, lanes: HTMLElement) => {
+export const createDock = (document: Document, lanes: HTMLElement, textHref: string) => {
   const button = (label: string, className = '') =>
     element(document, 'button', { type: 'button', class: `btn btn-quiet ${className}` }, label)
 
@@ -172,6 +172,7 @@ export const createDock = (document: Document, lanes: HTMLElement) => {
       controls.restart,
       element(document, 'div', { class: 'canvas-volume' }, controls.mute, volume),
       about.details,
+      element(document, 'a', { class: 'btn btn-quiet', href: textHref }, 'Read as text'),
     ),
   )
 

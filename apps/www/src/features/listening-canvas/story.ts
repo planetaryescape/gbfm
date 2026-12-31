@@ -51,7 +51,25 @@ export const createStory = (
   const copy = element(document, 'div', { class: 'canvas-story-copy', 'aria-live': 'polite' })
 
   return {
-    element: element(document, 'div', { class: 'canvas-story' }, about, player, copy),
+    element: element(
+      document,
+      'div',
+      { class: 'canvas-story' },
+      element(
+        document,
+        'a',
+        {
+          class: 'canvas-back',
+          href: '/editorial',
+          'aria-label': 'Back to editorial',
+          title: 'Back to editorial',
+        },
+        '←',
+      ),
+      about,
+      player,
+      copy,
+    ),
     showTrack: (track: CanvasTrack) => {
       copy.replaceChildren(...(track.notes ?? []).map((body) => prose(document, body)))
       about.open = false

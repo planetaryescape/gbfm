@@ -30,6 +30,7 @@ const ARROWS = new Map([
 
 interface CanvasOptions {
   readonly canvas: CanvasDefinition
+  readonly textHref: string
   readonly mediaUrl: (path: string) => string
   readonly selectedRecordingIds: ReadonlyArray<string>
   readonly playlistOpen: boolean
@@ -135,7 +136,7 @@ export const runCanvas = (host: HTMLElement, options: CanvasOptions) => {
   })
 
   const lanes = createLanes(document, deck, () => sync())
-  const dock = createDock(document, lanes.element)
+  const dock = createDock(document, lanes.element, options.textHref)
   const story = createStory(document, canvas, artwork, dock.bar)
 
   const firstCover = covers[0]

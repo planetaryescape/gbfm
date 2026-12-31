@@ -40,6 +40,7 @@ const tracks: ReadonlyArray<CanvasPlaylistTrack> = [
 ]
 
 const props = {
+  textHref: '/editorial/post-1?layout=text',
   name: 'boneless',
   mediaBase: '/canvas-media',
   identity: 'alice',

@@ -356,15 +356,16 @@ export const ContentDetailPageNoDeps = Html.component({
             contentId: item.id,
             title: item.title,
             article: item.richContent ?? undefined,
+            textHref: canvas.textHref,
           },
         }),
+        h.props.hasActions && h.div.class('canvas-owner-actions').children(h.slots.actions),
         h.nav
           .class('canvas-chrome')
           .attr('aria-label', 'Listening map navigation')
           .children(
             h.a.attr('href', '/editorial').children('← Editorial'),
             h.a.attr('href', canvas.textHref).children('Read as text'),
-            h.slots.actions,
           ),
         h
           .el('noscript')

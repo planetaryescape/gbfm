@@ -3,10 +3,13 @@
   width: 1300px;
   height: 1300px;
   margin: -650px 0 0 -650px;
+  --canvas-glow-light: oklch(
+    from var(--canvas-glow-colour) clamp(0.6, l, 0.78) clamp(0.1, calc(c * 3), 0.19) h
+  );
   background: radial-gradient(
     closest-side,
-    color-mix(in srgb, var(--canvas-glow-colour) 75%, transparent),
-    color-mix(in srgb, var(--canvas-glow-colour) 28%, transparent) 50%,
+    color-mix(in srgb, var(--canvas-glow-light) 75%, transparent),
+    color-mix(in srgb, var(--canvas-glow-light) 28%, transparent) 50%,
     transparent
   );
   opacity: 0;

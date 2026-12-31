@@ -1,11 +1,11 @@
 .canvas-story {
   position: absolute;
   z-index: 3;
-  top: 72px;
+  top: 24px;
   left: 24px;
   display: flex;
   width: min(400px, calc(100% - 48px));
-  max-height: calc(100% - var(--canvas-dock, 0px) - 96px);
+  max-height: calc(100% - var(--canvas-dock, 0px) - 48px);
   flex-direction: column;
   gap: 12px;
   padding: 16px;
@@ -15,7 +15,25 @@
   color: var(--card-foreground);
 }
 
+.canvas-story > .canvas-back {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  display: grid;
+  width: var(--control-height);
+  height: var(--control-height);
+  place-items: center;
+  color: var(--muted-foreground);
+  text-decoration: none;
+}
+
+.canvas-story > .canvas-back:hover {
+  color: var(--foreground);
+}
+
 .canvas-story-about > summary {
+  min-height: 20px;
+  padding-left: 28px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -114,7 +132,7 @@
 }
 
 .canvas-reading .canvas-viewport {
-  inset: 64px 0 var(--canvas-dock, 100px);
+  inset: 0;
   width: 100%;
   height: auto;
 }
@@ -151,7 +169,7 @@
 
 @media (max-width: 47.5rem) {
   .canvas-story {
-    top: 68px;
+    top: 12px;
     left: 12px;
     width: calc(100% - 24px);
   }

@@ -96,16 +96,22 @@ lanes avoid cover collisions. Existing dragged cover positions remain device-loc
 and can be restored with Reset layout. An in-world axis uses the same coordinate
 function as the covers.
 
-There are no categorical percentage buckets, view switcher, search field or
-connection lines. Drum energy is not a listening judgment about which instrument
+There are no categorical percentage buckets, view switcher or search field. Drum energy is not a listening judgment about which instrument
 anchors a track. Tracks without measurements have a separate unanalysed area.
 The residual `other` stem is labelled Other, not Sample: separation does not
 establish whether its contents are sampled.
 
 The map fills the viewport. Site navigation tucks away until revealed from the
 bottom edge, by its handle, or by keyboard focus. Original introduction and notes
-live in a collapsible canvas overlay. Track-specific editorial notes appear only
-when provided, not as generated percentage summaries on every cover.
+live in a collapsible canvas overlay. Opening a track swaps that overlay to the
+track's title, artist and editorial copy; "About this map" brings the introduction
+back. Original prompts are matched to canonical tracks by title and artist. Tracks
+without written copy show only their title and artist, never generated text.
+
+A listening trail joins tracks in the order they were opened, including returns.
+Arrows show direction, older legs fade and covers carry their stop numbers. A
+minimap shows the same trail and the current view; clicking it moves the camera.
+The trail lives in memory and resets when the page reloads.
 
 The compact transport keeps track identity left, playback centred and Stems plus
 the actions menu right. Stems opens a shared time ruler and aligned waveforms.

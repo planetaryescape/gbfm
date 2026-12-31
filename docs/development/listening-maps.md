@@ -112,7 +112,8 @@ time as the actions menu.
 Track copy is read from the editorial post itself, so editing the post updates the
 map. A track gets the prose in its own section, or its chapter's opening when it has
 none. The prototype chapter "The walk" is skipped. Covers
-with their own note carry a small quote mark; borrowed chapter openings do not. Copy is
+with their own note carry a small quote mark and show that note on hover or keyboard
+focus, without playing; borrowed chapter openings do neither. Copy is
 never generated; a track
 without any shows only its title and artist.
 

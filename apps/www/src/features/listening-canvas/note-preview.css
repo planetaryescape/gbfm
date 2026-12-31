@@ -1,0 +1,48 @@
+.canvas-note-preview {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 4;
+  width: max-content;
+  max-width: min(300px, calc(100% - 32px));
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-overlay);
+  background: var(--popover);
+  box-shadow: 0 6px 20px color-mix(in srgb, var(--shadow) 18%, transparent);
+  color: var(--popover-foreground);
+  font-size: 13px;
+  line-height: 1.55;
+  pointer-events: none;
+}
+
+.canvas-note-preview p {
+  margin: 0;
+  font-size: inherit;
+  line-height: inherit;
+}
+
+.canvas-note-preview p + p {
+  margin-top: 8px;
+}
+
+.canvas-note-preview b {
+  display: none;
+  margin-bottom: 4px;
+}
+
+.canvas-note-preview.is-far b {
+  display: block;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .canvas-note-preview {
+    animation: canvas-note-in 140ms ease-out;
+  }
+}
+
+@keyframes canvas-note-in {
+  from {
+    opacity: 0;
+  }
+}

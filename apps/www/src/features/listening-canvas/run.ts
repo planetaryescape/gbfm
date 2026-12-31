@@ -10,6 +10,7 @@ import { listenForGestures } from './gestures'
 import { createGlow } from './glow'
 import { createLanes } from './lanes'
 import { createMapAxis } from './map-axis'
+import { createNotePreview } from './note-preview'
 import { canvasStorage } from './storage'
 import { createStory } from './story'
 import { canvasRecordingId } from './track-identity'
@@ -160,6 +161,8 @@ export const runCanvas = (host: HTMLElement, options: CanvasOptions) => {
 
   const glow = createGlow(document, still)
 
+  const preview = createNotePreview({ document, host, covers, signal })
+
   const trail = createTrail({
     document,
     covers,
@@ -171,7 +174,15 @@ export const runCanvas = (host: HTMLElement, options: CanvasOptions) => {
 
   if (canvas.sections.some((section) => section.area === 'drum-energy'))
     world.prepend(createMapAxis(document))
-  host.replaceChildren(viewport, story.element, trail.minimap, notice, dock.element, navigation)
+  host.replaceChildren(
+    viewport,
+    preview.element,
+    story.element,
+    trail.minimap,
+    notice,
+    dock.element,
+    navigation,
+  )
 
   const images = new IntersectionObserver(
     (entries) => {
@@ -248,6 +259,7 @@ export const runCanvas = (host: HTMLElement, options: CanvasOptions) => {
   }
 
   const open = (cover: PlacedTrack) => {
+    preview.hide()
     now?.element.classList.remove('is-playing')
     now = cover
     cover.element.classList.add('is-playing')
@@ -421,6 +433,7 @@ export const runCanvas = (host: HTMLElement, options: CanvasOptions) => {
       else if (event.key === '+' || event.key === '=') camera.zoomBy(1.25)
       else if (event.key === '-') camera.zoomBy(0.8)
       else if (event.key === 'Escape') {
+        preview.hide()
         setNavigationOpen(false)
         options.onPlaylistOpen(false)
       }
@@ -443,6 +456,7 @@ export const runCanvas = (host: HTMLElement, options: CanvasOptions) => {
     glow.follow(now, deck.playing() ? deck.bass() : 0)
 
     trail.follow(view, camera.size())
+    preview.place(zoom < FAR_ZOOM)
 
     if (deck.playing()) {
       dock.showTime(deck.time(), deck.length())

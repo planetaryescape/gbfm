@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 
-import { playhead, snapLoopToGrid, snapToHit } from './loop'
+import { nearestBeat, playhead, adjustLoop, snapLoopToGrid, snapToHit } from './loop'
 
 describe('canvas loop position', () => {
   test('clamps a stopped transport to the recording bounds', () => {
@@ -19,6 +19,31 @@ describe('canvas loop position', () => {
     expect(playhead(8, 30, true, [5, 8])).toBe(5)
     expect(playhead(12, 30, true, [5, 8])).toBe(6)
     expect(playhead(12, 30, false, [5, 8])).toBe(12)
+  })
+})
+
+describe('canvas loop adjusting', () => {
+  test('moves one edge and keeps the other', () => {
+    expect(adjustLoop([5, 8], 'start', 6, 30, 0.5)).toEqual([6, 8])
+    expect(adjustLoop([5, 8], 'end', 12, 30, 0.5)).toEqual([5, 12])
+  })
+
+  test('stops an edge before it crosses the other or leaves the clip', () => {
+    expect(adjustLoop([5, 8], 'start', 9, 30, 0.5)).toEqual([7.5, 8])
+    expect(adjustLoop([5, 8], 'end', 2, 30, 0.5)).toEqual([5, 5.5])
+    expect(adjustLoop([5, 8], 'start', -2, 30, 0.5)).toEqual([0, 8])
+    expect(adjustLoop([5, 8], 'end', 40, 30, 0.5)).toEqual([5, 30])
+  })
+
+  test('slides the whole loop without changing its length', () => {
+    expect(adjustLoop([5, 8], 'move', 10, 30, 0.5)).toEqual([10, 13])
+    expect(adjustLoop([5, 8], 'move', 29, 30, 0.5)).toEqual([27, 30])
+    expect(adjustLoop([5, 8], 'move', -1, 30, 0.5)).toEqual([0, 3])
+  })
+
+  test('finds a beat only within reach', () => {
+    expect(nearestBeat(2.1, 10, [1, 2, 3])).toBe(2)
+    expect(nearestBeat(2.5, 10, [1, 2, 3])).toBeUndefined()
   })
 })
 

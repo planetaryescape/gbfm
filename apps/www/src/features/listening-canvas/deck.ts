@@ -1,5 +1,13 @@
 import { byPart, PARTS, type ByPart, type Part } from './contracts'
-import { playhead, snapLoopToGrid, snapToHit, type LoopRegion } from './loop'
+import {
+  nearestBeat,
+  playhead,
+  adjustLoop,
+  snapLoopToGrid,
+  snapToHit,
+  type LoopGrip,
+  type LoopRegion,
+} from './loop'
 import { planSeam, prepareLoopBuffer } from './seam'
 
 const CLIP_SECONDS = 29.9
@@ -296,6 +304,51 @@ export const createDeck = (options: DeckOptions) => {
     options.onChange()
   }
 
+  const channels = (): ReadonlyArray<Float32Array> => {
+    if (voice?.preview) return [voice.preview.getChannelData(0)]
+
+    const buffers = voice?.buffers
+
+    return buffers ? PARTS.map((part) => buffers[part].getChannelData(0)) : []
+  }
+
+  const snapEdge = (at: number) => {
+    const rate = voice?.preview?.sampleRate ?? voice?.buffers?.drums.sampleRate ?? 1
+
+    return snapToHit(at, length(), channels(), rate)
+  }
+
+  const adjust = (grip: LoopGrip, at: number, free: boolean) => {
+    if (!looping) return
+
+    const heard = time()
+    const target = free ? at : (nearestBeat(at, length(), beatGrid) ?? snapEdge(at))
+    const next = adjustLoop(region ?? [0, length()], grip, target, length(), SHORTEST_LOOP)
+    region = next
+    preferredLoop = next
+
+    if (!voice || !graph) return
+
+    if (heard >= next[1]) {
+      void start(next[0])
+
+      return
+    }
+
+    voice = { ...voice, startedAt: graph.context.currentTime - heard }
+
+    for (const source of voice.sources) {
+      source.loopStart = next[0]
+      source.loopEnd = next[1]
+    }
+  }
+
+  const settleLoop = () => {
+    if (voice) void start(time(), graph?.context.currentTime)
+
+    options.onChange()
+  }
+
   const play = () => start(position >= length() - 0.4 ? (region?.[0] ?? 0) : position)
 
   return {
@@ -336,27 +389,17 @@ export const createDeck = (options: DeckOptions) => {
     restart: () => start(region?.[0] ?? 0),
     seek,
     setLoop,
+    adjust,
+    settleLoop,
     loopBetween: (from: number, to: number) => {
-      const channels = voice
-        ? voice.preview
-          ? [voice.preview.getChannelData(0)]
-          : voice.buffers
-            ? PARTS.flatMap((part) => {
-                const buffer = voice?.buffers?.[part]
-
-                return buffer ? [buffer.getChannelData(0)] : []
-              })
-            : []
-        : []
-
-      const rate = voice?.preview?.sampleRate ?? voice?.buffers?.drums.sampleRate ?? 1
       const grid = snapLoopToGrid(from, to, length(), beatGrid)
-      const start = grid?.[0] ?? snapToHit(Math.min(from, to), length(), channels, rate)
-      const end = grid?.[1] ?? snapToHit(Math.max(from, to), length(), channels, rate)
+      const start = grid?.[0] ?? snapEdge(Math.min(from, to))
+      const end = grid?.[1] ?? snapEdge(Math.max(from, to))
 
       if (end - start < SHORTEST_LOOP) return
 
       region = [start, end]
+      preferredLoop = region
       looping = true
       seek(start)
     },

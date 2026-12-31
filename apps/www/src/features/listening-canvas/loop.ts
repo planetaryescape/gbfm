@@ -20,19 +20,39 @@ const REACH = 0.14
 
 const HOP = 0.005
 
+export type LoopGrip = 'start' | 'end' | 'move'
+
+const clamp = (value: number, low: number, high: number) => Math.max(low, Math.min(high, value))
+
+export const adjustLoop = (
+  [start, end]: LoopRegion,
+  grip: LoopGrip,
+  at: number,
+  length: number,
+  shortest: number,
+): LoopRegion => {
+  if (grip === 'start') return [clamp(at, 0, end - shortest), end]
+
+  if (grip === 'end') return [start, clamp(at, start + shortest, length)]
+
+  const from = clamp(at, 0, length - (end - start))
+
+  return [from, from + end - start]
+}
+
+export const nearestBeat = (at: number, length: number, beats: ReadonlyArray<number>) =>
+  beats
+    .filter((beat) => beat >= 0 && beat <= length && Math.abs(beat - at) <= REACH)
+    .sort((a, b) => Math.abs(a - at) - Math.abs(b - at))[0]
+
 export const snapLoopToGrid = (
   from: number,
   to: number,
   length: number,
   beats: ReadonlyArray<number>,
 ): LoopRegion | null => {
-  const nearest = (at: number) =>
-    beats
-      .filter((beat) => beat >= 0 && beat <= length && Math.abs(beat - at) <= REACH)
-      .sort((a, b) => Math.abs(a - at) - Math.abs(b - at))[0]
-
-  const start = nearest(Math.min(from, to))
-  const end = nearest(Math.max(from, to))
+  const start = nearestBeat(Math.min(from, to), length, beats)
+  const end = nearestBeat(Math.max(from, to), length, beats)
 
   return start !== undefined && end !== undefined && end > start ? [start, end] : null
 }

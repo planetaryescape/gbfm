@@ -1,13 +1,25 @@
 import { byPart, PART_NAMES, PARTS, type ByPart, type Part } from './contracts'
 import type { Deck } from './deck'
 import { element } from './dom'
-import type { LoopRegion } from './loop'
+import type { LoopGrip, LoopRegion } from './loop'
 import type { CanvasRhythm } from './rhythm'
 import { timelineTicks } from './timeline'
 
 const DRAG_SLOP = 6
 
+const GRIP_REACH = 10
+
+const TOUCH_REACH = 16
+
 const BAR = 3
+
+interface Adjustment {
+  readonly grip: LoopGrip
+  readonly origin: number
+  readonly x: number
+  readonly from: number
+  readonly moved: boolean
+}
 
 interface Drag {
   readonly x: number
@@ -22,6 +34,7 @@ export const createLanes = (document: Document, deck: Deck, onChange: () => void
   const muted = new Set<Part>()
   let solo: Part | null = null
   let drag: Drag | null = null
+  let adjusting: Adjustment | null = null
   let peaks: ByPart<ReadonlyArray<number>> | null = null
   let previewMode = false
   let rhythm: CanvasRhythm | undefined
@@ -101,6 +114,9 @@ export const createLanes = (document: Document, deck: Deck, onChange: () => void
     ),
   )
 
+  const brace = (): LoopRegion | null =>
+    deck.looping() ? (deck.region() ?? [0, deck.length()]) : null
+
   const paintWave = (wave: HTMLCanvasElement, levels: ReadonlyArray<number>, on: boolean) => {
     const context = wave.getContext('2d')
 
@@ -140,9 +156,15 @@ export const createLanes = (document: Document, deck: Deck, onChange: () => void
         ((held[1] - held[0]) / length) * width,
         height,
       )
-      context.globalAlpha = 0.4
-      context.fillRect((held[0] / length) * width, 0, 1, height)
-      context.fillRect((held[1] / length) * width - 1, 0, 1, height)
+    }
+
+    const edges = (drag && span(drag)) ?? brace()
+
+    if (edges) {
+      context.fillStyle = foreground
+      context.globalAlpha = 0.55
+      context.fillRect((edges[0] / length) * width, 0, 2, height)
+      context.fillRect((edges[1] / length) * width - 2, 0, 2, height)
     }
 
     const count = Math.min(levels.length, Math.floor(width / BAR))
@@ -217,6 +239,18 @@ export const createLanes = (document: Document, deck: Deck, onChange: () => void
           major ? height - 6 : 12,
         )
       }
+
+      const edges = (drag && span(drag)) ?? brace()
+
+      if (edges) {
+        const left = (edges[0] / length) * width
+        const right = (edges[1] / length) * width
+        context.fillStyle = style?.getPropertyValue('--highlight').trim() || context.fillStyle
+        context.globalAlpha = 1
+        context.fillRect(left, height - 4, right - left, 4)
+        context.fillRect(left, height - 14, 5, 14)
+        context.fillRect(right - 5, height - 14, 5, 14)
+      }
     }
 
     if (previewMode) paintPreview()
@@ -263,19 +297,90 @@ export const createLanes = (document: Document, deck: Deck, onChange: () => void
       return Math.max(0, Math.min(1, (event.clientX - box.left) / box.width)) * deck.length()
     }
 
+    const gripAt = (event: PointerEvent): LoopGrip | null => {
+      const held = brace()
+
+      if (!held) return null
+
+      const box = wave.getBoundingClientRect()
+      const x = event.clientX - box.left
+      const start = (held[0] / deck.length()) * box.width
+      const end = (held[1] / deck.length()) * box.width
+      const reach = event.pointerType === 'touch' ? TOUCH_REACH : GRIP_REACH
+      const toStart = Math.abs(x - start)
+      const toEnd = Math.abs(x - end)
+
+      if (Math.min(toStart, toEnd) <= reach) return toStart < toEnd ? 'start' : 'end'
+
+      return wave === ruler && deck.region() && x > start && x < end ? 'move' : null
+    }
+
+    const settle = () => {
+      if (adjusting?.moved) deck.settleLoop()
+
+      adjusting = null
+      draw()
+    }
+
     wave.addEventListener('pointerdown', (event) => {
       if (event.button !== 0) return
 
       wave.setPointerCapture(event.pointerId)
+      const grip = gripAt(event)
+      const held = brace()
+
+      if (grip && held) {
+        adjusting = {
+          grip,
+          origin: grip === 'end' ? held[1] : held[0],
+          x: event.clientX,
+          from: secondsAt(event),
+          moved: false,
+        }
+
+        return
+      }
+
       drag = { x: event.clientX, from: secondsAt(event), to: null }
     })
     wave.addEventListener('pointermove', (event) => {
+      if (adjusting) {
+        const slop = adjusting.grip === 'move' ? DRAG_SLOP : 1
+
+        if (!adjusting.moved && Math.abs(event.clientX - adjusting.x) < slop) return
+
+        adjusting = { ...adjusting, moved: true }
+        deck.adjust(
+          adjusting.grip,
+          adjusting.origin + secondsAt(event) - adjusting.from,
+          event.metaKey || event.ctrlKey,
+        )
+        draw()
+
+        return
+      }
+
+      if (!drag) {
+        const grip = gripAt(event)
+        const cursor = grip === 'move' ? 'grab' : 'ew-resize'
+        wave.style.cursor = grip ? cursor : ''
+      }
+
       if (!drag || (drag.to === null && Math.abs(event.clientX - drag.x) < DRAG_SLOP)) return
 
       drag = { ...drag, to: secondsAt(event) }
       draw()
     })
     wave.addEventListener('pointerup', () => {
+      if (adjusting) {
+        const { grip, moved, from } = adjusting
+        settle()
+
+        if (grip === 'move' && !moved) deck.seek(from)
+
+        return
+      }
+
       const finished = drag
       drag = null
 
@@ -296,6 +401,7 @@ export const createLanes = (document: Document, deck: Deck, onChange: () => void
       deck.seek(finished.from)
     })
     wave.addEventListener('pointercancel', () => {
+      settle()
       drag = null
       draw()
     })
@@ -308,6 +414,7 @@ export const createLanes = (document: Document, deck: Deck, onChange: () => void
   }
 
   bindWave(previewWave)
+  bindWave(ruler)
 
   return {
     element: element(
@@ -326,6 +433,8 @@ export const createLanes = (document: Document, deck: Deck, onChange: () => void
     ) => {
       muted.clear()
       solo = null
+      drag = null
+      adjusting = null
       peaks = levels
       previewMode = preview
       rhythm = timing

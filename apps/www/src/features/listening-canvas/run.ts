@@ -1,15 +1,16 @@
 import { Option, Schema } from 'effect'
 
-import { createAreaNavigation } from './areas'
-import { createCamera, introView } from './camera'
+import { createCamera } from './camera'
 import { CanvasPeaks, type CanvasDefinition, type CanvasTrack } from './contracts'
-import { createCover, createPassages, type PlacedTrack } from './covers'
+import { createCover, type PlacedTrack } from './covers'
 import { createDeck } from './deck'
 import { createDock } from './dock'
 import { element } from './dom'
 import { listenForGestures } from './gestures'
 import { createLanes } from './lanes'
+import { createMapAxis } from './map-axis'
 import { canvasStorage } from './storage'
+import { createStory } from './story'
 import { canvasRecordingId } from './track-identity'
 
 const NOTICE_MS = 4000
@@ -50,11 +51,10 @@ export const runCanvas = (host: HTMLElement, options: CanvasOptions) => {
   let peaks: CanvasPeaks = {}
   let frame = 0
   let noticeTimer: ReturnType<typeof setTimeout> | undefined
-  const heard = new Set<string>()
   let selectedRecordingIds = new Set(options.selectedRecordingIds)
   let playlistOpen = options.playlistOpen
 
-  const route = element(document, 'canvas', { class: 'canvas-route', 'aria-hidden': 'true' })
+  host.classList.add('canvas-reading', 'is-map')
   const world = element(document, 'div', { class: 'canvas-world' })
 
   const viewport = element(
@@ -63,12 +63,38 @@ export const runCanvas = (host: HTMLElement, options: CanvasOptions) => {
     {
       class: 'canvas-viewport',
       role: 'region',
-      'aria-label': 'Listening canvas. Drag to move, scroll or pinch to zoom.',
+      'aria-label': 'Boneless collection',
     },
     world,
   )
 
   const notice = element(document, 'p', { class: 'canvas-notice', role: 'status' })
+
+  const navigation = element(
+    document,
+    'button',
+    {
+      type: 'button',
+      class: 'canvas-nav-handle',
+      'aria-label': 'Show site navigation',
+      'aria-expanded': 'false',
+      title: 'Site navigation',
+    },
+    element(document, 'span', { 'aria-hidden': 'true' }),
+  )
+
+  const setNavigationOpen = (open: boolean) => {
+    navigation.setAttribute('aria-expanded', String(open))
+    navigation.setAttribute('aria-label', open ? 'Hide site navigation' : 'Show site navigation')
+  }
+
+  navigation.addEventListener(
+    'click',
+    () => {
+      setNavigationOpen(navigation.getAttribute('aria-expanded') !== 'true')
+    },
+    { signal },
+  )
 
   const say = (text: string) => {
     notice.textContent = text
@@ -86,26 +112,10 @@ export const runCanvas = (host: HTMLElement, options: CanvasOptions) => {
     return cover
   })
 
-  const connections = covers.flatMap((cover, index) => {
-    const previous = cover.track.area
-      ? covers
-          .filter((candidate) => candidate !== cover && candidate.track.area === cover.track.area)
-          .sort(
-            (a, b) =>
-              Math.hypot(a.x() - cover.x(), a.y() - cover.y()) -
-              Math.hypot(b.x() - cover.x(), b.y() - cover.y()),
-          )[0]
-      : covers[index - 1]
-
-    return previous ? [{ from: previous, to: cover }] : []
-  })
-
   const deck = createDeck({
     mediaUrl,
     volume: Math.max(0.05, Math.min(1, storage.volume.read())),
     onStarted: () => {
-      if (now) heard.add(now.track.id)
-
       const next = neighbour(1)
 
       if (next) deck.preload(next.track.id, next.track.source ?? 'stems')
@@ -121,39 +131,53 @@ export const runCanvas = (host: HTMLElement, options: CanvasOptions) => {
     },
   })
 
-  const lanes = createLanes(document, deck)
+  const lanes = createLanes(document, deck, () => sync())
   const dock = createDock(document, lanes.element)
-  const passages = createPassages(document, canvas, artwork)
+  const story = createStory(document, canvas, artwork)
 
-  world.append(...passages, ...covers.map((cover) => cover.element))
-  host.replaceChildren(route, viewport, notice, dock.element)
-  options.onTracks(canvas.tracks)
-
-  const intro = passages[0]
-
-  const frameIntro = () => {
-    if (intro) intro.style.width = host.clientWidth < 760 ? '620px' : '900px'
-
-    return introView(
-      { width: host.clientWidth, height: host.clientHeight },
-      { width: intro?.offsetWidth ?? 900, height: intro?.offsetHeight ?? 900 },
-      dock.element.offsetHeight,
-    )
+  const showReading = (track: CanvasTrack) => {
+    story.showTrack(track)
   }
 
-  const camera = createCamera(viewport, frameIntro(), still)
+  const firstCover = covers[0]
 
-  const areas = createAreaNavigation(
-    document,
-    canvas,
-    covers,
-    camera,
-    dock.element,
-    () => camera.aim(frameIntro()),
-    signal,
+  const camera = createCamera(
+    viewport,
+    {
+      x: (firstCover?.x() ?? 4000) - 180,
+      y: (firstCover?.y() ?? 3500) + 180,
+      zoom: 0.7,
+    },
+    still,
   )
 
-  host.append(areas)
+  const openingView = () => {
+    const first = covers[0]
+
+    if (!first) return
+    camera.aim({ x: first.x() - 180, y: first.y() + 180, zoom: 0.7 })
+  }
+
+  world.append(...covers.map((cover) => cover.element))
+
+  if (canvas.sections.some((section) => section.area === 'drum-energy'))
+    world.prepend(createMapAxis(document))
+  host.replaceChildren(viewport, story.element, story.note, notice, dock.element, navigation)
+
+  const images = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue
+        const cover = covers.find((candidate) => candidate.element === entry.target)
+        cover?.loadArtwork()
+        images.unobserve(entry.target)
+      }
+    },
+    { root: viewport, rootMargin: '300px' },
+  )
+
+  for (const cover of covers) images.observe(cover.element)
+  options.onTracks(canvas.tracks)
 
   const neighbour = (offset: number) => (now ? covers[covers.indexOf(now) + offset] : undefined)
 
@@ -166,45 +190,40 @@ export const runCanvas = (host: HTMLElement, options: CanvasOptions) => {
   const sync = () => {
     const { controls } = dock
     const started = now !== null
-    const running = deck.playing() ? 'Pause' : 'Play'
-    controls.play.textContent = started ? running : 'Play'
-    controls.previous.hidden = !neighbour(-1)
-    controls.next.hidden = !neighbour(1)
+    dock.showPlayback(deck.playing(), deck.muted())
+    controls.previous.hidden = !started
+    controls.next.hidden = !started
+    controls.previous.disabled = !neighbour(-1)
+    controls.next.disabled = !neighbour(1)
     const currentRecordingId = now ? canvasRecordingId(now.track) : null
     controls.add.hidden = !started || currentRecordingId === null
     controls.restart.hidden = !started
     controls.loop.hidden = !started
+    controls.compare.hidden = !started || now?.track.source === 'preview'
+    controls.compare.setAttribute('aria-pressed', String(lanes.drumsExcluded()))
+    controls.closer.hidden = !started
     dock.sound.hidden = !started
     controls.loop.setAttribute('aria-pressed', String(deck.looping()))
     controls.add.textContent =
       currentRecordingId && selectedRecordingIds.has(currentRecordingId)
         ? 'Added'
         : 'Add to playlist'
-    controls.playlist.textContent = `Your playlist (${selectedRecordingIds.size})`
+    controls.playlist.textContent = `Saved tracks (${selectedRecordingIds.size})`
     controls.playlist.setAttribute('aria-expanded', String(playlistOpen))
     controls.resetLayout.hidden = Object.keys(moved).length === 0
-    controls.mute.textContent = deck.muted() ? 'Unmute' : 'Mute'
     dock.volume.value = String(deck.volume())
     dock.showTime(deck.time(), deck.length())
     lanes.draw()
     measureDock()
   }
 
-  const tint = ([red, green, blue]: readonly [number, number, number]) => {
-    const scale = Math.min(1, 95 / Math.max(red, green, blue, 1))
-
-    host.style.backgroundColor = `rgb(${Math.round(red * scale)}, ${Math.round(green * scale)}, ${Math.round(blue * scale)})`
-  }
-
   const focusOn = (cover: PlacedTrack) => {
     const { width, height } = camera.size()
-    const room = height - dock.element.offsetHeight
-    const upper = cover.y() < 640
-    const zoom = Math.min(width < 760 ? 0.55 : 0.8, upper ? room / 830 : 1)
+    const zoom = Math.min(width < 760 ? 0.55 : 0.8, height / 540)
     camera.aim({
       zoom,
       x: cover.x(),
-      y: (upper ? cover.y() - 165 : cover.y()) + dock.element.offsetHeight / 2 / zoom,
+      y: cover.y() + 60,
     })
   }
 
@@ -213,8 +232,8 @@ export const runCanvas = (host: HTMLElement, options: CanvasOptions) => {
     now = cover
     cover.element.classList.add('is-playing')
     host.classList.add('is-started')
-    tint(cover.track.rgb)
-    dock.showTrack(cover.track)
+    dock.showTrack(cover.track, artwork(cover.track.id))
+    showReading(cover.track)
     void deck.open(cover.track.id, cover.track.source ?? 'stems', {
       loop: cover.track.loop,
       beats: cover.track.rhythm?.bpm ? cover.track.rhythm.beats : [],
@@ -249,39 +268,23 @@ export const runCanvas = (host: HTMLElement, options: CanvasOptions) => {
 
     if (offset < 0) return
 
-    const ending = canvas.sections.at(-1)
     deck.rewind()
-
-    if (ending)
-      camera.aim({
-        x: ending.x + (ending.width ?? 800) / 2,
-        y: 480,
-        zoom: Math.min(0.8, camera.size().width / 900),
-      })
   }
 
   const overview = () => {
     const { width, height } = camera.size()
-    const left = Math.min(...covers.map((cover) => cover.x()), 0) - 500
-    const right = Math.max(...covers.map((cover) => cover.x()), 6300) + 500
-    const top = Math.min(-300, ...canvas.sections.map((section) => section.y ?? 0))
+    const visible = covers.filter((cover) => !cover.element.hidden)
 
-    const bottom =
-      Math.max(
-        ...covers.map((cover) => cover.y()),
-        ...canvas.sections.map((section) => (section.y ?? 0) + 600),
-        1400,
-      ) + 500
-
-    const zoom = Math.min(
-      width / (right - left),
-      (height - dock.element.offsetHeight) / (bottom - top),
-    )
-
+    if (visible.length === 0) return
+    const left = Math.min(...visible.map((cover) => cover.x())) - 180
+    const right = Math.max(...visible.map((cover) => cover.x())) + 180
+    const top = Math.min(...visible.map((cover) => cover.y())) - 180
+    const bottom = Math.max(...visible.map((cover) => cover.y())) + 260
+    const zoom = Math.min(width / (right - left), height / (bottom - top))
     camera.aim({
       zoom,
       x: (left + right) / 2,
-      y: (top + bottom) / 2 + dock.element.offsetHeight / 2 / zoom,
+      y: (top + bottom) / 2,
     })
   }
 
@@ -303,7 +306,10 @@ export const runCanvas = (host: HTMLElement, options: CanvasOptions) => {
   dock.controls.loop.addEventListener('click', () => deck.setLoop(!deck.looping()))
   dock.controls.mute.addEventListener('click', deck.toggleMute)
   dock.controls.overview.addEventListener('click', overview)
-  dock.controls.playlist.addEventListener('click', () => options.onPlaylistOpen(!playlistOpen))
+  dock.controls.compare.addEventListener('click', () => lanes.compareDrums(!lanes.drumsExcluded()))
+  dock.controls.playlist.addEventListener('click', () => {
+    options.onPlaylistOpen(!playlistOpen)
+  })
   dock.controls.add.addEventListener('click', () => {
     if (!now) return
     const recordingId = canvasRecordingId(now.track)
@@ -352,14 +358,23 @@ export const runCanvas = (host: HTMLElement, options: CanvasOptions) => {
 
       if (target instanceof Element && target !== document.body && !host.contains(target)) return
 
-      if (target === dock.volume || document.querySelector(':popover-open, dialog[open]')) return
+      if (
+        target instanceof Element &&
+        target.closest('input, textarea, select, [contenteditable="true"]')
+      )
+        return
+
+      if (document.querySelector(':popover-open, dialog[open]')) return
 
       const arrow = ARROWS.get(event.key)
 
       if (arrow) {
         event.preventDefault()
         camera.drift(arrow.x, arrow.y)
-      } else if (event.key === ' ' && !(target instanceof Element && target.closest('button, a'))) {
+      } else if (
+        event.key === ' ' &&
+        !(target instanceof Element && target.closest('button, a, summary'))
+      ) {
         event.preventDefault()
         event.stopPropagation()
         toggle()
@@ -367,48 +382,19 @@ export const runCanvas = (host: HTMLElement, options: CanvasOptions) => {
       else if (event.key === 'm' && now) deck.toggleMute()
       else if (event.key === '+' || event.key === '=') camera.zoomBy(1.25)
       else if (event.key === '-') camera.zoomBy(0.8)
-      else if (event.key === 'Escape') options.onPlaylistOpen(false)
+      else if (event.key === 'Escape') {
+        setNavigationOpen(false)
+        options.onPlaylistOpen(false)
+      }
     },
     { signal, capture: true },
   )
-
-  const drawRoute = (zoom: number) => {
-    const context = route.getContext('2d')
-
-    if (!context) return
-
-    const ratio = Math.min(2, window.devicePixelRatio)
-    const { width, height } = camera.size()
-
-    if (route.width !== Math.round(width * ratio) || route.height !== Math.round(height * ratio)) {
-      route.width = Math.round(width * ratio)
-      route.height = Math.round(height * ratio)
-    }
-
-    context.setTransform(ratio, 0, 0, ratio, 0, 0)
-    context.clearRect(0, 0, width, height)
-    context.strokeStyle = now ? '#ffffff' : '#1b2436'
-    context.lineWidth = Math.max(1.5, 4 * zoom)
-
-    for (const { from: previous, to: cover } of connections) {
-      const from = camera.project({ x: previous.x(), y: previous.y() })
-      const to = camera.project({ x: cover.x(), y: cover.y() })
-      const walked = heard.has(previous.track.id) && heard.has(cover.track.id)
-      context.globalAlpha = walked ? 0.45 : 0.12
-      context.beginPath()
-      context.moveTo(from.x, from.y)
-      context.bezierCurveTo(from.x, (from.y + to.y) / 2, to.x, (from.y + to.y) / 2, to.x, to.y)
-      context.stroke()
-    }
-  }
 
   const tick = () => {
     const { zoom } = camera.advance()
     const origin = camera.project({ x: 0, y: 0 })
     world.style.transform = `translate(${origin.x}px, ${origin.y}px) scale(${zoom})`
     world.classList.toggle('is-far', zoom < FAR_ZOOM)
-    drawRoute(zoom)
-    now?.button.style.setProperty('--beat', String(still ? 1 : 1.02 + deck.bass() * 0.06))
 
     if (deck.playing()) {
       dock.showTime(deck.time(), deck.length())
@@ -418,16 +404,20 @@ export const runCanvas = (host: HTMLElement, options: CanvasOptions) => {
     frame = window.requestAnimationFrame(tick)
   }
 
+  const themed = new MutationObserver(() => lanes.draw())
+  themed.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ['class', 'data-theme'],
+  })
+
   const resized = new ResizeObserver(() => {
     sync()
 
-    if (!now) camera.aim(frameIntro())
+    if (!now) openingView()
   })
 
   resized.observe(host)
   resized.observe(dock.element)
-
-  if (intro) resized.observe(intro)
 
   fetch(mediaUrl('peaks.json'), { signal })
     .then((response) => (response.ok ? response.json() : null))
@@ -458,7 +448,10 @@ export const runCanvas = (host: HTMLElement, options: CanvasOptions) => {
       window.cancelAnimationFrame(frame)
       clearTimeout(noticeTimer)
       resized.disconnect()
+      themed.disconnect()
+      images.disconnect()
       deck.dispose()
+      host.classList.remove('canvas-reading', 'is-map', 'is-started')
       host.replaceChildren()
     },
   }

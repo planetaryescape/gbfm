@@ -1,6 +1,7 @@
 import type { CanvasTrack } from './contracts'
+import { controlIcon } from './control-icon'
 import { element } from './dom'
-import { rhythmLabel } from './rhythm'
+import { rhythmLabel, type CanvasRhythm } from './rhythm'
 
 const clock = (seconds: number) =>
   `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`
@@ -15,36 +16,134 @@ const appleLink = (track: CanvasTrack) =>
         )}`,
       }
 
+const analysisLabel = (rhythm: CanvasRhythm | undefined) => {
+  const label = rhythmLabel(rhythm)
+  const estimate = label && !label.includes('(estimate)') ? `${label} (estimate)` : label
+  const hasOptions = (rhythm?.pulseOptions?.length ?? 0) > 1
+  const hasMeter = rhythm?.status === 'candidate' && rhythm.beatsPerBar !== null
+
+  return [estimate, hasOptions || hasMeter ? '' : 'Meter unresolved'].filter(Boolean).join(' · ')
+}
+
 export const createDock = (document: Document, lanes: HTMLElement) => {
   const button = (label: string, className = '') =>
-    element(document, 'button', { type: 'button', class: className }, label)
+    element(document, 'button', { type: 'button', class: `btn btn-quiet ${className}` }, label)
 
+  const iconButton = (
+    label: string,
+    icon: Parameters<typeof controlIcon>[1],
+    className = 'btn-quiet',
+  ) =>
+    element(
+      document,
+      'button',
+      {
+        type: 'button',
+        class: `btn canvas-icon-button ${className}`,
+        'aria-label': label,
+        title: label,
+      },
+      controlIcon(document, icon),
+    )
+
+  const controls = {
+    previous: iconButton('Previous track', 'previous', 'btn-quiet canvas-step'),
+    play: iconButton('Start listening', 'play', 'btn-primary is-primary canvas-step'),
+    next: iconButton('Next track', 'next', 'btn-quiet canvas-step'),
+    restart: button('Restart'),
+    loop: iconButton('Loop', 'loop'),
+    add: button('Add to playlist', 'canvas-add'),
+    mute: iconButton('Mute', 'volume'),
+    resetLayout: button('Reset layout'),
+    overview: button('See it all'),
+    playlist: button('Your playlist'),
+    closer: button('Stems', 'canvas-closer'),
+    compare: button('Without drums', 'canvas-compare'),
+  }
+
+  controls.closer.setAttribute('aria-controls', 'canvas-analysis')
+  controls.closer.setAttribute('aria-expanded', 'false')
+  controls.compare.setAttribute('aria-pressed', 'false')
+  controls.restart.prepend(controlIcon(document, 'restart'))
+  controls.closer.replaceChildren(
+    controlIcon(document, 'stems'),
+    element(document, 'span', { class: 'canvas-closer-label' }, 'Stems'),
+  )
+  controls.compare.replaceChildren(
+    element(
+      document,
+      'span',
+      { class: 'canvas-switch', 'aria-hidden': 'true' },
+      element(document, 'i'),
+    ),
+    element(document, 'span', {}, 'Without drums'),
+  )
+
+  const disclosure = (label: string, className: string, body: HTMLElement) => {
+    const summary = element(document, 'summary', { class: 'btn btn-quiet' }, label)
+
+    if (label === 'More') {
+      summary.setAttribute('aria-label', 'More actions')
+      summary.setAttribute('title', 'More actions')
+      summary.classList.add('btn-icon')
+      summary.replaceChildren(controlIcon(document, 'more'))
+    }
+
+    const details = element(document, 'details', { class: className }, summary, body)
+
+    const close = () => {
+      details.open = false
+      summary.focus()
+    }
+
+    details.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && details.open) close()
+    })
+
+    return { details, close }
+  }
+
+  const artworkImage = element(document, 'img', { class: 'canvas-art', alt: '', hidden: true })
   const title = element(document, 'h3')
-  const artist = element(document, 'p')
+  const artist = element(document, 'p', { class: 'canvas-artist' })
   const prompt = element(document, 'p', { class: 'canvas-prompt' })
-  const rhythm = element(document, 'p', { class: 'canvas-rhythm-note', hidden: true })
   const links = element(document, 'div', { class: 'canvas-links' })
+
+  const about = disclosure(
+    'Details',
+    'canvas-about',
+    element(document, 'div', { class: 'canvas-popover canvas-about-body' }, prompt, links),
+  )
 
   const player = element(
     document,
     'div',
     { class: 'canvas-player', hidden: true },
-    element(document, 'div', { class: 'canvas-now' }, title, artist, prompt, rhythm, links),
-    lanes,
+    artworkImage,
+    element(document, 'div', { class: 'canvas-now' }, title, artist),
   )
 
-  const controls = {
-    previous: button('Back'),
-    play: button('Play', 'is-primary'),
-    next: button('Next'),
-    restart: button('Restart'),
-    loop: button('Loop'),
-    add: button('Add to playlist'),
-    mute: button('Mute'),
-    resetLayout: button('Reset layout'),
-    overview: button('See it all'),
-    playlist: button('Your playlist'),
-  }
+  const rhythm = element(document, 'p', { class: 'canvas-rhythm-note' })
+
+  const analysis = element(
+    document,
+    'div',
+    {
+      id: 'canvas-analysis',
+      class: 'canvas-analysis',
+      role: 'region',
+      'aria-label': 'Track analysis',
+      hidden: true,
+    },
+    element(
+      document,
+      'div',
+      { class: 'canvas-analysis-heading' },
+      rhythm,
+      element(document, 'div', { class: 'canvas-analysis-tools' }, controls.compare, controls.loop),
+    ),
+    lanes,
+  )
 
   const time = element(document, 'span', { class: 'canvas-time' })
 
@@ -56,41 +155,107 @@ export const createDock = (document: Document, lanes: HTMLElement) => {
     'aria-label': 'Volume',
   })
 
-  const sound = element(document, 'div', { class: 'canvas-sound' }, time, controls.mute, volume)
+  const sound = element(document, 'div', { class: 'canvas-sound' }, time)
 
-  return {
-    element: element(
+  const more = disclosure(
+    'More',
+    'canvas-more',
+    element(
       document,
       'div',
-      { class: 'canvas-dock' },
+      { class: 'canvas-popover canvas-menu' },
+      controls.add,
+      controls.playlist,
+      controls.overview,
+      controls.resetLayout,
+      controls.restart,
+      element(document, 'div', { class: 'canvas-volume' }, controls.mute, volume),
+      about.details,
+    ),
+  )
+
+  for (const control of [
+    controls.playlist,
+    controls.overview,
+    controls.resetLayout,
+    controls.restart,
+  ])
+    control.addEventListener('click', more.close)
+
+  const study = element(document, 'div', { class: 'canvas-study', hidden: true }, controls.closer)
+
+  const dock = element(
+    document,
+    'div',
+    { class: 'canvas-dock' },
+    analysis,
+    element(
+      document,
+      'div',
+      { class: 'canvas-bar' },
       player,
       element(
         document,
         'div',
-        { class: 'canvas-bar' },
-        controls.previous,
-        controls.play,
-        controls.next,
-        controls.restart,
-        controls.loop,
-        controls.add,
+        { class: 'canvas-center' },
+        element(
+          document,
+          'div',
+          { class: 'canvas-transport', role: 'group', 'aria-label': 'Playback' },
+          controls.previous,
+          controls.play,
+          controls.next,
+        ),
         sound,
-        element(document, 'i'),
-        controls.resetLayout,
-        controls.overview,
-        controls.playlist,
       ),
+      element(document, 'div', { class: 'canvas-actions' }, study, more.details),
     ),
+  )
+
+  const expanded = () => !analysis.hidden
+
+  const setExpanded = (open: boolean) => {
+    analysis.hidden = !open
+    controls.closer.setAttribute('aria-expanded', String(open))
+  }
+
+  controls.closer.addEventListener('click', () => setExpanded(!expanded()))
+
+  return {
+    element: dock,
     controls,
     volume,
     sound,
-    showTrack: (track: CanvasTrack) => {
+    expanded,
+    setExpanded,
+    showPlayback: (playing: boolean, muted: boolean) => {
+      const transport = playing ? 'Pause' : 'Play'
+      const playLabel = player.hidden ? 'Start listening' : transport
+
+      if (controls.play.getAttribute('aria-label') !== playLabel) {
+        controls.play.replaceChildren(controlIcon(document, playing ? 'pause' : 'play'))
+        controls.play.setAttribute('aria-label', playLabel)
+        controls.play.title = playLabel
+      }
+
+      const muteLabel = muted ? 'Unmute' : 'Mute'
+
+      if (controls.mute.getAttribute('aria-label') !== muteLabel) {
+        controls.mute.replaceChildren(controlIcon(document, muted ? 'muted' : 'volume'))
+        controls.mute.setAttribute('aria-label', muteLabel)
+        controls.mute.title = muteLabel
+      }
+    },
+    showTrack: (track: CanvasTrack, artwork?: string) => {
+      if (artwork) artworkImage.src = artwork
+      artworkImage.hidden = !artwork
       title.textContent = track.title
+      title.title = track.title
       artist.textContent = track.artist
+      artist.title = track.artist
       prompt.textContent = [track.prompt, track.observation].filter(Boolean).join(' ')
       prompt.hidden = prompt.textContent === ''
-      rhythm.textContent = rhythmLabel(track.rhythm)
-      rhythm.hidden = rhythm.textContent === ''
+      rhythm.textContent = analysisLabel(track.rhythm)
       links.replaceChildren(
         ...[
           { name: 'Spotify', url: track.links.spotify },
@@ -110,6 +275,8 @@ export const createDock = (document: Document, lanes: HTMLElement) => {
         ),
       )
       player.hidden = false
+      study.hidden = false
+      dock.setAttribute('data-started', '')
     },
     showTime: (seconds: number, length: number) => {
       const text = `${clock(seconds)} / ${clock(length)}`

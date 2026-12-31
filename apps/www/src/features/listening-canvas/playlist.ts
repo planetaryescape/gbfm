@@ -44,9 +44,11 @@ const CanvasPlaylistModel = Schema.Struct({
 
 export const CanvasPlaylistEvents = UiSchema.TaggedEnum({
   ChangedSelection: { recordingIds: Schema.Array(Schema.String) },
+  RequestedClose: {},
 })
 
 export const CanvasPlaylistMessage = UiSchema.TaggedEnum({
+  RequestedClose: {},
   RestoredTarget: { target: Schema.NullOr(PlaylistTarget) },
   SelectedTarget: { playlistId: Schema.String },
   RemovedTrack: { recordingId: Schema.String },
@@ -142,6 +144,7 @@ export const CanvasPlaylist = Html.component({
     ),
   ],
   update: {
+    RequestedClose: ($) => $.emit(CanvasPlaylistEvents.RequestedClose()),
     RestoredTarget: ($, { target }) => $.evolve({ target }),
     SelectedTarget: ($, { playlistId }) => {
       const storage = playlistTargetStorage($.props.name, {
@@ -337,7 +340,7 @@ export const CanvasPlaylist = Html.component({
             h.button
               .attr('type', 'button')
               .on('click', CanvasPlaylistMessage.AddedWholeWalk())
-              .children('Add the whole walk'),
+              .children('Save all tracks'),
         ),
       model.copyNotice.length > 0 &&
         h.p
@@ -657,21 +660,27 @@ export const CanvasPlaylist = Html.component({
 
     return h.aside
       .class('canvas-playlist')
-      .attr('aria-label', 'Your playlist')
+      .attr('aria-label', 'Saved tracks')
       .attr('hidden', props.open ? undefined : '')
       .children(
         h.div
           .class('canvas-playlist-heading')
           .children(
-            h.h2.children('Your playlist'),
+            h.h2.children('Saved tracks'),
             h.span
               .class('canvas-playlist-count')
               .children(`${chosen.length} of ${labels.tracks(props.tracks.length)}`),
+            h.button
+              .attr('type', 'button')
+              .class('btn btn-quiet')
+              .on('click', CanvasPlaylistMessage.RequestedClose())
+              .children('Close'),
           ),
         ...local,
-        h.section
-          .class('canvas-playlist-section')
-          .children(h.h3.children('Spotify playlist'), spotifyBody, spotifyNotice),
+        h
+          .el('details')
+          .attr('class', 'canvas-playlist-section canvas-playlist-provider')
+          .children(h.el('summary').children('Export to Spotify'), spotifyBody, spotifyNotice),
         appleSection,
       )
   },

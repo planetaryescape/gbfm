@@ -87,23 +87,48 @@ authorization, byte-range and `post-id` metadata checks as other map assets.
 Regenerating the private peaks file must preserve both stem and preview
 waveform entries.
 
-## Stem-balance layout
+## Canvas layout and playback
 
 Canonical playback and export retain the snapshot order. The spatial layout is
-separate: covers form loose groups with area navigation, nearby-cover connections,
-small stem-colour bars and per-excerpt measurement notes. Existing dragged cover
-positions remain device-local and can be restored with Reset layout.
+separate: the canonical map places measured tracks continuously by drum energy,
+with square-root horizontal spacing to separate the crowded low end. Vertical
+lanes avoid cover collisions. Existing dragged cover positions remain device-local
+and can be restored with Reset layout. An in-world axis uses the same coordinate
+function as the covers.
 
-Groups use explicit energy thresholds, in this order: drum share at least 10%,
-voice share at least 60%, bass share at least 30%, then the remaining measured
-tracks. Tracks without measurements have a separate unanalysed area. Percentages
-are normalized K-weighted stem energy, not percentages of perceived loudness.
-Neither placement nor the connection lines claim rhythmic similarity, vocal
-timing, swing or meter. “Sample” remains the residual other-instruments stem.
+There are no categorical percentage buckets, view switcher, search field or
+connection lines. Drum energy is not a listening judgment about which instrument
+anchors a track. Tracks without measurements have a separate unanalysed area.
+The residual `other` stem is labelled Other, not Sample: separation does not
+establish whether its contents are sampled.
+
+The map fills the viewport. Site navigation tucks away until revealed from the
+bottom edge, by its handle, or by keyboard focus. Original introduction and notes
+live in a collapsible canvas overlay. Track-specific editorial notes appear only
+when provided, not as generated percentage summaries on every cover.
+
+The compact transport keeps track identity left, playback centred and Stems plus
+the actions menu right. Stems opens a shared time ruler and aligned waveforms.
+The drum comparison changes gain on the running sources without seeking,
+retiming or rewriting audio. Volume, restart and collection/export actions remain
+available in the actions menu. The collection panel has an explicit close action;
+Spotify export controls are disclosed separately. No listening-note editor,
+tagging interface or user-scoring feature is included.
+
+Artwork requests are deferred with an IntersectionObserver rooted in the canvas,
+including a 300px prefetch margin. The deck fetches audio on selection, preloads
+the next playlist track and retains at most three decoded track entries in memory.
+Private media responses remain `private, no-store`; in-session buffer reuse is
+not persistent HTTP caching. Authorization and private response headers are
+unchanged.
+
+The backdrop is the site's flat `--background`. The canvas inherits the active site
+theme and uses only shared semantic tokens; it must not force a theme of its own.
+Waveforms repaint when the site theme changes.
 
 These changes are browser presentation only. Playlist membership editing remains
 covered by the existing version-checked MCP playlist tools. Spatial placement,
-area navigation and playback controls are intentionally browser-only; this layout
+canvas navigation and playback controls are intentionally browser-only; this layout
 adds no server writes, permissions or MCP contracts.
 
 ### Beat and bar estimates

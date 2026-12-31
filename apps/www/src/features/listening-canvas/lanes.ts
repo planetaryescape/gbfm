@@ -3,10 +3,11 @@ import type { Deck } from './deck'
 import { element } from './dom'
 import type { LoopRegion } from './loop'
 import type { CanvasRhythm } from './rhythm'
+import { timelineTicks } from './timeline'
 
 const DRAG_SLOP = 6
 
-const BAR = 4
+const BAR = 3
 
 interface Drag {
   readonly x: number
@@ -17,7 +18,7 @@ interface Drag {
 const span = ({ from, to }: Drag): LoopRegion | null =>
   to === null ? null : [Math.min(from, to), Math.max(from, to)]
 
-export const createLanes = (document: Document, deck: Deck) => {
+export const createLanes = (document: Document, deck: Deck, onChange: () => void = () => {}) => {
   const muted = new Set<Part>()
   let solo: Part | null = null
   let drag: Drag | null = null
@@ -33,7 +34,11 @@ export const createLanes = (document: Document, deck: Deck) => {
     const toggle = element(
       document,
       'button',
-      { type: 'button', class: 'canvas-part' },
+      {
+        type: 'button',
+        class: 'btn btn-quiet canvas-part',
+        'aria-label': `Toggle ${PART_NAMES[part]}`,
+      },
       element(document, 'span', {}, PART_NAMES[part]),
       share,
     )
@@ -41,7 +46,11 @@ export const createLanes = (document: Document, deck: Deck) => {
     const only = element(
       document,
       'button',
-      { type: 'button', class: 'canvas-solo', 'aria-label': `Solo ${PART_NAMES[part]}` },
+      {
+        type: 'button',
+        class: 'btn btn-quiet canvas-solo',
+        'aria-label': `Solo ${PART_NAMES[part]}`,
+      },
       'Solo',
     )
 
@@ -51,6 +60,16 @@ export const createLanes = (document: Document, deck: Deck) => {
   })
 
   const previewWave = element(document, 'canvas', { 'aria-hidden': 'true' })
+  const ruler = element(document, 'canvas', { class: 'canvas-ruler', 'aria-hidden': 'true' })
+  const rulerLabel = element(document, 'span', { class: 'canvas-ruler-label' }, 'Time')
+
+  const rulerRow = element(
+    document,
+    'div',
+    { class: 'canvas-lane canvas-ruler-row' },
+    rulerLabel,
+    ruler,
+  )
 
   const previewRow = element(
     document,
@@ -64,7 +83,7 @@ export const createLanes = (document: Document, deck: Deck) => {
     element(
       document,
       'div',
-      { class: 'canvas-lane' },
+      { class: `canvas-lane canvas-lane-${part}` },
       rows[part].toggle,
       rows[part].only,
       rows[part].wave,
@@ -79,6 +98,9 @@ export const createLanes = (document: Document, deck: Deck) => {
     const ratio = Math.min(2, wave.ownerDocument.defaultView?.devicePixelRatio ?? 1)
     const width = wave.clientWidth
     const height = wave.clientHeight
+    const style = document.defaultView?.getComputedStyle(wave)
+    const color = style?.color ?? 'currentColor'
+    const foreground = style?.getPropertyValue('--foreground').trim() || color
 
     if (wave.width !== Math.round(width * ratio) || wave.height !== Math.round(height * ratio)) {
       wave.width = Math.round(width * ratio)
@@ -90,46 +112,37 @@ export const createLanes = (document: Document, deck: Deck) => {
     const length = deck.length()
     const held = (drag && span(drag)) ?? deck.region()
 
-    const hasGrid = rhythm?.status === 'candidate' || (rhythm?.pulseOptions?.length ?? 0) > 1
-
-    if (rhythm && hasGrid && length > 0) {
-      context.fillStyle = '#e0ba72'
-      context.globalAlpha = 0.3
-
-      for (const beat of rhythm.beats) {
-        if (beat > length) continue
-
-        context.fillRect((beat / length) * width, height - 6, 1, 6)
-      }
-
-      context.globalAlpha = 0.55
-
-      for (const downbeat of rhythm.downbeats) {
-        if (downbeat > length) continue
-        context.fillRect((downbeat / length) * width, 0, 1, height)
-      }
+    for (const tick of timelineTicks(length, width, rhythm)) {
+      if (tick.kind === 'second' && rhythm?.bpm) continue
+      context.fillStyle = foreground
+      context.globalAlpha = tick.kind === 'bar' ? 0.24 : 0.08
+      context.fillRect((tick.time / length) * width, 0, 1, height)
     }
 
     if (held) {
       context.globalAlpha = 1
-      context.fillStyle = '#2f6fd0'
+      context.fillStyle = foreground
+      context.globalAlpha = 0.06
       context.fillRect(
         (held[0] / length) * width,
         0,
         ((held[1] - held[0]) / length) * width,
         height,
       )
+      context.globalAlpha = 0.4
+      context.fillRect((held[0] / length) * width, 0, 1, height)
+      context.fillRect((held[1] / length) * width - 1, 0, 1, height)
     }
 
     const count = Math.min(levels.length, Math.floor(width / BAR))
     const played = deck.time() / length
-    context.fillStyle = '#f4f6fa'
+    context.fillStyle = color
 
     for (let index = 0; index < count; index++) {
       const first = Math.floor((index * levels.length) / count)
       const last = Math.max(first + 1, Math.floor(((index + 1) * levels.length) / count))
-      const bar = Math.max(1, Math.max(...levels.slice(first, last)) * height)
-      const heard = index / count < played ? 1 : 0.4
+      const bar = Math.max(1, Math.max(...levels.slice(first, last)) * (height - 8))
+      const heard = index / count < played ? 0.95 : 0.35
       context.globalAlpha = on ? heard : 0.13
       context.fillRect(
         (index * width) / count,
@@ -138,6 +151,10 @@ export const createLanes = (document: Document, deck: Deck) => {
         bar,
       )
     }
+
+    context.globalAlpha = 0.85
+    context.fillStyle = foreground
+    context.fillRect(Math.max(0, Math.min(width - 1, played * width)), 0, 1, height)
   }
 
   const paint = (part: Part) => {
@@ -153,6 +170,44 @@ export const createLanes = (document: Document, deck: Deck) => {
   }
 
   const draw = () => {
+    const context = ruler.getContext('2d')
+    const width = ruler.clientWidth
+    const height = ruler.clientHeight
+    const length = deck.length()
+    const ratio = Math.min(2, document.defaultView?.devicePixelRatio ?? 1)
+
+    if (context && width > 0) {
+      if (
+        ruler.width !== Math.round(width * ratio) ||
+        ruler.height !== Math.round(height * ratio)
+      ) {
+        ruler.width = Math.round(width * ratio)
+        ruler.height = Math.round(height * ratio)
+      }
+
+      context.setTransform(ratio, 0, 0, ratio, 0, 0)
+      context.clearRect(0, 0, width, height)
+      const style = document.defaultView?.getComputedStyle(ruler)
+      context.fillStyle = style?.color ?? 'currentColor'
+
+      if (style) context.font = style.font
+
+      for (const tick of timelineTicks(length, width, rhythm)) {
+        const x = (tick.time / length) * width
+        const major = tick.kind === 'bar'
+        context.globalAlpha = major ? 1 : 0.6
+        context.fillRect(x, major ? height / 2 : height - 4, 1, major ? height / 2 : 4)
+
+        if (!tick.label) continue
+        const labelWidth = context.measureText(tick.label).width
+        context.fillText(
+          tick.label,
+          Math.max(2, Math.min(x + 4, width - labelWidth - 2)),
+          major ? height - 6 : 12,
+        )
+      }
+    }
+
     if (previewMode) paintPreview()
     else PARTS.forEach(paint)
   }
@@ -172,6 +227,7 @@ export const createLanes = (document: Document, deck: Deck) => {
     if (!deck.looping()) deck.setLoop(true)
 
     sync()
+    onChange()
   }
 
   const bindWave = (wave: HTMLCanvasElement) => {
@@ -243,6 +299,7 @@ export const createLanes = (document: Document, deck: Deck) => {
       document,
       'div',
       { class: 'canvas-lanes' },
+      rulerRow,
       ...PARTS.map((part) => laneElements[part]),
       previewRow,
     ),
@@ -257,6 +314,10 @@ export const createLanes = (document: Document, deck: Deck) => {
       peaks = levels
       previewMode = preview
       rhythm = timing
+      rulerLabel.textContent =
+        timing?.status === 'candidate' && (timing.pulseOptions?.length ?? 0) < 2
+          ? 'Time / bars'
+          : 'Time'
       deck.setAudible(audible)
 
       for (const part of PARTS) {
@@ -272,6 +333,16 @@ export const createLanes = (document: Document, deck: Deck) => {
       draw()
     },
     draw,
+    drumsExcluded: () => !audible('drums'),
+    compareDrums: (excluded: boolean) => {
+      solo = null
+      muted.clear()
+
+      if (excluded) muted.add('drums')
+      deck.setAudible(audible)
+      sync()
+      onChange()
+    },
   }
 }
 

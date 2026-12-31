@@ -14,6 +14,13 @@ const NOTES = new Map<string, string>([
   ['75c2aa7d-2d29-450e-8fd5-d441498c6147', 'this curation would be incomplete without EAST 💀'],
 ])
 
+const LISTENING_NOTES = new Map<string, string>([
+  [
+    'dip dip diver',
+    'The sample and bass hold this track together. The voice sits on top of those anchors. The drums sit low in the mix, do not anchor the track, and it still sounds just as good without them.',
+  ],
+])
+
 const PALETTE: ReadonlyArray<readonly [number, number, number]> = [
   [112, 86, 70],
   [78, 96, 112],
@@ -51,7 +58,7 @@ const trackFromSnapshot = (
     source: meta ? 'stems' : 'preview',
     title: track.title,
     artist: track.artistNames.join(', '),
-    prompt: NOTES.get(track.trackId) ?? '',
+    prompt: NOTES.get(track.trackId) ?? LISTENING_NOTES.get(track.title.toLowerCase()) ?? '',
     x: 0,
     y: 0,
     rgb: meta?.rgb ?? PALETTE[index % PALETTE.length] ?? PALETTE[0] ?? [96, 96, 104],

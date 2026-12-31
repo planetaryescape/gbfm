@@ -53,6 +53,7 @@ export const createDeck = (options: DeckOptions) => {
   let track: string | null = null
   let trackMode: TrackMode = 'stems'
   let position = 0
+  let duration = CLIP_SECONDS
   let turn = 0
   let looping = false
   let region: LoopRegion | null = null
@@ -127,7 +128,7 @@ export const createDeck = (options: DeckOptions) => {
     return job
   }
 
-  const length = () => voice?.length ?? CLIP_SECONDS
+  const length = () => voice?.length ?? duration
 
   const time = () =>
     voice && graph
@@ -177,6 +178,8 @@ export const createDeck = (options: DeckOptions) => {
       loaded.kind === 'preview'
         ? loaded.buffer.duration
         : Math.min(...PARTS.map((part) => loaded.buffers[part].duration))
+
+    duration = end
 
     if (region) {
       const first = Math.max(0, region[0])

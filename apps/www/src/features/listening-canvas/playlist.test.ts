@@ -106,6 +106,7 @@ const Probe = Html.component({
           spotifyRevision: h.reads.spotify.revision,
         },
         onEmit: {
+          RequestedClose: () => undefined,
           ChangedSelection: ({ recordingIds }) => AppMessage.ChangedSelection({ recordingIds }),
         },
       }),
@@ -244,7 +245,7 @@ describe('canvas playlist panel', () => {
         expect(root.query(Locator.attr('aria-label', 'Remove Second'))).toBeUndefined()
         expect(root.query(Locator.attr('aria-label', 'Remove First'))).toBeDefined()
 
-        Locator.fire(root.get(button('Add the whole walk')), 'click')
+        Locator.fire(root.get(button('Save all tracks')), 'click')
         yield* TestHost.settle
 
         expect(root.query(Locator.attr('aria-label', 'Remove First'))).toBeDefined()
@@ -425,7 +426,7 @@ describe('canvas playlist panel', () => {
         expect(root.text()).toContain('A previous playlist update could not be confirmed.')
         expect(root.query(button('Add 1 track to playlist'))).toBeUndefined()
 
-        Locator.fire(root.get(button('Add the whole walk')), 'click')
+        Locator.fire(root.get(button('Save all tracks')), 'click')
         yield* TestHost.settle
 
         expect(appendCalls).toBe(1)

@@ -23,7 +23,7 @@ import { AppleActions } from '../apple-music/actions'
 import { ApplePlaylist } from '../apple-music/playlist'
 import { ListeningCanvas } from '../listening-canvas'
 import { canvasPresentation } from '../listening-canvas/presentation'
-import { contentTrack, DraftBadge } from './cards'
+import { contentTrack } from './cards'
 import { liftTracklist } from './mix-document'
 import { MixNotes } from './mix-notes'
 import { annotateMix } from './mix-notes-document'
@@ -361,9 +361,7 @@ export const ContentDetailPageNoDeps = Html.component({
           .class('canvas-chrome')
           .attr('aria-label', 'Listening map navigation')
           .children(
-            h.a.attr('href', '/').children('goosebumps.fm'),
             h.a.attr('href', '/editorial').children('← Editorial'),
-            item.draft && DraftBadge(h),
             h.a.attr('href', canvas.textHref).children('Read as text'),
             h.slots.actions,
           ),

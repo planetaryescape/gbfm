@@ -4,7 +4,15 @@ import { element, prose } from './dom'
 import { rhythmLabel } from './rhythm'
 
 export const createCover = (document: Document, track: CanvasTrack, artwork: string) => {
-  const image = element(document, 'img', { src: artwork, alt: '', draggable: 'false' })
+  const image = element(document, 'img', {
+    alt: '',
+    draggable: 'false',
+    decoding: 'async',
+    width: '230',
+    height: '230',
+  })
+
+  let loaded = false
   let retries = 0
 
   image.addEventListener('error', () => {
@@ -73,6 +81,11 @@ export const createCover = (document: Document, track: CanvasTrack, artwork: str
     y: () => y,
     moveTo,
     sendHome: () => moveTo(track.x, track.y),
+    loadArtwork: () => {
+      if (loaded) return
+      loaded = true
+      image.src = artwork
+    },
   }
 }
 

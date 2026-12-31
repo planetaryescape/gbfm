@@ -299,6 +299,7 @@ export const ListeningCanvas = Html.component({
           spotifyRevision: h.reads.spotify.revision,
         },
         onEmit: {
+          RequestedClose: () => ListeningCanvasMessage.RequestedPlaylistOpen({ open: false }),
           ChangedSelection: ({ recordingIds }) =>
             ListeningCanvasMessage.ChangedSelection({ recordingIds }),
         },

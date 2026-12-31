@@ -44,6 +44,7 @@ export const glyphs = {
   warning: { stroke: 'M12 3L22 20H2Z M12 9V13', fill: 'M11 15H13V17H11Z' },
 
   // ---- web-extended pixel glyphs ----
+  mediaPlay: { fill: 'M7 4H10V6H13V8H16V10H19V14H16V16H13V18H10V20H7Z' },
   home: { stroke: 'M3 12H6V9H9V6H15V9H18V12H21 M5 12V21H19V12 M10 21V16H14V21' },
   link: { stroke: 'M9 7H7V9H5V15H7V17H9 M15 7H17V9H19V15H17V17H15 M8 12H16' },
   edit: {

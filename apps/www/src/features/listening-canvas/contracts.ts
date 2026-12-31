@@ -13,7 +13,7 @@ export const PART_NAMES: ByPart<string> = {
   drums: 'Drums',
   bass: 'Bass',
   vocals: 'Voice',
-  other: 'Sample',
+  other: 'Other',
 }
 
 export const byPart = <A>(make: (part: Part) => A): ByPart<A> => ({

@@ -1,3 +1,44 @@
+# [2.179.0](https://github.com/planetaryescape/gbfm/compare/v2.178.1...v2.179.0) (2026-12-31)
+
+
+### Bug Fixes
+
+* **canvas:** quiet the return link in the track copy ([8132adf](https://github.com/planetaryescape/gbfm/commit/8132adfcc0434c9b8511b88becfe876cb509261e))
+* **canvas:** remove generated track prompts ([49dbfd3](https://github.com/planetaryescape/gbfm/commit/49dbfd38ee80257ff57680a581de3f8df5754e12))
+* **canvas:** show tinted tiles while covers load ([1bc7fc2](https://github.com/planetaryescape/gbfm/commit/1bc7fc207a1de378197c783f48fb81f7de1d80da))
+* **canvas:** shrink note marks when zoomed out ([8acefe8](https://github.com/planetaryescape/gbfm/commit/8acefe83d0dc00d13c29d4f2df64dce4a4e940eb))
+* **canvas:** smooth shared loop seams without shortening playback ([a7c5620](https://github.com/planetaryescape/gbfm/commit/a7c5620dce5285fae09d99d70f98b283001d8210))
+* **canvas:** stop text selection and stray focus rings in the stems panel ([0e38f31](https://github.com/planetaryescape/gbfm/commit/0e38f3177dd7ea505e61c9bb71ee5b40a7a41d8c))
+
+
+### Features
+
+* **canvas:** align the player card and add keyboard shortcuts with sound cues ([a541089](https://github.com/planetaryescape/gbfm/commit/a54108940d4a4d6a860947c338b185a45f1e0b84))
+* **canvas:** continue the last walk where it stopped ([d777111](https://github.com/planetaryescape/gbfm/commit/d7771114ad0a2e89b0dcf700f82fd395a51634ef))
+* **canvas:** dim covers already listened to ([6e5b664](https://github.com/planetaryescape/gbfm/commit/6e5b664c6362a90bf82a39ed227dfab0f3e880c2))
+* **canvas:** drag loop edges and slide the loop ([ca44ba2](https://github.com/planetaryescape/gbfm/commit/ca44ba24c1bc36dca5e68d941cc7540dcb104b54))
+* **canvas:** drop the top nav and overlay stems without moving the map ([39cb366](https://github.com/planetaryescape/gbfm/commit/39cb366a1a0b63434babbdc748d4cffa01851373))
+* **canvas:** fade covers in from their own colour ([9e07b26](https://github.com/planetaryescape/gbfm/commit/9e07b26cc7d798abe38d4077a90c505838b7053c))
+* **canvas:** gather player and copy into one floating card ([4c1f4a2](https://github.com/planetaryescape/gbfm/commit/4c1f4a23a9a5ad61902bbfa4ebddc580861b489b))
+* **canvas:** give the introduction a clear hierarchy ([0958fe8](https://github.com/planetaryescape/gbfm/commit/0958fe82c14e355a732b66c9a4e4ad373409725c))
+* **canvas:** glow behind the playing cover with the music ([5384f7e](https://github.com/planetaryescape/gbfm/commit/5384f7ef0a19bad93aa77cea33551fa39b0aa74c))
+* **canvas:** link sample-sharing tracks and explain the contrast end ([6768062](https://github.com/planetaryescape/gbfm/commit/6768062db2fc53673affb549c72d35e132af0d45))
+* **canvas:** mark covers that have a written note ([c58598b](https://github.com/planetaryescape/gbfm/commit/c58598b565a597c55672c0ebdbd6d7095831eec4))
+* **canvas:** place tracks along a drum energy axis ([b75a14b](https://github.com/planetaryescape/gbfm/commit/b75a14b8d548356acf87bd35eb4b4a91e244b007))
+* **canvas:** preview a cover's note on hover ([e379aed](https://github.com/planetaryescape/gbfm/commit/e379aed7fceeb7bbd2e2c2dcc4f9978688d3641b))
+* **canvas:** read track copy from the article ([68b0c79](https://github.com/planetaryescape/gbfm/commit/68b0c7955c02180154460aa0f64deb68974ef9dd))
+* **canvas:** rebuild map around story, transport and site theme ([a064545](https://github.com/planetaryescape/gbfm/commit/a064545001c7f80457de1bfdac7a1dd39f76ac20))
+* **canvas:** remember earlier listening walks on this device ([29281a9](https://github.com/planetaryescape/gbfm/commit/29281a9e7485a73d9d37b8123f0c3c0e0795c7b9))
+* **canvas:** replace playlist grid with explorable stem-balance groups ([53c5dab](https://github.com/planetaryescape/gbfm/commit/53c5dab747adb002d962ab816952796b7ea65138))
+* **canvas:** retain alternate pulse readings from rhythm review ([1c43c9f](https://github.com/planetaryescape/gbfm/commit/1c43c9f4ae6d6a4c07c71475575e74ac236f07e4))
+* **canvas:** show rhythm estimates and beat-bar guides ([82c9d84](https://github.com/planetaryescape/gbfm/commit/82c9d84ce53262dea1e44d798828c82a0cbdbbaf))
+* **canvas:** show stems loading and let play cancel it ([3d3afee](https://github.com/planetaryescape/gbfm/commit/3d3afee608f0d550e864cdc0dd10731d419cc4ac))
+* **canvas:** simplify the actions menu and saved tracks ([e523a07](https://github.com/planetaryescape/gbfm/commit/e523a07f10e0285173d552b579766f28164cb535))
+* **canvas:** swap the intro copy for the selected track ([349ad05](https://github.com/planetaryescape/gbfm/commit/349ad05ced7473f7733e227f05151a6fc1ae6b4c))
+* **canvas:** trace the listener's path across the map ([1eef9f9](https://github.com/planetaryescape/gbfm/commit/1eef9f94d62a4637d9c7b983d45d2da97189072b))
+* **canvas:** zoom the waveforms and steady the loop edges ([80a9e2e](https://github.com/planetaryescape/gbfm/commit/80a9e2ed356cb07f92bbfeb951fdca96757a9d65))
+* **media-archive:** add encrypted R2 backups and macOS scheduling ([c64e6a0](https://github.com/planetaryescape/gbfm/commit/c64e6a0715c423fadbfda5e16fd12bc4941d9bb2))
+
 ## [2.178.1](https://github.com/planetaryescape/gbfm/compare/v2.178.0...v2.178.1) (2026-12-29)
 
 

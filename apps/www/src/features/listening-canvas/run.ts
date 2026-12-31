@@ -9,7 +9,6 @@ import { element } from './dom'
 import { listenForGestures } from './gestures'
 import { createLanes } from './lanes'
 import { createMapAxis } from './map-axis'
-import { createPaper } from './paper'
 import { canvasStorage } from './storage'
 import { createStory } from './story'
 import { canvasRecordingId } from './track-identity'
@@ -157,8 +156,6 @@ export const runCanvas = (host: HTMLElement, options: CanvasOptions) => {
     camera.aim({ x: first.x() - 180, y: first.y() + 180, zoom: 0.7 })
   }
 
-  const paper = createPaper(document)
-
   const trail = createTrail({
     document,
     covers,
@@ -169,15 +166,7 @@ export const runCanvas = (host: HTMLElement, options: CanvasOptions) => {
 
   if (canvas.sections.some((section) => section.area === 'drum-energy'))
     world.prepend(createMapAxis(document))
-  host.replaceChildren(
-    paper.element,
-    viewport,
-    story.element,
-    trail.minimap,
-    notice,
-    dock.element,
-    navigation,
-  )
+  host.replaceChildren(viewport, story.element, trail.minimap, notice, dock.element, navigation)
 
   const images = new IntersectionObserver(
     (entries) => {
@@ -413,7 +402,6 @@ export const runCanvas = (host: HTMLElement, options: CanvasOptions) => {
     const view = camera.advance()
     const { zoom } = view
     const origin = camera.project({ x: 0, y: 0 })
-    paper.follow(origin)
     world.style.transform = `translate(${origin.x}px, ${origin.y}px) scale(${zoom})`
     world.classList.toggle('is-far', zoom < FAR_ZOOM)
 

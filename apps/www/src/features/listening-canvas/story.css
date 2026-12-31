@@ -129,6 +129,21 @@
   background: var(--muted);
 }
 
+.canvas-reading .canvas-caption {
+  position: relative;
+  isolation: isolate;
+}
+
+.canvas-reading .canvas-caption::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -8px -12px;
+  background: color-mix(in srgb, var(--background) 88%, transparent);
+  filter: blur(12px);
+  pointer-events: none;
+}
+
 .canvas-map-axis {
   position: absolute;
   top: 180px;

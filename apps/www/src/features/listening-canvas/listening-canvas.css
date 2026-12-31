@@ -489,15 +489,14 @@
 
 .canvas-playlist {
   position: absolute;
-  right: 16px;
-  bottom: calc(var(--canvas-dock, 80px) + 12px);
-  width: min(430px, calc(100% - 32px));
-  max-height: calc(100% - var(--canvas-dock, 80px) - 28px);
-  padding: 18px;
+  top: 24px;
+  left: 436px;
+  width: min(340px, calc(100% - 460px));
+  max-height: calc(100% - var(--canvas-dock, 0px) - 48px);
+  padding: 16px;
   overflow: auto;
-  background: var(--popover);
-  box-shadow: 0 8px 30px color-mix(in srgb, var(--shadow) 30%, transparent);
-  color: var(--popover-foreground);
+  background: var(--card);
+  color: var(--card-foreground);
   z-index: 5;
   border: 1px solid var(--border);
   border-radius: var(--radius-overlay);
@@ -505,10 +504,9 @@
 
 .canvas-playlist-heading {
   display: flex;
-  flex-wrap: wrap;
   align-items: baseline;
-  justify-content: space-between;
-  gap: 4px 12px;
+  gap: 8px;
+  margin-bottom: 8px;
 }
 
 .canvas-playlist-count {
@@ -517,19 +515,34 @@
 }
 
 .canvas-playlist h2 {
-  margin: 0 0 4px;
-  font-size: 22px;
+  margin: 0;
+  font-size: 16px;
   font-weight: 800;
 }
 
-.canvas-playlist-heading > button,
 .canvas-playlist-provider summary {
-  display: inline-flex;
-  min-height: var(--control-height);
-  padding: 0 var(--control-padding-inline);
+  display: flex;
+  min-height: 44px;
   align-items: center;
-  font-size: var(--control-font-size);
+  justify-content: space-between;
+  font-size: 13px;
   cursor: pointer;
+  list-style: none;
+}
+
+.canvas-playlist-provider summary::-webkit-details-marker {
+  display: none;
+}
+
+.canvas-playlist-provider summary::after {
+  content: '+';
+  color: var(--muted-foreground);
+  font-size: 20px;
+  line-height: 1;
+}
+
+.canvas-playlist-provider[open] summary::after {
+  content: '−';
 }
 
 .canvas-playlist h3 {
@@ -539,8 +552,8 @@
 }
 
 .canvas-playlist-section {
-  margin-top: 14px;
-  padding-top: 12px;
+  margin-top: 4px;
+  padding-top: 4px;
   border-top: 1px solid var(--border);
 }
 
@@ -597,20 +610,22 @@
   padding: 2px 0;
 }
 
-.listening-canvas .canvas-playlist-section button,
-.listening-canvas .canvas-playlist-connection button {
+.canvas-playlist-section button {
   min-height: 44px;
   padding: 0 12px;
-  background: var(--secondary);
-  font-size: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: transparent;
+  font-size: 13px;
+  cursor: pointer;
 }
 
-.listening-canvas .canvas-playlist-section button.is-primary {
+.canvas-playlist-section button.is-primary {
   background: var(--primary);
   color: var(--primary-foreground);
 }
 
-.listening-canvas .canvas-playlist button:disabled {
+.canvas-playlist button:disabled {
   cursor: not-allowed;
   opacity: 0.55;
 }
@@ -628,10 +643,11 @@
 
 .canvas-playlist li {
   display: grid;
-  grid-template-columns: 44px 1fr auto;
+  grid-template-columns: 40px 1fr auto;
   align-items: center;
   gap: 10px;
-  padding: 6px 0;
+  margin: 0;
+  padding: 4px 0;
 }
 
 .canvas-playlist li > div {
@@ -640,16 +656,18 @@
 
 .canvas-playlist img {
   display: block;
-  width: 44px;
-  height: 44px;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-artwork);
 }
 
 .canvas-playlist li b,
 .canvas-playlist li span {
+  font-size: 12px;
   display: block;
   overflow: hidden;
-  font-size: 14px;
-  line-height: 1.35;
+  font-size: 13px;
+  line-height: 1.4;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -658,29 +676,49 @@
   color: var(--muted-foreground);
 }
 
-.listening-canvas .canvas-playlist li button {
-  min-height: 44px;
-  padding: 0 6px;
-  font-size: 13px;
-  text-decoration: underline;
+.canvas-playlist :is(li, .canvas-playlist-heading) > button {
+  width: 44px;
+  height: 44px;
+  margin-right: -12px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted-foreground);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.canvas-playlist :is(li, .canvas-playlist-heading) > button:hover {
+  color: var(--foreground);
+}
+
+.canvas-playlist-heading > button {
+  align-self: center;
+  margin-block: -12px;
+  margin-left: auto;
 }
 
 .canvas-playlist-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 0 20px;
 }
 
-.listening-canvas .canvas-playlist-actions button {
+.canvas-playlist-actions button {
   min-height: 44px;
-  padding: 0 14px;
-  background: var(--secondary);
-  font-size: 14px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
 }
 
-.listening-canvas .canvas-playlist-actions .is-primary {
-  background: var(--primary);
-  color: var(--primary-foreground);
+.canvas-playlist-actions button:hover {
+  color: var(--foreground);
 }
 
 .canvas-notice {
@@ -704,6 +742,13 @@
 }
 
 @media (max-width: 47.5rem) {
+  .canvas-playlist {
+    top: 12px;
+    left: 12px;
+    width: calc(100% - 24px);
+    max-height: calc(100% - var(--canvas-dock, 0px) - 24px);
+  }
+
   .canvas-areas {
     top: 68px;
     left: 12px;

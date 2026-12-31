@@ -223,11 +223,10 @@ export const runCanvas = (host: HTMLElement, options: CanvasOptions) => {
     controls.closer.hidden = !started
     dock.sound.hidden = !started
     controls.loop.setAttribute('aria-pressed', String(deck.looping()))
-    controls.add.textContent =
-      currentRecordingId && selectedRecordingIds.has(currentRecordingId)
-        ? 'Added'
-        : 'Add to playlist'
-    controls.playlist.textContent = `Saved tracks (${selectedRecordingIds.size})`
+    const saved = currentRecordingId !== null && selectedRecordingIds.has(currentRecordingId)
+    controls.add.setAttribute('aria-pressed', String(saved))
+    controls.add.title = saved ? 'Remove from saved tracks' : 'Save track'
+    controls.playlist.textContent = `Saved tracks · ${selectedRecordingIds.size}`
     controls.playlist.setAttribute('aria-expanded', String(playlistOpen))
     controls.resetLayout.hidden = Object.keys(moved).length === 0
     dock.volume.value = String(deck.volume())
@@ -330,6 +329,16 @@ export const runCanvas = (host: HTMLElement, options: CanvasOptions) => {
   dock.controls.playlist.addEventListener('click', () => {
     options.onPlaylistOpen(!playlistOpen)
   })
+  dock.menu.addEventListener('toggle', () => {
+    if (dock.menu.open && playlistOpen) options.onPlaylistOpen(false)
+  })
+  document.addEventListener(
+    'pointerdown',
+    ({ target }) => {
+      if (target instanceof Node && !dock.menu.contains(target)) dock.menu.open = false
+    },
+    { signal, capture: true },
+  )
   dock.controls.add.addEventListener('click', () => {
     if (!now) return
     const recordingId = canvasRecordingId(now.track)

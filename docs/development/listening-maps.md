@@ -106,6 +106,8 @@ bottom edge, by its handle, or by keyboard focus. One floating card holds
 the introduction, then the playing track: artwork, title, controls and copy. There
 is no top, side or bottom bar: the card's arrow returns to editorial and the actions
 menu links to the text version. The stems sheet overlays the map without moving it.
+The heart saves the playing track. Saved tracks open beside the card, never at the same
+time as the actions menu.
 
 Track copy is read from the editorial post itself, so editing the post updates the
 map. A track gets the prose in its own section, or its chapter's opening when it has

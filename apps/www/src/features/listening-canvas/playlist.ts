@@ -320,12 +320,13 @@ export const CanvasPlaylist = Html.component({
           .attr('type', 'button')
           .attr('aria-label', `Remove ${track.title}`)
           .on('click', CanvasPlaylistMessage.RemovedTrack({ recordingId: track.recordingId }))
-          .children('Remove'),
+          .attr('title', 'Remove')
+          .children('×'),
       )
 
     const local = [
       chosen.length === 0
-        ? h.p.children('Nothing here yet. Add tracks as you listen, or take the whole walk.')
+        ? h.p.children('Nothing here yet. Tap the heart on a track to save it.')
         : h.ol.children(...chosen.map(row)),
       h.div
         .class('canvas-playlist-actions')
@@ -667,14 +668,12 @@ export const CanvasPlaylist = Html.component({
           .class('canvas-playlist-heading')
           .children(
             h.h2.children('Saved tracks'),
-            h.span
-              .class('canvas-playlist-count')
-              .children(`${chosen.length} of ${labels.tracks(props.tracks.length)}`),
+            h.span.class('canvas-playlist-count').children(labels.tracks(chosen.length)),
             h.button
               .attr('type', 'button')
-              .class('btn btn-quiet')
+              .attr('aria-label', 'Close saved tracks')
               .on('click', CanvasPlaylistMessage.RequestedClose())
-              .children('Close'),
+              .children('×'),
           ),
         ...local,
         h

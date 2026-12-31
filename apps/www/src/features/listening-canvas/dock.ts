@@ -51,13 +51,13 @@ export const createDock = (document: Document, lanes: HTMLElement, textHref: str
     previous: iconButton('Previous track', 'previous', 'btn-quiet canvas-step'),
     play: iconButton('Start listening', 'play', 'btn-primary is-primary canvas-step'),
     next: iconButton('Next track', 'next', 'btn-quiet canvas-step'),
-    restart: button('Restart'),
+    restart: iconButton('Restart', 'restart'),
     loop: iconButton('Loop', 'loop'),
-    add: button('Add to playlist', 'canvas-add'),
+    add: iconButton('Save track', 'save', 'btn-quiet canvas-save'),
     mute: iconButton('Mute', 'volume'),
     resetLayout: button('Reset layout'),
-    overview: button('See it all'),
-    playlist: button('Your playlist'),
+    overview: button('See the whole map'),
+    playlist: button('Saved tracks'),
     closer: button('Stems', 'canvas-closer'),
     compare: button('Without drums', 'canvas-compare'),
   }
@@ -65,7 +65,6 @@ export const createDock = (document: Document, lanes: HTMLElement, textHref: str
   controls.closer.setAttribute('aria-controls', 'canvas-analysis')
   controls.closer.setAttribute('aria-expanded', 'false')
   controls.compare.setAttribute('aria-pressed', 'false')
-  controls.restart.prepend(controlIcon(document, 'restart'))
   controls.closer.replaceChildren(
     controlIcon(document, 'stems'),
     element(document, 'span', { class: 'canvas-closer-label' }, 'Stems'),
@@ -108,14 +107,7 @@ export const createDock = (document: Document, lanes: HTMLElement, textHref: str
   const artworkFrame = element(document, 'div', { class: 'canvas-art-frame' }, artworkImage)
   const title = element(document, 'h3')
   const artist = element(document, 'p', { class: 'canvas-artist' })
-  const prompt = element(document, 'p', { class: 'canvas-prompt' })
   const links = element(document, 'div', { class: 'canvas-links' })
-
-  const about = disclosure(
-    'Details',
-    'canvas-about',
-    element(document, 'div', { class: 'canvas-popover canvas-about-body' }, prompt, links),
-  )
 
   const player = element(
     document,
@@ -123,6 +115,7 @@ export const createDock = (document: Document, lanes: HTMLElement, textHref: str
     { class: 'canvas-player', hidden: true },
     artworkFrame,
     element(document, 'div', { class: 'canvas-now' }, title, artist),
+    controls.add,
   )
 
   const rhythm = element(document, 'p', { class: 'canvas-rhythm-note' })
@@ -141,7 +134,14 @@ export const createDock = (document: Document, lanes: HTMLElement, textHref: str
       'div',
       { class: 'canvas-analysis-heading' },
       rhythm,
-      element(document, 'div', { class: 'canvas-analysis-tools' }, controls.compare, controls.loop),
+      element(
+        document,
+        'div',
+        { class: 'canvas-analysis-tools' },
+        controls.compare,
+        controls.restart,
+        controls.loop,
+      ),
     ),
     lanes,
   )
@@ -165,24 +165,25 @@ export const createDock = (document: Document, lanes: HTMLElement, textHref: str
       document,
       'div',
       { class: 'canvas-popover canvas-menu' },
-      controls.add,
-      controls.playlist,
-      controls.overview,
-      controls.resetLayout,
-      controls.restart,
       element(document, 'div', { class: 'canvas-volume' }, controls.mute, volume),
-      about.details,
-      element(document, 'a', { class: 'btn btn-quiet', href: textHref }, 'Read as text'),
+      element(
+        document,
+        'div',
+        { class: 'canvas-menu-group' },
+        controls.playlist,
+        controls.overview,
+        controls.resetLayout,
+        element(document, 'a', { class: 'btn btn-quiet', href: textHref }, 'Read as text'),
+      ),
+      element(document, 'div', { class: 'canvas-menu-group' }, links),
     ),
   )
 
-  for (const control of [
-    controls.playlist,
-    controls.overview,
-    controls.resetLayout,
-    controls.restart,
-  ])
-    control.addEventListener('click', more.close)
+  for (const control of [controls.playlist, controls.overview, controls.resetLayout])
+    control.addEventListener('click', (event) => {
+      if (event.detail === 0) more.close()
+      else more.details.open = false
+    })
 
   const study = element(document, 'div', { class: 'canvas-study', hidden: true }, controls.closer)
 
@@ -230,6 +231,7 @@ export const createDock = (document: Document, lanes: HTMLElement, textHref: str
     controls,
     volume,
     sound,
+    menu: more.details,
     expanded,
     setExpanded,
     showPlayback: (playing: boolean, muted: boolean) => {
@@ -260,8 +262,6 @@ export const createDock = (document: Document, lanes: HTMLElement, textHref: str
       title.title = track.title
       artist.textContent = track.artist
       artist.title = track.artist
-      prompt.textContent = track.observation ?? ''
-      prompt.hidden = prompt.textContent === ''
       rhythm.textContent = analysisLabel(track.rhythm)
       links.replaceChildren(
         ...[

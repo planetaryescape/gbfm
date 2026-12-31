@@ -11,6 +11,7 @@ const glyphNames = {
   muted: 'volumeOff',
   stems: 'tabs',
   more: 'more',
+  save: 'heart',
 } as const
 
 export const controlIcon = (document: Document, name: keyof typeof glyphNames) => {

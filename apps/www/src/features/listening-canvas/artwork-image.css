@@ -6,7 +6,7 @@
   opacity: 1;
 }
 
-.listening-canvas .canvas-cover > button {
+.listening-canvas .canvas-cover > button[type] {
   overflow: hidden;
   background: linear-gradient(
     150deg,

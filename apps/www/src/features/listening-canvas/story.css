@@ -80,14 +80,14 @@
   font-size: 15px;
 }
 
-.listening-canvas .canvas-story-back {
+.canvas-story button.canvas-story-back:not(.btn) {
   min-height: var(--control-height);
   margin-top: 8px;
   color: var(--muted-foreground);
   font-size: 12px;
 }
 
-.listening-canvas .canvas-story-back:hover {
+.canvas-story button.canvas-story-back:not(.btn):hover {
   color: var(--foreground);
 }
 

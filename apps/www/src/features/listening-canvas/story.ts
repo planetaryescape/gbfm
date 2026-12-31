@@ -13,6 +13,7 @@ export const createStory = (
     'div',
     { class: 'canvas-story-intro' },
     prose(document, canvas.lead),
+    ...canvas.intro.map((body) => prose(document, body)),
     element(
       document,
       'div',
@@ -39,7 +40,7 @@ export const createStory = (
 
   const title = element(document, 'h2')
   const artist = element(document, 'p', { class: 'canvas-story-artist' })
-  const copy = element(document, 'p', { class: 'canvas-story-copy' })
+  const copy = element(document, 'div', { class: 'canvas-story-copy' })
 
   const back = element(
     document,
@@ -80,8 +81,7 @@ export const createStory = (
     showTrack: (track: CanvasTrack) => {
       title.textContent = track.title
       artist.textContent = track.artist
-      copy.textContent = track.prompt
-      copy.hidden = !track.prompt
+      copy.replaceChildren(...(track.notes ?? []).map((body) => prose(document, body)))
       showReading(true)
     },
   }

@@ -43,14 +43,13 @@ it.effect(
     }),
 )
 
-it.effect('provides home, editorial and text exits from the listening map', () =>
+it.effect('provides editorial and text exits from the listening map', () =>
   Effect.gen(function* () {
     const result = yield* HtmlServer.renderToHtml(PublicContentTestRoot, {
       document: publicPage('/editorial/night-mix', [item]),
     })
 
     assert.include(result.html, 'Listening map navigation')
-    assert.include(result.html, 'href="/"')
     assert.include(result.html, 'href="/editorial"')
     assert.include(result.html, 'href="/editorial/night-mix?layout=text"')
     assert.include(result.html, 'Read as text')

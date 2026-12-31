@@ -1,9 +1,11 @@
 import { Mount, Subscription, UiSchema } from '@effect/ui'
 import { Html } from '@effect/ui/html'
+import { RichContentDocument } from '@gbfm/rich-content/schema'
 import { Effect, Option, Queue, Schema, Stream } from 'effect'
 
 import { PlayerMessage, PlayerProvider } from '../player/provider'
 import { SpotifyProvider } from '../spotify/provider'
+import { articleCopy } from './article-copy'
 import { canonicalCanvas } from './boneless/canonical'
 import { CanvasPlaylistSnapshot, CanvasPlaylistTrack, CanvasPresentation } from './contracts'
 import { CanvasPlaylist } from './playlist'
@@ -63,6 +65,7 @@ const RunCanvas = Mount.makeStream(
     args: {
       name: Schema.String,
       mediaBase: Schema.String,
+      article: Schema.optional(RichContentDocument),
       paused: Schema.Boolean,
       selectedRecordingIds: Schema.Array(Schema.String),
       playlistOpen: Schema.Boolean,
@@ -81,7 +84,12 @@ const RunCanvas = Mount.makeStream(
 
         const definition =
           canvas.name === 'boneless' && loaded && loaded.snapshot.tracks.length > 0
-            ? canonicalCanvas(canvas, loaded.snapshot, loaded.presentation)
+            ? canonicalCanvas(
+                canvas,
+                loaded.snapshot,
+                loaded.presentation,
+                articleCopy(args.article),
+              )
             : canvas
 
         const running = yield* Effect.acquireRelease(
@@ -178,6 +186,7 @@ export const ListeningCanvas = Html.component({
     identity: Schema.String,
     contentId: Schema.String,
     title: Schema.String,
+    article: Schema.optional(RichContentDocument),
   }),
   model: ListeningCanvasModel,
   message: ListeningCanvasMessage,
@@ -278,6 +287,7 @@ export const ListeningCanvas = Html.component({
         RunCanvas({
           name: h.props.name,
           mediaBase: h.props.mediaBase,
+          article: h.props.article,
           paused: h.reads.provider?.snapshot.transport.isPlaying ?? false,
           selectedRecordingIds: model.selectedRecordingIds,
           playlistOpen: model.playlistOpen,

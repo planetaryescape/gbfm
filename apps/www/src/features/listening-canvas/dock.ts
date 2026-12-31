@@ -253,7 +253,7 @@ export const createDock = (document: Document, lanes: HTMLElement) => {
       title.title = track.title
       artist.textContent = track.artist
       artist.title = track.artist
-      prompt.textContent = [track.prompt, track.observation].filter(Boolean).join(' ')
+      prompt.textContent = track.observation ?? ''
       prompt.hidden = prompt.textContent === ''
       rhythm.textContent = analysisLabel(track.rhythm)
       links.replaceChildren(

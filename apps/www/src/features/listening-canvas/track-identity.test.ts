@@ -19,7 +19,6 @@ const baseTrack = (overrides: Partial<CanvasTrack> = {}): CanvasTrack => ({
   id: 'demo-position-01',
   title: 'Display title is not identity',
   artist: 'Artist',
-  prompt: '',
   x: 0,
   y: 0,
   rgb: [0, 0, 0],

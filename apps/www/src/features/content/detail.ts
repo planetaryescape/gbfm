@@ -355,6 +355,7 @@ export const ContentDetailPageNoDeps = Html.component({
             identity: h.props.principalId ?? 'anonymous',
             contentId: item.id,
             title: item.title,
+            article: item.richContent ?? undefined,
           },
         }),
         h.nav

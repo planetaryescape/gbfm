@@ -8,7 +8,6 @@ const track = (id: string, drums: number): CanvasTrack => ({
   title: id,
   artist: 'Test artist',
   source: 'stems',
-  prompt: '',
   x: 0,
   y: 0,
   rgb: [90, 90, 90],
@@ -27,7 +26,7 @@ describe('Boneless landscape', () => {
   it('places measured tracks by drum share without changing playlist order or notes', () => {
     const tracks = [
       track('loud', 43.4),
-      { ...track('none', 0), prompt: 'Original note' },
+      { ...track('none', 0), notes: ['Original note'] },
       track('some', 2),
     ]
 
@@ -36,7 +35,7 @@ describe('Boneless landscape', () => {
     expect(result.tracks.map((item) => item.id)).toEqual(['loud', 'none', 'some'])
     expect(result.tracks.map((item) => item.x)).toEqual([43.4, 0, 2].map(drumEnergyX))
     expect(result.tracks.every((item) => item.area === 'drum-energy')).toBe(true)
-    expect(result.tracks[1]?.prompt).toBe('Original note')
+    expect(result.tracks[1]?.notes).toEqual(['Original note'])
     expect(result.sections.map((section) => section.title)).toEqual(['Drum energy'])
   })
 

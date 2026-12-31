@@ -75,8 +75,11 @@
   color: var(--muted-foreground);
 }
 
-.canvas-story-body .canvas-story-copy {
-  margin: 16px 0 0;
+.canvas-story-copy {
+  margin-top: 16px;
+}
+
+.canvas-story-body .canvas-story-copy p {
   font-size: 15px;
 }
 

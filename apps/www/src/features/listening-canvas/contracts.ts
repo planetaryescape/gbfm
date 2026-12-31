@@ -29,7 +29,7 @@ export interface CanvasTrack {
   readonly source?: 'stems' | 'preview'
   readonly title: string
   readonly artist: string
-  readonly prompt: string
+  readonly notes?: ReadonlyArray<CanvasProse>
   readonly observation?: string
   readonly area?: string
   readonly rhythm?: CanvasRhythm

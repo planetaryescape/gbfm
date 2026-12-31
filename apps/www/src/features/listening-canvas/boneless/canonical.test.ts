@@ -82,13 +82,13 @@ describe('canonical Boneless canvas', () => {
       source: 'preview',
       title: 'Loosie',
       artist: 'Earl Sweatshirt',
-      prompt: '',
+      notes: [],
       links: { spotify: 'https://open.spotify.com/track/77Zm1VR4gVmpUL9n7QOcmD' },
     })
     expect(canvas.tracks[1]).toMatchObject({
       title: 'EAST',
       artist: 'Earl Sweatshirt',
-      prompt: 'this curation would be incomplete without EAST 💀',
+      notes: ['this curation would be incomplete without EAST 💀'],
       links: {
         spotify: 'https://open.spotify.com/track/1Q7iiCL2o5MyLI0wxEpryG',
         apple: 'https://music.apple.com/us/album/east/123?i=456',
@@ -97,6 +97,19 @@ describe('canonical Boneless canvas', () => {
     expect(canvas.tracks.map((track) => track.id)).toEqual(
       snapshot.tracks.map((track) => track.trackId),
     )
+  })
+
+  it('shows the article introduction and puts article notes before later ones', () => {
+    const canvas = canonicalCanvas(boneless, snapshot, undefined, {
+      intro: ['From the article'],
+      notes: new Map([['75c2aa7d-2d29-450e-8fd5-d441498c6147', ['Article note']]]),
+    })
+
+    expect(canvas.intro).toEqual(['From the article'])
+    expect(canvas.tracks[1]?.notes).toEqual([
+      'Article note',
+      'this curation would be incomplete without EAST 💀',
+    ])
   })
 
   it('uses private presentation metadata for stem playback and colors', () => {
@@ -120,7 +133,6 @@ describe('canonical Boneless canvas', () => {
     expect(canvas.sections.map((section) => section.title)).toEqual(['Not analysed', 'Notes'])
     expect(JSON.stringify(canvas.sections)).toContain('love letter to Griselda')
     expect(JSON.stringify(canvas.sections)).toContain('Boneless on Spotify')
-    expect(JSON.stringify(canvas.intro)).not.toContain('does not measure')
   })
 
   it('lays out additional snapshot tracks with deterministic fallback presentation', () => {
@@ -142,7 +154,7 @@ describe('canonical Boneless canvas', () => {
     expect(canvas.tracks[2]).toMatchObject({
       id: 'unknown-track',
       source: 'preview',
-      prompt: '',
+      notes: [],
       links: { spotify: '' },
     })
     expect(canvas.tracks[2]?.area).toBe('unmeasured')

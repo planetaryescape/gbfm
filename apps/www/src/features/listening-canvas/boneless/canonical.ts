@@ -1,3 +1,4 @@
+import type { ArticleCopy } from '../article-copy'
 import type {
   CanvasDefinition,
   CanvasPlaylistSnapshot,
@@ -12,13 +13,6 @@ const NO_SHARE = { drums: 0, bass: 0, vocals: 0, other: 0 }
 
 const NOTES = new Map<string, string>([
   ['75c2aa7d-2d29-450e-8fd5-d441498c6147', 'this curation would be incomplete without EAST 💀'],
-])
-
-const LISTENING_NOTES = new Map<string, string>([
-  [
-    'dip dip diver',
-    'The sample and bass hold this track together. The voice sits on top of those anchors. The drums sit low in the mix, do not anchor the track, and it still sounds just as good without them.',
-  ],
 ])
 
 const PALETTE: ReadonlyArray<readonly [number, number, number]> = [
@@ -46,11 +40,13 @@ const trackFromSnapshot = (
   track: CanvasPlaylistSnapshotTrack,
   index: number,
   presentation: CanvasPresentation | undefined,
+  article: ArticleCopy | undefined,
 ): CanvasTrack => {
   const spotify = linkUrl(track, 'spotify') ?? ''
   const apple = linkUrl(track, 'apple_music')
   const deezer = linkUrl(track, 'deezer')
   const meta = presentation?.tracks[track.trackId]
+  const note = NOTES.get(track.trackId)
 
   return {
     id: track.trackId,
@@ -58,7 +54,7 @@ const trackFromSnapshot = (
     source: meta ? 'stems' : 'preview',
     title: track.title,
     artist: track.artistNames.join(', '),
-    prompt: NOTES.get(track.trackId) ?? LISTENING_NOTES.get(track.title.toLowerCase()) ?? '',
+    notes: [...(article?.notes.get(track.trackId) ?? []), ...(note ? [note] : [])],
     x: 0,
     y: 0,
     rgb: meta?.rgb ?? PALETTE[index % PALETTE.length] ?? PALETTE[0] ?? [96, 96, 104],
@@ -73,11 +69,6 @@ const trackFromSnapshot = (
   }
 }
 
-const CANONICAL_INTRO = [
-  'Boneless includes drumless tracks, sparse drums and loose vocal delivery. Those qualities can overlap.',
-  'Tap any cover to play. Drag the map or use the area buttons to move around. Mute or solo a part; drag across its waveform to loop a section. Next and Previous keep the playlist order.',
-]
-
 const CANONICAL_SECTIONS: ReadonlyArray<CanvasSection> = [
   {
     x: 0,
@@ -85,6 +76,7 @@ const CANONICAL_SECTIONS: ReadonlyArray<CanvasSection> = [
     width: 850,
     title: 'Notes',
     body: [
+      "Another element of boneless raps that we've enjoyed over the years is when the raps aren't following a conventional time signature and are sitting slightly off beat, like Earl Sweatshirt, MIKE, Niontay and El Cousteau. Gliding over the beat. This element of boneless is a big part of what me and the boys enjoy.",
       "While curating this, it started to feel like a love letter to Griselda, but lol - I'm gonna try and go a little farther and wider than that. May need a couple of posts to cover all the stuff? idk.",
       [
         {
@@ -100,14 +92,15 @@ export const canonicalCanvas = (
   base: CanvasDefinition,
   snapshot: CanvasPlaylistSnapshot,
   presentation?: CanvasPresentation,
+  article?: ArticleCopy,
 ): CanvasDefinition => {
   const landscape = arrangeLandscape(
-    snapshot.tracks.map((track, index) => trackFromSnapshot(track, index, presentation)),
+    snapshot.tracks.map((track, index) => trackFromSnapshot(track, index, presentation, article)),
   )
 
   return {
     ...base,
-    intro: CANONICAL_INTRO,
+    intro: article?.intro ?? [],
     sections: [...landscape.sections, ...CANONICAL_SECTIONS],
     tracks: landscape.tracks,
   }

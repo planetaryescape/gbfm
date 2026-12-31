@@ -120,7 +120,8 @@ without any shows only its title and artist.
 A listening trail joins tracks in the order they were opened, including returns.
 Arrows show direction, older legs fade and covers carry their stop numbers. A
 minimap shows the same trail and the current view; clicking it moves the camera.
-Each page load starts a new walk. The last 20 walks stay in local storage for that
+On return the map opens at the last stop and the play button continues that walk;
+opening any other cover first starts a new one. The last 20 walks stay in local storage for that
 browser and map, drawn as faint lines without stop numbers. They are never sent to the
 server. Clear trail in the actions menu forgets them.
 

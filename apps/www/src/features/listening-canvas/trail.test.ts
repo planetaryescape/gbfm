@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { recordVisit, rememberWalk, trailLegs, visitNumbers } from './trail'
+import { lastStop, recordVisit, rememberWalk, trailLegs, visitNumbers } from './trail'
 
 const CURVE = { bend: 100, spacing: 500 }
 
@@ -26,6 +26,16 @@ describe('listening trail', () => {
 
     expect(next).toHaveLength(20)
     expect(next[0]?.startedAt).toBe(1)
+  })
+
+  it('leaves off at the latest stop that is still on the map', () => {
+    const walks = [
+      { startedAt: 1, stops: ['a'] },
+      { startedAt: 2, stops: ['b', 'c', 'removed'] },
+    ]
+
+    expect(lastStop(walks, (id) => id !== 'removed')).toBe('c')
+    expect(lastStop([], () => true)).toBeUndefined()
   })
 
   it('draws nothing until a second track is visited', () => {

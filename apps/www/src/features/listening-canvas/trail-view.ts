@@ -2,6 +2,7 @@ import type { Point, View } from './camera'
 import type { PlacedTrack } from './covers'
 import type { CanvasStorage } from './storage'
 import {
+  lastStop,
   recordVisit,
   rememberWalk,
   trailLegs,
@@ -67,7 +68,7 @@ export const createTrail = ({ document, covers, storage, onTravel }: TrailOption
   )
 
   const byId = new Map(covers.map((cover) => [cover.track.id, cover]))
-  const startedAt = Date.now()
+  let startedAt = Date.now()
   let earlier: ReadonlyArray<Walk> = storage.read()
   let visits: ReadonlyArray<string> = []
   let origin: Point = { x: 0, y: 0 }
@@ -198,6 +199,20 @@ export const createTrail = ({ document, covers, storage, onTravel }: TrailOption
       visits = next
       storage.write(rememberWalk(storage.read(), { startedAt, stops: visits }))
       draw(true)
+    },
+    leftOff: () => {
+      const id = visits.length > 0 ? undefined : lastStop(earlier, (stop) => byId.has(stop))
+
+      return id === undefined ? undefined : byId.get(id)
+    },
+    resume: () => {
+      const walk = earlier.at(-1)
+
+      if (!walk) return
+      earlier = earlier.slice(0, -1)
+      startedAt = walk.startedAt
+      visits = walk.stops
+      draw(false)
     },
     travelled: () => earlier.length > 0 || visits.length > 1,
     clear: () => {

@@ -49,7 +49,7 @@ export const createDock = (document: Document, lanes: HTMLElement, textHref: str
 
   const controls = {
     previous: iconButton('Previous track', 'previous', 'btn-quiet canvas-step'),
-    play: iconButton('Start listening', 'play', 'btn-primary is-primary canvas-step'),
+    play: iconButton('Play', 'play', 'btn-primary is-primary canvas-step'),
     next: iconButton('Next track', 'next', 'btn-quiet canvas-step'),
     restart: iconButton('Restart', 'restart'),
     loop: iconButton('Loop', 'loop'),
@@ -241,14 +241,16 @@ export const createDock = (document: Document, lanes: HTMLElement, textHref: str
     menu: more.details,
     expanded,
     setExpanded,
-    showPlayback: (playing: boolean, muted: boolean) => {
+    showPlayback: (playing: boolean, muted: boolean, leftOff?: string) => {
       const transport = playing ? 'Pause' : 'Play'
-      const playLabel = player.hidden ? 'Start listening' : transport
+      const startLabel = leftOff === undefined ? 'Start listening' : `Continue: ${leftOff}`
+      const playLabel = player.hidden ? startLabel : transport
 
       if (controls.play.getAttribute('aria-label') !== playLabel) {
         controls.play.replaceChildren(controlIcon(document, playing ? 'pause' : 'play'))
         controls.play.setAttribute('aria-label', playLabel)
         controls.play.title = playLabel
+        controls.play.dataset.label = playLabel
       }
 
       const muteLabel = muted ? 'Unmute' : 'Mute'

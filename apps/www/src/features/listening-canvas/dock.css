@@ -298,7 +298,11 @@
 }
 
 .canvas-bar:not([data-started]) .is-primary::after {
-  content: 'Start listening' / '';
+  max-width: 15rem;
+  overflow: hidden;
+  content: attr(data-label) / '';
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 0.8125rem;
   font-weight: 700;
 }

@@ -14,6 +14,7 @@ import { createNotePreview } from './note-preview'
 import { canvasStorage } from './storage'
 import { createStory } from './story'
 import { canvasRecordingId } from './track-identity'
+import { lastStop } from './trail'
 import { createTrail } from './trail-view'
 
 const NOTICE_MS = 4000
@@ -140,7 +141,11 @@ export const runCanvas = (host: HTMLElement, options: CanvasOptions) => {
   const dock = createDock(document, lanes.element, options.textHref)
   const story = createStory(document, canvas, artwork, dock.bar)
 
-  const firstCover = covers[0]
+  const leftOffId = lastStop(storage.walks.read(), (id) =>
+    covers.some((cover) => cover.track.id === id),
+  )
+
+  const firstCover = covers.find((cover) => cover.track.id === leftOffId) ?? covers[0]
 
   const camera = createCamera(
     viewport,
@@ -153,7 +158,7 @@ export const runCanvas = (host: HTMLElement, options: CanvasOptions) => {
   )
 
   const openingView = () => {
-    const first = covers[0]
+    const first = trail.leftOff() ?? covers[0]
 
     if (!first) return
     camera.aim({ x: first.x() - 180, y: first.y() + 180, zoom: 0.7 })
@@ -221,7 +226,7 @@ export const runCanvas = (host: HTMLElement, options: CanvasOptions) => {
   const sync = () => {
     const { controls } = dock
     const started = now !== null
-    dock.showPlayback(deck.playing(), deck.muted())
+    dock.showPlayback(deck.playing(), deck.muted(), trail.leftOff()?.track.title)
     controls.previous.hidden = !started
     controls.next.hidden = !started
     controls.previous.disabled = !neighbour(-1)
@@ -282,9 +287,12 @@ export const runCanvas = (host: HTMLElement, options: CanvasOptions) => {
   }
 
   const toggle = () => {
-    const [first] = covers
-
     if (!now) {
+      const leftOff = trail.leftOff()
+      const first = leftOff ?? covers[0]
+
+      if (leftOff) trail.resume()
+
       if (first) open(first)
     } else if (deck.playing()) deck.pause()
     else void deck.play()

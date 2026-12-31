@@ -99,6 +99,32 @@ describe('canonical Boneless canvas', () => {
     )
   })
 
+  it('restores the original track copy by title and artist', () => {
+    const named = (trackId: string, title: string, artistNames: ReadonlyArray<string>) => ({
+      trackId,
+      position: 0,
+      title,
+      artistNames: [...artistNames],
+      coverImageUrl: null,
+      links: [],
+    })
+
+    const canvas = canonicalCanvas(boneless, {
+      revision: 17,
+      tracks: [
+        named('featured', 'RIP Bobby (feat. Conway)', ['Westside Gunn']),
+        named('cased', 'Extra Ordinary', ['Roc Marciano']),
+        named('namesake', 'Accordion', ['Somebody Else']),
+      ],
+    })
+
+    expect(canvas.tracks.map((track) => track.prompt)).toEqual([
+      'Is anything percussive hiding inside the sample?',
+      'If you nod along, which sound sets the nod?',
+      '',
+    ])
+  })
+
   it('uses private presentation metadata for stem playback and colors', () => {
     const canvas = canonicalCanvas(boneless, snapshot, presentation)
 

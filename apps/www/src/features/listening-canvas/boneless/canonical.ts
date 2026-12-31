@@ -42,10 +42,31 @@ const PALETTE: ReadonlyArray<readonly [number, number, number]> = [
 const linkUrl = (track: CanvasPlaylistSnapshotTrack, platform: string) =>
   track.links.find((link) => link.platform === platform)?.url
 
+const titleKey = (title: string) =>
+  title
+    .toLowerCase()
+    .replace(/\s*[([]\s*(?:feat|ft|with)\b.*$/, '')
+    .trim()
+
+const editorialPrompt = (
+  track: CanvasPlaylistSnapshotTrack,
+  editorial: ReadonlyArray<CanvasTrack>,
+) => {
+  const title = titleKey(track.title)
+  const artists = new Set(track.artistNames.map((name) => name.toLowerCase()))
+
+  return editorial.find(
+    (candidate) =>
+      titleKey(candidate.title) === title &&
+      candidate.artist.split(', ').some((name) => artists.has(name.toLowerCase())),
+  )?.prompt
+}
+
 const trackFromSnapshot = (
   track: CanvasPlaylistSnapshotTrack,
   index: number,
   presentation: CanvasPresentation | undefined,
+  editorial: ReadonlyArray<CanvasTrack>,
 ): CanvasTrack => {
   const spotify = linkUrl(track, 'spotify') ?? ''
   const apple = linkUrl(track, 'apple_music')
@@ -58,7 +79,11 @@ const trackFromSnapshot = (
     source: meta ? 'stems' : 'preview',
     title: track.title,
     artist: track.artistNames.join(', '),
-    prompt: NOTES.get(track.trackId) ?? LISTENING_NOTES.get(track.title.toLowerCase()) ?? '',
+    prompt:
+      NOTES.get(track.trackId) ??
+      LISTENING_NOTES.get(track.title.toLowerCase()) ??
+      editorialPrompt(track, editorial) ??
+      '',
     x: 0,
     y: 0,
     rgb: meta?.rgb ?? PALETTE[index % PALETTE.length] ?? PALETTE[0] ?? [96, 96, 104],
@@ -102,7 +127,9 @@ export const canonicalCanvas = (
   presentation?: CanvasPresentation,
 ): CanvasDefinition => {
   const landscape = arrangeLandscape(
-    snapshot.tracks.map((track, index) => trackFromSnapshot(track, index, presentation)),
+    snapshot.tracks.map((track, index) =>
+      trackFromSnapshot(track, index, presentation, base.tracks),
+    ),
   )
 
   return {

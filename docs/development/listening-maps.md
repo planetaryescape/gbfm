@@ -105,8 +105,8 @@ The map fills the viewport. Site navigation tucks away until revealed from the
 bottom edge, by its handle, or by keyboard focus. Original introduction and notes
 live in a collapsible canvas overlay. Opening a track swaps that overlay to the
 track's title, artist and editorial copy; "About this map" brings the introduction
-back. Original prompts are matched to canonical tracks by title and artist. Tracks
-without written copy show only their title and artist, never generated text.
+back. Track copy is written by the curator, never generated. Tracks without it show
+only their title and artist.
 
 A listening trail joins tracks in the order they were opened, including returns.
 Arrows show direction, older legs fade and covers carry their stop numbers. A

@@ -1,12 +1,27 @@
 import type { Point, View } from './camera'
 import type { PlacedTrack } from './covers'
-import { recordVisit, trailLegs, visitNumbers, type TrailLeg } from './trail'
+import type { CanvasStorage } from './storage'
+import {
+  recordVisit,
+  rememberWalk,
+  trailLegs,
+  visitNumbers,
+  type TrailCurve,
+  type TrailLeg,
+  type Walk,
+} from './trail'
 
 const SVG = 'http://www.w3.org/2000/svg'
 
 const MINIMAP = { width: 200, height: 130, inset: 12 }
 
 const OLDEST_LEG = 0.35
+
+const EARLIER_LEG = 0.3
+
+const MAP_CURVE = { bend: 160, spacing: 250 }
+
+const MINIMAP_CURVE = { bend: 14, spacing: 90 }
 
 interface Size {
   readonly width: number
@@ -16,10 +31,11 @@ interface Size {
 interface TrailOptions {
   readonly document: Document
   readonly covers: ReadonlyArray<PlacedTrack>
+  readonly storage: CanvasStorage['walks']
   readonly onTravel: (point: Point) => void
 }
 
-export const createTrail = ({ document, covers, onTravel }: TrailOptions) => {
+export const createTrail = ({ document, covers, storage, onTravel }: TrailOptions) => {
   const svg = <K extends keyof SVGElementTagNameMap>(
     tag: K,
     attributes: Readonly<Record<string, string | number>> = {},
@@ -51,6 +67,8 @@ export const createTrail = ({ document, covers, onTravel }: TrailOptions) => {
   )
 
   const byId = new Map(covers.map((cover) => [cover.track.id, cover]))
+  const startedAt = Date.now()
+  let earlier: ReadonlyArray<Walk> = storage.read()
   let visits: ReadonlyArray<string> = []
   let origin: Point = { x: 0, y: 0 }
   let scale = 1
@@ -74,37 +92,53 @@ export const createTrail = ({ document, covers, onTravel }: TrailOptions) => {
     )
   }
 
+  const drawLeg = (leg: TrailLeg, className: string, opacity: number) =>
+    svg(
+      'g',
+      { class: `canvas-trail-leg ${className}`, opacity },
+      svg('path', { class: 'canvas-trail-line', d: leg.path, pathLength: 1 }),
+      ...leg.arrows.map(({ x, y, angle }) =>
+        svg(
+          'g',
+          { transform: `translate(${x} ${y}) rotate(${angle})` },
+          svg('path', { class: 'canvas-trail-arrow', d: 'M-4 -6L4 0L-4 6' }),
+        ),
+      ),
+    )
+
   const drawLegs = (legs: ReadonlyArray<TrailLeg>, fresh: boolean) =>
     legs.map((leg, index) => {
-      const latest = index === legs.length - 1
       const age = legs.length < 2 ? 1 : index / (legs.length - 1)
 
-      return svg(
-        'g',
-        {
-          class: latest && fresh ? 'canvas-trail-leg is-new' : 'canvas-trail-leg',
-          opacity: OLDEST_LEG + (1 - OLDEST_LEG) * age,
-        },
-        svg('path', { class: 'canvas-trail-line', d: leg.path, pathLength: 1 }),
-        ...leg.arrows.map(({ x, y, angle }) =>
-          svg(
-            'g',
-            { transform: `translate(${x} ${y}) rotate(${angle})` },
-            svg('path', { class: 'canvas-trail-arrow', d: 'M-4 -6L4 0L-4 6' }),
-          ),
-        ),
+      return drawLeg(
+        leg,
+        fresh && index === legs.length - 1 ? 'is-new' : '',
+        OLDEST_LEG + (1 - OLDEST_LEG) * age,
       )
     })
 
-  const draw = (fresh: boolean) => {
-    const stops = visits.flatMap((id) => {
+  const placesOf = (ids: ReadonlyArray<string>): ReadonlyArray<Point> =>
+    ids.flatMap((id) => {
       const cover = byId.get(id)
 
       return cover ? [{ x: cover.x(), y: cover.y() }] : []
     })
 
+  const draw = (fresh: boolean) => {
+    const stops = placesOf(visits)
+    const earlierStops = earlier.map((walk) => placesOf(walk.stops))
+    const known = new Set(earlier.flatMap((walk) => walk.stops))
+
+    const drawEarlier = (walks: ReadonlyArray<ReadonlyArray<Point>>, curve: TrailCurve) =>
+      walks.flatMap((walk) =>
+        trailLegs(walk, curve).map((leg) => drawLeg(leg, 'is-earlier', EARLIER_LEG)),
+      )
+
     fit()
-    path.replaceChildren(...drawLegs(trailLegs(stops, { bend: 160, spacing: 250 }), fresh))
+    path.replaceChildren(
+      ...drawEarlier(earlierStops, MAP_CURVE),
+      ...drawLegs(trailLegs(stops, MAP_CURVE), fresh),
+    )
 
     const numbers = visitNumbers(visits)
     const current = visits.at(-1)
@@ -112,7 +146,7 @@ export const createTrail = ({ document, covers, onTravel }: TrailOptions) => {
     const dots = covers.map((cover) => {
       const { id } = cover.track
       const point = toMinimap({ x: cover.x(), y: cover.y() })
-      const visited = numbers.has(id)
+      const visited = numbers.has(id) || known.has(id)
 
       const state = id === current ? 'is-current' : visited ? 'is-visited' : ''
 
@@ -125,13 +159,17 @@ export const createTrail = ({ document, covers, onTravel }: TrailOptions) => {
     })
 
     drawing.replaceChildren(
-      ...drawLegs(trailLegs(stops.map(toMinimap), { bend: 14, spacing: 90 }), false),
+      ...drawEarlier(
+        earlierStops.map((walk) => walk.map(toMinimap)),
+        MINIMAP_CURVE,
+      ),
+      ...drawLegs(trailLegs(stops.map(toMinimap), MINIMAP_CURVE), false),
       ...dots,
     )
 
     for (const cover of covers) cover.showVisits(numbers.get(cover.track.id) ?? [])
 
-    minimap.classList.toggle('is-shown', visits.length > 0)
+    minimap.classList.toggle('is-shown', visits.length > 0 || earlier.length > 0)
     minimap.setAttribute(
       'aria-label',
       `Your trail: ${visits.length} ${visits.length === 1 ? 'stop' : 'stops'}`,
@@ -158,7 +196,15 @@ export const createTrail = ({ document, covers, onTravel }: TrailOptions) => {
 
       if (next === visits) return
       visits = next
+      storage.write(rememberWalk(storage.read(), { startedAt, stops: visits }))
       draw(true)
+    },
+    travelled: () => earlier.length > 0 || visits.length > 1,
+    clear: () => {
+      earlier = []
+      visits = visits.slice(-1)
+      storage.write([])
+      draw(false)
     },
     redraw: () => draw(false),
     follow: (view: View, size: Size) => {

@@ -117,3 +117,7 @@
     height: auto;
   }
 }
+
+.canvas-trail-leg.is-earlier :is(.canvas-trail-line, .canvas-trail-arrow) {
+  stroke: var(--muted-foreground);
+}

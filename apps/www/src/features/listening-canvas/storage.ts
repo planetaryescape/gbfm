@@ -2,6 +2,10 @@ import { Option, Schema } from 'effect'
 
 const Layout = Schema.Record(Schema.String, Schema.Tuple([Schema.Number, Schema.Number]))
 
+const Walks = Schema.Array(
+  Schema.Struct({ startedAt: Schema.Number, stops: Schema.Array(Schema.String) }),
+)
+
 const Playlist = Schema.Array(Schema.String)
 
 const StoredPlaylist = Schema.fromJsonString(Playlist)
@@ -135,6 +139,7 @@ export const playlistTargetStorage = (name: string, scope: PlaylistScope) => ({
 
 export const canvasStorage = (name: string) => ({
   layout: stored(`gbfm:canvas:${name}:layout`, Schema.fromJsonString(Layout), {}),
+  walks: stored(`gbfm:canvas:${name}:walks`, Schema.fromJsonString(Walks), []),
   volume: stored('gbfm:canvas:volume', Schema.fromJsonString(Schema.Number), 1),
 })
 

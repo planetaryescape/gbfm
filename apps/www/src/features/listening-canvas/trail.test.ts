@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { recordVisit, trailLegs, visitNumbers } from './trail'
+import { recordVisit, rememberWalk, trailLegs, visitNumbers } from './trail'
 
 const CURVE = { bend: 100, spacing: 500 }
 
@@ -13,6 +13,19 @@ describe('listening trail', () => {
       ['a', [1, 3]],
       ['b', [2]],
     ])
+  })
+
+  it('updates the walk in progress and forgets the oldest', () => {
+    const walks = Array.from({ length: 20 }, (_, index) => ({ startedAt: index, stops: ['a'] }))
+    const extended = rememberWalk(walks, { startedAt: 19, stops: ['a', 'b'] })
+
+    expect(extended).toHaveLength(20)
+    expect(extended.at(-1)?.stops).toEqual(['a', 'b'])
+
+    const next = rememberWalk(extended, { startedAt: 20, stops: ['c'] })
+
+    expect(next).toHaveLength(20)
+    expect(next[0]?.startedAt).toBe(1)
   })
 
   it('draws nothing until a second track is visited', () => {

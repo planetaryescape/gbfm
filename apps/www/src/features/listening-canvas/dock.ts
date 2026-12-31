@@ -56,6 +56,7 @@ export const createDock = (document: Document, lanes: HTMLElement, textHref: str
     add: iconButton('Save track', 'save', 'btn-quiet canvas-save'),
     mute: iconButton('Mute', 'volume'),
     resetLayout: button('Reset layout'),
+    clearTrail: button('Clear trail'),
     overview: button('See the whole map'),
     playlist: button('Saved tracks'),
     closer: button('Stems', 'canvas-closer'),
@@ -173,13 +174,19 @@ export const createDock = (document: Document, lanes: HTMLElement, textHref: str
         controls.playlist,
         controls.overview,
         controls.resetLayout,
+        controls.clearTrail,
         element(document, 'a', { class: 'btn btn-quiet', href: textHref }, 'Read as text'),
       ),
       element(document, 'div', { class: 'canvas-menu-group' }, links),
     ),
   )
 
-  for (const control of [controls.playlist, controls.overview, controls.resetLayout])
+  for (const control of [
+    controls.playlist,
+    controls.overview,
+    controls.resetLayout,
+    controls.clearTrail,
+  ])
     control.addEventListener('click', (event) => {
       if (event.detail === 0) more.close()
       else more.details.open = false

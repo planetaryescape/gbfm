@@ -163,6 +163,7 @@ export const runCanvas = (host: HTMLElement, options: CanvasOptions) => {
   const trail = createTrail({
     document,
     covers,
+    storage: storage.walks,
     onTravel: (point) => camera.aim(point),
   })
 
@@ -229,6 +230,7 @@ export const runCanvas = (host: HTMLElement, options: CanvasOptions) => {
     controls.playlist.textContent = `Saved tracks · ${selectedRecordingIds.size}`
     controls.playlist.setAttribute('aria-expanded', String(playlistOpen))
     controls.resetLayout.hidden = Object.keys(moved).length === 0
+    controls.clearTrail.hidden = !trail.travelled()
     dock.volume.value = String(deck.volume())
     dock.showTime(deck.time(), deck.length())
     lanes.draw()
@@ -345,6 +347,10 @@ export const runCanvas = (host: HTMLElement, options: CanvasOptions) => {
 
     if (recordingId) options.onToggleTrack(recordingId)
   })
+  dock.controls.clearTrail.addEventListener('click', () => {
+    trail.clear()
+    sync()
+  })
   dock.controls.resetLayout.addEventListener('click', () => {
     moved = {}
     storage.layout.write(moved)
@@ -436,7 +442,7 @@ export const runCanvas = (host: HTMLElement, options: CanvasOptions) => {
 
     glow.follow(now, deck.playing() ? deck.bass() : 0)
 
-    if (now) trail.follow(view, camera.size())
+    trail.follow(view, camera.size())
 
     if (deck.playing()) {
       dock.showTime(deck.time(), deck.length())

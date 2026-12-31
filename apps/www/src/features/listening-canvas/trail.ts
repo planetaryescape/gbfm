@@ -9,10 +9,20 @@ export interface TrailLeg {
   readonly arrows: ReadonlyArray<TrailArrow>
 }
 
-interface TrailCurve {
+export interface TrailCurve {
   readonly bend: number
   readonly spacing: number
 }
+
+export interface Walk {
+  readonly startedAt: number
+  readonly stops: ReadonlyArray<string>
+}
+
+const REMEMBERED_WALKS = 20
+
+export const rememberWalk = (walks: ReadonlyArray<Walk>, walk: Walk): ReadonlyArray<Walk> =>
+  [...walks.filter(({ startedAt }) => startedAt !== walk.startedAt), walk].slice(-REMEMBERED_WALKS)
 
 export const recordVisit = (visits: ReadonlyArray<string>, id: string): ReadonlyArray<string> =>
   visits.at(-1) === id ? visits : [...visits, id]

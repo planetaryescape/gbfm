@@ -119,7 +119,9 @@ without any shows only its title and artist.
 A listening trail joins tracks in the order they were opened, including returns.
 Arrows show direction, older legs fade and covers carry their stop numbers. A
 minimap shows the same trail and the current view; clicking it moves the camera.
-The trail lives in memory and resets when the page reloads.
+Each page load starts a new walk. The last 20 walks stay in local storage for that
+browser and map, drawn as faint lines without stop numbers. They are never sent to the
+server. Clear trail in the actions menu forgets them.
 
 Stems opens a sheet along the bottom with a shared time ruler and aligned waveforms;
 it is hidden otherwise.

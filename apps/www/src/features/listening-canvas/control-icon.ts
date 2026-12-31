@@ -2,7 +2,7 @@ import { glyphMarkup } from '../../ui/icons'
 
 const glyphNames = {
   play: 'mediaPlay',
-  pause: 'pause',
+  pause: 'mediaPause',
   previous: 'skipBack',
   next: 'skipForward',
   loop: 'refresh',

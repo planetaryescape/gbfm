@@ -47,7 +47,7 @@
   position: absolute;
   z-index: 1;
   right: 16px;
-  bottom: calc(var(--canvas-dock, 100px) + 8px);
+  bottom: calc(var(--canvas-dock, 0px) + 16px);
   display: none;
   overflow: hidden;
   border: 1px solid var(--border);

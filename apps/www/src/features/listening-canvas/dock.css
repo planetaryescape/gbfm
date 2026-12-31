@@ -3,18 +3,14 @@
   right: 0;
   bottom: 0;
   left: 0;
-  padding: 1.25rem 1rem calc(1.75rem + env(safe-area-inset-bottom));
-  background: linear-gradient(
-    to top,
-    var(--background) 45%,
-    color-mix(in srgb, var(--background) 88%, transparent) calc(100% - 2rem),
-    transparent
-  );
+  padding: 0.75rem 1rem calc(1.75rem + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--border);
+  background: var(--card);
   color: var(--foreground);
   z-index: 2;
 }
 
-.canvas-dock .btn {
+.canvas-controls .btn {
   font-family: inherit;
 }
 
@@ -42,7 +38,7 @@
   gap: var(--control-gap);
 }
 
-.canvas-dock .canvas-closer {
+.canvas-controls .canvas-closer {
   gap: var(--control-gap);
   border-color: transparent;
 }
@@ -54,7 +50,7 @@
   height: var(--control-icon-size);
 }
 
-.canvas-dock .canvas-compare {
+.canvas-controls .canvas-compare {
   gap: var(--control-gap);
   font-size: 0.75rem;
 }
@@ -83,7 +79,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .canvas-dock .btn,
+  .canvas-controls .btn,
   .canvas-switch i {
     transition: none;
   }
@@ -95,29 +91,24 @@
 }
 
 .canvas-bar {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 0.75rem;
-}
-
-.canvas-player,
-.canvas-center,
-.canvas-actions {
-  grid-row: 1;
+  justify-content: space-between;
+  gap: 0.5rem;
 }
 
 .canvas-player {
   display: flex;
-  grid-column: 1;
   min-width: 0;
+  flex: 1 0 100%;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.75rem;
 }
 
 .canvas-art {
-  width: 2.75rem;
-  height: 2.75rem;
+  width: 4rem;
+  height: 4rem;
   flex: none;
   border-radius: var(--radius-artwork);
   object-fit: cover;
@@ -136,8 +127,8 @@
 }
 
 .canvas-now h3 {
-  font-size: 0.9375rem;
-  font-weight: 700;
+  font-size: 1.125rem;
+  font-weight: 800;
   line-height: 1.35;
   color: var(--foreground);
 }
@@ -168,7 +159,7 @@
 
 .canvas-popover {
   position: absolute;
-  bottom: calc(100% + 0.5rem);
+  top: calc(100% + 0.5rem);
   z-index: 4;
   max-width: calc(100% - 1.5rem);
   max-height: 50dvh;
@@ -258,16 +249,14 @@
   accent-color: var(--highlight);
 }
 
-.canvas-dock:not([data-started]) .canvas-volume {
+.canvas-bar:not([data-started]) .canvas-volume {
   display: none;
 }
 
 .canvas-center {
   display: flex;
-  grid-column: 2;
-  flex-direction: column;
   align-items: center;
-  gap: 0.25rem;
+  gap: 0.5rem;
 }
 
 .canvas-transport,
@@ -279,24 +268,32 @@
 }
 
 .canvas-transport {
-  gap: 0.25rem;
+  gap: 0;
 }
 
-.canvas-actions {
-  grid-column: 3;
-  justify-self: end;
+.canvas-bar[data-started] .canvas-transport {
+  margin-left: -0.75rem;
 }
 
-.canvas-dock .canvas-bar .btn {
+.canvas-bar .canvas-actions {
+  gap: 0;
+  margin-right: -0.75rem;
+}
+
+.canvas-bar .canvas-closer {
+  padding-inline: 0.25rem;
+}
+
+.canvas-bar .btn {
   min-width: 2.75rem;
   min-height: 2.75rem;
 }
 
-.canvas-dock .canvas-bar .btn-quiet {
+.canvas-bar .btn-quiet {
   border-color: transparent;
 }
 
-.canvas-dock .canvas-icon-button {
+.canvas-controls .canvas-icon-button {
   width: 2.75rem;
   padding: 0;
   border-radius: var(--radius-round);
@@ -307,24 +304,25 @@
   height: var(--control-icon-size);
 }
 
-.canvas-dock .btn-quiet:where(:not(.canvas-menu .btn)):is(:hover, :active):not(:disabled) {
+.canvas-controls .btn-quiet:where(:not(.canvas-menu .btn)):is(:hover, :active):not(:disabled) {
   border-color: transparent;
   background: transparent;
   color: var(--foreground);
 }
 
-.canvas-dock
+.canvas-controls
   .btn:not(.canvas-part, .canvas-solo):is([aria-pressed='true'], [aria-expanded='true']) {
   border-color: transparent;
   background: transparent;
   color: var(--highlight);
 }
 
-.canvas-dock :is(.canvas-closer[aria-expanded='true'], .canvas-icon-button[aria-pressed='true']) {
+.canvas-controls
+  :is(.canvas-closer[aria-expanded='true'], .canvas-icon-button[aria-pressed='true']) {
   position: relative;
 }
 
-.canvas-dock
+.canvas-controls
   :is(.canvas-closer[aria-expanded='true'], .canvas-icon-button[aria-pressed='true'])::after {
   content: '';
   position: absolute;
@@ -340,8 +338,8 @@
   font-family: var(--font-mono, monospace);
 }
 
-.canvas-dock .canvas-closer,
-.canvas-dock .canvas-compare {
+.canvas-controls .canvas-closer,
+.canvas-controls .canvas-compare {
   font-family: var(--font-mono, monospace);
   font-weight: 500;
 }
@@ -358,23 +356,15 @@
 }
 
 @media (max-width: 47.99rem) {
-  .canvas-art {
-    display: none;
-  }
-
   .canvas-dock {
     padding-inline: 0.75rem;
-  }
-
-  .canvas-bar {
-    gap: 0.5rem;
   }
 
   .canvas-actions {
     gap: 0;
   }
 
-  .canvas-dock .canvas-closer {
+  .canvas-controls .canvas-closer {
     width: 2.75rem;
     padding: 0;
   }

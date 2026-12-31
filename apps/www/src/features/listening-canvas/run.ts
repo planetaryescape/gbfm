@@ -135,7 +135,7 @@ export const runCanvas = (host: HTMLElement, options: CanvasOptions) => {
 
   const lanes = createLanes(document, deck, () => sync())
   const dock = createDock(document, lanes.element)
-  const story = createStory(document, canvas, artwork)
+  const story = createStory(document, canvas, artwork, dock.bar)
 
   const firstCover = covers[0]
 

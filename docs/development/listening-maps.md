@@ -102,19 +102,22 @@ The residual `other` stem is labelled Other, not Sample: separation does not
 establish whether its contents are sampled.
 
 The map fills the viewport. Site navigation tucks away until revealed from the
-bottom edge, by its handle, or by keyboard focus. Original introduction and notes
-live in a collapsible canvas overlay. Opening a track swaps that overlay to the
-track's title, artist and editorial copy; "About this map" brings the introduction
-back. Track copy is written by the curator, never generated. Tracks without it show
-only their title and artist.
+bottom edge, by its handle, or by keyboard focus. One floating card holds
+the introduction, then the playing track: artwork, title, controls and copy. There
+is no side or bottom bar.
+
+Track copy is read from the editorial post itself, so editing the post updates the
+map. A track gets the prose in its own section, or its chapter's opening when it has
+none. The prototype chapter "The walk" is skipped. Copy is never generated; a track
+without any shows only its title and artist.
 
 A listening trail joins tracks in the order they were opened, including returns.
 Arrows show direction, older legs fade and covers carry their stop numbers. A
 minimap shows the same trail and the current view; clicking it moves the camera.
 The trail lives in memory and resets when the page reloads.
 
-The compact transport keeps track identity left, playback centred and Stems plus
-the actions menu right. Stems opens a shared time ruler and aligned waveforms.
+Stems opens a sheet along the bottom with a shared time ruler and aligned waveforms;
+it is hidden otherwise.
 The drum comparison changes gain on the running sources without seeking,
 retiming or rewriting audio. Volume, restart and collection/export actions remain
 available in the actions menu. The collection panel has an explicit close action;

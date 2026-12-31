@@ -133,7 +133,6 @@ export const createDock = (document: Document, lanes: HTMLElement) => {
       class: 'canvas-analysis',
       role: 'region',
       'aria-label': 'Track analysis',
-      hidden: true,
     },
     element(
       document,
@@ -187,35 +186,36 @@ export const createDock = (document: Document, lanes: HTMLElement) => {
   const dock = element(
     document,
     'div',
-    { class: 'canvas-dock' },
+    { class: 'canvas-dock canvas-controls', hidden: true },
     analysis,
+  )
+
+  const bar = element(
+    document,
+    'div',
+    { class: 'canvas-bar canvas-controls' },
+    player,
     element(
       document,
       'div',
-      { class: 'canvas-bar' },
-      player,
+      { class: 'canvas-center' },
       element(
         document,
         'div',
-        { class: 'canvas-center' },
-        element(
-          document,
-          'div',
-          { class: 'canvas-transport', role: 'group', 'aria-label': 'Playback' },
-          controls.previous,
-          controls.play,
-          controls.next,
-        ),
-        sound,
+        { class: 'canvas-transport', role: 'group', 'aria-label': 'Playback' },
+        controls.previous,
+        controls.play,
+        controls.next,
       ),
-      element(document, 'div', { class: 'canvas-actions' }, study, more.details),
+      sound,
     ),
+    element(document, 'div', { class: 'canvas-actions' }, study, more.details),
   )
 
-  const expanded = () => !analysis.hidden
+  const expanded = () => !dock.hidden
 
   const setExpanded = (open: boolean) => {
-    analysis.hidden = !open
+    dock.hidden = !open
     controls.closer.setAttribute('aria-expanded', String(open))
   }
 
@@ -223,6 +223,7 @@ export const createDock = (document: Document, lanes: HTMLElement) => {
 
   return {
     element: dock,
+    bar,
     controls,
     volume,
     sound,
@@ -276,7 +277,7 @@ export const createDock = (document: Document, lanes: HTMLElement) => {
       )
       player.hidden = false
       study.hidden = false
-      dock.setAttribute('data-started', '')
+      bar.setAttribute('data-started', '')
     },
     showTime: (seconds: number, length: number) => {
       const text = `${clock(seconds)} / ${clock(length)}`

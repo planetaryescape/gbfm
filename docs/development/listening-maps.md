@@ -131,7 +131,8 @@ Private media responses remain `private, no-store`; in-session buffer reuse is
 not persistent HTTP caching. Authorization and private response headers are
 unchanged.
 
-The backdrop is the site's flat `--background`. The canvas inherits the active site
+The backdrop is a still crumpled-paper texture tinted by the site's `--background`. It
+moves with the map and is fainter in dark themes. The canvas inherits the active site
 theme and uses only shared semantic tokens; it must not force a theme of its own.
 Waveforms repaint when the site theme changes.
 

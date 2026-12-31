@@ -16,11 +16,11 @@ const SVG = 'http://www.w3.org/2000/svg'
 
 const MINIMAP = { width: 200, height: 130, inset: 12 }
 
-const OLDEST_LEG = 0.35
+const OLDEST_LEG = 0.5
 
-const EARLIER_LEG = 0.3
+const EARLIER_LEG = 0.7
 
-const MAP_CURVE = { bend: 160, spacing: 250 }
+const MAP_CURVE = { bend: 160, spacing: 420 }
 
 const MINIMAP_CURVE = { bend: 14, spacing: 90 }
 

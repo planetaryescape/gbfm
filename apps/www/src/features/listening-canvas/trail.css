@@ -11,32 +11,33 @@
 .canvas-trail-line,
 .canvas-trail-arrow {
   fill: none;
-  stroke: var(--highlight);
+  stroke: color-mix(in oklab, var(--background) 68%, var(--foreground));
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 
 .canvas-trail .canvas-trail-line {
-  stroke-width: calc(3px * var(--canvas-unscale, 1));
+  stroke-width: calc(1.5px * var(--canvas-unscale, 1));
 }
 
 .canvas-trail .canvas-trail-arrow {
-  stroke-width: 3px;
-  transform: scale(var(--canvas-unscale, 1));
+  stroke-width: 2.25px;
+  transform: scale(calc(0.65 * var(--canvas-unscale, 1)));
 }
 
 .canvas-visits {
   position: absolute;
   top: 0;
   left: 0;
-  min-width: 24px;
-  padding: 0 6px;
+  min-width: 20px;
+  padding: 0 5px;
+  border: 1px solid var(--border);
   border-radius: var(--radius-round);
-  background: var(--highlight);
-  color: var(--highlight-foreground);
-  font-size: 12px;
-  font-weight: 700;
-  line-height: 24px;
+  background: var(--card);
+  color: var(--muted-foreground);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 18px;
   text-align: center;
   white-space: nowrap;
   pointer-events: none;
@@ -79,7 +80,7 @@
 }
 
 .canvas-minimap .canvas-trail-line {
-  stroke-width: 1.5px;
+  stroke-width: 1px;
 }
 
 .canvas-minimap .canvas-trail-arrow {
@@ -119,5 +120,5 @@
 }
 
 .canvas-trail-leg.is-earlier :is(.canvas-trail-line, .canvas-trail-arrow) {
-  stroke: var(--muted-foreground);
+  stroke: color-mix(in oklab, var(--background) 80%, var(--foreground));
 }

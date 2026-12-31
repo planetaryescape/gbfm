@@ -40,9 +40,14 @@ export const adjustLoop = (
   return [from, from + end - start]
 }
 
-export const nearestBeat = (at: number, length: number, beats: ReadonlyArray<number>) =>
+export const nearestBeat = (
+  at: number,
+  length: number,
+  beats: ReadonlyArray<number>,
+  reach = REACH,
+) =>
   beats
-    .filter((beat) => beat >= 0 && beat <= length && Math.abs(beat - at) <= REACH)
+    .filter((beat) => beat >= 0 && beat <= length && Math.abs(beat - at) <= Math.min(REACH, reach))
     .sort((a, b) => Math.abs(a - at) - Math.abs(b - at))[0]
 
 export const snapLoopToGrid = (
@@ -50,9 +55,10 @@ export const snapLoopToGrid = (
   to: number,
   length: number,
   beats: ReadonlyArray<number>,
+  reach = REACH,
 ): LoopRegion | null => {
-  const start = nearestBeat(Math.min(from, to), length, beats)
-  const end = nearestBeat(Math.max(from, to), length, beats)
+  const start = nearestBeat(Math.min(from, to), length, beats, reach)
+  const end = nearestBeat(Math.max(from, to), length, beats, reach)
 
   return start !== undefined && end !== undefined && end > start ? [start, end] : null
 }
@@ -62,13 +68,16 @@ export const snapToHit = (
   length: number,
   channels: ReadonlyArray<Float32Array>,
   rate: number,
+  furthest = REACH,
 ) => {
+  const reach = Math.min(REACH, furthest)
+
   if (channels.length === 0 || at < EDGE || at > length - EDGE)
     return Math.max(0, Math.min(length, at))
 
   const hop = Math.round(rate * HOP)
-  const first = Math.round((at - REACH) * rate)
-  const frames = Math.floor((2 * REACH) / HOP) - 2
+  const first = Math.round((at - reach) * rate)
+  const frames = Math.floor((2 * reach) / HOP) - 2
   let strongest = 0
   let found = at
   let level: number | null = null

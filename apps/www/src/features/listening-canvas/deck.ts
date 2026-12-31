@@ -14,7 +14,7 @@ const CLIP_SECONDS = 29.9
 
 const CACHED_TRACKS = 3
 
-const SHORTEST_LOOP = 0.3
+const SHORTEST_LOOP = 0.05
 
 type TrackMode = 'stems' | 'preview'
 
@@ -58,6 +58,7 @@ export const createDeck = (options: DeckOptions) => {
   const cache = new Map<string, Promise<Loaded>>()
   let graph: Graph | null = null
   let voice: Voice | null = null
+  let decoded: Loaded | null = null
   let track: string | null = null
   let trackMode: TrackMode = 'stems'
   let position = 0
@@ -181,6 +182,8 @@ export const createDeck = (options: DeckOptions) => {
     }
 
     if (turn !== current) return
+
+    decoded = loaded
 
     const end =
       loaded.kind === 'preview'
@@ -312,17 +315,17 @@ export const createDeck = (options: DeckOptions) => {
     return buffers ? PARTS.map((part) => buffers[part].getChannelData(0)) : []
   }
 
-  const snapEdge = (at: number) => {
+  const snapEdge = (at: number, reach: number) => {
     const rate = voice?.preview?.sampleRate ?? voice?.buffers?.drums.sampleRate ?? 1
 
-    return snapToHit(at, length(), channels(), rate)
+    return snapToHit(at, length(), channels(), rate, reach)
   }
 
-  const adjust = (grip: LoopGrip, at: number, free: boolean) => {
+  const adjust = (grip: LoopGrip, at: number, reach: number) => {
     if (!looping) return
 
     const heard = time()
-    const target = free ? at : (nearestBeat(at, length(), beatGrid) ?? snapEdge(at))
+    const target = nearestBeat(at, length(), beatGrid, reach) ?? at
     const next = adjustLoop(region ?? [0, length()], grip, target, length(), SHORTEST_LOOP)
     region = next
     preferredLoop = next
@@ -355,6 +358,11 @@ export const createDeck = (options: DeckOptions) => {
     time,
     length,
     playing: () => voice !== null,
+    buffer: (part: Part) => {
+      if (!decoded) return null
+
+      return decoded.kind === 'preview' ? decoded.buffer : decoded.buffers[part]
+    },
     looping: () => looping,
     region: () => region,
     volume: () => (muted ? 0 : volume),
@@ -370,6 +378,7 @@ export const createDeck = (options: DeckOptions) => {
       track = id
       trackMode = mode
       position = 0
+      decoded = null
       region = null
       looping = false
       preferredLoop = timing.loop ?? null
@@ -391,10 +400,10 @@ export const createDeck = (options: DeckOptions) => {
     setLoop,
     adjust,
     settleLoop,
-    loopBetween: (from: number, to: number) => {
-      const grid = snapLoopToGrid(from, to, length(), beatGrid)
-      const start = grid?.[0] ?? snapEdge(Math.min(from, to))
-      const end = grid?.[1] ?? snapEdge(Math.max(from, to))
+    loopBetween: (from: number, to: number, reach: number) => {
+      const grid = snapLoopToGrid(from, to, length(), beatGrid, reach)
+      const start = grid?.[0] ?? snapEdge(Math.min(from, to), reach)
+      const end = grid?.[1] ?? snapEdge(Math.max(from, to), reach)
 
       if (end - start < SHORTEST_LOOP) return
 

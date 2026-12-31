@@ -224,8 +224,11 @@ channels; source files and cached decoded originals are never modified.
 Dragged selections snap to the beat grid only when both edges are within
 140 ms of a beat. Otherwise the existing nearby-onset selection remains.
 The loop's edges can be dragged in any lane or on the ruler, and dragging
-between them on the ruler slides the loop. Edges snap to a nearby beat, then a
-nearby onset; Command or Control turns snapping off. Loop points update on the
+between them on the ruler slides the loop. Edges follow the pointer and only catch on a beat line
+within four pixels; Shift moves them at a tenth of the speed, and Command or Control
+turns the catch off. Pinch or Command-scroll zooms the waveforms around the pointer, sideways
+scrolling pans them, Z frames the loop and X shows the whole clip. Zoomed waveforms are
+measured from the decoded audio, down to a quarter of a second across. Loop points update on the
 running sources during the drag, and the seam is rebuilt on release. Repeat
 returns to the last loop made for the open track.
 Mute, solo, volume, seek, pause and loop controls continue to share one

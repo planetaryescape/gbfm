@@ -150,7 +150,7 @@ export const runCanvas = (host: HTMLElement, options: CanvasOptions) => {
   })
 
   const lanes = createLanes(document, deck, () => sync())
-  const dock = createDock(document, lanes.element, options.textHref)
+  const dock = createDock(document, lanes.element, lanes.tools, options.textHref)
 
   const story = createStory(document, canvas, artwork, dock.bar, (id) => {
     const cover = covers.find((candidate) => candidate.track.id === id)
@@ -496,7 +496,11 @@ export const runCanvas = (host: HTMLElement, options: CanvasOptions) => {
       } else if (event.key.toLowerCase() === 'r' && now && !event.repeat) {
         deck.setLoop(!deck.looping())
         cues.play(switchCue(deck.looping()), deck.volume())
-      } else if (event.key === 'm' && now) {
+      } else if (event.key.toLowerCase() === 'z' && now) {
+        dock.setExpanded(true)
+        lanes.zoomToLoop()
+      } else if (event.key.toLowerCase() === 'x' && now) lanes.zoomToAll()
+      else if (event.key === 'm' && now) {
         const before = deck.volume()
         deck.toggleMute()
         cues.play(switchCue(!deck.muted()), before || deck.volume())

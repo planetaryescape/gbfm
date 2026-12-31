@@ -26,7 +26,12 @@ const analysisLabel = (rhythm: CanvasRhythm | undefined) => {
   return [estimate, hasOptions || hasMeter ? '' : 'Meter unresolved'].filter(Boolean).join(' · ')
 }
 
-export const createDock = (document: Document, lanes: HTMLElement, textHref: string) => {
+export const createDock = (
+  document: Document,
+  lanes: HTMLElement,
+  zoom: HTMLElement,
+  textHref: string,
+) => {
   const button = (label: string, className = '') =>
     element(document, 'button', { type: 'button', class: `btn btn-quiet ${className}` }, label)
 
@@ -139,7 +144,13 @@ export const createDock = (document: Document, lanes: HTMLElement, textHref: str
       role: 'region',
       'aria-label': 'Track analysis',
     },
-    element(document, 'div', { class: 'canvas-analysis-heading' }, rhythm, controls.compare),
+    element(
+      document,
+      'div',
+      { class: 'canvas-analysis-heading' },
+      rhythm,
+      element(document, 'div', { class: 'canvas-analysis-tools' }, zoom, controls.compare),
+    ),
     lanes,
   )
 

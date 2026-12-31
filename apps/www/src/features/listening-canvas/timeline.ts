@@ -15,15 +15,20 @@ export const timelineTicks = (
   const spacing = (length * 70) / width
 
   const step =
-    [1, 2, 5, 10, 15, 30, 60].find((value) => value >= spacing) ?? Math.ceil(spacing / 60) * 60
+    [0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10, 15, 30, 60].find((value) => value >= spacing) ??
+    Math.ceil(spacing / 60) * 60
 
   const ticks: Array<TimelineTick> = []
 
-  for (let time = 0; time <= length; time += step) {
+  const decimals = step < 1 ? 2 : 0
+
+  for (let index = 0; index * step <= length; index++) {
+    const time = index * step
+
     ticks.push({
       time,
       kind: 'second',
-      label: `${Math.floor(time / 60)}:${String(time % 60).padStart(2, '0')}`,
+      label: `${Math.floor(time / 60)}:${(time % 60).toFixed(decimals).padStart(decimals ? decimals + 3 : 2, '0')}`,
     })
   }
 

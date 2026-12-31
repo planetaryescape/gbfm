@@ -33,6 +33,25 @@
   justify-content: space-between;
 }
 
+.canvas-analysis-tools,
+.canvas-zoom-tools {
+  display: flex;
+  align-items: center;
+}
+
+.canvas-analysis-tools {
+  gap: 1rem;
+}
+
+.canvas-controls .canvas-zoom {
+  min-width: 2.25rem;
+  padding-inline: 0.625rem;
+  border-color: transparent;
+  font-family: var(--font-mono, monospace);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
 .canvas-controls .canvas-closer {
   gap: var(--control-gap);
   border-color: transparent;
@@ -353,6 +372,20 @@
 @media (max-width: 47.99rem) {
   .canvas-dock {
     padding-inline: 0.75rem;
+  }
+
+  .canvas-analysis-heading,
+  .canvas-analysis-tools {
+    flex-wrap: wrap;
+    gap: 0 0.5rem;
+  }
+
+  .canvas-controls .canvas-compare {
+    margin-inline: -0.75rem 0;
+  }
+
+  .canvas-zoom-tools {
+    margin-left: -0.625rem;
   }
 
   .canvas-actions {

@@ -30,6 +30,7 @@ import { GetPostResult } from '@/mcp/contracts'
 import { makeMcpWireResponse } from '@/mcp/wire-response'
 import { ConfigService, createConfig } from '@/services/config.service'
 import { createEditorialOAuthFixture, OAuthTokens } from '@/test/editorial-oauth'
+import { gatedD1 } from '@/test/gated-d1'
 import { createTestWebHandler } from '@/test/http-handler'
 import { createComposedMcpFixture } from '@/test/mcp-catalogue-fixture'
 
@@ -1485,6 +1486,94 @@ test('independent catalogue module composes with live OAuth and owned draft serv
     await handler.dispose()
   }
 }, 30_000)
+
+test('cached HTTP handler waits for Better Auth initialization before non-auth and MCP discovery requests', async () => {
+  await using fixture = await createEditorialOAuthFixture()
+  const clientId = await fixture.register()
+
+  const tokens = Schema.decodeUnknownSync(OAuthTokens)(
+    await (
+      await fixture.exchange(
+        clientId,
+        await fixture.authorize(clientId, 'owner', 'posts:read offline_access drafts:write'),
+      )
+    ).json(),
+  )
+
+  const gate = gatedD1(fixture.db.$client, (query) => query.includes('oauth_resource'))
+
+  const handler = createTestWebHandler(
+    gate.database,
+    undefined,
+    undefined,
+    undefined,
+    Layer.succeed(ConfigService, fixture.config),
+  )
+
+  try {
+    const healthRequest = handler.handler(new Request('http://localhost/health/live'))
+
+    const healthStatus = healthRequest.then(
+      () => 'settled' as const,
+      () => 'settled' as const,
+    )
+
+    await gate.started
+
+    const observed = await Promise.race([
+      healthStatus,
+      new Promise<'pending'>((resolve) => setImmediate(() => resolve('pending'))),
+    ])
+
+    expect(observed).toBe('pending')
+    gate.release()
+
+    const health = await healthRequest
+    expect(health.status).toBe(200)
+
+    const metadata = await handler.handler(
+      new Request('https://editorial-test.localhost/.well-known/oauth-authorization-server/auth'),
+    )
+
+    expect(metadata.status).toBe(200)
+    expect(await metadata.json()).toMatchObject({
+      issuer: fixture.config.mcp.issuer,
+      authorization_endpoint: `${fixture.config.mcp.issuer}/oauth2/authorize`,
+    })
+
+    const listed = await handler.handler(
+      new Request(fixture.config.mcp.resourceUrl, {
+        method: 'POST',
+        headers: {
+          accept: 'application/json, text/event-stream',
+          'content-type': 'application/json',
+          'mcp-protocol-version': '2026-07-28',
+          'mcp-method': 'tools/list',
+          authorization: `Bearer ${Redacted.value(tokens.access_token)}`,
+        },
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 1,
+          method: 'tools/list',
+          params: {
+            _meta: {
+              'io.modelcontextprotocol/protocolVersion': '2026-07-28',
+              'io.modelcontextprotocol/clientCapabilities': {},
+            },
+          },
+        }),
+      }),
+    )
+
+    expect(listed.status).toBe(200)
+    expect(
+      Schema.decodeUnknownSync(ToolList)(await listed.json()).result.tools.length,
+    ).toBeGreaterThan(0)
+  } finally {
+    gate.release()
+    await handler.dispose()
+  }
+}, 15_000)
 
 test('request-scoped wire budget matches installed OAuth HTTP encoding and rejects overflow', async () => {
   await using fixture = await createEditorialOAuthFixture()

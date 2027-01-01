@@ -94,7 +94,9 @@ export const createTestWebHandler = (
   const services = configLive === undefined ? baseServices : { ...baseServices, config: configLive }
 
   const appLayerOptions: AppLayerOptions =
-    objectStoreLive === undefined ? services : { ...services, objectStore: objectStoreLive }
+    objectStoreLive === undefined
+      ? { ...services, awaitAuthContext: true }
+      : { ...services, objectStore: objectStoreLive, awaitAuthContext: true }
 
   const appServicesLive = AppLayer(appLayerOptions)
 

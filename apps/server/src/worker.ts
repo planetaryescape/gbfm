@@ -352,6 +352,7 @@ const makeIsolateWebHandler = async (env: ApiEnv): Promise<CachedWebHandler> => 
           : env.EMAIL_TRANSPORT_MODE === 'recording'
             ? RecordingEmailTransportLayer
             : UnconfiguredEmailTransportLayer,
+      awaitAuthContext: true,
     }),
     localTracing: false,
   })

@@ -1,7 +1,7 @@
-import { Layer } from 'effect'
+import { Context, Effect, Layer } from 'effect'
 
 import type { Database } from '@/db/layer'
-import { AuthLive, AuthReadyLive } from '@/lib/auth'
+import { Auth, AuthLive } from '@/lib/auth'
 import { CryptoLive } from '@/lib/crypto'
 import { MdxServiceCatalogLayer } from '@/lib/mdx'
 import type { McpOperationStore } from '@/mcp/operations/store'
@@ -98,7 +98,6 @@ export interface AppLayerOptions {
   readonly signupProtection?: Layer.Layer<SignupProtection>
   readonly editorialListCache?: Layer.Layer<EditorialListCache>
   readonly musicLinkScraper?: Layer.Layer<MusicLinkScraperService, never, ConfigService>
-  readonly awaitAuthContext?: boolean
 }
 
 export const AppLayer = ({
@@ -122,10 +121,7 @@ export const AppLayer = ({
   musicLinkScraper: musicLinkScraperLive = MusicLinkScraperServiceLayer.pipe(
     Layer.provide(Layer.mergeAll(SpotifyServiceLayer, DeezerServiceLayer, MusicBrainzIdentityLive)),
   ),
-  awaitAuthContext = false,
 }: AppLayerOptions) => {
-  const authLive = awaitAuthContext ? AuthReadyLive : AuthLive
-
   const EmailDeliveryWithDependencies = EmailDeliveryLive.pipe(
     Layer.provide(Layer.mergeAll(databaseLive, configLive, emailTransportLive)),
   )
@@ -211,9 +207,14 @@ export const AppLayer = ({
     databaseLive,
     sitemapCacheLive,
     editorialListCacheLive,
-    authLive.pipe(
+    AuthLive.pipe(
       Layer.provide(Layer.mergeAll(databaseLive, configLive, EmailDeliveryWithDependencies)),
     ),
     AppLoggerLive.pipe(Layer.provide(configLive)),
   ).pipe(Layer.provideMerge(configLive))
 }
+
+export const HttpAppLayer = (options: AppLayerOptions) =>
+  AppLayer(options).pipe(
+    Layer.tap((context) => Effect.promise(() => Context.get(context, Auth).$context)),
+  )

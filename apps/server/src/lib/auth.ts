@@ -288,31 +288,22 @@ const makeAuth = (
 
 export class Auth extends Context.Service<Auth, ReturnType<typeof makeAuth>>()('Auth') {}
 
-const makeAuthLive = (awaitContext: boolean) =>
-  Layer.effect(
-    Auth,
-    Effect.gen(function* () {
-      const database = yield* Database
-      const config = yield* ConfigService
-      const delivery = yield* EmailDelivery
-      const clock = yield* Clock.Clock
+export const AuthLive = Layer.effect(
+  Auth,
+  Effect.gen(function* () {
+    const database = yield* Database
+    const config = yield* ConfigService
+    const delivery = yield* EmailDelivery
+    const clock = yield* Clock.Clock
 
-      const auth = Auth.of(
-        makeAuth(database, config, delivery, () =>
-          Effect.runPromiseWith(Context.make(Clock.Clock, clock))(clock.currentTimeMillis).then(
-            (milliseconds) => new Date(milliseconds).toISOString(),
-          ),
+    return Auth.of(
+      makeAuth(database, config, delivery, () =>
+        Effect.runPromiseWith(Context.make(Clock.Clock, clock))(clock.currentTimeMillis).then(
+          (milliseconds) => new Date(milliseconds).toISOString(),
         ),
-      )
-
-      if (awaitContext) yield* Effect.promise(() => auth.$context)
-
-      return auth
-    }),
-  )
-
-export const AuthLive = makeAuthLive(false)
-
-export const AuthReadyLive = makeAuthLive(true)
+      ),
+    )
+  }),
+)
 
 export type AuthSession = ReturnType<typeof makeAuth>['$Infer']['Session']

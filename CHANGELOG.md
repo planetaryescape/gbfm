@@ -1,3 +1,10 @@
+## [2.179.1](https://github.com/planetaryescape/gbfm/compare/v2.179.0...v2.179.1) (2027-01-02)
+
+
+### Bug Fixes
+
+* **auth:** await cached HTTP auth initialization ([8aaabd1](https://github.com/planetaryescape/gbfm/commit/8aaabd1deccf00514d4d2b6bbc89d5c055952748))
+
 # [2.179.0](https://github.com/planetaryescape/gbfm/compare/v2.178.1...v2.179.0) (2026-12-31)
 
 

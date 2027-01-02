@@ -38,7 +38,7 @@ import {
   WorkerSentryEnv,
   WorkerTracingLive,
 } from '@/runtime/sentry-worker'
-import { AppLayer } from '@/runtime/services'
+import { AppLayer, HttpAppLayer } from '@/runtime/services'
 import { normalizeWorkerTraceContext, requestWithinServerSpan } from '@/runtime/trace-context'
 import { dispatchScheduledJob } from '@/scheduled'
 import {
@@ -269,7 +269,7 @@ const makeIsolateWebHandler = async (env: ApiEnv): Promise<CachedWebHandler> => 
   const db = scopedD1Database(() => currentRequestScope().env.DB)
 
   return createWebHandler({
-    appServicesLive: AppLayer({
+    appServicesLive: HttpAppLayer({
       editorialListCache: EditorialListCacheLayer(caches.default, {
         get origin() {
           return currentRequestScope().origin

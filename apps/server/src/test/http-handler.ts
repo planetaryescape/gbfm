@@ -9,7 +9,7 @@ import {
   WorkerSentryEnv,
   WorkerTracingLive,
 } from '@/runtime/sentry-worker'
-import { AppLayer, type AppLayerOptions } from '@/runtime/services'
+import { HttpAppLayer, type AppLayerOptions } from '@/runtime/services'
 import { MusicCoverImageFetcher } from '@/services/canonical-music-identity/artwork-delivery'
 import type { ConfigService } from '@/services/config.service'
 import type { EditorialListCache } from '@/services/editorial-list-cache'
@@ -96,7 +96,7 @@ export const createTestWebHandler = (
   const appLayerOptions: AppLayerOptions =
     objectStoreLive === undefined ? services : { ...services, objectStore: objectStoreLive }
 
-  const appServicesLive = AppLayer(appLayerOptions)
+  const appServicesLive = HttpAppLayer(appLayerOptions)
 
   return createWebHandler({ appServicesLive })
 }

@@ -166,45 +166,44 @@ export const createWebHandler = (options: {
     ),
   )
 
-  const routes =
-    // Global-middleware order here is load-bearing but NOT contractually
-    // guaranteed by Layer.mergeAll -- each HttpRouter.middleware(fn, {global:
-    // true}) registers into a shared Set via Layer.effectDiscard, and
-    // mergeAll builds member layers concurrently with no documented ordering.
-    // It works today only because none of these middleware bodies suspend
-    // before their first yield, so Effect's scheduler happens to run them in
-    // array order. Adding a real async gap to any of them, or an Effect
-    // version change to mergeAll's build strategy, could silently reorder
-    // this.
+  // Global-middleware order is load-bearing: each HttpRouter.middleware(fn,
+  // {global: true}) registers into a shared Set via Layer.effectDiscard.
+  // Build middleware sequentially before the route layers so async
+  // appServices readiness cannot reorder CORS after the MCP admission
+  // middleware and bypass CORS on short-circuited responses.
+  const globalMiddleware = SearchCacheHeaderLive.pipe(
+    Layer.flatMap(() => CorsLive.pipe(Layer.provide(appServices))),
+    Layer.flatMap(() => RequestLoggerLive),
+    Layer.flatMap(() => SentryDefectLive),
+  )
+
+  const routes = Layer.flatMap(globalMiddleware, () =>
     Layer.mergeAll(
       ApiLive,
       betterAuthRoute,
-      SearchCacheHeaderLive,
       SiteRoutesLive,
       CanvasMediaRoutesLive,
       CanvasPlaylistRoutesLive,
       DocsLive,
-      CorsLive.pipe(Layer.provide(appServices)),
       EditorialMcpRoutesLive,
       McpGuideRoutesLive,
-      RequestLoggerLive,
-      SentryDefectLive,
-    ).pipe(
-      Layer.provide(options.localTracing ? LocalRouteTracingLive : Layer.empty),
-      Layer.provideMerge(appServices),
-      // RequestLoggerLive is the single structured request event; disable
-      // Effect HttpMiddleware.logger to avoid a second response log line.
-      Layer.provide(HttpRouter.disableLogger),
-      Layer.provideMerge(
-        Layer.mergeAll(FileSystem.layerNoop({}), Path.layer).pipe(
-          Layer.provideMerge(HttpServer.layerServices),
-        ),
+    ),
+  ).pipe(
+    Layer.provide(options.localTracing ? LocalRouteTracingLive : Layer.empty),
+    Layer.provideMerge(appServices),
+    // RequestLoggerLive is the single structured request event; disable
+    // Effect HttpMiddleware.logger to avoid a second response log line.
+    Layer.provide(HttpRouter.disableLogger),
+    Layer.provideMerge(
+      Layer.mergeAll(FileSystem.layerNoop({}), Path.layer).pipe(
+        Layer.provideMerge(HttpServer.layerServices),
       ),
-      // Effect.logError inside health handlers must reach the app's real
-      // Pino + Sentry logger, not Effect's bare default console logger --
-      // otherwise a DB outage's cause is logged nowhere on-call looks.
-      Layer.provideMerge(AppLoggerLive.pipe(Layer.provide(appServices))),
-    )
+    ),
+    // Effect.logError inside health handlers must reach the app's real
+    // Pino + Sentry logger, not Effect's bare default console logger --
+    // otherwise a DB outage's cause is logged nowhere on-call looks.
+    Layer.provideMerge(AppLoggerLive.pipe(Layer.provide(appServices))),
+  )
 
   const web = HttpRouter.toWebHandler(routes, {
     disableLogger: true,

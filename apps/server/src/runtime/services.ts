@@ -1,7 +1,7 @@
-import { Layer } from 'effect'
+import { Context, Effect, Layer } from 'effect'
 
 import type { Database } from '@/db/layer'
-import { AuthLive } from '@/lib/auth'
+import { Auth, AuthLive } from '@/lib/auth'
 import { CryptoLive } from '@/lib/crypto'
 import { MdxServiceCatalogLayer } from '@/lib/mdx'
 import type { McpOperationStore } from '@/mcp/operations/store'
@@ -213,3 +213,8 @@ export const AppLayer = ({
     AppLoggerLive.pipe(Layer.provide(configLive)),
   ).pipe(Layer.provideMerge(configLive))
 }
+
+export const HttpAppLayer = (options: AppLayerOptions) =>
+  AppLayer(options).pipe(
+    Layer.tap((context) => Effect.promise(() => Context.get(context, Auth).$context)),
+  )

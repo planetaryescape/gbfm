@@ -50,12 +50,19 @@ export const gatedD1 = (database: D1Database, match: (query: string) => boolean)
 
   const gated: D1Database = {
     prepare: (query) => new Statement(database.prepare(query), query),
-    batch: <T>(statements: Array<D1PreparedStatement>) =>
-      database.batch<T>(
+    batch: async <T>(statements: Array<D1PreparedStatement>) => {
+      for (const statement of statements) {
+        if (held) break
+
+        if (statement instanceof Statement) await wait(statement.query)
+      }
+
+      return database.batch<T>(
         statements.map((statement) =>
           statement instanceof Statement ? statement.underlying : statement,
         ),
-      ),
+      )
+    },
     exec: (query) => database.exec(query),
     withSession: (constraint) => database.withSession(constraint),
     dump: () => database.dump(),
